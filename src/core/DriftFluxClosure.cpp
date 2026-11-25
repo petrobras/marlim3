@@ -69,21 +69,15 @@ inline void alignDriftWithInclination(double gasFlowRate, double liquidFlowRate,
 /// @param reynolds          Reynolds number, already floored away from zero.
 /// @return Darcy friction factor.
 ///
-/// The fixed point converges in at most two iterations over a grid far wider
-/// than anything the engine produces, Reynolds from 1e-9 to 1e12 and roughness
-/// from smooth to 1e-2, so the bound below is insurance and never binds.
-///
-/// A stall is not the real hazard anyway: if the iterate turns into NaN the
+/// The Colebrook iteration runs until successive estimates differ by less
+/// than 1e-3, with no bound on its count. If the iterate turns into NaN the
 /// convergence delta does too, and a NaN comparison is false, so the loop
-/// exits on its own.
+/// exits.
 double darcyFrictionFactor(double relativeRoughness, double reynolds) {
     if (reynolds > 2400) { // turbulent flow regime
         double frictionFactorEstimate =
             (1 / (-18e-1 * log10(pow((relativeRoughness / (3.7)), 1.11) + (69e-1 / (reynolds + 1e-15)))));
         frictionFactorEstimate *= frictionFactorEstimate; // Haaland.
-        // Never reached in practice, see the note above.
-        constexpr int kMaxColebrookIterations = 100;
-        int iterations = 0;
         double frictionFactor;
         double convergenceDelta;
         do {
@@ -92,7 +86,7 @@ double darcyFrictionFactor(double relativeRoughness, double reynolds) {
             frictionFactor = 1 / (colebrookDenominator * colebrookDenominator); // Colebrook.
             convergenceDelta = abs(frictionFactor - frictionFactorEstimate);
             frictionFactorEstimate = frictionFactor;
-        } while (convergenceDelta >= 1e-3 && ++iterations < kMaxColebrookIterations);
+        } while (convergenceDelta >= 1e-3);
         return frictionFactor;
     }
     return 64. / (reynolds); // 16.

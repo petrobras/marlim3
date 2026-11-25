@@ -1871,7 +1871,7 @@ bool advanceTertiaryCells(const SteadyStateSearchState &state, const SteadyDepen
                         abortValue = kSteadyMarchLimit;
                         return true;
                     }
-                if (marchPressureTooLow(state.march.cells[i].presaux) ||
+                if (state.march.cells[i].presaux <= kMarchMinimumPressure ||
                     (state.march.input.usaTabela == 1 && (state.march.input.tabent.pmin - state.march.cells[i].presaux) > (*state.march.globals).smallValueTolerance)) {
                     {
                         abortValue = -kSteadyMarchLimit;
@@ -1904,7 +1904,7 @@ bool advanceTertiaryCells(const SteadyStateSearchState &state, const SteadyDepen
                         return true;
                     }
                 }
-                if (marchPressureTooLow(state.march.cells[i].pres) ||
+                if (state.march.cells[i].pres <= kMarchMinimumPressure ||
                     (state.march.input.usaTabela == 1 && (state.march.input.tabent.pmin - state.march.cells[i].pres) > (*state.march.globals).smallValueTolerance)) {
                     {
                         abortValue = -kSteadyMarchLimit;
@@ -1958,7 +1958,7 @@ bool advanceTertiaryCells(const SteadyStateSearchState &state, const SteadyDepen
 
                 // checks whether the cell-centre pressure went above
                 // the static pressure of an IPR, if any
-                if (marchPressureTooLow(state.march.cells[i - 1].pres) ||
+                if (state.march.cells[i - 1].pres <= kMarchMinimumPressure ||
                     (state.march.input.usaTabela == 1 && (state.march.input.tabent.pmin - state.march.cells[i - 1].pres) > (*state.march.globals).smallValueTolerance)) {
                     {
                         abortValue = -kSteadyMarchLimit;
@@ -2026,7 +2026,7 @@ bool marchTertiaryCellsUntilConverged(const SteadyStateSearchState &state, const
         state.march.cells[1].betLI = state.march.cells[0].bet;
 
         // checks whether something is already wrong at the start of the march
-        if (marchPressureTooLow(state.march.cells[0].pres) ||
+        if (state.march.cells[0].pres <= kMarchMinimumPressure ||
             (state.march.input.usaTabela == 1 && (state.march.input.tabent.pmin - state.march.cells[0].pres) > (*state.march.globals).smallValueTolerance))
             {
                 abortValue = -kSteadyMarchLimit;
@@ -4236,25 +4236,6 @@ double searchInjectionBottomHolePressure4(const SteadyStateSearchState &state, c
         }
         if (i == state.march.lastCell + 1)
             guessNeedsCorrection = 0;
-        else if (!(state.march.cells[i - 1].pres >= 1.)) { // stopped on the pressure
-            if ((*state.march.globals).networkMode == 0 && state.march.input.AP == 0)
-                NumError("pressao menor que 1");
-            else {
-                if ((*state.march.globals).networkIteration > 0)
-                    return -kSteadyConvergenceFailure;
-                else
-                    return kSteadyConvergenceFailure;
-            }
-        } else { // stopped on the mass flow
-            if ((*state.march.globals).networkMode == 0 && state.march.input.AP == 0)
-                NumError("Vazao massica de injeÃ§Ã£o menor que 0");
-            else {
-                if ((*state.march.globals).networkIteration > 0)
-                    return -kSteadyConvergenceFailure;
-                else
-                    return kSteadyConvergenceFailure;
-            }
-        }
     }
     sources::renewSourceTerms(dependencies.sources, state.march.lastCell);
     masfim += (state.march.cells[state.march.lastCell].fontemassCR + state.march.cells[state.march.lastCell].fontemassLR + state.march.cells[state.march.lastCell].fontemassGR);

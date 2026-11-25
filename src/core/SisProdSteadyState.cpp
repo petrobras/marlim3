@@ -2318,7 +2318,7 @@ bool advanceProductionCells(const SteadyStateState &state, const SteadyDependenc
             abortValue = kSteadyMarchLimit;
             return true;
         }
-        if (marchPressureTooLow(state.cells[i].presaux) ||
+        if (state.cells[i].presaux <= kMarchMinimumPressure ||
             (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[i].presaux) > (*state.globals).smallValueTolerance)) {
             abortValue = -kSteadyMarchLimit;
             return true;
@@ -2347,7 +2347,7 @@ bool advanceProductionCells(const SteadyStateState &state, const SteadyDependenc
             abortValue = kSteadyMarchLimit;
             return true;
         }
-        if (marchPressureTooLow(state.cells[i].pres) ||
+        if (state.cells[i].pres <= kMarchMinimumPressure ||
             (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[i].pres) > (*state.globals).smallValueTolerance)) {
             abortValue = -kSteadyMarchLimit;
             return true;
@@ -2425,7 +2425,7 @@ bool advanceProductionCells(const SteadyStateState &state, const SteadyDependenc
 
         // checks whether the cell-centre pressure went above
         // the static pressure of an IPR, if any
-        if (marchPressureTooLow(state.cells[i - 1].pres) ||
+        if (state.cells[i - 1].pres <= kMarchMinimumPressure ||
             (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[i - 1].pres) > (*state.globals).smallValueTolerance)) {
             abortValue = -kSteadyMarchLimit;
             return true;
@@ -2449,7 +2449,7 @@ bool advanceReverseProductionCells(const SteadyStateState &state, const SteadyDe
                 abortValue = kSteadyMarchLimit;
                 return true;
             }
-        if (marchPressureTooLow(state.cells[i].presaux) ||
+        if (state.cells[i].presaux <= kMarchMinimumPressure ||
             (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[i].presaux) > (*state.globals).smallValueTolerance)) {
             {
                 abortValue = -kSteadyMarchLimit;
@@ -2481,7 +2481,7 @@ bool advanceReverseProductionCells(const SteadyStateState &state, const SteadyDe
                 return true;
             }
         }
-        if (marchPressureTooLow(state.cells[i].pres) ||
+        if (state.cells[i].pres <= kMarchMinimumPressure ||
             (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[i].pres) > (*state.globals).smallValueTolerance)) {
             {
                 abortValue = -kSteadyMarchLimit;
@@ -2519,7 +2519,7 @@ bool advanceReverseProductionCells(const SteadyStateState &state, const SteadyDe
 
         i++;
 
-        if (marchPressureTooLow(state.cells[i - 1].pres) ||
+        if (state.cells[i - 1].pres <= kMarchMinimumPressure ||
             (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[i - 1].pres) > (*state.globals).smallValueTolerance)) {
             {
                 abortValue = -kSteadyMarchLimit;
@@ -2634,7 +2634,7 @@ bool advanceProductionCellsSecondary(const SteadyStateState &state, const Steady
         i++;
         // checks whether the cell-centre pressure went above
         // the static pressure of an IPR, if any, or fell too low
-        if (marchPressureTooLow(state.cells[i - 1].pres) ||
+        if (state.cells[i - 1].pres <= kMarchMinimumPressure ||
             (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[i - 1].pres) > (*state.globals).smallValueTolerance))
             {
                 abortValue = -kSteadyMarchLimit;
@@ -4201,7 +4201,7 @@ double marchProductionSteady(const SteadyStateState &state, const SteadyDependen
         int nextCell;
         do {
             resetProductionMarchInlet(state, pressureGuess, initialFractions);
-            if (marchPressureTooLow(state.cells[0].pres) ||
+            if (state.cells[0].pres <= kMarchMinimumPressure ||
                 (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[0].pres) > (*state.globals).smallValueTolerance))
                 return -kSteadyMarchLimit;
             else if ((state.cells[0].acsr.tipo == kAccessoryInflowPerformance &&
@@ -4331,7 +4331,7 @@ double marchReverseProductionSteady(const SteadyStateState &state, const SteadyD
             state.cells[0].betI = state.cells[0].bet;
             state.cells[1].betLI = state.cells[0].bet;
             // checks whether something is already wrong at the start of the march
-            if (marchPressureTooLow(state.cells[0].pres) ||
+            if (state.cells[0].pres <= kMarchMinimumPressure ||
                 (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[0].pres) > (*state.globals).smallValueTolerance))
                 return -kSteadyMarchLimit;
 
@@ -4511,7 +4511,7 @@ double marchProductionSteadySecondary(const SteadyStateState &state, const Stead
             state.cells[1].betLI = state.cells[0].bet;
 
             // checks whether something is already wrong at the start of the march
-            if (marchPressureTooLow(state.cells[0].pres) ||
+            if (state.cells[0].pres <= kMarchMinimumPressure ||
                 (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[0].presaux) > (*state.globals).smallValueTolerance))
                 return -kSteadyMarchLimit;
             else if ((state.cells[0].acsr.tipo == kAccessoryInflowPerformance && (state.cells[0].acsr.ipr.Pres - state.cells[0].pres) < 1e-15)) {
@@ -5383,10 +5383,6 @@ double marchInjectionSteady(const SteadyStateState &state, const SteadyDependenc
         }
         if (i == state.lastCell + 1)
             guessNeedsCorrection = 0;
-        else if (!(state.cells[i - 1].pres >= 1.))
-            return -kSteadyMarchLimit; // stopped on the pressure, as the march's own pressure test
-        else
-            return kSteadyMarchLimit; // stopped on the mass flow, as the march's own flow test
     }
     sources::renewSourceTerms(dependencies.sources, state.lastCell);
     masfim += (state.cells[state.lastCell].fontemassCR + state.cells[state.lastCell].fontemassLR + state.cells[state.lastCell].fontemassGR);

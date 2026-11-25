@@ -45,12 +45,6 @@ inline constexpr double kMaximumTemperatureCelsius = 200.;
 /// with; at or below it the march stops as a pressure too low.
 inline constexpr double kMarchMinimumPressure = 0.1;
 
-/// True when a cell's pressure stops a production steady march: at or below
-/// kMarchMinimumPressure, or NaN, which fails every comparison.
-inline constexpr bool marchPressureTooLow(double pressure) {
-    return !(pressure > kMarchMinimumPressure);
-}
-
 /// Magnitude of the low/high pressure failure sentinels returned by steady marches.
 inline constexpr double kSteadyMarchLimit = 1e10;
 
@@ -240,7 +234,6 @@ static_assert(kSteadyMarchLimit == 1e10);
 static_assert(kSteadyMarchSentinelThreshold == 0.9e10);
 static_assert(kSteadyConvergenceFailureThreshold == 1.01e10);
 static_assert(kSteadyConvergenceFailure == 1.1e10);
-static_assert(marchPressureTooLow(0.1) && !marchPressureTooLow(0.2));
 static_assert(kKineticTermMaximumLengthRatio == 1e6);
 
 }  // namespace sisprod
