@@ -1895,8 +1895,7 @@ void TransCal::transcel(int icam, int idisc,int newman, double qcal) {
         localmat[0][3] = -(1 / (0.5 * (r1 + r0))) / (r1 - r0);
         localvet[0] = Tcamada[icam][idisc] * (rho * cp) / dt;
         if (icam < lastLayer || (icam == lastLayer && idisc < layerDiscCount)) {
-            // Adjacent radial temperatures exchange heat through their mean cylindrical radius.
-            const double ciL = (tec1 / (2. * M_PI) + 0.5 * k1 * (r1 + r2) / (r2 - r1));
+            const double ciL = (tec1 / (2. * M_PI) + k1 * r2 / (r2 - r1));
             localmat[1][0] = 0;
             localmat[1][2] = ciL;
             localmat[1][3] = 1.;
