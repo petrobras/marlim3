@@ -270,30 +270,20 @@ double computeKineticTemperatureTerm(const ThermalState &state, int cellIndex,
     else
         previousRightFaceVoidFraction = rightCell.alfini;
 
-    const double rightFaceLiquidFraction =
-        1. - (rightCell.QL > 0. ? cell.alf : rightCell.alf);
-    const double previousRightFaceLiquidFraction =
-        1. - (rightCell.QLini > 0. ? cell.alfini : rightCell.alfini);
-
     double leftFaceVoidFraction;
     if (cell.QG > 0)
         leftFaceVoidFraction = cellIndex > 0 ? state.cells[cellIndex - 1].alf : cell.alfL;
     else
         leftFaceVoidFraction = cell.alf;
 
-    const double leftFaceLiquidFraction =
-        1. - (cell.QL > 0.
-                  ? (cellIndex > 0 ? state.cells[cellIndex - 1].alf : cell.alfL)
-                  : cell.alf);
-
     if (leftFaceVoidFraction > 1e-3) {
         leftFaceMeanGasVelocity = cell.QG / (cellFlowArea);
         leftFaceMeanGasVelocity /= leftFaceVoidFraction;
     }
 
-    if (leftFaceLiquidFraction > 1e-3) {
+    if (leftFaceVoidFraction < 1. - 1e-3) {
         leftFaceMeanLiquidVelocity = cell.QL / (cellFlowArea);
-        leftFaceMeanLiquidVelocity /= leftFaceLiquidFraction;
+        leftFaceMeanLiquidVelocity /= (1. - leftFaceVoidFraction);
     }
 
     if (rightFaceVoidFraction > 1e-3) {
@@ -301,9 +291,9 @@ double computeKineticTemperatureTerm(const ThermalState &state, int cellIndex,
         rightFaceMeanGasVelocity /= rightFaceVoidFraction;
     }
 
-    if (rightFaceLiquidFraction > 1e-3) {
+    if (rightFaceVoidFraction < 1. - 1e-3) {
         rightFaceMeanLiquidVelocity = balance.liquidSuperficialVelocity;
-        rightFaceMeanLiquidVelocity /= rightFaceLiquidFraction;
+        rightFaceMeanLiquidVelocity /= (1. - rightFaceVoidFraction);
     }
 
     if (previousRightFaceVoidFraction > 1e-3) {
@@ -312,10 +302,10 @@ double computeKineticTemperatureTerm(const ThermalState &state, int cellIndex,
         previousRightFaceMeanGasVelocity /= previousRightFaceVoidFraction;
     }
 
-    if (previousRightFaceLiquidFraction > 1e-3) {
+    if (previousRightFaceVoidFraction < 1. - 1e-3) {
 
         previousRightFaceMeanLiquidVelocity = rightCell.QLini / (cellFlowArea);
-        previousRightFaceMeanLiquidVelocity /= previousRightFaceLiquidFraction;
+        previousRightFaceMeanLiquidVelocity /= (1. - previousRightFaceVoidFraction);
     }
 
     kineticTerm = kineticLiquidDensity * (1. - rightFaceVoidFraction) * cellFlowArea * (0.5 * (rightFaceMeanLiquidVelocity * rightFaceMeanLiquidVelocity - previousRightFaceMeanLiquidVelocity * previousRightFaceMeanLiquidVelocity)) / cell.dt +
@@ -340,18 +330,22 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
     Cel &cell = state.cells[cellIndex];
     double sourceTemperature = cell.temp;
     double sourceGasSpecificHeat;
+    double sourceSpecificHeatRatio;
     double sourceLiquidSpecificHeat;
     if (cell.acsr.tipo == kAccessoryGasInjection) {
         sourceTemperature = cell.acsr.injg.temp;
         sourceGasSpecificHeat = cell.acsr.injg.FluidoPro.CalorGas(cell.presini, cell.temp);
+        sourceSpecificHeatRatio = cell.acsr.injg.FluidoPro.ConstAdG(cell.presini, cell.temp);
         sourceLiquidSpecificHeat = 0.;
     } else if (cell.acsr.tipo == kAccessoryLiquidInjection) {
         sourceTemperature = cell.acsr.injl.temp;
         sourceGasSpecificHeat = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
+        sourceSpecificHeatRatio = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
         sourceLiquidSpecificHeat = (1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.presini, cell.temp) + cell.acsr.injl.bet * cell.acsr.injl.fluidocol.CalorLiq(cell.presini, cell.temp); //(1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.pres, cell.temp)
     } else if (cell.acsr.tipo == kAccessoryMultipleSource) {
         sourceTemperature = cell.acsr.injm.temp;
         sourceGasSpecificHeat = cell.acsr.injm.FluidoPro.CalorGas(cell.presini, cell.temp);
+        sourceSpecificHeatRatio = cell.acsr.injm.FluidoPro.ConstAdG(cell.presini, cell.temp);
         if ((cell.fontemassLR + cell.fontemassCR) > 0.) {
             double titbet = cell.fontemassCR / (cell.fontemassLR + cell.fontemassCR);
             sourceLiquidSpecificHeat = (1. - titbet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.presini, cell.temp) +
@@ -361,10 +355,12 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
     } else if (cell.acsr.tipo == kAccessoryInflowPerformance) {
         sourceTemperature = cell.acsr.ipr.Tres;
         sourceGasSpecificHeat = cell.acsr.ipr.FluidoPro.CalorGas(cell.presini, cell.temp);
+        sourceSpecificHeatRatio = cell.acsr.ipr.FluidoPro.ConstAdG(cell.presini, cell.temp);
         sourceLiquidSpecificHeat = cell.acsr.ipr.FluidoPro.CalorLiq(cell.presini, cell.temp);
     } else if (cell.acsr.tipo == kAccessoryRadialPorous) {
         sourceTemperature = cell.acsr.radialPoro.tRes;
         sourceGasSpecificHeat = cell.acsr.radialPoro.flup.CalorGas(cell.presini, cell.temp);
+        sourceSpecificHeatRatio = cell.acsr.radialPoro.flup.ConstAdG(cell.presini, cell.temp);
         sourceLiquidSpecificHeat = cell.acsr.radialPoro.flup.CalorLiq(cell.presini, cell.temp);
     } else if (cell.acsr.tipo == kAccessoryLeak) {
         double betM = cell.acsr.fontechk.betISamb;
@@ -372,6 +368,7 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
         double ambientTemperature = cell.acsr.fontechk.tamb;
         sourceGasSpecificHeat = cell.acsr.fontechk.fluidoPamb.CalorGas(ambientPressure, ambientTemperature);
         sourceLiquidSpecificHeat = (1. - betM) * cell.acsr.fontechk.fluidoPamb.CalorLiq(ambientPressure, ambientTemperature) + betM * cell.acsr.fontechk.fluidocol.CalorLiq(ambientPressure, ambientTemperature);
+        sourceSpecificHeatRatio = cell.acsr.fontechk.fluidoPamb.ConstAdG(ambientPressure, ambientTemperature);
         sourceTemperature = cell.acsr.fontechk.tamb;
     } else if (cellIndex > 0 && cell.acsrL != 0 && cellIndex < state.lastCell) {
         Cel &leftCell = state.cells[cellIndex - 1];
@@ -401,22 +398,25 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
                 sourceTemperature = upstreamTemperature + ((1. - upstreamGasMassFraction) * upstreamLiquidJouleThomson / sourceLiquidSpecificHeat + upstreamGasMassFraction * upstreamGasJouleThomson / sourceGasSpecificHeat) *
                                                               (cell.pres + downstreamHydrostaticHead - leftCell.pres - upstreamHydrostaticHead) * units::kPascalPerKgfPerCm2;
 
+                sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
 
             } else {
                 sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
                 sourceLiquidSpecificHeat = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
                 sourceTemperature = cell.temp;
+                sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
             }
         } else if ((*cell.acsrL).tipo == kAccessoryVolumetricPump) {
             double betM = leftCell.bet;
             sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
             sourceLiquidSpecificHeat = (1. - betM) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + betM * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
+            sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
             double polytropicExponent = (*cell.acsrL).bvol.npoli;
             double pumpPressureRatio = (cell.pres) / (leftCell.pres);
             sourceTemperature = leftCell.tempini * pow(pumpPressureRatio, (polytropicExponent - 1) / polytropicExponent);
         } else {
-            sourceGasSpecificHeat = 0.;
-            sourceLiquidSpecificHeat = 0.;
+            clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
+                                     sourceLiquidSpecificHeat);
         }
     } else if (cellIndex == state.lastCell && (cell.fontemassLR + cell.fontemassCR + cell.fontemassGR) > 0.) {
         if ((*state.globals).networkMode == 0 || state.endNode == 1 || (*state.globals).parallelNetworkMode == 1)
@@ -429,21 +429,28 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
             betM = cell.fontemassCR /
                    (cell.fontemassCR + cell.fontemassLR);
         sourceLiquidSpecificHeat = (1. - betM) * cell.flui.CalorLiq(cell.presini, sourceTemperature) + betM * cell.fluicol.CalorLiq(cell.presini, sourceTemperature);
+        sourceSpecificHeatRatio = cell.flui.ConstAdG(cell.pres, sourceTemperature);
     } else {
-        sourceGasSpecificHeat = 0.;
-        sourceLiquidSpecificHeat = 0.;
+        clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
+                                 sourceLiquidSpecificHeat);
     }
 
-    const double liquidHeatCapacityRate =
-        (std::max(0., cell.fontemassLR) + std::max(0., cell.fontemassCR)) *
-        sourceLiquidSpecificHeat / cellLength;
-    const double gasHeatCapacityRate =
-        std::max(0., cell.fontemassGR) * sourceGasSpecificHeat / cellLength;
-    const double temperatureDifference = sourceTemperature - cell.temp;
+    double liquidMassSourceTerm = 0;
+    if (cell.fontemassLR > 0.)
+        liquidMassSourceTerm = cell.fontemassLR / cellLength;
+    if (cell.fontemassCR > 0.)
+        liquidMassSourceTerm += cell.fontemassCR / cellLength;
+    liquidMassSourceTerm *= (sourceLiquidSpecificHeat) * (sourceTemperature - cell.temp);
+
+    double gasMassSourceTerm = cell.fontemassGR / cellLength;
+    if (gasMassSourceTerm > 0.)
+        gasMassSourceTerm *= (sourceGasSpecificHeat / sourceSpecificHeatRatio) * (sourceTemperature - cell.temp);
+    else
+        gasMassSourceTerm = 0;
+
     return TemperatureSourceTerms{
-        .gas = gasHeatCapacityRate * temperatureDifference,
-        .liquid = liquidHeatCapacityRate * temperatureDifference,
-        .heatCapacityRate = gasHeatCapacityRate + liquidHeatCapacityRate,
+        .gas = gasMassSourceTerm,
+        .liquid = liquidMassSourceTerm,
     };
 }
 

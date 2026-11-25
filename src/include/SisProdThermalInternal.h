@@ -76,8 +76,6 @@ struct TemperatureBalance {
 struct TemperatureSourceTerms {
     double gas;
     double liquid;
-    /// Positive mass-inflow heat-capacity rate per unit length.
-    double heatCapacityRate = 0.;
 };
 
 /// Water cuts evaluated while copying the two liquid-flow donors.
