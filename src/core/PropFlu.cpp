@@ -1,20 +1,11 @@
 using namespace std;
 #include "PropFlu.h"
 #include "UnitConversions.h"
-#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstdint>
 #include <cmath>
 #include <cstring>
-
-// The cell of the dynamic property table that holds a value. The table has pointCount points from axisMin, step
-// apart; the cell is the interval floor((value - axisMin) / step), kept inside the table, so that a value on its
-// last point interpolates up to that point instead of reading past it.
-static inline int dynamicTableCell(double value, double axisMin, double step, int pointCount){
-    const int cell=static_cast<int>(std::floor((value-axisMin)/step));
-    return std::clamp(cell, 0, pointCount-2);
-}
 
 namespace {
 inline double interpolaTabela2D(double x, double y, double** tabela, int ix, int iy, double* const eixoY) {
@@ -184,8 +175,6 @@ ProFlu::ProFlu(SimulationContext* context ,double vapi,double vrgo,double vdeng,
   PBPVTSim=0;
   TBPVTSim=0;
   TabRSLivia=0;
-  rsTablePressureCount=0;
-  rsTableTemperatureCount=0;
   tabRSPB=0;
 
   flashCompleto=vflash;
@@ -574,8 +563,6 @@ ProFlu::ProFlu(SimulationContext* context, const double* const fluido, int vtipo
   PBPVTSim=0;
   TBPVTSim=0;
   TabRSLivia=0;
-  rsTablePressureCount=0;
-  rsTableTemperatureCount=0;
  tabRSPB=0;
  flashCompleto=vflash;
  lingas=0;
@@ -962,8 +949,6 @@ ProFlu::ProFlu(SimulationContext* context, const double* const fluido, const dou
   PBPVTSim=0;
   TBPVTSim=0;
   TabRSLivia=0;
-  rsTablePressureCount=0;
-  rsTableTemperatureCount=0;
   tabRSPB=0;
   flashCompleto=vflash;
   lingas=0;
@@ -1297,8 +1282,6 @@ ProFlu::ProFlu(const ProFlu& fluido):
   PBPVTSim=fluido.PBPVTSim;
   TBPVTSim=fluido.TBPVTSim;
   TabRSLivia=fluido.TabRSLivia;
-  rsTablePressureCount=fluido.rsTablePressureCount;
-  rsTableTemperatureCount=fluido.rsTableTemperatureCount;
   tabRSPB=fluido.tabRSPB;
 
   flashCompleto=fluido.flashCompleto;
@@ -1629,8 +1612,6 @@ ProFlu& ProFlu::operator =(const ProFlu& fluido){
   PBPVTSim=fluido.PBPVTSim;
   TBPVTSim=fluido.TBPVTSim;
   TabRSLivia=fluido.TabRSLivia;
-  rsTablePressureCount=fluido.rsTablePressureCount;
-  rsTableTemperatureCount=fluido.rsTableTemperatureCount;
  tabRSPB=fluido.tabRSPB;
 
  flashCompleto=fluido.flashCompleto;
@@ -2001,19 +1982,17 @@ ProFlu ProFlu::operator+(const ProFlu& fluido) const{
 
 }
 
-double ProFlu::interpolaVarProd(double pres, double temp, double** Var, int pressureCount, int temperatureCount) const{
+double ProFlu::interpolaVarProd(double pres, double temp, double** Var/*,int renovaInd*/) const{
     int ipres=0;
     int itemp=0;
     double varprop;
-    // A table with sizes of its own is not on the flash axes, so the search ranges built for those do not apply.
-    const bool flashAxes=pressureCount==0 && temperatureCount==0;
-    const int pressureUpper=pressureCount>0 ? pressureCount : npontos;
-    const int temperatureUpper=temperatureCount>0 ? temperatureCount : npontos;
+    const int ndiv=npontos-1;
+    const int upperIndex=ndiv+1;
     double* const tempAxis=Var[0];
     const double presMin=Var[1][0];
-    const double presMax=Var[pressureUpper][0];
+    const double presMax=Var[upperIndex][0];
     const double tempMin=tempAxis[1];
-    const double tempMax=tempAxis[temperatureUpper];
+    const double tempMax=tempAxis[upperIndex];
     if(pres<presMin || pres>=presMax || temp<tempMin || temp>=tempMax){
     	varprop=1.225*Deng;
 		if(pres>=presMax|| temp<tempMin || temp>=tempMax){
@@ -2037,7 +2016,7 @@ double ProFlu::interpolaVarProd(double pres, double temp, double** Var, int pres
       int e, m, d;
       // The search ranges exist only for tables on a flash table's axes; any other table is
       // bracketed by bisection over the whole axis.
-      if(flashAxes && erroP==0 && !pchange.empty() && pres>=Var[indMinEquP][0]){
+      if(erroP==0 && !pchange.empty() && pres>=Var[indMinEquP][0]){
           int busca=0;
           while(pres>pchange[busca])busca++;
           double pmax=Var[ipchange[busca]][0];
@@ -2046,7 +2025,7 @@ double ProFlu::interpolaVarProd(double pres, double temp, double** Var, int pres
       }
       else{
         e = 1;
-        if(!flashAxes || erroP==1 || pchange.empty())d = pressureUpper;
+        if(erroP==1 || pchange.empty())d = ndiv+1;
         else d = indMinEquP;
         ipres=d;
         while (e <= d) {
@@ -2055,7 +2034,7 @@ double ProFlu::interpolaVarProd(double pres, double temp, double** Var, int pres
  	    	  ipres=m;
  	    	  break;
  	      }
- 	      else if (m==pressureUpper && Var[m][0] == pres){
+ 	      else if (m==ndiv+1 && Var[m][0] == pres){
  	    	ipres=m-1;
  	    	break;
  	      }
@@ -2067,7 +2046,7 @@ double ProFlu::interpolaVarProd(double pres, double temp, double** Var, int pres
 	      else d = m - 1;
 	    }
       }
-      if(flashAxes && erroT==0 && !tchange.empty() && temp>=Var[0][indMinEquT]){
+      if(erroT==0 && !tchange.empty() && temp>=Var[0][indMinEquT]){
           int busca=0;
           while(temp>tchange[busca])busca++;
           double tmax=tempAxis[itchange[busca]];
@@ -2076,7 +2055,7 @@ double ProFlu::interpolaVarProd(double pres, double temp, double** Var, int pres
       }
       else{
         e = 1;
-        if(!flashAxes || erroT==1 || tchange.empty())d = temperatureUpper;
+        if(erroT==1 || tchange.empty())d = ndiv+1;
         else d = indMinEquT;
         itemp=d;
         while (e <= d) {
@@ -2085,7 +2064,7 @@ double ProFlu::interpolaVarProd(double pres, double temp, double** Var, int pres
             itemp=m;
             break;
           }
-          else if (m==temperatureUpper && tempAxis[m] == temp){
+          else if (m==ndiv+1 && tempAxis[m] == temp){
             itemp=m-1;
             break;
           }
@@ -2436,11 +2415,10 @@ double ProFlu::interpolaRS( double pres, double temp)const{
   double delt=TabRSLivia[0][2]-TabRSLivia[0][1];
   int itemp=floor((temp-tmin)/delt)+2;
 
-  const int pressurePoints=rsPressurePoints();
-  double pmax=TabRSLivia[pressurePoints][0];
-  double delp=TabRSLivia[pressurePoints][0]-TabRSLivia[pressurePoints-1][0];
+  double pmax=TabRSLivia[npontos][0];
+  double delp=TabRSLivia[npontos][0]-TabRSLivia[npontos-1][0];
   int ipres=floor((pmax-pres)/delp)+1;
-  ipres=pressurePoints-ipres;
+  ipres=npontos-ipres;
 
   double razpres=(pres-TabRSLivia[ipres][0])/(TabRSLivia[ipres+1][0]-TabRSLivia[ipres][0]);
   double raztemp=(temp-TabRSLivia[0][itemp])/(TabRSLivia[0][itemp+1]-TabRSLivia[0][itemp]);
@@ -2463,8 +2441,8 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
  double pbtemp;
  if(flashCompleto==0 || flashCompleto==3){
     if(corrSat==0 || awaitingSaturationTable){
-	   if(tabRSPB==1 && pres<TabRSLivia[rsPressurePoints()][0] && pres >TabRSLivia[1][0] &&
-			   temp<TabRSLivia[0][rsTemperaturePoints()] && temp>TabRSLivia[0][1]){
+	   if(tabRSPB==1 && pres<TabRSLivia[npontos][0] && pres >TabRSLivia[1][0] &&
+			   temp<TabRSLivia[0][npontos] && temp>TabRSLivia[0][1]){
 	    rstemp=interpolaRS(pres,temp);
 
 	   }
@@ -2480,8 +2458,8 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
     }
 
     else if(corrSat==1){
-	   if(tabRSPB==1 && pres<TabRSLivia[rsPressurePoints()][0] && pres >TabRSLivia[1][0] &&
-			   temp<TabRSLivia[0][rsTemperaturePoints()] && temp>TabRSLivia[0][1]){
+	   if(tabRSPB==1 && pres<TabRSLivia[npontos][0] && pres >TabRSLivia[1][0] &&
+			   temp<TabRSLivia[0][npontos] && temp>TabRSLivia[0][1]){
 	     rstemp=interpolaRS(pres,temp);
 
 	   }
@@ -2521,8 +2499,8 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
     }
 
     else if(corrSat==2){
-	   if(tabRSPB==1 && pres<TabRSLivia[rsPressurePoints()][0] && pres >TabRSLivia[1][0] &&
-			   temp<TabRSLivia[0][rsTemperaturePoints()] && temp>TabRSLivia[0][1]){
+	   if(tabRSPB==1 && pres<TabRSLivia[npontos][0] && pres >TabRSLivia[1][0] &&
+			   temp<TabRSLivia[0][npontos] && temp>TabRSLivia[0][1]){
 	    rstemp=interpolaRS(pres,temp);
 
 	   }
@@ -2541,8 +2519,8 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
 
 
     else if(corrSat==3){
-	   if(tabRSPB==1 && pres<TabRSLivia[rsPressurePoints()][0] && pres >TabRSLivia[1][0] &&
-			   temp<TabRSLivia[0][rsTemperaturePoints()] && temp>TabRSLivia[0][1]){
+	   if(tabRSPB==1 && pres<TabRSLivia[npontos][0] && pres >TabRSLivia[1][0] &&
+			   temp<TabRSLivia[0][npontos] && temp>TabRSLivia[0][1]){
 	    rstemp=interpolaRS(pres,temp);
 
 	   }
@@ -2575,9 +2553,9 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
     }
     else if(corrSat==4){
 
-       if(tabRSPB==1 && pres<TabRSLivia[rsPressurePoints()][0] && pres >TabRSLivia[1][0] &&
-			   temp<TabRSLivia[0][rsTemperaturePoints()] && temp>TabRSLivia[0][1]){
-         rstemp=interpolaVarProd(pres,temp, TabRSLivia, rsPressurePoints(), rsTemperaturePoints());
+       if(tabRSPB==1 && pres<TabRSLivia[npontos][0] && pres >TabRSLivia[1][0] &&
+			   temp<TabRSLivia[0][npontos] && temp>TabRSLivia[0][1]){
+         rstemp=interpolaVarProd(pres,temp, TabRSLivia);
          return rstemp*IRGO;
        }
        else{
@@ -2657,8 +2635,8 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
     		 if(pres<tabDin.pmin) pres=tabDin.pmin;
     		 if(pres>tabDin.pmax)pres=tabDin.pmax;
     		 if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-    			 int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-    			 int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+    			 int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+    			 int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
     			 double raztemp;
     			 double razpres;
     			 double valT0;
@@ -2837,9 +2815,12 @@ double ProFlu::PB(double pres, double temp) const{
 			 if(pres<tabDin.pmin) pres=tabDin.pmin;
 			 if(pres>tabDin.pmax)pres=tabDin.pmax;
 			 if(temp>=tabDin.tmin && temp<=tabDin.tmax){
-				 int posic=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-				 double raztemp=(temp-tabDin.TBF[posic])/(tabDin.delT);
-				 pbtemp=raztemp*tabDin.PBF[posic+1]+(1.-raztemp)*tabDin.PBF[posic];
+				 int posic=floor(temp-tabDin.tmin)/(tabDin.delT);
+				 if(posic<tabDin.npontosT){
+					 double raztemp=(temp-tabDin.TBF[posic])/(tabDin.delT);
+					 pbtemp=raztemp*tabDin.PBF[posic+1]+(1.-raztemp)*tabDin.PBF[posic];
+				 }
+				 else pbtemp=tabDin.PBF[posic+1];
 			 }
 			 else{
 				 pbtemp=psia(dCalculatedBubbleP/units::kPascalPerKgfPerCm2);
@@ -3045,8 +3026,8 @@ double ProFlu::ViscOleo(double pres, double temp,int semEmul) const{
 			if(pres<tabDin.pmin) pres=tabDin.pmin;
 			if(pres>tabDin.pmax)pres=tabDin.pmax;
 		 if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-		 		 int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-		 		 int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+		 		 int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+		 		 int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 		 		 posicT++;
 		 		 posicP++;
  				 viso=ViscGas(pres,temp);
@@ -3437,8 +3418,8 @@ double ProFlu::Zdran(double pres, double temp, int cordg, double masespG)const{
 			  if(pres<tabDin.pmin) pres=tabDin.pmin;
 			  if(pres>tabDin.pmax)pres=tabDin.pmax;
 			  if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-				  int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-				  int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+				  int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+				  int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 				  double raztemp;
 				  double razpres;
 				  double valT0;
@@ -3618,8 +3599,8 @@ double ProFlu::DZDT(double pres, double temp,double masespG)const{
 			  if(pres<tabDin.pmin) pres=tabDin.pmin;
 			  if(pres>tabDin.pmax)pres=tabDin.pmax;
 			  if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-				  int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-				  int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+				  int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+				  int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 				  double raztemp;
 				  double razpres;
 				  double valT0;
@@ -3836,8 +3817,8 @@ double ProFlu::DZDP(double pres, double temp,double masespG)const{
 			  if(pres<tabDin.pmin) pres=tabDin.pmin;
 			  if(pres>tabDin.pmax)pres=tabDin.pmax;
 			  if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-				  int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-				  int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+				  int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+				  int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 				  double raztemp;
 				  double razpres;
 				  double valT0;
@@ -4123,8 +4104,8 @@ if(flashCompleto==0 || flashCompleto==3){
 		 }
 		 else{
 			 if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-		 		 	 int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-		 		 	 int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+		 		 	 int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+		 		 	 int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 		 		 	 double raztemp;
 		 		 	 double razpres;
 		 		 	 double valT0;
@@ -4332,8 +4313,8 @@ double ProFlu::CalorLiq(double pres, double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -4567,8 +4548,8 @@ double ProFlu::CalorGas(double pres, double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -4789,8 +4770,8 @@ double ProFlu::DrholDT(double pres, double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -4944,8 +4925,8 @@ double ProFlu::EntalpLiq(double pres,double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -5059,8 +5040,8 @@ double ProFlu::EntalpGas(double pres,double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -5242,8 +5223,8 @@ double ProFlu::MasEspoleo(double pres, double temp,double varRS) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -5379,8 +5360,8 @@ double ProFlu::drhodt(double pres, double temp) const{
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
 					double drhogdT=0.;
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -5510,8 +5491,8 @@ double ProFlu::drhodp(double pres, double temp) const{
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
 					double drhogdp=0.;
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -5662,8 +5643,8 @@ double ProFlu::MasEspGas(double pres, double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -5813,8 +5794,8 @@ double ProFlu::MasEspLiq(double pres, double temp,double varRS) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -6072,8 +6053,8 @@ double ProFlu::FracMass(double pres, double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;
@@ -6147,8 +6128,8 @@ double ProFlu::FracMassHidra(double pres, double temp) const{
 				if(pres<tabDin.pmin) pres=tabDin.pmin;
 				if(pres>tabDin.pmax)pres=tabDin.pmax;
 				if(temp>=tabDin.tmin && temp<=tabDin.tmax && pres>=tabDin.pmin && pres<=tabDin.pmax){
-					int posicT=dynamicTableCell(temp, tabDin.tmin, tabDin.delT, tabDin.npontosT);
-					int posicP=dynamicTableCell(pres, tabDin.pmin, tabDin.delP, tabDin.npontosP);
+					int posicT=floor(temp-tabDin.tmin)/(tabDin.delT);
+					int posicP=floor(pres-tabDin.pmin)/(tabDin.delP);
 					double raztemp;
 					double razpres;
 					double valT0;

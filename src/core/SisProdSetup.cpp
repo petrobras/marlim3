@@ -41,33 +41,18 @@ void forEachSourceFluid(Cel &cell, Apply &&apply) {
     }
 }
 
-template <typename Convert>
-vector<double> readPvtSimRow(ifstream &file, string &word, const char *name, const string &fileName, Convert convert) {
-    while (word != name && file >> word) {
+template <typename Row, typename Convert>
+void readPvtSimRow(ifstream &file, string &word, const char *name, Row &row, int last, Convert convert) {
+    while (word != name)
+        file >> word;
+    char line[4000];
+    file.get(line, 4000);
+    char *token = strtok(line, " ,()=");
+    row[0] = convert(atof(token));
+    for (int k = 1; k <= last; k++) {
+        token = strtok(NULL, " ,");
+        row[k] = convert(atof(token));
     }
-    if (word != name)
-        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                       string("PVTSim file without the row ") + name, "pvtsimArq", fileName);
-    string line;
-    getline(file, line);
-    vector<double> values;
-    for (char *token = strtok(line.data(), " ,()=\\"); token != nullptr; token = strtok(nullptr, " ,()=\\")) {
-        char *end = nullptr;
-        double value = strtod(token, &end);
-        if (end != token)
-            values.push_back(convert(value));
-    }
-    if (values.size() < 2)
-        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                       string("PVTSim row with fewer than two values: ") + name, "pvtsimArq", fileName);
-    return values;
-}
-
-bool strictlyIncreasing(const vector<double> &axis) {
-    for (size_t k = 1; k < axis.size(); k++)
-        if (!(axis[k] > axis[k - 1]))
-            return false;
-    return true;
 }
 
 void writeTable(const string &path, const FullMtx<double> &table, const string &header) {
@@ -113,14 +98,9 @@ double reducedSolutionGasRatio(double pressure, double temperature, double bubbl
     double a3 = C0 * pow(Deng, C1) * pow(API, C2) * pow(TFa, C3) * pow(pbtemp, C4);
 
     double Rsr = a1 * pow(pr, a2) + (1. - a1) * pow(pr, a3);
-    double rstemp = Rsr;
-    if (rstemp < 0.)
-        rstemp = 0.;
-    else if (pressure * units::kPsiPerKgfPerCm2 > pbtemp)
-        rstemp = 1.;
-    else if (rstemp > 1.)
-        rstemp = 1.;
-    return rstemp;
+    if (pressure * units::kPsiPerKgfPerCm2 > pbtemp)
+        return 1.;
+    return Rsr;
 }
 
 sisprod::AccessoryKind inletSourceKind(int fluidType) {
@@ -154,45 +134,38 @@ void SProd::assignPvtSimBubbleTablesToCells() {
 }
 
 void SProd::loadPvtSimSaturationTables() {
+    int ndiv = arq.tabent.npont - 1;
+    tables.pvtSimBubblePressures = vector<double>(ndiv + 1);
+    tables.pvtSimBubbleTemperatures = vector<double>(ndiv + 1);
+    vector<double> PresPVTSim(ndiv + 1);
+
     const string dadosMR = arq.pvtsimarq;
     ifstream lendoPVTSim(dadosMR.c_str(), ios_base::in);
     string chave;
     char line[4000];
     lendoPVTSim.get(line, 4000);
     lendoPVTSim >> chave;
-    // The file's own grid: its rows set the table sizes, apart from the input table's resolution.
-    vector<double> PresPVTSim = readPvtSimRow(lendoPVTSim, chave, "PRESSURE", dadosMR,
-                                              [](double value) { return value / units::kPascalPerKgfPerCm2; });
-    tables.pvtSimBubblePressures = readPvtSimRow(lendoPVTSim, chave, "BUBBLEPRESSURES", dadosMR,
-                                    [](double value) { return value / units::kPascalPerPsi; });
-    tables.pvtSimBubbleTemperatures =
-        readPvtSimRow(lendoPVTSim, chave, "BUBBLETEMPERATURES", dadosMR, [](double value) { return value; });
-    if (tables.pvtSimBubblePressures.size() != tables.pvtSimBubbleTemperatures.size())
-        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                       "PVTSim bubble-point curve with different numbers of pressures and temperatures",
-                                       "pvtsimArq", dadosMR);
-    if (!strictlyIncreasing(PresPVTSim) || !strictlyIncreasing(tables.pvtSimBubbleTemperatures))
-        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                       "PVTSim pressure or bubble-temperature axis not strictly increasing", "pvtsimArq",
-                                       dadosMR);
-    const int pressureCount = static_cast<int>(PresPVTSim.size());
-    const int bubbleCount = static_cast<int>(tables.pvtSimBubbleTemperatures.size());
+    readPvtSimRow(lendoPVTSim, chave, "PRESSURE", PresPVTSim, ndiv,
+                  [](double value) { return value / units::kPascalPerKgfPerCm2; });
+    readPvtSimRow(lendoPVTSim, chave, "BUBBLEPRESSURES", tables.pvtSimBubblePressures, ndiv,
+                  [](double value) { return value / units::kPascalPerPsi; });
+    readPvtSimRow(lendoPVTSim, chave, "BUBBLETEMPERATURES", tables.pvtSimBubbleTemperatures, ndiv,
+                  [](double value) { return value; });
     assignPvtSimBubbleTablesToCells();
 
-    FullMtx<double> BolhaTemp(bubbleCount + 1, 2);
-    for (int i = 0; i < bubbleCount; i++) {
+    FullMtx<double> BolhaTemp(ndiv + 2, 2);
+    for (int i = 0; i <= ndiv; i++) {
         BolhaTemp[i][0] = tables.pvtSimBubbleTemperatures[i];
         BolhaTemp[i][1] = tables.pvtSimBubblePressures[i];
     }
     writeTable(pathPrefixoArqSaida + "perfilBolha", BolhaTemp);
 
     if (arq.tabRSPB == 1) {
-        tables.liviaSolutionGasRatioTable.allocate(pressureCount + 1, bubbleCount + 1);
-        for (int j = 1; j <= bubbleCount; j++)
-            tables.liviaSolutionGasRatioTable[0][j] = tables.pvtSimBubbleTemperatures[j - 1];
-        for (int i = 1; i <= pressureCount; i++) {
+        tables.liviaSolutionGasRatioTable.allocate(ndiv + 2);
+        for (int i = 1; i <= ndiv + 1; i++) {
             tables.liviaSolutionGasRatioTable[i][0] = PresPVTSim[i - 1];
-            for (int j = 1; j <= bubbleCount; j++) {
+            tables.liviaSolutionGasRatioTable[0][i] = tables.pvtSimBubbleTemperatures[i - 1];
+            for (int j = 1; j <= ndiv + 1; j++) {
                 if (tables.pvtSimBubbleTemperatures[j - 1] > -10) {
                     tables.liviaSolutionGasRatioTable[i][j] =
                         reducedSolutionGasRatio(tables.liviaSolutionGasRatioTable[i][0],
@@ -202,12 +175,11 @@ void SProd::loadPvtSimSaturationTables() {
                     tables.liviaSolutionGasRatioTable[i][j] = 0;
             }
         }
-        FullMtx<double> RSTemp(pressureCount + 1, bubbleCount + 1);
-        for (int j = 1; j <= bubbleCount; j++)
-            RSTemp[0][j] = tables.liviaSolutionGasRatioTable[0][j];
-        for (int i = 1; i <= pressureCount; i++) {
+        FullMtx<double> RSTemp(ndiv + 2, ndiv + 2);
+        for (int i = 1; i <= ndiv + 1; i++) {
             RSTemp[i][0] = tables.liviaSolutionGasRatioTable[i][0];
-            for (int j = 1; j <= bubbleCount; j++)
+            RSTemp[0][i] = tables.liviaSolutionGasRatioTable[0][i];
+            for (int j = 1; j <= ndiv + 1; j++)
                 RSTemp[i][j] = tables.liviaSolutionGasRatioTable[i][j];
         }
         // The table holds the reduced ratio Rs/Rsb, which has no unit to convert.
@@ -218,8 +190,6 @@ void SProd::loadPvtSimSaturationTables() {
 
         auto pointAtRatioTable = [&](ProFlu &fluid) {
             fluid.TabRSLivia = tables.liviaSolutionGasRatioTable.data();
-            fluid.rsTablePressureCount = pressureCount;
-            fluid.rsTableTemperatureCount = bubbleCount;
             fluid.tabRSPB = 1;
         };
         for (int i = 0; i <= ncel; i++) {
@@ -239,7 +209,7 @@ void SProd::generateSaturationTablesFromCorrelations() {
     FullMtx<double> PBTemp(ndiv + 2, 2);
     tables.pvtSimBubbleTemperatures = vector<double>(ndiv + 1);
     tables.pvtSimBubblePressures = vector<double>(ndiv + 1);
-    tables.liviaSolutionGasRatioTable.allocate(ndiv + 2, ndiv + 2);
+    tables.liviaSolutionGasRatioTable.allocate(ndiv + 2);
     double ttestepb = tteste;
     for (int i = 0; i <= ndiv; i++) {
         tables.pvtSimBubbleTemperatures[i] = ttestepb;
@@ -275,8 +245,6 @@ void SProd::generateSaturationTablesFromCorrelations() {
         fluid.TBPVTSim = tables.pvtSimBubbleTemperatures.data();
         fluid.npontosB = static_cast<int>(tables.pvtSimBubbleTemperatures.size());
         fluid.TabRSLivia = tables.liviaSolutionGasRatioTable.data();
-        fluid.rsTablePressureCount = ndiv + 1;
-        fluid.rsTableTemperatureCount = ndiv + 1;
         fluid.tabRSPB = 1;
     };
     for (int i = 0; i <= ncel; i++) {
@@ -656,19 +624,16 @@ void SProd::configureLatentHeat() {
     if (strcmp(tenta, "THREE") == 0)
         lacoleitura = 18;
 
-    vector<double> pressuresRead = readPvtSimRow(lendoPVTSim, chave, "PRESSURE", dadosMR,
-                                                 [](double value) { return value / units::kPascalPerKgfPerCm2; });
-    vector<double> temperaturesRead = readPvtSimRow(lendoPVTSim, chave, "TEMPERATURE", dadosMR,
-                                                    [](double value) { return value; });
-    if (static_cast<int>(pressuresRead.size()) <= ndiv || static_cast<int>(temperaturesRead.size()) <= ndiv)
-        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                       "PVTSim file with fewer table points than the input table", "pvtsimArq",
-                                       dadosMR);
+    vector<double> presPVTSim(ndiv + 1);
+    vector<double> tempPVTSim(ndiv + 1);
+    readPvtSimRow(lendoPVTSim, chave, "PRESSURE", presPVTSim, ndiv,
+                  [](double value) { return value / units::kPascalPerKgfPerCm2; });
+    readPvtSimRow(lendoPVTSim, chave, "TEMPERATURE", tempPVTSim, ndiv, [](double value) { return value; });
 
     for (int i = 1; i <= ndiv + 1; i++) {
-        HLatTemp[i][0] = pressuresRead[i - 1];
+        HLatTemp[i][0] = presPVTSim[i - 1];
         for (int j = 1; j <= ndiv + 1; j++) {
-            HLatTemp[0][j] = temperaturesRead[j - 1];
+            HLatTemp[0][j] = tempPVTSim[j - 1];
             while (chave != "POINT")
                 lendoPVTSim >> chave;
             lendoPVTSim.get(line, 4000);
@@ -690,7 +655,7 @@ void SProd::configureLatentHeat() {
         }
     }
     lendoPVTSim.close();
-    tables.latentHeatTable.allocate(ndiv + 2, ndiv + 2);
+    tables.latentHeatTable.allocate(ndiv + 2);
     for (int i = 0; i < ndiv + 2; i++) {
         for (int j = 0; j < ndiv + 2; j++)
             tables.latentHeatTable[i][j] = HLatTemp[i][j];
@@ -711,10 +676,27 @@ void SProd::applyDensityCorrectionsAndInletFluid() {
             celula[i].flui.rDgL = 1.;
             celula[i].flui.PCis = celula[i].flui.PC;
             celula[i].flui.TCis = celula[i].flui.TC;
-            forEachSourceFluid(celula[i], [](ProFlu &fluid) {
-                fluid.rDgD = 1.;
-                fluid.rDgL = 1.;
-            });
+            acessorio &source = celula[i].acsr;
+            if (source.tipo == kAccessoryRadialPorous) {
+                source.radialPoro.flup.rDgD = 1.;
+                for (int k = 0; k < source.radialPoro.ncel; k++)
+                    source.radialPoro.celula[k].flup.rDgD = 1.;
+            } else if (source.tipo == kAccessoryPorous2D) {
+                source.poroso2D.dados.flup.rDgD = 1.;
+                for (int k = 0; k < source.poroso2D.dados.transfer.ncel; k++) {
+                    source.poroso2D.dados.transfer.celula[k].flup.rDgD = 1.;
+                    source.poroso2D.dados.transfer.celula[k].flup.rDgL = 1.;
+                }
+                for (int k = 0; k < source.poroso2D.malha.nele; k++) {
+                    source.poroso2D.malha.mlh2d[k].flup.rDgD = 1.;
+                    source.poroso2D.malha.mlh2d[k].flup.rDgL = 1.;
+                }
+            } else {
+                forEachSourceFluid(celula[i], [](ProFlu &fluid) {
+                    fluid.rDgD = 1.;
+                    fluid.rDgL = 1.;
+                });
+            }
         } else {
             celula[i].flui.razDegD(celula[i].pres, celula[i].temp);
             celula[i].flui.rzDegL(celula[i].pres, celula[i].temp);

@@ -60,16 +60,16 @@ struct TransientStepState;
 
 }  // namespace transient
 
-/// A pressure-temperature table the fluids read through a double **: its rows, and a pointer to each.
-struct GridTable {
+/// A square table the fluids read through a double **: its rows, and a pointer to each.
+struct SquareTable {
     std::vector<std::vector<double>> rows;
     std::vector<double *> rowPointers;
 
-    /// rowCount rows of columnCount values each.
-    void allocate(int rowCount, int columnCount) {
-        rows.assign(rowCount, std::vector<double>(columnCount));
-        rowPointers.resize(rowCount);
-        for (int i = 0; i < rowCount; i++)
+    /// n rows of n values each.
+    void allocate(int n) {
+        rows.assign(n, std::vector<double>(n));
+        rowPointers.resize(n);
+        for (int i = 0; i < n; i++)
             rowPointers[i] = rows[i].data();
     }
     /// What the fluids are given: the row pointers, null when there is no table.
@@ -95,7 +95,7 @@ struct PropertyTables {
     /// Temperature derivative of liquid density.
     double **liquidDensityTemperatureDerivative = nullptr;
     /// Black-oil latent-heat table.
-    GridTable latentHeatTable;
+    SquareTable latentHeatTable;
     /// Bubble-pressure values imported from PVTSim for the Livia solution-gas-ratio correlation. This table is
     /// separate from the full PVTSim fluid-property model.
     std::vector<double> pvtSimBubblePressures;
@@ -104,7 +104,7 @@ struct PropertyTables {
     std::vector<double> pvtSimBubbleTemperatures;
     /// Precomputed solution-gas-ratio table for the Livia correlation, used to avoid repeating its expensive
     /// calculation during the simulation.
-    GridTable liviaSolutionGasRatioTable;
+    SquareTable liviaSolutionGasRatioTable;
     /// Dynamic fluid-property tables.
     std::vector<tabelaDinamica> dynamicTables;
 };

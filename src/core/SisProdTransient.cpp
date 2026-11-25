@@ -1448,7 +1448,7 @@ void supplyAbsentGasProperties(ProFlu &flui, const std::pair<double, int> (&titV
 void supplyAbsentLiquidProperties(ProFlu &flui, const std::pair<double, int> (&titVec)[4]) {
     if(titVec[3].first>1.-1e-3){
         int busca=2;
-        while(busca>=0 && titVec[busca].first>1.-1e-3)busca--;
+        while(busca>=0 && titVec[busca].first>1.+1e-3)busca--;
         if(busca>=0){
             const int jtroca = titVec[busca].second / 2;
             const int ktroca = titVec[busca].second % 2;

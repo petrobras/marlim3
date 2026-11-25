@@ -20,14 +20,10 @@ namespace {
 template <typename Apply>
 void forEachSourceFluid(Cel &cell, Apply &&apply);
 
-/// Reads and converts the numeric values following the named PVTSim row.
-/// A missing row or fewer than two values terminates the run with a file error.
-template <typename Convert>
-std::vector<double> readPvtSimRow(std::ifstream &file, std::string &word, const char *name,
-                                const std::string &fileName, Convert convert);
-
-/// Tests strict axis growth; unordered comparisons, including NaN, fail.
-bool strictlyIncreasing(const std::vector<double> &axis);
+/// Reads one row of a PVTSim table file: skips words up to `name`, then
+/// converts the numbers on the rest of that line into row[0] to row[last].
+template <typename Row, typename Convert>
+void readPvtSimRow(std::ifstream &file, std::string &word, const char *name, Row &row, int last, Convert convert);
 
 /// Replaces the output file with a matrix and an optional quantity header.
 void writeTable(const std::string &path, const FullMtx<double> &table, const std::string &header = "");

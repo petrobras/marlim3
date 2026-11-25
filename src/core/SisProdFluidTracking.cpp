@@ -1421,6 +1421,7 @@ void phaseSourceStandardRatesByAccessory(const FluidTrackingState &state, PhaseS
         if (hasProductionFluidOrNetwork(state)) {
             convertPhaseInjectionRates(state, source, state.cells[i].acsr.injm.FluidoPro,
                                        solutionGasRatioSource, temperatureHigh, temperatureLow);
+            source.denag = state.cells[i].acsr.injl.FluidoPro.Denag;
         }
     } else if (state.cells[i].acsr.tipo == kAccessoryInflowPerformance) {
         double solutionGasRatioSource =
