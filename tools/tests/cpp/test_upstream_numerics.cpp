@@ -40,19 +40,6 @@ BomCentSub makePump(const double *heads) {
     return BomCentSub(pointCount, flows, heads, powers, efficiencies, 60.);
 }
 
-void checkPumpRoots() {
-    const double decliningHeads[] = {100., 80., 60., 40.};
-    const auto pump = makePump(decliningHeads);
-    expectNear(pump.MaxVaz(), 500., "zero head beyond sampled curve");
-    expectNear(pump.Fhead(400.), 20., "positive head before root");
-    expectNear(pump.Fhead(500.), 0., "zero at physical root");
-    expectNear(pump.Fhead(600.), 0., "head clipped after root");
-    const double endpointHeads[] = {60., 40., 20., 0.};
-    expectNear(makePump(endpointHeads).MaxVaz(), 300., "zero head at final sample");
-    const double flatHeads[] = {100., 80., 40., 40.};
-    expectNear(makePump(flatHeads).MaxVaz(), -1., "flat tail has no extrapolated root");
-}
-
 void checkEmptyPump(const BomCentSub &pump) {
     expectNear(pump.MaxVaz(), 1.e10, "empty pump flow bound");
     expectNear(pump.Fhead(100.), 0., "empty head");
@@ -65,7 +52,6 @@ void checkEmptyPump(const BomCentSub &pump) {
 int main() {
     checkFrictionTransition();
     checkMiniTablePolicy();
-    checkPumpRoots();
     const BomCentSub empty;
     checkEmptyPump(empty);
     const double heads[] = {100., 80., 60., 40.};

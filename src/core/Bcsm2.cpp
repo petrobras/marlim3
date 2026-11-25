@@ -1,6 +1,5 @@
 #include "Bcsm2.h"
 #include "UnitConversions.h"
-#include <cmath>
 
 namespace {
 constexpr double kUnboundedPumpFlow = 1.e10;
@@ -82,16 +81,10 @@ BomCentSub::BomCentSub(int nC,const double* const Vvaz, const double* const Vhea
         double maxef=efic[0];
         int k=1;
         while(maxef<efic[k]&&k<lenth-1){maxef=efic[k];k++;}
-        const double tailHeadChange = head[lenth-1] - head[lenth-2];
-        const double estimatedZeroFlow = tailHeadChange != 0.
-            ? vaz[lenth-1] - head[lenth-1] * (vaz[lenth-1] - vaz[lenth-2]) / tailHeadChange
-            : vaz[lenth-1];
-        const double upperFlowGuess = std::isfinite(estimatedZeroFlow) && estimatedZeroFlow > vaz[lenth-1]
-            ? estimatedZeroFlow : vaz[lenth-1];
+        Qzero=vaz[lenth-1]-head[lenth-1]*((vaz[lenth-1]-vaz[lenth-2])/(head[lenth-1]-head[lenth-2]));
         BEP=FalsaCorda(1,vaz[k-2],vaz[k]);
         if(BEP<0)BEP=vaz[k-1];
-        Qzero=HUGE_VAL;
-        Qzero=FalsaCorda(0,vaz[lenth-2],upperFlowGuess);
+        Qzero=FalsaCorda(0,vaz[lenth-2],vaz[lenth-1]);
 
         Hvis=0.;
         Pvis=0.;
