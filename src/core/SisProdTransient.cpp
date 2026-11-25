@@ -65,7 +65,7 @@ void writeLiquidInventory(const TransientStepState &state, std::ostream &output)
         double waterCut = state.cells[j].FW;
         double complementaryFraction = state.cells[j].bet;
         double complementaryDensity = state.cells[j].fluicol.MasEspFlu(pressure, temperature);
-        double standardComplementaryDensity = state.cells[j].fluicol.standardDensity();
+        double standardComplementaryDensity = state.cells[j].fluicol.rholStd;
         double liquidHoldup = (1. - state.cells[j].alf);
         double producedOilVolume = (1 - complementaryFraction) * (1 - waterCut) * liquidHoldup / oilVolumeFactor;
         double complementaryVolume =
@@ -84,7 +84,7 @@ void writeLiquidInventory(const TransientStepState &state, std::ostream &output)
         double waterCut = state.cells[j].FW;
         double complementaryFraction = state.cells[j].bet;
         double complementaryDensity = state.cells[j].fluicol.MasEspFlu(pressure, temperature);
-        double standardComplementaryDensity = state.cells[j].fluicol.standardDensity();
+        double standardComplementaryDensity = state.cells[j].fluicol.rholStd;
         double liquidHoldup = (1. - state.cells[j].alf);
         double producedOilVolume = (1 - complementaryFraction) * (1 - waterCut) * liquidHoldup / oilVolumeFactor;
         double complementaryVolume =
@@ -1475,7 +1475,7 @@ void refreshCompositionalInletQuality(const TransientStepState &state) {
     (void)inletCell.flui.MasEspGas(state.inletPressure, state.inletTemperature);
     const double liquidDensity = inletCell.flui.MasEspLiq(state.inletPressure, state.inletTemperature);
     const double baseFluidGasMassFraction = inletCell.flui.FracMassHidra(state.inletPressure, state.inletTemperature);
-    (void)inletCell.fluicol.standardDensity();
+    (void)inletCell.fluicol.MasEspFlu(1.01, 20.);
     const double complementaryDensity = inletCell.fluicol.MasEspFlu(state.inletPressure, state.inletTemperature);
     const double mixtureLiquidDensity =
         state.inletComplementaryFraction * complementaryDensity +
@@ -1492,7 +1492,7 @@ void refreshGasInletFractions(const TransientStepState &state) {
     const double gasDensity = inletCell.flui.MasEspGas(state.inletPressure, state.inletTemperature);
     const double oilDensity = inletCell.flui.MasEspoleo(state.inletPressure, state.inletTemperature);
     const double hydrocarbonGasMassFraction = inletCell.flui.FracMass(state.inletPressure, state.inletTemperature);
-    const double standardComplementaryDensity = inletCell.fluicol.standardDensity();
+    const double standardComplementaryDensity = inletCell.fluicol.MasEspFlu(1.01, 20.);
     const double complementaryDensity = inletCell.fluicol.MasEspFlu(state.inletPressure, state.inletTemperature);
     const double complementaryRatioTerm =
         (standardComplementaryDensity / complementaryDensity) * (gasDensity / standardGasDensity) *

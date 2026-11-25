@@ -188,7 +188,7 @@ void applyGasInjectionSource(const SourceState &state, int cellIndex, double cel
             gasMassFraction = source.FluidoPro.FracMassHidra(cellPressure, cellTemperature);
             cell.fontemassGR += productionFluidMassFlowRate * gasMassFraction;
             cell.fontemassLR += productionFluidMassFlowRate * (1. - gasMassFraction);
-            double complementaryFluidStandardDensity = source.fluidocol.standardDensity();
+            double complementaryFluidStandardDensity = source.fluidocol.MasEspFlu(1., 20.);
             cell.fontemassCR += complementaryFluidStandardDensity * source.razCompGas * source.QGas / units::kSecondsPerDay;
         }
     } else {
@@ -201,7 +201,7 @@ void applyGasInjectionSource(const SourceState &state, int cellIndex, double cel
 void applyLiquidInjectionSource(const SourceState &state, int cellIndex, double cellPressure, double cellTemperature) {
     Cel &cell = state.cells[cellIndex];
     auto &source = cell.acsr.injl;
-    double complementaryFluidStandardDensity = source.fluidocol.standardDensity();
+    double complementaryFluidStandardDensity = source.fluidocol.MasEspFlu(1.001, 15.);
     cell.fontemassCR += complementaryFluidStandardDensity * source.QLiq * source.bet / units::kSecondsPerDay;
     double standardProducedLiquidVolumeFlowRate = source.QLiq * (1. - source.bet) / units::kSecondsPerDay;
     double standardGasDensity = source.FluidoPro.Deng * kAirDensityAtStandardConditions;
