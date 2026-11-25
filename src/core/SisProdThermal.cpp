@@ -16,11 +16,6 @@
 
 #include <math.h>
 #include <numbers>
-#include <algorithm>
-#include <limits>
-#include <stdexcept>
-#include <string>
-#include <omp.h>
 
 namespace sisprod::thermal {
 namespace {
@@ -3036,34 +3031,6 @@ void computeCellTemperature(const ThermalState &state, int cellIndex, int steady
 }
 
 } // namespace
-
-std::vector<int> buildThermalCouplingIndices(const Ler &input, const solverP3D &solver, int lastCell) {
-    const int count = input.nacop;
-    if (lastCell < 0 || count <= 0 || static_cast<int>(input.celAcop.size()) != count ||
-        solver.dados.CC.nAcop != count || !solver.dados.CC.rotuloAcop)
-        throw std::invalid_argument("Inconsistent 3D thermal coupling count");
-    std::vector<int> indices(count, -1);
-    std::vector<bool> usedCells(lastCell + 1, false), usedDestinations(count, false);
-    for (int i = 0; i < count; ++i) {
-        const auto &coupling = input.celAcop[i];
-        if (coupling.indCel < 0 || coupling.indCel > lastCell || usedCells[coupling.indCel])
-            throw std::invalid_argument("Invalid or repeated cell in 3D thermal coupling");
-        usedCells[coupling.indCel] = true;
-        for (int j = 0; j < count; ++j) {
-            if (coupling.rotulo == solver.dados.CC.rotuloAcop[j]) {
-                if (indices[i] != -1)
-                    throw std::invalid_argument("Repeated 3D thermal boundary label: " + coupling.rotulo);
-                indices[i] = j;
-            }
-        }
-        if (indices[i] == -1)
-            throw std::invalid_argument("3D thermal boundary label not found: " + coupling.rotulo);
-        if (usedDestinations[indices[i]])
-            throw std::invalid_argument("Repeated 3D thermal coupling destination: " + coupling.rotulo);
-        usedDestinations[indices[i]] = true;
-    }
-    return indices;
-}
 
 double interpolateLatentHeat(const ThermalState &state, double pressure, double temperature) {
     const int divisionCount = state.input.tabent.npont - 1;

@@ -77,10 +77,6 @@ struct ThermalState {
     const int &tubingAnnulusEnd;
 };
 
-/// Builds an exclusive cell-to-boundary mapping for the 3D thermal interface.
-/// Throws invalid_argument for inconsistent counts, labels, or cell indices.
-std::vector<int> buildThermalCouplingIndices(const Ler &input, const solverP3D &solver, int lastCell);
-
 /// Advances the axisymmetric well field from the production or annulus interface state.
 /// Initializes its transient history at the first simulation step.
 void advanceAxisymmetricThermalField(const ThermalState &state);

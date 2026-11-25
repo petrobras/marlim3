@@ -7992,12 +7992,6 @@ void Ler::parse_gasInj(JSON_entrada_gasInj& gasInj_json) {
 		if (is_ativo(gasInj_json)) {
 			if (controDesc == 0) {
 				gasinj.tipoCC = gasInj_json.tipoCC();
-				// only 0 (injection pressure) and 1 (injection flow rate) exist
-				if (gasinj.tipoCC != 0 && gasinj.tipoCC != 1)
-					logger.log(LOGGER_FALHA,
-					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, chaveJson,
-							chaveJson,
-							"Chave #/gasInj/tipoCC deve ser 0 (pressao de injecao) ou 1 (vazao de injecao)");
 				gasinj.parserie = (int) gasInj_json.temperatura().size();
 				// caso os tamanhos dos vetores das chaves difiram entre si
 				if (gasInj_json.temperatura().size()
@@ -13462,13 +13456,6 @@ void Ler::lerArq() {
 		}
 
 		if (jsonDoc.correcao().exists()) parse_correcao(jsonDoc.correcao());
-
-		if (jsonDoc.dutosProducao().size() == 0)
-			logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_UNEXPECTED_EXCEPTION, "", "#dutosProducao",
-					"Arquivo de entrada sem dutos de producao: nao e um caso de simulacao");
-		if (lingas == 1 && jsonDoc.dutosServico().size() == 0)
-			logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_UNEXPECTED_EXCEPTION, "", "#dutosServico",
-					"Linha de servico ativa sem dutos de servico");
 
 		if(jsonDoc.dutosProducao()[0].condicoesIniciais().exists())conINIAmbP=0;
 		else if(jsonDoc.dutosProducao()[0].condicoesIniciaisEAmbiente().exists())conINIAmbP=1;
