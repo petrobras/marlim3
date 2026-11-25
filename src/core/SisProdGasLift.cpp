@@ -366,14 +366,18 @@ void solveUnloading(const GasLiftState &state, const thermal::ThermalState &depe
         const double carryingDensity = cell.razInter > state.globals->smallValueTolerance ? gasDensity : liquidDensity;
         const double leftVelocity = cell.VGasL / (carryingDensity * left.duto.area);
         const double localVelocity = cell.VGasL / (carryingDensity * cell.duto.area);
-        const double leftDiameter =
-            characteristicDiameter(left.duto.revest, left.duto.a, left.duto.area, left.duto.peri);
-        const double localDiameter =
-            characteristicDiameter(cell.duto.revest, cell.duto.a, cell.duto.area, cell.duto.peri);
-        const double leftLiquidReynolds = left.Rey(leftDiameter, leftVelocity, liquidDensity, liquidViscosity);
-        const double localLiquidReynolds = cell.Rey(localDiameter, localVelocity, liquidDensity, liquidViscosity);
-        const double leftGasReynolds = left.Rey(leftDiameter, leftVelocity, gasDensity, gasViscosity);
-        const double localGasReynolds = cell.Rey(localDiameter, localVelocity, gasDensity, gasViscosity);
+        const double leftLiquidReynolds =
+            left.Rey(characteristicDiameter(left.duto.revest, left.duto.a, left.duto.area, left.duto.peri),
+                     leftVelocity, liquidDensity, liquidViscosity);
+        const double localLiquidReynolds =
+            cell.Rey(characteristicDiameter(cell.duto.revest, cell.duto.a, cell.duto.area, cell.duto.peri),
+                     localVelocity, liquidDensity, liquidViscosity);
+        const double leftGasReynolds =
+            left.Rey(characteristicDiameter(left.duto.revest, left.duto.a, left.duto.area, left.duto.peri),
+                     leftVelocity, gasDensity, gasViscosity);
+        const double localGasReynolds =
+            cell.Rey(characteristicDiameter(cell.duto.revest, cell.duto.a, cell.duto.area, cell.duto.peri),
+                     localVelocity, gasDensity, gasViscosity);
         const double leftLiquidFriction = left.fric(leftLiquidReynolds, left.duto.rug / left.duto.a) * leftLiquidLength;
         const double localLiquidFriction = cell.fric(localLiquidReynolds, cell.duto.rug / cell.duto.a) * localLiquidLength;
         const double leftLiquidHead = (kGravity * sin(left.duto.teta) * liquidDensity) * leftLiquidLength;
