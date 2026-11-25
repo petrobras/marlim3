@@ -326,7 +326,9 @@ void dadosPAxiSim::lerPoisson(string nomeArquivoEntrada, double* vresGlob,
 		double* vTint, double* vdiamI, double* dxCel,
 		int vncel, double* vgeoterm) {
 
-    entrada = nomeArquivoEntrada;
+	ostringstream arquivotemp;
+	arquivotemp<<pathArqEntrada<<nomeArquivoEntrada;
+	entrada = arquivotemp.str();
     FILE *fp = fopen(entrada.c_str(), "r");
 
 	if (!fp) {

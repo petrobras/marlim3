@@ -7,7 +7,6 @@
 
 #define _USE_MATH_DEFINES // para M_PI
 #include "PorosoRad-Simples.h"
-#include "InputPaths.h"
 #include "Matriz.h"
 #include "Vetor.h"
 #include "UnitConversions.h"
@@ -730,9 +729,6 @@ void PorosRadSimp::lerDados(string nomeArquivoEntrada) {
 
     entrada = nomeArquivoEntrada;
     FILE *fp = fopen(nomeArquivoEntrada.c_str(), "r");
-    if (!fp)
-        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                       "Arquivo inexistente", "", nomeArquivoEntrada);
     char readBuffer[125536];
     FileReadStream is(fp, readBuffer, sizeof(readBuffer));
     Document elementoRaiz;
@@ -934,7 +930,7 @@ void PorosRadSimp::parse_tempo(Value &tempo_json) {
     }
     if (flashCompleto == 1 || flashCompleto == 2) {
         if (tempo_json.HasMember("pvtsimArq"))
-            pvtsimarq = namedInputPath(string(tempo_json["pvtsimArq"].GetString()));
+            pvtsimarq = pathArqExtEntrada + string(tempo_json["pvtsimArq"].GetString());
         else {
             logger.log(LOGGER_FALHA,
                        LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
@@ -1668,7 +1664,7 @@ void PorosRadSimp::parse_fluido_producao(
     } else if (flashCompleto == 1) {
 
         if (fluidos_producao_json.HasMember("pvtsimArq"))
-            pvtsimarq = namedInputPath(string(fluidos_producao_json["pvtsimArq"].GetString()));
+            pvtsimarq = pathArqExtEntrada + string(fluidos_producao_json["pvtsimArq"].GetString());
 
         string dadosMRPre;
         dadosMRPre = pvtsimarq;

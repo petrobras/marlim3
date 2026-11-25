@@ -6,7 +6,6 @@
  */
 
 #include "dados1Poroso.h"
-#include "InputPaths.h"
 #include "UnitConversions.h"
 
 dadosPoro::dadosPoro(SimulationContext *context, string nomeArquivoEntrada) {
@@ -287,9 +286,6 @@ void dadosPoro::lerPoroso(string nomeArquivoEntrada) {
 
     entrada = nomeArquivoEntrada;
     FILE *fp = fopen(nomeArquivoEntrada.c_str(), "r");
-    if (!fp)
-        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                       "Arquivo inexistente", "", nomeArquivoEntrada);
     char readBuffer[125536];
     FileReadStream is(fp, readBuffer, sizeof(readBuffer));
     Document elementoPorosoRaiz;
@@ -1371,7 +1367,7 @@ void dadosPoro::parse_fluido_producao(
     } else if (flashCompleto == 1) {
 
         if (fluidos_producao_json.HasMember("pvtsimArq"))
-            pvtsimarq = namedInputPath(string(fluidos_producao_json["pvtsimArq"].GetString()));
+            pvtsimarq = pathArqExtEntrada + string(fluidos_producao_json["pvtsimArq"].GetString());
 
         string dadosMRPre;
         dadosMRPre = pvtsimarq;
@@ -2214,7 +2210,7 @@ void dadosPoro::parse_tempo(Value &tempo_json) {
     }
     if (flashCompleto == 1 || flashCompleto == 2) {
         if (tempo_json.HasMember("pvtsimArq"))
-            pvtsimarq = namedInputPath(string(tempo_json["pvtsimArq"].GetString()));
+            pvtsimarq = pathArqExtEntrada + string(tempo_json["pvtsimArq"].GetString());
         else {
             logger.log(LOGGER_FALHA,
                        LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
@@ -2601,21 +2597,21 @@ void dadosPoro::parse_malha(Value &malha_json) {
         unv = malha_json["tipoArquivo"].GetInt();
     if (unv == 0) {
         if (malha_json.HasMember("elemento"))
-            elearq = namedInputPath(string(malha_json["elemento"].GetString()));
+            elearq = pathArqExtEntrada + string(malha_json["elemento"].GetString());
         else
             logger.log(LOGGER_FALHA,
                        LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
                        "Chave 'arquivo de elemento' inexistente", chaveJson, "malha");
 
         if (malha_json.HasMember("no"))
-            noarq = namedInputPath(string(malha_json["no"].GetString()));
+            noarq = pathArqExtEntrada + string(malha_json["no"].GetString());
         else
             logger.log(LOGGER_FALHA,
                        LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
                        "Chave 'arquivo de no' inexistente", chaveJson, "malha");
     } else {
         if (malha_json.HasMember("elemento"))
-            elearq = namedInputPath(string(malha_json["elemento"].GetString()));
+            elearq = pathArqExtEntrada + string(malha_json["elemento"].GetString());
         else
             logger.log(LOGGER_FALHA,
                        LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
