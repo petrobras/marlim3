@@ -634,28 +634,6 @@ bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDepend
         }
         if (marchResidual > 0. && limpres == 1) {
             int iterpres = 0;
-            while (marchResidual > 0 && iterpres < 10) {
-                pchute2 *= 1.001;
-                marchResidual = marchProductionSteady(state.march, dependencies, pchute2);
-                if (fabs(marchResidual) > kSteadyConvergenceFailureThreshold) {
-                    if (kontaTenta < 0)
-                        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                   "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
-                                   "", "");
-                    cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
-                    if ((*state.march.globals).networkIteration > 0)
-                        {
-                            abortValue = -kSteadyConvergenceFailure;
-                            return true;
-                        }
-                    else
-                        {
-                            abortValue = kSteadyConvergenceFailure;
-                            return true;
-                        }
-                }
-                iterpres++;
-            }
             if (iterpres >= 10) {
                 if (state.march.input.transiente == 0 && chute < 0 && state.march.input.AP == 0) {
                     NumError(
@@ -4021,7 +3999,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 double rhol = state.march.cells[i].fluicol.MasEspFlu(state.march.cells[i].pres, taux);
                 double dxmed = 0.5 * (state.march.cells[i].dx + state.march.cells[i - 1].dx);
                 state.march.cells[i - 1].pres = state.march.cells[i].pres + rhol * 9.81 * sin(state.march.cells[i].duto.teta) * dxmed / units::kPascalPerKgfPerCm2;
-                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres) > -(*state.march.globals).smallValueTolerance) {
+                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i + 1].pres) > -(*state.march.globals).smallValueTolerance) {
                     if ((*state.march.globals).networkMode == 0 && state.march.input.AP == 0)
                         NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
                     else {
@@ -4034,8 +4012,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance) {
                     if (state.march.input.condpocinj.tipoFlui < 2)
                         mchute -= (state.march.cells[i - 1].acsr.ipr.ij) * (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres);
-                    else
-                        mchute -= (state.march.cells[i - 1].acsr.ipr.ij * state.march.cells[i - 1].fluicol.MasEspFlu(state.march.cells[i - 1].pres, 0.) / state.march.cells[state.march.lastCell].fluicol.MasEspFlu(1.01, 15.)) * (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres);
+                    mchute -= (state.march.cells[i - 1].acsr.ipr.ij * state.march.cells[i - 1].fluicol.MasEspFlu(state.march.cells[i - 1].pres, 0.) / state.march.cells[state.march.lastCell].fluicol.MasEspFlu(1.01, 15.)) * (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres);
                 }
                 taux = state.march.cells[i].calor.Textern1;
             }
@@ -4051,7 +4028,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 double rhol = state.march.cells[i].flui.MasEspGas(state.march.cells[i].pres, taux);
                 double dxmed = 0.5 * (state.march.cells[i].dx + state.march.cells[i - 1].dx);
                 state.march.cells[i - 1].pres = state.march.cells[i].pres + rhol * 9.81 * sin(state.march.cells[i].duto.teta) * dxmed / units::kPascalPerKgfPerCm2;
-                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres) > -(*state.march.globals).smallValueTolerance) {
+                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i + 1].pres) > -(*state.march.globals).smallValueTolerance) {
                     if ((*state.march.globals).networkMode == 0 && state.march.input.AP == 0)
                         NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
                     else {
@@ -4064,8 +4041,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance) {
                     if (state.march.input.condpocinj.tipoFlui < 2)
                         mchute -= (state.march.cells[i - 1].acsr.ipr.ij) * (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres);
-                    else
-                        mchute -= (state.march.cells[i - 1].acsr.ipr.ij * state.march.cells[i - 1].flui.MasEspGas(state.march.cells[i - 1].pres, 0.) / (state.march.cells[0].flui.Deng * kAirDensityAtStandardConditions)) * (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres);
+                    mchute -= (state.march.cells[i - 1].acsr.ipr.ij * state.march.cells[i - 1].flui.MasEspGas(state.march.cells[i - 1].pres, 0.) / (state.march.cells[0].flui.Deng * kAirDensityAtStandardConditions)) * (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres);
                 }
                 taux = state.march.cells[i].calor.Textern1;
             }
@@ -4108,7 +4084,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 mchute = -(state.march.cells[state.march.lastCell].acsr.ipr.ij * state.march.cells[state.march.lastCell].fluicol.MasEspFlu(state.march.cells[state.march.lastCell].pres, state.march.cells[state.march.lastCell].temp) / state.march.cells[state.march.lastCell].fluicol.MasEspFlu(1.01, 15.)) * (state.march.cells[state.march.lastCell].acsr.ipr.Pres - state.march.cells[state.march.lastCell].pres);
             for (int i = state.march.lastCell; i > 0; i--) {
                 state.march.cells[i - 1].pres = state.march.cells[i].pres + gaslift::steadyInjectionPressureDrop(dependencies.gasLift, i);
-                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres) > -(*state.march.globals).smallValueTolerance) {
+                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i + 1].pres) > -(*state.march.globals).smallValueTolerance) {
                     if ((*state.march.globals).networkMode == 0 && state.march.input.AP == 0)
                         NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
                     else {
@@ -4132,7 +4108,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 mchute = -(state.march.cells[state.march.lastCell].acsr.ipr.ij * state.march.cells[state.march.lastCell].flui.MasEspGas(state.march.cells[state.march.lastCell].pres, state.march.cells[state.march.lastCell].temp) / (state.march.cells[0].flui.Deng * kAirDensityAtStandardConditions)) * (state.march.cells[state.march.lastCell].acsr.ipr.Pres - state.march.cells[state.march.lastCell].pres);
             for (int i = state.march.lastCell; i > 0; i--) {
                 state.march.cells[i - 1].pres = state.march.cells[i].pres + gaslift::steadyInjectionPressureDrop(dependencies.gasLift, i);
-                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i - 1].pres) > -(*state.march.globals).smallValueTolerance) {
+                if (state.march.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.cells[i - 1].acsr.ipr.Pres - state.march.cells[i + 1].pres) > -(*state.march.globals).smallValueTolerance) {
                     if ((*state.march.globals).networkMode == 0 && state.march.input.AP == 0)
                         NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
                     else {

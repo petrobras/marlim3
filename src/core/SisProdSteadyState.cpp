@@ -1029,12 +1029,6 @@ void applySteadyMassLiquidInjection(const SteadyStateState &state, int i, double
             // new separator GOR, changed by the liquid source
             if (fabs(qostd1 + qostd2) > (*state.globals).smallValueTolerance)
                 state.cells[i].flui.RGO = qgstd / (qostd1 + qostd2);
-            else if (i == 1 && state.cells[0].MC == 0. && state.cells[0].Mliqini == 0. &&
-                     state.cells[0].MComp == 0. && state.cells[0].acsr.injl.QLiq > 0. &&
-                     qostd1 == 0. && qostd2 > 0. && std::isfinite(qostd2) &&
-                     state.cells[0].acsr.injl.FluidoPro.RGO >= 0. &&
-                     std::isfinite(state.cells[0].acsr.injl.FluidoPro.RGO))
-                state.cells[i].flui.RGO = state.cells[0].acsr.injl.FluidoPro.RGO;
             else
                 state.cells[i].flui.RGO = (*state.globals).maximumGasOilRatio;
         }
@@ -2048,12 +2042,18 @@ void finalizeSteadyMassTwoPhase(const SteadyStateState &state, const SteadyDepen
 }
 
 void refreshSeedCompositionalProperties(const SteadyStateState &state, double pressureGuess,
-                                        ProFlu &sourceFluid, int gasMode) {
+                                        ProFlu &sourceFluid, int gasMode, DryGasFlashTarget target) {
     if (state.input.flashCompleto != 2)
         return;
-    if (state.input.tabelaDinamica == 0)
-        state.cells[0].flui.atualizaPropComp(pressureGuess, state.cells[0].temp);
-    sourceFluid.atualizaPropComp(pressureGuess, state.cells[0].temp, -1, nullptr, nullptr, gasMode);
+    if (target == DryGasFlashTarget::sourceFluid) {
+        if (state.input.tabelaDinamica == 0)
+            state.cells[0].flui.atualizaPropComp(pressureGuess, state.cells[0].temp);
+        sourceFluid.atualizaPropComp(pressureGuess, state.cells[0].temp, -1, nullptr, nullptr, gasMode);
+    } else {
+        if (state.input.tabelaDinamica == 0)
+            state.cells[0].flui.atualizaPropComp(pressureGuess, state.cells[0].temp, -1, nullptr, nullptr, gasMode);
+        sourceFluid.atualizaPropComp(pressureGuess, state.cells[0].temp);
+    }
 }
 
 InitialPhaseFractions wetGasSeedFractions(const SteadyStateState &state, double pressureGuess) {
@@ -2085,7 +2085,8 @@ InitialPhaseFractions wetGasSeedFractions(const SteadyStateState &state, double 
 
 InitialPhaseFractions seedFirstCellVoidFraction(const SteadyStateState &state,
                                                 const SteadyDependencies &dependencies,
-                                                double pressureGuess) {
+                                                double pressureGuess,
+                                                DryGasFlashTarget dryGasFlashTarget) {
     switch (state.cells[0].acsr.tipo) {
     case kAccessoryNone: {
         InitialPhaseFractions fractions;
@@ -2100,7 +2101,7 @@ InitialPhaseFractions seedFirstCellVoidFraction(const SteadyStateState &state,
         auto &source = state.cells[0].acsr.injg;
         state.cells[0].temp = source.temp;
         refreshSeedCompositionalProperties(state, pressureGuess, source.FluidoPro,
-                                            source.seco);
+                                            source.seco, dryGasFlashTarget);
         if (source.seco == 1)
             return {1., 0.};
         return wetGasSeedFractions(state, pressureGuess);
@@ -2641,17 +2642,17 @@ bool advanceProductionCellsSecondary(const SteadyStateState &state, const Steady
                 abortValue = -kSteadyMarchLimit;
                 return true;
             }
-        else if (state.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && ((state.cells[i - 1].acsr.ipr.Pres - state.cells[i - 1].pres) < (*state.globals).smallValueTolerance && i == 1))
+        else if (state.cells[i - 1].acsr.tipo == kAccessoryInflowPerformance && ((state.cells[i - 1].acsr.ipr.Pres - state.cells[i - 1].pres) < 1e-15 && i == 1))
             {
                 abortValue = kSteadyMarchLimit;
                 return true;
             }
-        else if (state.cells[i - 1].acsr.tipo == kAccessoryRadialPorous && ((state.cells[i - 1].acsr.radialPoro.pRes[0] - state.cells[i - 1].pres) < (*state.globals).smallValueTolerance && i == 1))
+        else if (state.cells[i - 1].acsr.tipo == kAccessoryRadialPorous && ((state.cells[i - 1].acsr.radialPoro.pRes[0] - state.cells[i - 1].pres) < 1e-15 && i == 1))
             {
                 abortValue = kSteadyMarchLimit;
                 return true;
             }
-        else if (state.cells[i - 1].acsr.tipo == kAccessoryPorous2D && ((state.cells[i - 1].acsr.poroso2D.dados.pRes - state.cells[i - 1].pres) < (*state.globals).smallValueTolerance && i == 1))
+        else if (state.cells[i - 1].acsr.tipo == kAccessoryPorous2D && ((state.cells[i - 1].acsr.poroso2D.dados.pRes - state.cells[i - 1].pres) < 1e-15 && i == 1))
             {
                 abortValue = kSteadyMarchLimit;
                 return true;
@@ -4422,7 +4423,7 @@ double marchProductionSteadySecondary(const SteadyStateState &state, const Stead
     double alfini = 0.;
     double betini = 0.;
 
-    const auto initialFractions = seedFirstCellVoidFraction(state, dependencies, pchute);
+    const auto initialFractions = seedFirstCellVoidFraction(state, dependencies, pchute, DryGasFlashTarget::cellFluid);
     alfini = initialFractions.voidFraction;
     betini = initialFractions.complementaryLiquidFraction;
 
@@ -4463,7 +4464,7 @@ double marchProductionSteadySecondary(const SteadyStateState &state, const Stead
     // pressure or flow rate guess at the start of the pipe. What convergence really seeks is
     // the bottom-hole pressure or flow rate that satisfies the boundary conditions at the end
     // of the pipe; that is done in the search methods.
-    while ((fabs(masfim - masfim0) / fabs(masfim) > state.input.CriterioConvergPerm ||
+    while ((fabs(masfim - masfim0) / masfim > state.input.CriterioConvergPerm ||
             fabs(presteste - presteste0) / fabs(presteste) > state.input.CriterioConvergPerm) &&
            (state.steadyIteration < limIter)) {
         masfim0 = masfim;
@@ -4515,11 +4516,11 @@ double marchProductionSteadySecondary(const SteadyStateState &state, const Stead
             if (marchPressureTooLow(state.cells[0].pres) ||
                 (state.input.usaTabela == 1 && (state.input.tabent.pmin - state.cells[0].presaux) > (*state.globals).smallValueTolerance))
                 return -kSteadyMarchLimit;
-            else if ((state.cells[0].acsr.tipo == kAccessoryInflowPerformance && (state.cells[0].acsr.ipr.Pres - state.cells[0].pres) < (*state.globals).smallValueTolerance)) {
+            else if ((state.cells[0].acsr.tipo == kAccessoryInflowPerformance && (state.cells[0].acsr.ipr.Pres - state.cells[0].pres) < 1e-15)) {
                 return kSteadyMarchLimit;
-            } else if ((state.cells[0].acsr.tipo == kAccessoryRadialPorous && (state.cells[0].acsr.radialPoro.pRes[0] - state.cells[0].pres) < (*state.globals).smallValueTolerance)) {
+            } else if ((state.cells[0].acsr.tipo == kAccessoryRadialPorous && (state.cells[0].acsr.radialPoro.pRes[0] - state.cells[0].pres) < 1e-15)) {
                 return kSteadyMarchLimit;
-            } else if ((state.cells[0].acsr.tipo == kAccessoryPorous2D && (state.cells[0].acsr.poroso2D.dados.pRes - state.cells[0].pres) < (*state.globals).smallValueTolerance)) {
+            } else if ((state.cells[0].acsr.tipo == kAccessoryPorous2D && (state.cells[0].acsr.poroso2D.dados.pRes - state.cells[0].pres) < 1e-15)) {
                 return kSteadyMarchLimit;
             }
             // IniciaVazValvGasPerm estimates the flow rate through a gas-lift valve
@@ -5286,7 +5287,7 @@ double marchInjectionSteady(const SteadyStateState &state, const SteadyDependenc
                 } else {
                     double masgas = state.cells[0].acsr.injg.VMas(state.gasSurfacePressure, state.cells[0].acsr.injg.temp);
                     double quality;
-                    if (state.input.flashCompleto != 2)
+                    if (state.input.flashCompleto < 2)
                         quality = state.cells[0].acsr.injg.FluidoPro.FracMassHidra(1., 20.);
                     else
                         quality = state.cells[0].acsr.injg.FluidoPro.dStockTankVaporMassFraction;

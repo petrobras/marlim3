@@ -12,10 +12,16 @@ struct InitialPhaseFractions {
     double complementaryLiquidFraction;
 };
 
+/// The fluid that receives the dry-gas flag in the compositional flash of a gas-source seed:
+/// the production and reverse marches give it to the source fluid, the secondary march to
+/// the cell fluid.
+enum class DryGasFlashTarget { sourceFluid, cellFluid };
+
 /// Refreshes the cell flash when untabulated, then the source flash, in compositional mode.
-/// The source gas-mode flag is passed through unchanged.
+/// The gas-mode flag goes to the fluid named by target.
 void refreshSeedCompositionalProperties(const SteadyStateState &state, double pressureGuess,
-                                        ProFlu &sourceFluid, int gasMode = 0);
+                                        ProFlu &sourceFluid, int gasMode = 0,
+                                        DryGasFlashTarget target = DryGasFlashTarget::sourceFluid);
 
 /// Converts the first wet-gas source's reference and in-situ flow rates to initial fractions.
 InitialPhaseFractions wetGasSeedFractions(const SteadyStateState &state, double pressureGuess);
@@ -24,7 +30,8 @@ InitialPhaseFractions wetGasSeedFractions(const SteadyStateState &state, double 
 /// Porous sources publish their water cut after their flow rates have been evaluated.
 InitialPhaseFractions seedFirstCellVoidFraction(const SteadyStateState &state,
                                                 const SteadyDependencies &dependencies,
-                                                double pressureGuess);
+                                                double pressureGuess,
+                                                DryGasFlashTarget dryGasFlashTarget = DryGasFlashTarget::sourceFluid);
 
 /// Initializes temperature fields and zero upstream flow rates for a source in a closed first cell.
 /// Called once per pressure-guess evaluation, before any march pass.
