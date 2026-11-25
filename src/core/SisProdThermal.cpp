@@ -1695,12 +1695,8 @@ void refreshTemperatureCell(const ThermalState &state, int cellIndex) {
 }
 
 void refreshPoissonTemperatures(const ThermalState &state) {
-    if (state.poisson2DCellCount <= 0)
+    if (state.poisson2DCellCount <= 1)
         return;
-    if (state.poisson2DCellCount == 1) {
-        refreshTemperatureCell(state, state.poisson2DCellIndices[0]);
-        return;
-    }
 #pragma omp parallel for num_threads((*state.globals).solverThreadCount)
     for (int index = 0; index < state.poisson2DCellCount; ++index)
         refreshTemperatureCell(state, state.poisson2DCellIndices[index]);
@@ -2553,8 +2549,6 @@ void prepareTransientOutletFlow(const ThermalState &state) {
             state.cells[state.lastCell].Mliqini = 0;
             state.cells[state.lastCell].term1 = 0;
             state.cells[state.lastCell].term2 = 0;
-            state.cells[state.lastCell - 1].QLR = 0.;
-            state.cells[state.lastCell].QL = 0.;
         }
         if (state.cells[state.lastCell - 1].QLR < 0 && (state.surfaceChokeMassFlag == 0 || state.surfaceChokeOpen == 1)) {
             state.cells[state.lastCell - 1].QLR = 0;
@@ -2570,9 +2564,6 @@ void prepareTransientOutletFlow(const ThermalState &state) {
             state.cells[state.lastCell].Mliqini = 0;
             state.cells[state.lastCell].term1 = 0;
             state.cells[state.lastCell].term2 = 0;
-            state.cells[state.lastCell - 1].QLR = 0.;
-            state.cells[state.lastCell].QL = 0.;
-            state.cells[state.lastCell].QG = 0.;
         }
         if (state.cells[state.lastCell - 1].QLR < 0 && (state.surfaceChokeMassFlag == 0 || state.surfaceChokeOpen == 1)) {
             state.cells[state.lastCell - 1].QLR = 0;
@@ -3788,7 +3779,7 @@ void advanceSteadyTemperature(const ThermalState &state, int cellIndex, int rung
         // the derivative Dt/Dx
         double cappedMeanSuperficialLiquidVelocity = meanSuperficialLiquidVelocity;
         if (globals.temporaryBlackOilMode == 1 && fabs(meanSuperficialLiquidVelocity) > 5)
-            cappedMeanSuperficialLiquidVelocity = 5 * meanSuperficialLiquidVelocity / fabs(meanSuperficialLiquidVelocity);
+            cappedMeanSuperficialLiquidVelocity = 5 * meanSuperficialLiquidVelocity / meanSuperficialLiquidVelocity;
         double cappedMeanSuperficialGasVelocity = meanSuperficialGasVelocity;
         if (globals.temporaryBlackOilMode == 1 && fabs(meanSuperficialGasVelocity) > 5)
             cappedMeanSuperficialGasVelocity = 5 * meanSuperficialGasVelocity / fabs(meanSuperficialGasVelocity);
@@ -4187,7 +4178,7 @@ double surfaceChokeOutletTemperature(const ThermalState &state) {
     const double complementaryFraction = outlet.bet;
     const double complementaryDensity = outlet.fluicol.MasEspFlu(outlet.pres, outlet.temp);
     const double liquidSpecificHeat =
-        (1. - complementaryFraction) * outlet.flui.CalorLiq(outlet.pres, outlet.temp) +
+        (1. - complementaryFraction) * outlet.flui.CalorLiq(outlet.pres, outlet.temp) -
         complementaryFraction * outlet.fluicol.CalorLiq(outlet.pres, outlet.temp);
     const double liquidJouleThomson =
         (1. - complementaryFraction) * outlet.flui.JTL(outlet.pres, outlet.temp) -

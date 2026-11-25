@@ -724,8 +724,7 @@ void SProd::applyDensityCorrectionsAndInletFluid() {
 }
 
 void SProd::allocateEventProfileAndTrendArrays() {
-    transient.poisson2DCells.clear();
-    for (int i = 0; i <= ncel; i++) {
+    for (int i = 0; i < ncel; i++) {
         if (celula[i].calor.difus2D == 1) {
             transient.poisson2DCells.push_back(i);
         }
