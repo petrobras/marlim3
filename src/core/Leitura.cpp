@@ -670,7 +670,6 @@ Ler::Ler(const Ler& vler) {
 	validacaoJson = vler.validacaoJson;
 	tipoSimulacao = vler.tipoSimulacao;
 	reverso=vler.reverso;
-	redeperm=vler.redeperm;
 	simulationContext=vler.simulationContext;
 	lerArq();
 }
@@ -1181,7 +1180,6 @@ Ler& Ler::operator =(const Ler& vler) {
 		validacaoJson = vler.validacaoJson;
 		tipoSimulacao = vler.tipoSimulacao;
 		reverso=vler.reverso;
-		redeperm=vler.redeperm;
 		lerArq();
 		if((*simulationContext).networkMode==1)tabelaDinamica=vler.tabelaDinamica;
 	}
