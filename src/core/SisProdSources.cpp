@@ -376,13 +376,6 @@ void addMasterValveFlow(const SourceState &state, int cellIndex) {
     }
 }
 
-void prepareRecirculationSourceRates(const SourceState &state) {
-    for (int index = 0; index < state.input.nfuro; index++) {
-        if (state.input.furo[index].recircula == 1)
-            refreshRecirculationFlow(state, state.input.furo[index].indMon);
-    }
-}
-
 void renewSourceTerms(const SourceState &state, int cellIndex) {
 
     double cellPressure = state.cells[cellIndex].pres;
@@ -422,6 +415,7 @@ void renewSourceTerms(const SourceState &state, int cellIndex) {
     refreshChokeMultipleAndPorousSources(state, cellIndex);
 
     if (state.cells[cellIndex].acsr.tipo == kAccessoryRecirculationUpstream) {
+        refreshRecirculationFlow(state, cellIndex);
         Cel &cell = state.cells[cellIndex];
         const auto &source = state.cells[cell.acsr.indJusRecic].acsr.fontechk;
         cell.fontemassLR -= source.masP;
@@ -430,10 +424,10 @@ void renewSourceTerms(const SourceState &state, int cellIndex) {
     }
     if (state.cells[cellIndex].acsr.tipo == kAccessoryRecirculationDownstream) {
         Cel &cell = state.cells[cellIndex];
-        const auto &source = cell.acsr.fontechk;
-        cell.fontemassLR += source.masP;
-        cell.fontemassCR += source.masC;
-        cell.fontemassGR += source.masG;
+        const Cel &upstreamLeg = state.cells[cell.acsr.indMonRecic];
+        cell.fontemassLR -= upstreamLeg.fontemassLR;
+        cell.fontemassCR -= upstreamLeg.fontemassCR;
+        cell.fontemassGR -= upstreamLeg.fontemassGR;
     }
 
     const bool hydrateModel = state.input.calculaEnvelope == 1 && (state.input.tipoHmodel == 2 || state.input.tipoHmodel == 3);

@@ -3387,7 +3387,6 @@ void updateDistributedMassTransfer(const ThermalState &state, const ThermalDepen
     if (state.lastCell < 0)
         return;
 
-    sources::prepareRecirculationSourceRates(dependencies.sources);
     MassTransferFaceState previousFace = initializeDistributedMassTransferInlet(state, dependencies, 0);
     for (int cellIndex = 1; cellIndex <= state.lastCell; cellIndex++) {
         updateDistributedMassTransferCell(state, dependencies, cellIndex, previousFace);

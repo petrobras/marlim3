@@ -828,11 +828,12 @@ void prepareBlackOilCellSourceBasis(const FluidTrackingState &state, BlackOilCel
 
 void blackOilSourceRecirculation(const FluidTrackingState &state, BlackOilSource &source, ProFlu &fluF,
                                  int i, double temperatureHigh, double temperatureLow) {
-    const auto &connection = state.cells[state.cells[i].acsr.indJusRecic].acsr.fontechk;
-    if (connection.presT > connection.pamb)
-        fluF = connection.fluidoP;
+    const Cel &upstreamLeg = state.cells[state.cells[i].acsr.indMonRecic];
+    const Cel &downstreamLeg = state.cells[state.cells[i].acsr.indJusRecic];
+    if (downstreamLeg.pres > upstreamLeg.pres)
+        fluF = downstreamLeg.flui;
     else
-        fluF = connection.fluidoPamb;
+        fluF = upstreamLeg.flui;
 
             source.stockTankQuality = fluF.dStockTankVaporMassFraction;
             source.dgO = fluF.Deng;
@@ -1691,11 +1692,12 @@ void readPhaseSourceFluid(const FluidTrackingState &state, PhaseSource &source, 
         readPhaseSourceLiquidQuality(state, source, fluF, i);
     } else if (state.cells[i].acsr.tipo == kAccessoryRecirculationUpstream ||
                state.cells[i].acsr.tipo == kAccessoryRecirculationDownstream) {
-        const auto &connection = state.cells[state.cells[i].acsr.indJusRecic].acsr.fontechk;
-        if (connection.presT > connection.pamb)
-            fluF = connection.fluidoP;
+        const Cel &upstreamLeg = state.cells[state.cells[i].acsr.indMonRecic];
+        const Cel &downstreamLeg = state.cells[state.cells[i].acsr.indJusRecic];
+        if (downstreamLeg.pres > upstreamLeg.pres)
+            fluF = downstreamLeg.flui;
         else
-            fluF = connection.fluidoPamb;
+            fluF = upstreamLeg.flui;
         refreshPhaseSourceComposition(state, fluF, state.cells[i].pres, state.cells[i].temp);
         readPhaseSourceLiquidQuality(state, source, fluF, i);
     } else {
