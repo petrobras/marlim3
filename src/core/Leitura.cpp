@@ -4144,12 +4144,12 @@ void Ler::parse_fluidos_producao(
 					linha_completa = ler_linha_continua(lendoPVTSim);
 					strcpy(line, linha_completa.c_str());
 					tenta = strtok(line, " ,()=");
-					flash[i].PBF[0] = atof(tenta) / units::kPascalPerPsi;
+					flash[i].PBF[0] = atof(tenta) * 0.00014503773800722;
 					for (int kontaPVT = 1; kontaPVT <= lacoleituraB;
 							kontaPVT++) {
 						tenta = strtok(NULL, " ,");
 						testatok = atof(tenta);
-						flash[i].PBF[kontaPVT] = testatok / units::kPascalPerPsi;
+						flash[i].PBF[kontaPVT] = testatok * 0.00014503773800722;
 					}
 					tenta = strtok(NULL, " ,");
 					chave = std::string(tenta);
@@ -4224,7 +4224,7 @@ void Ler::parse_fluidos_producao(
 					double dt1;
 
 					int imin=1;
-					while(flup[i].rhogF[imin][0]<=units::kAtmosphereInKgfPerCm2)imin++;
+					while(flup[i].rhogF[imin][0]<=1.0332274497825)imin++;
 					flup[i].indMinEquP=imin+1;
 					int iant=imin+1;
 					flup[i].pMinEqu=flup[i].rhogF[imin+1][0];
@@ -4337,7 +4337,7 @@ void Ler::parse_fluidos_producao(
 					rgo = fluidos_producao_json[indAtivo].rgo();
 					if(rgo>flup[i].RGO){
 						flup[i].RGO=rgo;
-						flup[i].IRGO=flup[i].RGO*units::kCubicFootPerCubicMetre/units::kBarrelPerCubicMetre;
+						flup[i].IRGO=flup[i].RGO*35.31467/6.29;
 					}
 
 					if(flash[i].rhogF[0][1]<20 && flash[i].rhogF[1][0]<1.01)
@@ -4650,7 +4650,7 @@ void Ler::parse_fluidos_producao(
 									flup[i].fatAcent, flup[i].TIndepPeneloux, flup[i].kij,
 									flup[i].lij, flup[i].liqModel, flup[i].liqModel,
 									flup[i].liqModel,
-									flup[i].liqModel, units::kAtmosphereInKgfPerCm2 ,
+									flup[i].liqModel, 1.03322745279996 ,
 									20., rgo, -1.0,
 									GivenInitialLiqComposition, GivenInitialVapComposition,
 									oGORAdjustedGlobalComp, &dAdjustedGlobalCompGOR,
@@ -13402,8 +13402,8 @@ void Ler::lerArq() {
 					/ ((TCMax - 460. - 32.) / 1.8 + units::kZeroCelsiusInKelvin);
 			tabentCrit.tmax = (tabent.tmax + units::kZeroCelsiusInKelvin)
 					/ ((TCMin - 460. - 32.) / 1.8 + units::kZeroCelsiusInKelvin);
-			tabentCrit.pmin = tabent.pmin * units::kPsiPerKgfPerCm2 / PCMax;
-			tabentCrit.pmax = tabent.pmax * units::kPsiPerKgfPerCm2 / PCMin;
+			tabentCrit.pmin = tabent.pmin * 0.9678411 * 14.69595 / PCMax;
+			tabentCrit.pmax = tabent.pmax * 0.9678411 * 14.69595 / PCMin;
 		}
 
 		// caso nao seja simulacao de injecao
@@ -14212,8 +14212,8 @@ void Ler::copiaArq(Ler& arqAntigo) {
 				/ ((TCMax - 460. - 32.) / 1.8 + units::kZeroCelsiusInKelvin);
 		tabentCrit.tmax = (tabent.tmax + units::kZeroCelsiusInKelvin)
 				/ ((TCMin - 460. - 32.) / 1.8 + units::kZeroCelsiusInKelvin);
-		tabentCrit.pmin = tabent.pmin * units::kPsiPerKgfPerCm2 / PCMax;
-		tabentCrit.pmax = tabent.pmax * units::kPsiPerKgfPerCm2 / PCMin;
+		tabentCrit.pmin = tabent.pmin * 0.9678411 * 14.69595 / PCMax;
+		tabentCrit.pmax = tabent.pmax * 0.9678411 * 14.69595 / PCMin;
 	}
 
 	// caso nao seja simulacao de injecao
@@ -14677,10 +14677,10 @@ void Ler::geraTabCp() {
 		lendoPVTSim >> chave;
 	lendoPVTSim.get(line, 4000);
 	tenta = strtok(line, " ,()=");
-	presPVTSim[0] = atof(tenta) / units::kPascalPerKgfPerCm2;
+	presPVTSim[0] = atof(tenta) * 1.01971621e-5;
 	for (int kontaPVT = 1; kontaPVT <= ndiv; kontaPVT++) {
 		tenta = strtok(NULL, " ,");
-		presPVTSim[kontaPVT] = atof(tenta) / units::kPascalPerKgfPerCm2;
+		presPVTSim[kontaPVT] = atof(tenta) * 1.01971621e-5;
 	}
 	while (chave != "TEMPERATURE")
 		lendoPVTSim >> chave;
@@ -14784,10 +14784,10 @@ void Ler::geraTabDrholDt() {
 		lendoPVTSim >> chave;
 	lendoPVTSim.get(line, 4000);
 	tenta = strtok(line, " ,()=");
-	presPVTSim[0] = atof(tenta) / units::kPascalPerKgfPerCm2;
+	presPVTSim[0] = atof(tenta) * 1.01971621e-5;
 	for (int kontaPVT = 1; kontaPVT <= ndiv; kontaPVT++) {
 		tenta = strtok(NULL, " ,");
-		presPVTSim[kontaPVT] = atof(tenta) / units::kPascalPerKgfPerCm2;
+		presPVTSim[kontaPVT] = atof(tenta) * 1.01971621e-5;
 	}
 	while (chave != "TEMPERATURE")
 		lendoPVTSim >> chave;
@@ -14920,10 +14920,10 @@ void Ler::geraTabInjCO2() {
 		lendoPVTSim >> chave;
 	lendoPVTSim.get(line, 4000);
 	tenta = strtok(line, " ,()=");
-	presPVTSim[0] = atof(tenta) / units::kPascalPerKgfPerCm2;
+	presPVTSim[0] = atof(tenta) * 1.01971621e-5;
 	for (int kontaPVT = 1; kontaPVT <= ndiv; kontaPVT++) {
 		tenta = strtok(NULL, " ,");
-		presPVTSim[kontaPVT] = atof(tenta) / units::kPascalPerKgfPerCm2;
+		presPVTSim[kontaPVT] = atof(tenta) * 1.01971621e-5;
 	}
 	while (chave != "TEMPERATURE")
 		lendoPVTSim >> chave;
@@ -15199,10 +15199,10 @@ void Ler::geraTabFlash(int flu, int var) {
 	linha_completa = ler_linha_continua(lendoPVTSim);
 	strcpy(line, linha_completa.c_str());
 	tenta = strtok(line, " ,()=");
-	presPVTSim[0] = atof(tenta) / units::kPascalPerKgfPerCm2;
+	presPVTSim[0] = atof(tenta) * 1.01971621e-5;
 	for (int kontaPVT = 1; kontaPVT <= ndiv; kontaPVT++) {
 		tenta = strtok(NULL, " ,");
-		presPVTSim[kontaPVT] = atof(tenta) / units::kPascalPerKgfPerCm2;
+		presPVTSim[kontaPVT] = atof(tenta) * 1.01971621e-5;
 	}
 	tenta = strtok(NULL, " ,()=");
 	chave = std::string(tenta);
@@ -15294,11 +15294,11 @@ void Ler::geraTabFlash(int flu, int var) {
 					double rhostd = 141.5 * 1000.
 							/ (131.5 + flup[flu].API);
 					double rgstd = 1.225 * flup[flu].Deng;
-					flash[flu].RSF[i][j] = (flup[flu].RGO- (rhostd + rgstd * flup[flu].RGO)* flash[flu].RSF[i][j] / rgstd) * units::kCubicFootPerCubicMetre
-							/ units::kBarrelPerCubicMetre;
+					flash[flu].RSF[i][j] = (flup[flu].RGO- (rhostd + rgstd * flup[flu].RGO)* flash[flu].RSF[i][j] / rgstd) * 35.31467
+							/ 6.29;
 					if(flash[flu].RSF[i][j]<0)flash[flu].RSF[i][j]=0.;
 					//falcatrua-teste de consistencia de RS do PVTSIM
-					VarTemp[i][j] = flash[flu].RSF[i][j] * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+					VarTemp[i][j] = flash[flu].RSF[i][j] * 6.29 / 35.31467;
 				}
 				if ((var == 16 || var == 17) && i > 0 && j > 0) {
 					if (var == 16)
@@ -15347,11 +15347,11 @@ void Ler::geraTabFlash(int flu, int var) {
 					double rgstd = 1.225 * flup[flu].Deng;
 					flash[flu].RSF[i][j] = (flup[flu].RGO
 							- (rhostd + rgstd * flup[flu].RGO)
-									* flash[flu].RSF[i][j] / rgstd) * units::kCubicFootPerCubicMetre
-							/ units::kBarrelPerCubicMetre;
+									* flash[flu].RSF[i][j] / rgstd) * 35.31467
+							/ 6.29;
 					if(flash[flu].RSF[i][j]<0)flash[flu].RSF[i][j]=0.;
 					//falcatrua-teste de consistencia de RS do PVTSIM
-					VarTemp[i][j] = flash[flu].RSF[i][j] * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+					VarTemp[i][j] = flash[flu].RSF[i][j] * 6.29 / 35.31467;
 				}
 				if ((var == 16 || var == 17) && i > 0 && j > 0) {
 					if (var == 16)
@@ -16794,7 +16794,7 @@ void Ler::geracelp(Cel* celula) {
 				vkint, vcpint, vrhomix, vviscint, celp[i].kextern,
 				celp[i].cpextern, celp[i].rhoextern, celp[i].viscextern,
 				celp[i].formacCel, celp[i].lito, celp[i].ambext,
-				units::kKgfPerCm2PerBar + celp[i].profundiM * 1000 * 9.81 / units::kPascalPerKgfPerCm2, dxC);
+				1.0197 + celp[i].profundiM * 1000 * 9.81 / 98066.52, dxC);
 		celula[i] = Cel(simulationContext,dutosMRT[idutoL], dutosMRT[iduto],
 				dutosMRT[idutoR], flup[indfluPIni], fluc, tmedL, tmed, tmedR,
 				tmed, pmedL, pmed, pmedR, vML, vMC, vMR, vMliqL, vMliq, vMliqR,
@@ -16916,7 +16916,7 @@ void Ler::geracelg(CelG* celula) {
 				vrhog, vviscint, celg[i].kextern, celg[i].cpextern,
 				celg[i].rhoextern, celg[i].viscextern, celg[i].formacCel,
 				celg[i].lito, celg[i].ambext,
-				units::kKgfPerCm2PerBar + celg[i].profundiM * 1000 * 9.81 / units::kPascalPerKgfPerCm2,dxC);
+				1.0197 + celg[i].profundiM * 1000 * 9.81 / 98066.52,dxC);
 		entrada.coluna = celg[i].acopcol;
 
 		if (i > 0 && i < ncelg - 1)
@@ -18351,7 +18351,7 @@ double Ler::fqgst(Cel* const celula,int i, double tempo){
 		bswi = celula[i-r].flui.BSW;
 		fwi = bswi*ba / (bo + ba*bswi - bswi * bo);
 		beti = celula[i - r].bet;
-		rsi = celula[i - r].flui.RS(pmed,tmed) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+		rsi = celula[i - r].flui.RS(pmed,tmed) * (6.29 / 35.31467);
 		dgi = celula[i - r].flui.Deng;
 	} else {
 		bo = celula[i].flui.BOFunc(celula[i].pres, celula[i].temp);
@@ -18360,7 +18360,7 @@ double Ler::fqgst(Cel* const celula,int i, double tempo){
 		fwi = bswi*ba / (bo + ba*bswi - bswi * bo);
 		beti = celula[i].bet;
 		rsi = celula[i].flui.RS(celula[i].pres, celula[i].temp)
-				* (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+				* (6.29 / 35.31467);
 		dgi = celula[i].flui.Deng;
 	}
 	double qostd =0.;
@@ -18526,7 +18526,7 @@ void Ler::imprimeProfile(Cel* const celula,
 				k++;
 			}
 			if (profp.RS == 1) {
-				flut[i][k] = celula[i].flui.RS(pi,ti)*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre;
+				flut[i][k] = celula[i].flui.RS(pi,ti)*6.29/35.31467;
 				k++;
 			}
 			if (profp.masg == 1) {
@@ -18683,7 +18683,7 @@ void Ler::imprimeProfile(Cel* const celula,
 				k++;
 			}
 			if (profp.Rs == 1) {
-				flut[i][k] = celula[i].flui.RS(pi,ti) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+				flut[i][k] = celula[i].flui.RS(pi,ti) * (6.29 / 35.31467);
 				k++;
 			}
 			if (profp.Bo == 1) {
@@ -19400,7 +19400,7 @@ void Ler::resumoPermanente(Cel* const celula, CelG* const celulaG, double pGsup,
 	if(nbcs>0){
 		for(int ibcs=0;ibcs<nbcs;ibcs++){
 			int iposp = bcs[ibcs].posicP;
-			escreveIni << celula[iposp].acsr.dpB/units::kPascalPerKgfPerCm2<<" ; ";
+			escreveIni << celula[iposp].acsr.dpB/98066.52<<" ; ";
 			escreveIni << celula[iposp].acsr.potB/745.7<<" ; ";
 			escreveIni << celula[iposp].acsr.potBT/745.7<<" ; ";
 			escreveIni << celula[iposp].acsr.bcs.Hvis*0.3048<<" ; ";
@@ -19416,7 +19416,7 @@ void Ler::resumoPermanente(Cel* const celula, CelG* const celulaG, double pGsup,
 	if(nmultibcs>0){
 		for(int ibcs=0;ibcs<nmultibcs;ibcs++){
 			int iposp = multiBcs[ibcs].posicP;
-			escreveIni << celula[iposp].acsr.dpB/units::kPascalPerKgfPerCm2<<" ; ";
+			escreveIni << celula[iposp].acsr.dpB/98066.52<<" ; ";
 			escreveIni << celula[iposp].acsr.potB/745.7<<" ; ";
 			escreveIni << celula[iposp].acsr.potBT/745.7<<" ; ";
 		    long double alfmed = celula[iposp - 1].alf;
@@ -20008,7 +20008,7 @@ void Ler::imprimeTrend(Cel* const celula,
 				bswi = celula[m - 1].flui.BSW;
 				fwi = bswi*ba / (bo + ba*bswi - bswi * bo);
 				beti = celula[m - 1].bet;
-				rsi = celula[m - 1].flui.RS(pmed,tmed) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+				rsi = celula[m - 1].flui.RS(pmed,tmed) * (6.29 / 35.31467);
 				dgi = celula[m - 1].flui.Deng;
 				titStd=celula[m-1].flui.dStockTankVaporMassFraction;
 			} else {
@@ -20018,7 +20018,7 @@ void Ler::imprimeTrend(Cel* const celula,
 				fwi = bswi*ba / (bo + ba*bswi - bswi * bo);
 				beti = celula[m].bet;
 				rsi = celula[m].flui.RS(celula[m].pres, celula[m].temp)
-						* (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+						* (6.29 / 35.31467);
 				dgi = celula[m].flui.Deng;
 				titStd=celula[m].flui.dStockTankVaporMassFraction;
 			}
@@ -20123,7 +20123,7 @@ void Ler::imprimeTrend(Cel* const celula,
 			k++;
 		}
 		if (trendp[trend].Rs == 1) {
-			flut[linha][k] = celula[i].flui.RS(celula[i].pres,celula[i].temp)* (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+			flut[linha][k] = celula[i].flui.RS(celula[i].pres,celula[i].temp)* (6.29 / 35.31467);
 			k++;
 		}
 		if (trendp[trend].Bo == 1) {

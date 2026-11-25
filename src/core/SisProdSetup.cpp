@@ -90,7 +90,7 @@ double reducedSolutionGasRatio(double pressure, double temperature, double bubbl
     double multCor = (D0 + D1 * yco2 * pow(TFa, D2));
     double pbtemp = bubblePressure;
 
-    double pcor = pressure * units::kPsiPerKgfPerCm2 * multCor;
+    double pcor = (pressure * 0.9678411) * 14.69595 * multCor;
     double pr = pcor / pbtemp;
 
     double a1 = A0 * pow(Deng, A1) * pow(API, A2) * pow(TFa, A3) * pow(pbtemp, A4);
@@ -98,7 +98,7 @@ double reducedSolutionGasRatio(double pressure, double temperature, double bubbl
     double a3 = C0 * pow(Deng, C1) * pow(API, C2) * pow(TFa, C3) * pow(pbtemp, C4);
 
     double Rsr = a1 * pow(pr, a2) + (1. - a1) * pow(pr, a3);
-    if (pressure * units::kPsiPerKgfPerCm2 > pbtemp)
+    if ((pressure * 0.9678411) * 14.69595 > pbtemp)
         return 1.;
     return Rsr;
 }
@@ -146,9 +146,9 @@ void SProd::loadPvtSimSaturationTables() {
     lendoPVTSim.get(line, 4000);
     lendoPVTSim >> chave;
     readPvtSimRow(lendoPVTSim, chave, "PRESSURE", PresPVTSim, ndiv,
-                  [](double value) { return value / units::kPascalPerKgfPerCm2; });
+                  [](double value) { return value / 98068.059233; });
     readPvtSimRow(lendoPVTSim, chave, "BUBBLEPRESSURES", tables.pvtSimBubblePressures, ndiv,
-                  [](double value) { return value / units::kPascalPerPsi; });
+                  [](double value) { return value * 0.00014503773800722; });
     readPvtSimRow(lendoPVTSim, chave, "BUBBLETEMPERATURES", tables.pvtSimBubbleTemperatures, ndiv,
                   [](double value) { return value; });
     assignPvtSimBubbleTablesToCells();
@@ -228,7 +228,7 @@ void SProd::generateSaturationTablesFromCorrelations() {
             tables.liviaSolutionGasRatioTable[i][j] = arq.flup[0].RS(pteste, ttestepb);
             RSTemp[0][j] = tables.liviaSolutionGasRatioTable[0][j];
             RSTemp[i][j] =
-                tables.liviaSolutionGasRatioTable[i][j] * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+                tables.liviaSolutionGasRatioTable[i][j] * 6.29 / 35.31467;
             ttestepb += dtteste;
         }
         pteste += dpteste;
@@ -627,7 +627,7 @@ void SProd::configureLatentHeat() {
     vector<double> presPVTSim(ndiv + 1);
     vector<double> tempPVTSim(ndiv + 1);
     readPvtSimRow(lendoPVTSim, chave, "PRESSURE", presPVTSim, ndiv,
-                  [](double value) { return value / units::kPascalPerKgfPerCm2; });
+                  [](double value) { return value * 1.01971621e-5; });
     readPvtSimRow(lendoPVTSim, chave, "TEMPERATURE", tempPVTSim, ndiv, [](double value) { return value; });
 
     for (int i = 1; i <= ndiv + 1; i++) {

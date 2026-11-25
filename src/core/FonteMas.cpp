@@ -1,5 +1,4 @@
 #include "FonteMas.h"
-#include "UnitConversions.h"
 
 IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, ProFlu vfluido, int tipoip,
 		int vICV,int vncv, choke vchoke) {
@@ -14,7 +13,7 @@ IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, ProFlu 
     tipoIPR = tipoip;
     this->FluidoPro = vfluido;
     fluidocol=ProFluCol();
-    Psat = vfluido.PB(Pres, Tres) / units::kPsiPerKgfPerCm2;
+    Psat = vfluido.PB(Pres, Tres) / (0.9678411 * 14.69595);
     ICV=vICV;
     chokeICV=vchoke;
     presAnul=-1.;
@@ -103,7 +102,7 @@ double IPR::VMas(const double &pfundo, const double &tfundo) {
     double var = 0.;
     double multiplicador = 0.;
     if (tipoIPR == 1) {
-        Psat = this->FluidoPro.PB(Pres, Tres) / units::kPsiPerKgfPerCm2;
+        Psat = this->FluidoPro.PB(Pres, Tres) / (0.9678411 * 14.69595);
         double Psat2 = Psat;
         if (Psat > Pres)
             Psat2 = Pres;

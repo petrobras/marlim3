@@ -1886,7 +1886,7 @@ void finalizeSteadyMassWithLiquid(const SteadyStateState &state, int i, double w
     if (state.input.tipoFluido == 0) {
         double solutionGasRatio = state.cells[i].flui.RS(pmed, tmed);
         double oilVolumeFactor = state.cells[i].flui.BOFunc(pmed, tmed, solutionGasRatio);
-        solutionGasRatio = solutionGasRatio * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+        solutionGasRatio = solutionGasRatio * 6.29 / 35.31467;
         double rhogstd = state.cells[i].flui.Deng * kAirDensityAtStandardConditions;
         double rhololeostd = 1000. * 141.5 / (131.5 + state.cells[i].flui.API);
         double rhoa = state.cells[i].flui.Denag * 1000.;
@@ -2114,7 +2114,7 @@ InitialPhaseFractions seedFirstCellVoidFraction(const SteadyStateState &state,
         const double gasVolumeFlowRate = source.QLiq * (1 - source.bet) *
                       (1. - source.FluidoPro.BSW) *
                       (source.FluidoPro.RGO -
-                       source.FluidoPro.rDgD * source.FluidoPro.RS(pressureGuess, state.cells[0].temp) * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) *
+                       source.FluidoPro.rDgD * source.FluidoPro.RS(pressureGuess, state.cells[0].temp) * 6.29 / 35.31467) *
                       source.FluidoPro.Deng * kAirDensityAtStandardConditions / source.FluidoPro.MasEspGas(pressureGuess, state.cells[0].temp);
         const double liquidVolumeFlowRate = source.QLiq * (1 - source.bet) *
                           (1. - source.FluidoPro.BSW) * source.FluidoPro.BOFunc(pressureGuess, state.cells[0].temp) +
@@ -2755,7 +2755,7 @@ void seedFirstCellFromFlowRateGuess(const SteadyStateState &state, double mchute
         double qgas = state.cells[0].acsr.injl.QLiq * (1 - state.cells[0].acsr.injl.bet) *
                       (1. - state.cells[0].acsr.injl.FluidoPro.BSW) *
                       (state.cells[0].acsr.injl.FluidoPro.RGO -
-                       state.cells[0].acsr.injl.FluidoPro.rDgD * state.cells[0].acsr.injl.FluidoPro.RS(state.cells[0].pres, state.cells[0].temp) * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) *
+                       state.cells[0].acsr.injl.FluidoPro.rDgD * state.cells[0].acsr.injl.FluidoPro.RS(state.cells[0].pres, state.cells[0].temp) * 6.29 / 35.31467) *
                       state.cells[0].acsr.injl.FluidoPro.Deng * kAirDensityAtStandardConditions / state.cells[0].acsr.injl.FluidoPro.MasEspGas(state.cells[0].pres, state.cells[0].temp);
         double qliq = state.cells[0].acsr.injl.QLiq * (1 - state.cells[0].acsr.injl.bet) *
                           (1. - state.cells[0].acsr.injl.FluidoPro.BSW) * state.cells[0].acsr.injl.FluidoPro.BOFunc(state.cells[0].pres, state.cells[0].temp) +
@@ -2966,7 +2966,7 @@ void advanceReverseSteadyMass(const SteadyStateState &state, const SteadyDepende
         solutionGasRatio = state.cells[i - 1].flui.RS(state.cells[i - 1].pres, state.cells[i - 1].temp);
         oilVolumeFactor = state.cells[i - 1].flui.BOFunc(state.cells[i - 1].pres, state.cells[i - 1].temp, solutionGasRatio);
         waterVolumeFactor = state.cells[i - 1].flui.BAFunc(state.cells[i - 1].pres, state.cells[i - 1].temp);
-        solutionGasRatio = solutionGasRatio * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+        solutionGasRatio = solutionGasRatio * 6.29 / 35.31467;
     } else {
         oilVolumeFactor = 1;
         solutionGasRatio = 0;
@@ -3147,7 +3147,7 @@ void advanceReverseCompositionalSteadyMass(const SteadyStateState &state, const 
         solutionGasRatio = state.cells[i - 1].flui.RS(state.cells[i - 1].pres, state.cells[i - 1].temp);
         oilVolumeFactor = state.cells[i - 1].flui.BOFunc(state.cells[i - 1].pres, state.cells[i - 1].temp, solutionGasRatio);
         waterVolumeFactor = state.cells[i - 1].flui.BAFunc(state.cells[i - 1].pres, state.cells[i - 1].temp);
-        solutionGasRatio = solutionGasRatio * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+        solutionGasRatio = solutionGasRatio * 6.29 / 35.31467;
     } else {
         oilVolumeFactor = 1;
         solutionGasRatio = 0;
@@ -3212,7 +3212,7 @@ void advanceCompositionalSteadyMass(const SteadyStateState &state, const SteadyD
         left.solutionGasRatio = state.cells[i - 1].flui.RS(state.cells[i - 1].pres, state.cells[i - 1].temp);
         left.oilVolumeFactor = state.cells[i - 1].flui.BOFunc(state.cells[i - 1].pres, state.cells[i - 1].temp, left.solutionGasRatio);
         left.waterVolumeFactor = state.cells[i - 1].flui.BAFunc(state.cells[i - 1].pres, state.cells[i - 1].temp);
-        left.solutionGasRatio = left.solutionGasRatio * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+        left.solutionGasRatio = left.solutionGasRatio * 6.29 / 35.31467;
     } else {
         left.oilVolumeFactor = 1;
         left.solutionGasRatio = 0;
@@ -3260,7 +3260,7 @@ void advanceCompositionalSteadyMass(const SteadyStateState &state, const SteadyD
     if (state.input.tipoFluido == 0) {
         left.solutionGasRatio = state.cells[i].flui.RS(pmed, left.tmed);
         left.oilVolumeFactor = state.cells[i].flui.BOFunc(pmed, left.tmed, left.solutionGasRatio);
-        left.solutionGasRatio = left.solutionGasRatio * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+        left.solutionGasRatio = left.solutionGasRatio * 6.29 / 35.31467;
         left.waterVolumeFactor = state.cells[i].flui.BAFunc(pmed, left.tmed);
 
         if (titulo < 1. - 1e-15)
@@ -3389,7 +3389,7 @@ void advanceSteadyMass(const SteadyStateState &state, const SteadyDependencies &
         solutionGasRatio = state.cells[i - 1].flui.RS(state.cells[i - 1].pres, state.cells[i - 1].temp);
         oilVolumeFactor = state.cells[i - 1].flui.BOFunc(state.cells[i - 1].pres, state.cells[i - 1].temp, solutionGasRatio);
         waterVolumeFactor = state.cells[i - 1].flui.BAFunc(state.cells[i - 1].pres, state.cells[i - 1].temp);
-        solutionGasRatio = solutionGasRatio * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre;
+        solutionGasRatio = solutionGasRatio * 6.29 / 35.31467;
     } else {
         oilVolumeFactor = 1;
         solutionGasRatio = 0;
@@ -3853,7 +3853,7 @@ void advanceSteadyMassTransfer(const SteadyStateState &state, int i) {
         betL = state.cells[i].betPigE;
 
     if (state.cells[i].acsr.tipo == kAccessoryNone)
-        state.cells[i].transmassR = (-(state.cells[i + 1].QL * (1. - betI) * dissolvedGasGravityRatio * dengD * kAirDensityAtStandardConditions * (1. - waterCutLocal) * solutionGasRatioRightFace * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / oilVolumeFactorRightFace) + (state.cells[i].QL * (1. - betL) * freeGasGravityRatio * dengE * kAirDensityAtStandardConditions * (1. - waterCutLeftCell) * solutionGasRatioLeftFace * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / oilVolumeFactorLeftFace));
+        state.cells[i].transmassR = (-(state.cells[i + 1].QL * (1. - betI) * dissolvedGasGravityRatio * dengD * kAirDensityAtStandardConditions * (1. - waterCutLocal) * solutionGasRatioRightFace * (6.29 / 35.31467) / oilVolumeFactorRightFace) + (state.cells[i].QL * (1. - betL) * freeGasGravityRatio * dengE * kAirDensityAtStandardConditions * (1. - waterCutLeftCell) * solutionGasRatioLeftFace * (6.29 / 35.31467) / oilVolumeFactorLeftFace));
     else
         state.cells[i].transmassR = 0.;
 
@@ -4002,7 +4002,7 @@ void refreshUpstreamProductionPeriphery(const SteadyStateState &state, int i) {
         double bet0 = state.cells[i - 1].bet;
         double rhomis = (alf0 * state.cells[i - 1].flui.MasEspGas(state.cells[i].presaux, tmed) + (1 - alf0) * ((1 - bet0) * state.cells[i - 1].flui.MasEspLiq(state.cells[i].presaux, tmed) + bet0 * state.cells[i - 1].fluicol.MasEspFlu(state.cells[i].presaux, tmed)));
         double vismis = alf0 * state.cells[i - 1].flui.ViscGas(state.cells[i].presaux, tmed) + (1 - alf0) * ((1. - bet0) * state.cells[i - 1].flui.ViscOleo(state.cells[i].presaux, tmed) + bet0 * state.cells[i].fluicol.VisFlu(state.cells[i].presaux, tmed));
-        vazmix *= (units::kSecondsPerDay / units::kCubicMetrePerBarrel);
+        vazmix *= (86400 / 0.1589876);
         state.cells[i - 1].acsr.bcs.NovaVis(vismis, rhomis, vazmix);
         state.cells[i - 1].acsr.dpB = sinalQ * 0.3048 * state.cells[i - 1].acsr.bcs.Hvis * rhomis * kGravity;
         state.cells[i - 1].acsr.potB = state.cells[i - 1].acsr.bcs.Pvis * 745.7;
@@ -4046,7 +4046,7 @@ void refreshUpstreamProductionPeriphery(const SteadyStateState &state, int i) {
         state.cells[i - 1].acsr.multibcs.flui = state.cells[i - 1].flui;
         state.cells[i - 1].acsr.multibcs.fluicol = state.cells[i - 1].fluicol;
         state.cells[i - 1].acsr.multibcs.marchaMultiBcs(state.cells[i - 1].QG, state.cells[i - 1].QL, state.cells[i].presaux, tmed, alf0, bet0);
-        state.cells[i - 1].acsr.dpB = state.cells[i - 1].acsr.multibcs.dpB * units::kPascalPerKgfPerCm2;
+        state.cells[i - 1].acsr.dpB = state.cells[i - 1].acsr.multibcs.dpB * 98066.52;
         state.cells[i - 1].acsr.potB = state.cells[i - 1].acsr.multibcs.potBT;
         state.cells[i - 1].acsr.potBT = state.cells[i - 1].acsr.multibcs.potBT;
         state.cells[i - 1].acsr.potTermo = state.cells[i - 1].acsr.multibcs.potTermo;
@@ -4285,7 +4285,7 @@ double marchReverseProductionSteady(const SteadyStateState &state, const SteadyD
     // of the pipe; that is done in the search methods.
     while ((fabs(masfim - masfim0) / fabs(masfim) > state.input.CriterioConvergPerm ||
             fabs(presteste - presteste0) / fabs(presteste) > state.input.CriterioConvergPerm) &&
-           (state.steadyIteration < limIter || fabs(tempteste - tempteste0) / ((tempteste) + units::kZeroCelsiusInKelvin) > 0.001)) {
+           (state.steadyIteration < limIter || fabs(tempteste - tempteste0) / ((tempteste) + 273) > 0.001)) {
 
         masfim0 = masfim;
         presteste0 = presteste;
@@ -4757,7 +4757,7 @@ double marchReverseProductionPressureToPressure(const SteadyStateState &state, c
     state.steadyIteration = 0;
     double tempteste = state.cells[0].temp;
     double tempteste0 = -1000;
-    while (state.steadyIteration < 3 || fabs(tempteste - tempteste0) / ((tempteste) + units::kZeroCelsiusInKelvin) > 0.001) {
+    while (state.steadyIteration < 3 || fabs(tempteste - tempteste0) / ((tempteste) + 273) > 0.001) {
         i = 1;
         tempteste0 = tempteste;
         while (i <= state.lastCell && state.cells[i - 1].pres >= 1.) {
@@ -4926,7 +4926,7 @@ double marchProductionPressureToPressureSecondary(const SteadyStateState &state,
         double qgas = state.cells[0].acsr.injl.QLiq * (1 - state.cells[0].acsr.injl.bet) *
                       (1. - state.cells[0].acsr.injl.FluidoPro.BSW) *
                       (state.cells[0].acsr.injl.FluidoPro.RGO -
-                       state.cells[0].acsr.injl.FluidoPro.rDgD * state.cells[0].acsr.injl.FluidoPro.RS(state.cells[0].pres, state.cells[0].temp) * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) *
+                       state.cells[0].acsr.injl.FluidoPro.rDgD * state.cells[0].acsr.injl.FluidoPro.RS(state.cells[0].pres, state.cells[0].temp) * 6.29 / 35.31467) *
                       state.cells[0].acsr.injl.FluidoPro.Deng * kAirDensityAtStandardConditions / state.cells[0].acsr.injl.FluidoPro.MasEspGas(state.cells[0].pres, state.cells[0].temp);
         double qliq = state.cells[0].acsr.injl.QLiq * (1 - state.cells[0].acsr.injl.bet) *
                           (1. - state.cells[0].acsr.injl.FluidoPro.BSW) * state.cells[0].acsr.injl.FluidoPro.BOFunc(state.cells[0].pres, state.cells[0].temp) +
@@ -5474,7 +5474,7 @@ double reverseHydrostatic(const SteadyStateState &state, double liquidHoldup, do
             double vazmix = j * state.cells[i - 1].dutoL.area;
             double rhomis = state.cells[i - 1].flui.MasEspLiq(pchute, taux);
             double vismis = state.cells[i - 1].flui.ViscOleo(pchute, taux);
-            vazmix *= (units::kSecondsPerDay / units::kCubicMetrePerBarrel);
+            vazmix *= (86400 / 0.1589876);
             state.cells[i - 1].acsr.bcs.NovaVis(vismis, rhomis, vazmix);
             state.cells[i - 1].acsr.dpB = 0.3048 * state.cells[i - 1].acsr.bcs.Hvis * rhomis * kGravity;
         }
@@ -5485,7 +5485,7 @@ double reverseHydrostatic(const SteadyStateState &state, double liquidHoldup, do
             state.cells[i - 1].acsr.multibcs.fluicol = state.cells[i - 1].fluicol;
             state.cells[i - 1].acsr.multibcs.marchaMultiBcs(state.cells[i - 1].QG, state.cells[i - 1].QL,
                                                        pchute, taux, alf0, bet0);
-            state.cells[i - 1].acsr.dpB = state.cells[i - 1].acsr.multibcs.dpB * units::kPascalPerKgfPerCm2;
+            state.cells[i - 1].acsr.dpB = state.cells[i - 1].acsr.multibcs.dpB * 98066.52;
         }
         pchute -= state.cells[i - 1].acsr.dpB / units::kPascalPerKgfPerCm2;
         state.cells[i - 1].pres = pchute;

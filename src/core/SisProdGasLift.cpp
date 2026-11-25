@@ -340,7 +340,7 @@ double unloadingPressureCorrection(const GasLiftState &state, double maximumFlow
     const double massFlowRate = (factor * state.input.vazDescControl - maximumFlowRate) * completionFluidDensity;
     const double throatMassFlux = massFlowRate / choke.areagarg;
     const double pressureCorrection =
-        throatMassFlux * throatMassFlux / (2. * completionFluidDensity * units::kPascalPerKgfPerCm2);
+        throatMassFlux * throatMassFlux / (2. * completionFluidDensity * 98066.52);
     return sign * pressureCorrection;
 }
 
@@ -387,7 +387,7 @@ void solveUnloading(const GasLiftState &state, const thermal::ThermalState &depe
                                  0.5 * (localLiquidFriction * liquidDensity + localGasFriction * gasDensity) *
                                      localVelocity * fabs(localVelocity) * cell.duto.peri / cell.duto.area -
                                  leftLiquidHead - localLiquidHead - leftGasHead - localGasHead) /
-                                    units::kPascalPerKgfPerCm2;
+                                    98066.52;
         cell.presL = left.pres;
         left.presR = cell.pres;
 
@@ -524,7 +524,7 @@ double unloadingStartPressure(const GasLiftState &state) {
 }
 
 double unloadingHalfCellHead(double density, double halfLength, double inclination) {
-    return density * kGravityUnloadingVariant * halfLength * sin(inclination) / units::kPascalPerKgfPerCm2;
+    return density * kGravityUnloadingVariant * halfLength * sin(inclination) / 98066.52;
 }
 
 void clearMassSources(Cel &cell) {
@@ -647,9 +647,9 @@ void updateMaster2Source(const GasLiftState &state) {
     const double upstreamGasDensity = upstreamCell.flui.MasEspGas(upstreamCell.pres, upstreamCell.temp);
     const double downstreamGasDensity = downstreamCell.flui.MasEspGas(downstreamCell.pres, downstreamCell.temp);
     const double upstreamHead =
-        -0.5 * upstreamGasDensity * upstreamCell.dx0 * sin(upstreamCell.duto.teta) / units::kPascalPerKgfPerCm2;
+        -0.5 * upstreamGasDensity * upstreamCell.dx0 * sin(upstreamCell.duto.teta) / 98066.52;
     const double downstreamHead =
-        0.5 * downstreamGasDensity * downstreamCell.dx0 * sin(downstreamCell.duto.teta) / units::kPascalPerKgfPerCm2;
+        0.5 * downstreamGasDensity * downstreamCell.dx0 * sin(downstreamCell.duto.teta) / 98066.52;
     if (downstreamCell.pres < upstreamCell.pres) {
         choke.presEstag = upstreamCell.pres + upstreamHead;
         choke.presGarg = downstreamCell.pres + downstreamHead;
@@ -988,7 +988,7 @@ void marchSteadyGasTemperature(const GasLiftState &state, int cellIndex) {
         const double temperatureMarchCoefficient = gasDensity * meanSuperficialGasVelocity * gasSpecificHeat * area;
         const double pressureMarchCoefficient = gasDensity * meanSuperficialGasVelocity * gasJouleThomson * area;
         const double pressureGradient = 2. * (cell.pres - ((1 - lengthRatio) * left.pres + lengthRatio * cell.pres)) *
-                                        units::kPascalPerKgfPerCm2 / dx;
+                                        98600. / dx;
 
         const double leftCellLeftFaceSuperficialGasVelocity = left.VGasL / left.u1L;
         const double superficialVelocityGradient =
@@ -1294,9 +1294,9 @@ double primeValveMassSource(const GasLiftState &state, int valveIndex, const Cel
 }
 
 double calibratedValveOpening(const ChokeGas &choke) {
-    return calibratedValveOpeningFraction(choke.pcalib * units::kPsiPerKgfPerCm2, choke.tcalib,
-                                          (choke.presEstag - units::kAtmosphereInKgfPerCm2) * units::kPsiPerKgfPerCm2,
-                                          (choke.presGarg - units::kAtmosphereInKgfPerCm2) * units::kPsiPerKgfPerCm2,
+    return calibratedValveOpeningFraction(choke.pcalib * 14.223595, choke.tcalib,
+                                          (choke.presEstag - 1.033211) * 14.223595,
+                                          (choke.presGarg - 1.033211) * 14.223595,
                                           choke.dextern, choke.areagarg, choke.areagarg / choke.areafole,
                                           units::celsiusToFahrenheit(choke.tempEstag));
 }
@@ -1305,12 +1305,7 @@ double calibratedValveOpeningFraction(double calibrationPressure, double calibra
                                       double valveOpeningPressure, double tubingPressure, double externalDiameter,
                                       double throatArea, double valveRatio, double bottomHoleTemperatureFahrenheit) {
     double domePressure = calibrationPressure * (1 - valveRatio);
-    const double calibrationTemperatureRankine =
-        units::celsiusToFahrenheit(calibrationTemperature) + units::kZeroFahrenheitInRankine;
-    domePressure = (domePressure + units::kAtmosphereInPsi) *
-                       (kBellowsReferenceTemperatureFahrenheit + units::kZeroFahrenheitInRankine) /
-                       calibrationTemperatureRankine -
-                   units::kAtmosphereInPsi;
+    domePressure = (domePressure + 14.6959488) * (80 + 460.67) / (calibrationTemperature * 1.8 + 491.67) - 14.6959488;
     const double bellowsPressure =
         domePressure * (1 + kBellowsPressureChangePerFahrenheit *
                                 (bottomHoleTemperatureFahrenheit - kBellowsReferenceTemperatureFahrenheit));

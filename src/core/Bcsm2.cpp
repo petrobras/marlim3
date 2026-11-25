@@ -1,5 +1,4 @@
 #include "Bcsm2.h"
-#include "UnitConversions.h"
 
 namespace {
 constexpr double kUnboundedPumpFlow = 1.e10;
@@ -439,7 +438,7 @@ void BomCentSub::NovaVis(double vis, double MasEsp, double Qvis){
 	    		Ce=pow(Bhi,expoente);
 	    		Evis=Ce*Fefic(Qw);
 	    		if(Evis>1e-5){
-	    			Pvis=(Qw*(units::kCubicMetrePerBarrel/86400.)*Hvis*(0.3048)*(MasEsp*9.8)/745.7)*(100./Evis);
+	    			Pvis=(Qw*(0.158987/86400.)*Hvis*(0.3048)*(MasEsp*9.8)/745.7)*(100./Evis);
 	    		}
 	    		else Pvis=0.;
 	    	}

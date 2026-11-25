@@ -5,7 +5,6 @@
  *      Author: Eduardo
  */
 #include "LerAP.h"
-#include "UnitConversions.h"
 #include <limits>
 
 using namespace rapidjson;
@@ -3427,7 +3426,7 @@ void APara::atualizaCompRGO(double rgo, ProFlu &flui) {
                                                flui.fatAcent, flui.TIndepPeneloux, flui.kij,
                                                flui.lij, flui.liqModel, flui.liqModel,
                                                flui.liqModel,
-                                               flui.liqModel, units::kAtmosphereInKgfPerCm2,
+                                               flui.liqModel, 1.03322745279996,
                                                20., rgo, -1.0,
                                                GivenInitialLiqComposition, GivenInitialVapComposition,
                                                oGORAdjustedGlobalComp, &dAdjustedGlobalCompGOR,

@@ -83,7 +83,7 @@ ProFlu::ProFlu(SimulationContext* context ,double vapi,double vrgo,double vdeng,
    Cvb = 11.172;
   }
 
-  IRGO=RGO*units::kCubicFootPerCubicMetre/units::kBarrelPerCubicMetre;
+  IRGO=RGO*35.31467/6.29;
 
   yco2=vyco2;
   corrC=vcorrC;
@@ -471,7 +471,7 @@ ProFlu::ProFlu(SimulationContext* context, const double* const fluido, int vtipo
    Cvb = 11.172;
   }
 
-  IRGO=RGO*units::kCubicFootPerCubicMetre/units::kBarrelPerCubicMetre;
+  IRGO=RGO*35.31467/6.29;
 
   yco2=vyco2;
   corrC=vcorrC;
@@ -862,7 +862,7 @@ ProFlu::ProFlu(SimulationContext* context, const double* const fluido, const dou
    Cvb = 11.172;
   }
 
-  IRGO=RGO*units::kCubicFootPerCubicMetre/units::kBarrelPerCubicMetre;
+  IRGO=RGO*35.31467/6.29;
   yco2=vyco2;
   corrC=vcorrC;
   if(corrC==0){
@@ -2101,7 +2101,7 @@ void ProFlu::RenovaFluido() {
 	   Cvb = 11.172;
 	  }
 
-	  IRGO=RGO*units::kCubicFootPerCubicMetre/units::kBarrelPerCubicMetre;
+	  IRGO=RGO*35.31467/6.29;
 
 	  if(corrC==0){
 	    if(Deng<=0.7){
@@ -2204,10 +2204,10 @@ double ProFlu::VisOM(double temper) const{
 	 //ASTM
      double rhol=1*(141.5/(131.5 + API));
 
-     double bASTM = bASTM1/log10((TempL + units::kZeroCelsiusInKelvin)/(TempH + units::kZeroCelsiusInKelvin));
+     double bASTM = bASTM1/log10((TempL + 273)/(TempH + 273));
 
-     double visASTM=rhol*(pow(10,pow(10,(bASTM*log10((temper + units::kZeroCelsiusInKelvin)/
-         		 (TempL + units::kZeroCelsiusInKelvin))+bASTM2)))-0.7);
+     double visASTM=rhol*(pow(10,pow(10,(bASTM*log10((temper + 273)/
+         		 (TempL + 273))+bASTM2)))-0.7);
      return visASTM;
    }
    else{
@@ -2288,7 +2288,7 @@ double ProFlu::VisOM(double temper) const{
    }
  }
  else{
-	 return interpolaVarProd(units::kAtmosphereInKgfPerCm2, temper, viscO);
+	 return interpolaVarProd(1.033210485, temper, viscO);
  }
 
 
@@ -2566,8 +2566,8 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
         	 pbtemp = PB(pres,temp);
          else pbtemp=varPb;
 
-         double P_psi = ipres - units::kAtmosphereInPsi;
-         PbLivia=pbtemp-units::kAtmosphereInPsi;
+         double P_psi = ipres - 14.69;
+         PbLivia=pbtemp-14.69;
 
          double Pr = P_psi/PbLivia; //eq. 2b do paper
 
@@ -2823,7 +2823,7 @@ double ProFlu::PB(double pres, double temp) const{
 				 else pbtemp=tabDin.PBF[posic+1];
 			 }
 			 else{
-				 pbtemp=psia(dCalculatedBubbleP/units::kPascalPerKgfPerCm2);
+				 pbtemp=psia(dCalculatedBubbleP/98066.52);
 			 }
 		 }
 	 }
@@ -2903,7 +2903,7 @@ double ProFlu::ViscOleo(double pres, double temp,int semEmul) const{
 		 else if((ipres>PBolha || (flashCompleto==2 && (iCalculatedThermodynamicCondition==0 || iCalculatedThermodynamicCondition==4))) && RGO>0.){
 
 			 double visSat=0.;
-			 double pBolhaKGF=PBolha/units::kPsiPerKgfPerCm2;
+			 double pBolhaKGF=PBolha/(0.9678411*14.69595);
 			 ////Calculo da viscosidade na pressão de bolha:
 			 if(corrOV==0){
 	    //Beggs_Robinson
@@ -3272,10 +3272,10 @@ double ProFlu::FalsaCorda(double a,double b,double PR,double TR,double delta ,do
 
 double ProFlu::PreRog(double a,double b,double rog,double temp,double delta ,double epsn,int maxit)const{
     double valz=Zdran(a,temp);
-	double valp=rog/(((rDgL*Deng*28.9625)*units::kPascalPerKgfPerCm2)/(8.0465*1000*valz*(temp + units::kZeroCelsiusInKelvin)));
+	double valp=rog/(((rDgL*Deng*28.9625)*98066.5)/(8.0465*1000*valz*(temp + 273)));
 	for(int i=0;i<5;i++){
 			valz=Zdran(valp,temp);
-			valp=rog/(((rDgL*Deng*28.9625)*units::kPascalPerKgfPerCm2)/(8.0465*1000*valz*(temp + units::kZeroCelsiusInKelvin)));
+			valp=rog/(((rDgL*Deng*28.9625)*98066.5)/(8.0465*1000*valz*(temp + 273)));
 	}
 	return valp;
 }
@@ -3332,7 +3332,7 @@ double ProFlu::Zdran(double pres, double temp, int cordg, double masespG)const{
 			  TCtemp=TC;
 		  }
 		  int interno=1;
-		  double presR=(units::kPsiPerKgfPerCm2*pres)/PCtemp;
+		  double presR=(0.9678411*14.69595*pres)/PCtemp;
 		  double tempR=(1.8*temp+32+460)/TCtemp;
 		  if(tab>0){
 			  const int upperIndex=npontos+1;
@@ -3533,7 +3533,7 @@ double ProFlu::DZDT(double pres, double temp,double masespG)const{
   double zt=0.;
   if(flashCompleto==0 || flashCompleto==3 || (flashCompleto==2 && (tab==1 || lingas==1))){
     int interno=1;
-    double presR=(units::kPsiPerKgfPerCm2*pres)/PCis;
+    double presR=(0.9678411*14.69595*pres)/PCis;
     double tempR=(1.8*temp+32+460)/TCis;
     if(tab>0 && std::isfinite(presR) && std::isfinite(tempR)){
       if(presR>dzdtP[1][0]-1e-5)interno=0;
@@ -3723,7 +3723,7 @@ if(rDgLtemp*Deng<=100){
  double zvar = ZdranOriginal(pres, temp,cordg);
  double TR = (itemp + 460)/TCtemp;
  double PR = ipres/PCtemp;
- double PCPA = units::kPascalPerPsi*PCtemp;
+ double PCPA = 6894.8*PCtemp;
  double Adran = 0.064225133;
  double Bdran = 0.53530771*TR - 0.61232032;
  double Cdran = 0.31506237*TR - 1.04670990 - 0.57832728/(TR*TR);
@@ -3752,7 +3752,7 @@ double ProFlu::DZDP(double pres, double temp,double masespG)const{
   double zt=0.;
   if(flashCompleto==0 || flashCompleto==3 || (flashCompleto==2 && (tab==1 || lingas==1))){
     int interno=1;
-    double presR=(units::kPsiPerKgfPerCm2*pres)/PCis;
+    double presR=(0.9678411*14.69595*pres)/PCis;
     double tempR=(1.8*temp+32+460)/TCis;
     if(tab>0 && std::isfinite(presR) && std::isfinite(tempR)){
       if(presR>dzdpP[1][0]-1e-5)interno=0;
@@ -3776,7 +3776,7 @@ double ProFlu::DZDP(double pres, double temp,double masespG)const{
 	          double raztemp=(dzdpP[0][itemp]-tempR)/(dzdpP[0][itemp]-dzdpP[0][itemp+1]);
 	          double latp1=(1-razpres)*(dzdpP[ipres][itemp])+razpres*(dzdpP[ipres+1][itemp]);
 	          double latp2=(1-razpres)*(dzdpP[ipres][itemp+1])+razpres*(dzdpP[ipres+1][itemp+1]);
-	          zt=((1-raztemp)*latp1+raztemp*latp2)/(PCis*units::kPascalPerPsi);
+	          zt=((1-raztemp)*latp1+raztemp*latp2)/(PCis*6894.8);
           }
         }
       }
@@ -3925,7 +3925,7 @@ void ProFlu::tabela(double pmax, double tmax,
     FullMtx<double> zdran(npontos+2,npontos+2);
     if(tab==1){
       for(int i=1; i<=npontos+1;i++){
-    	  double ptesteN=PC*pteste/units::kPsiPerKgfPerCm2;
+    	  double ptesteN=PC*pteste/(0.9678411*14.69595);
     	  zdranP[i][0]=pteste;
     	  for(int j=1;j<=npontos+1;j++){
     		  double ttesteN=(TC*tteste-460-32)/1.8;
@@ -3973,12 +3973,12 @@ void ProFlu::tabelaDZDP(double pmax, double tmax,
     FullMtx<double> saida(npontos+2,npontos+2,0.);
     if(tab==1){
       for(int i=1; i<=npontos+1;i++){
-    	double ptesteN=PC*pteste/units::kPsiPerKgfPerCm2;
+    	double ptesteN=PC*pteste/(0.9678411*14.69595);
     	dzdpP[i][0]=pteste;
     	for(int j=1;j<=npontos+1;j++){
     		double ttesteN=(TC*tteste-460-32)/1.8;
     		dzdpP[0][j]=tteste;
-    		dzdpP[i][j]=DZDPOriginal(ptesteN,ttesteN,1)*(PC*units::kPascalPerPsi);
+    		dzdpP[i][j]=DZDPOriginal(ptesteN,ttesteN,1)*(PC*6894.8);
     		tteste-=dtteste;
     	}
     	pteste-=dpteste;
@@ -4006,7 +4006,7 @@ void ProFlu::tabelaDZDT(double pmax, double tmax,
     FullMtx<double> saida(npontos+2,npontos+2,0.);
     if(tab==1){
       for(int i=1; i<=npontos+1;i++){
-      	double ptesteN=PC*pteste/units::kPsiPerKgfPerCm2;
+      	double ptesteN=PC*pteste/(0.9678411*14.69595);
     	dzdtP[i][0]=pteste;
     	for(int j=1;j<=npontos+1;j++){
     		double ttesteN=(TC*tteste-460-32)/1.8;
@@ -4037,7 +4037,7 @@ double BO;
 if(flashCompleto==0 || flashCompleto==3){
 	if(IRGO>0){
 	double kgf100= kgf(100);
-	const double tempKelvin=temp + units::kZeroCelsiusInKelvin;
+	const double tempKelvin=temp + 273.;
     double ipres=psia(pres);
     double itemp= Faren(temp);
     double SG100 = (kgf100*293*Deng)/(Zdran(kgf100, temp,1)*tempKelvin);
@@ -4074,7 +4074,7 @@ if(flashCompleto==0 || flashCompleto==3){
 		double rhostd=1000.*141.5/(131.5+API);
 		double rho1=rhostd-(624/rhostd)*(temp-15.56);
 		double phi=(1.9818*1e-5)*exp((2.4169*1e-4)*temp+(8.6835*1e5+(4.1868*1e3)*temp)/(rho1*rho1));
-		double rhois=rho1/(1.-phi*(pres-units::kAtmosphereInKgfPerCm2)/units::kKgfPerCm2PerBar);
+		double rhois=rho1/(1.-phi*(pres-1.03322745)/1.01971621);
 		BO=rhostd/rhois;
 	}
  }
@@ -4084,7 +4084,7 @@ if(flashCompleto==0 || flashCompleto==3){
 	 if(varRS<0)rs=interpolaVarProd(pres, temp, RSF);
 	 else rs=varRS;
 	 double rhostd=141.5*1000./(131.5+API);
-	 BO=(rhostd+Deng*1.225*rs*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre)/rhol;
+	 BO=(rhostd+Deng*1.225*rs*6.29/35.31467)/rhol;
  }
  else{
 	 if((*simulationContext).transientPropertyMode==0 || multbcs==1){
@@ -4204,7 +4204,7 @@ if(flashCompleto==0 || flashCompleto==3){
 double ProFlu::dBOSatdP(double pres, double temp)const{
  double kgf100= kgf(100);
  double itemp= Faren(temp);
- double SG100 = (kgf100*293*Deng)/(Zdran(kgf100, temp,1)*(temp + units::kZeroCelsiusInKelvin));
+ double SG100 = (kgf100*293*Deng)/(Zdran(kgf100, temp,1)*(temp + 273));
  double Dvazbeg = (itemp - 60)*API/SG100;
  double Bvazbeg;
  if(API > 30)  Bvazbeg = 0.1337;
@@ -4250,7 +4250,7 @@ double ProFlu::interpolaCpl(double pres, double temp) const{
       double latp2=(1-razpres)*(cpl[ipres][itemp+1])+razpres*(cpl[ipres+1][itemp+1]);
       vcpl=(1-raztemp)*latp1+raztemp*latp2;
       double CPWI;
-      double tempK=temp+units::kZeroCelsiusInKelvin;
+      double tempK=temp+273.16;
       double xliq= MasAgua(pres,temp)/MasLiq(pres, temp);
       if(tempK<410.0) CPWI=4185.5*(2.13974-9.68137*tempK/1000.+2.68536*tempK*tempK/100000.-
       2.42139*pow(10.,-8.)*tempK*tempK*tempK);
@@ -4265,7 +4265,7 @@ double ProFlu::CalorLiqOriginal(double pres, double temp) const{
  double CPWI;
  double Bcp=0.06103;
  double tempfar=Faren(temp);
- double tempK=temp+units::kZeroCelsiusInKelvin;
+ double tempK=temp+273.16;
  double xliq= MasAgua(pres,temp)/MasLiq(pres, temp);
  double CPOI=4187.0*((2.6948*pow(10.,-6)*API+3.88402/10000.)*tempfar+(0.0027665*API+0.366079)-Bcp);
  if(tempK<410.0) CPWI=4185.5*(2.13974-9.68137*tempK/1000.+2.68536*tempK*tempK/100000.-
@@ -4285,7 +4285,7 @@ double ProFlu::CalorLiq(double pres, double temp) const{
 		else{
 			vcp=interpolaVarProd(pres, temp, cplF);
 			double CPWI;
-			double tempK=temp+units::kZeroCelsiusInKelvin;
+			double tempK=temp+273.16;
 			double xliq= MasAgua(pres,temp)/MasLiq(pres, temp);
 			if(tempK<410.0) CPWI=4185.5*(2.13974-9.68137*tempK/1000.+2.68536*tempK*tempK/100000.-
 					2.42139*pow(10.,-8.)*tempK*tempK*tempK);
@@ -4378,7 +4378,7 @@ double ProFlu::CalorLiq(double pres, double temp) const{
 	    	 }
 	     }
 		double CPWI;
-		double tempK=temp+units::kZeroCelsiusInKelvin;
+		double tempK=temp+273.16;
 		double xliq= MasAgua(pres,temp)/MasLiq(pres, temp);
 		if(tempK<410.0) CPWI=4185.5*(2.13974-9.68137*tempK/1000.+2.68536*tempK*tempK/100000.-
 				2.42139*pow(10.,-8.)*tempK*tempK*tempK);
@@ -4474,7 +4474,7 @@ double ProFlu::interpolaDrholDT(double pres, double temp) const{
 
 double ProFlu::CalorGasOriginal(double pres, double temp) const{
 	double RG=(8.0465*1000)/(rDgL*Deng*28.9625);
-	double tempK=temp+units::kZeroCelsiusInKelvin;
+	double tempK=temp+273.16;
 	if (tempK < 240.0) tempK = 240.0;
     if (tempK > 480.0) tempK = 480.0;
     double CP0mM = 0.047801*tempK + 21.714;
@@ -4622,12 +4622,12 @@ double ProFlu::CalorGasVolMod(double pres, double temp,double rhogini) const{
   double dzdt=DZDT(pres,temp,rhog);
   double dzdp=DZDP(pres,temp,rhog);
   double zg=Zdran(pres,temp,rhog);
-  double dvdt=(1/rhog)*(1/(temp+units::kZeroCelsiusInKelvin)+dzdt/zg);
+  double dvdt=(1/rhog)*(1/(temp+273)+dzdt/zg);
   double dvdp=(1/rhog)*(-1/(pres*units::kPascalPerKgfPerCm2)+dzdp/zg);
 
   double RG=(8.0465*1000)/(rDgL*Deng*28.9625);
-  double cv=cpg+(temp+units::kZeroCelsiusInKelvin)*dvdt*dvdt/dvdp;
-  double rel1=zg+(temp+units::kZeroCelsiusInKelvin)*dzdt;
+  double cv=cpg+(temp+273)*dvdt*dvdt/dvdp;
+  double rel1=zg+(temp+273)*dzdt;
   double rel2=zg-dzdp*(pres*units::kPascalPerKgfPerCm2);
   return cv-RG*rel1*(0*1-rel1/rel2);
 }
@@ -4639,12 +4639,12 @@ double ProFlu::CalorGasVolMod2(double pres, double temp,double rhogini) const{
   double dzdt=DZDT(pres,temp,rhog);
   double dzdp=DZDP(pres,temp,rhog);
   double zg=Zdran(pres,temp,rhog);
-  double dvdt=(1/rhog)*(1/(temp+units::kZeroCelsiusInKelvin)+dzdt/zg);
+  double dvdt=(1/rhog)*(1/(temp+273)+dzdt/zg);
   double dvdp=(1/rhog)*(-1/(pres*units::kPascalPerKgfPerCm2)+dzdp/zg);
 
   double RG=(8.0465*1000)/(rDgL*Deng*28.9625);
-  double cv=cpg+(temp+units::kZeroCelsiusInKelvin)*dvdt*dvdt/dvdp;
-  double rel1=zg+(temp+units::kZeroCelsiusInKelvin)*dzdt;
+  double cv=cpg+(temp+273)*dvdt*dvdt/dvdp;
+  double rel1=zg+(temp+273)*dzdt;
   double rel2=zg-dzdp*(pres*units::kPascalPerKgfPerCm2);
   return cv+RG*rel1*(rel1/rel2);
 }
@@ -4658,13 +4658,13 @@ double ProFlu::CalorGasPresMod(double pres, double temp,double rhogini) const{
 	double zg=Zdran(pres,temp,rhog);
 	double drhodp=rhog*(1/(pres*units::kPascalPerKgfPerCm2)-dzdp/zg);
 
-	double rel1=zg+(temp+units::kZeroCelsiusInKelvin)*dzdt;
+	double rel1=zg+(temp+273)*dzdt;
 	double rel2=zg-dzdp*(pres*units::kPascalPerKgfPerCm2);
 	return (1/(rhog*zg))*rel2*(1-rel1/rel2)-(pres*units::kPascalPerKgfPerCm2/(rhog*rhog))*drhodp;
 }
 
 double ProFlu::CondLiq(double pres,double temp)const{
-       double tempK=temp+units::kZeroCelsiusInKelvin;
+       double tempK=temp+273.16;
        double XKWDI;
        double tempfar;
        double XKOI;
@@ -4706,11 +4706,11 @@ double ProFlu::ConstAdG(double pres, double temp,double rhogini) const{
   double dzdt=DZDT(pres,temp,rhog);
   double dzdp=DZDP(pres,temp,rhog);
   double zg=Zdran(pres,temp,rhog);
-  double dvdt=(1/rhog)*(1/(temp+units::kZeroCelsiusInKelvin)+dzdt/zg);
+  double dvdt=(1/rhog)*(1/(temp+273)+dzdt/zg);
   double dvdp=(1/rhog)*(-1/(pres*units::kPascalPerKgfPerCm2)+dzdp/zg);
-  double aux=cpg/(cpg+(temp+units::kZeroCelsiusInKelvin)*dvdt*dvdt/dvdp);
+  double aux=cpg/(cpg+(temp+273)*dvdt*dvdt/dvdp);
   if(aux<0.)aux=1.4;//atencao: observar esta acochambracao
-  return 0*cpg/(cpg-pres*units::kPascalPerKgfPerCm2/((temp+units::kZeroCelsiusInKelvin)*rhog*zg))+aux;
+  return 0*cpg/(cpg-pres*98066.5/((temp+273)*rhog*zg))+aux;
 }
 
 double ProFlu::CondGas(double pres,double temp)const{
@@ -4895,8 +4895,8 @@ double ProFlu::JTL(double pres,double temp) const{
 
 
 double ProFlu::JTG(double pres,double temp, double rhog) const{
-	if(rhog<0)return (temp+units::kZeroCelsiusInKelvin)*DZDT(pres, temp)/(Zdran(pres, temp)*MasEspGas(pres, temp));
-	else return (temp+units::kZeroCelsiusInKelvin)*DZDT(pres, temp,rhog)/(Zdran(pres, temp,rhog)*rhog);
+	if(rhog<0)return (temp+273.16)*DZDT(pres, temp)/(Zdran(pres, temp)*MasEspGas(pres, temp));
+	else return (temp+273.16)*DZDT(pres, temp,rhog)/(Zdran(pres, temp,rhog)*rhog);
 }
 
 
@@ -5174,7 +5174,7 @@ double ProFlu::quadleg(const double x1, const double x2, int tipo,int fase,const
  if(tipo==1){
   if(fase==1){
    double Rgas=8.0465*1000./(rDgL*Deng*28.9625*units::kPascalPerKgfPerCm2);
-   for(int i=0;i<n;i++)s+=-w[i]*((par+units::kZeroCelsiusInKelvin)*(Rgas/x[i])*(Zdran(x[i], par)+(par+units::kZeroCelsiusInKelvin)*DZDT(x[i], par))-1/MasEspGas(x[i], par))*units::kPascalPerKgfPerCm2;
+   for(int i=0;i<n;i++)s+=-w[i]*((par+273.16)*(Rgas/x[i])*(Zdran(x[i], par)+(par+273.16)*DZDT(x[i], par))-1/MasEspGas(x[i], par))*98066.5;
   }
   else for(int i=0;i<n;i++)s+=(w[i]/MasEspLiq(x[i], par))*units::kPascalPerKgfPerCm2;
  }
@@ -5196,7 +5196,7 @@ double ProFlu::MasEspoleo(double pres, double temp,double varRS) const{
 			if(varRS<0 && flashCompleto!=2)rsVar=RS(pres, temp);
 			else rsVar=varRS;
 			return (1000*141.5/(131.5 + API) +
-					rDgD*Deng*1.225*rsVar*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre)/BOFunc(pres, temp,rsVar);
+					rDgD*Deng*1.225*rsVar*6.29/35.31467)/BOFunc(pres, temp,rsVar);
 		}
 		else
 			return interpolaVarProd(pres, temp, rholF);
@@ -5332,9 +5332,9 @@ double ProFlu::MasEspOleoComp(double pres, double temp) const{
 double ProFlu::drhodt(double pres, double temp) const{
 	if(flashCompleto!=2 || lingas==1){
 		double z=Zdran(pres,temp);
-		double masesp=((rDgL*Deng*28.9625)*pres*units::kPascalPerKgfPerCm2)/(8.0465*1000*z*(temp + units::kZeroCelsiusInKelvin));
+		double masesp=((rDgL*Deng*28.9625)*pres*98066.5)/(8.0465*1000*z*(temp + 273));
 		double dzdt=DZDT(pres,temp);
-		return -masesp*(1./(temp+units::kZeroCelsiusInKelvin)+dzdt/z);
+		return -masesp*(1./(temp+272.15)+dzdt/z);
 	}
 	else{
 		if((*simulationContext).transientPropertyMode==0 || multbcs==1){
@@ -5463,9 +5463,9 @@ double ProFlu::drhodt(double pres, double temp) const{
 double ProFlu::drhodp(double pres, double temp) const{
 	if(flashCompleto!=2 || lingas==1){
 		double z=Zdran(pres,temp);
-		double masesp=((rDgL*Deng*28.9625)*pres*units::kPascalPerKgfPerCm2)/(8.0465*1000*z*(temp + units::kZeroCelsiusInKelvin));
+		double masesp=((rDgL*Deng*28.9625)*pres*98066.5)/(8.0465*1000*z*(temp + 272.15));
 		double dzdp=DZDP(pres,temp);
-		return masesp*(1./(pres*units::kPascalPerKgfPerCm2)-dzdp/z);
+		return masesp*(1./(pres*98066.52)-dzdp/z);
 	}
 	else{
 		if((*simulationContext).transientPropertyMode==0 || multbcs==1){
@@ -5591,7 +5591,7 @@ double ProFlu::drhodp(double pres, double temp) const{
 
 void ProFlu::razDegD(double pres, double temp){
 	if(flashCompleto==0  || flashCompleto==3|| (flashCompleto==2 && tab==1)){
-		double rs=RS(pres, temp)* (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+		double rs=RS(pres, temp)* (6.29 / 35.31467);
 		double SGDG = (API + 12.5)/50 - 0.0000035715*API*rs;
 		if (SGDG < Deng) SGDG = Deng;
 		rDgD=SGDG/Deng;
@@ -5613,7 +5613,7 @@ void ProFlu::razDegD(double pres, double temp){
 }
 void ProFlu::rzDegL(double pres , double temp){
 	if(flashCompleto==0 || flashCompleto==3 || (flashCompleto==2 && tab==1)){
-		double rs=RS(pres, temp)* (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+		double rs=RS(pres, temp)* (6.29 / 35.31467);
 		double SGFG;
 		if(fabs(RGO - rs)>1e-5)SGFG= Deng*(RGO-rDgD*rs)/(RGO - rs);
 		else SGFG=Deng;
@@ -5753,7 +5753,7 @@ double ProFlu::DMasEspAgua(double pres, double temp) const{
 	  double rhomist=(1-x)/rholw+x/(din*1000.);
 	  double t1= -1./(rhomist*rhomist);
 	  double t2=((1-x)/(rholw*rholw))*(1000./(bw*bw))*bwAmb;
-	  double t3=- 3.33e-06*units::kPsiPerKgfPerCm2;
+	  double t3=- 3.33e-06*0.9678411*14.69595;
 	  return t1*t2*t3;
 }
 double ProFlu::BAFunc(double pres, double temp) const{
@@ -5768,7 +5768,7 @@ double ProFlu::MasEspLiq(double pres, double temp,double varRS) const{
 		if(varRS<0)rs=RS(pres, temp);
 		else rs=varRS;
 		double masoleo=((1-BSW)*(1000*141.5/(131.5 + API) +
-    		rDgD*Deng*1.225*rs*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre));
+    		rDgD*Deng*1.225*rs*6.29/35.31467));
 		double bo=BOFunc(pres, temp, rs);
 		double masagua=BSW*1000.*Denag;
 		double rhoa;
@@ -5910,7 +5910,7 @@ double ProFlu::MasOleo(double pres, double temp,double varRS) const{
  if(varRS<0)rs=RS(pres, temp);
  else rs=varRS;
  double var;
-	 var=(1000*141.5/(131.5 + API)+rDgD*Deng*1.225*rs*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre);
+	 var=(1000*141.5/(131.5 + API)+rDgD*Deng*1.225*rs*6.29/35.31467);
  return var;
 }
 
@@ -5920,7 +5920,7 @@ double ProFlu::MasOleoHidra(double pres, double temp,double varRS) const{
 	 if(varRS<0)rs=RS(pres, temp);
 	 else rs=varRS;
 	 double var;
-		 var=(1-BSW)*(1000*141.5/(131.5 + API)+rDgD*Deng*1.225*rs*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre);
+		 var=(1-BSW)*(1000*141.5/(131.5 + API)+rDgD*Deng*1.225*rs*6.29/35.31467);
 	 return var;
 }
 
@@ -5930,7 +5930,7 @@ double ProFlu::MasLiq(double pres, double temp,double varRS) const{
 	 if(varRS<0)rs=RS(pres, temp);
 	 else rs=varRS;
 	 double var;
-		 var=(1-BSW)*(1000*141.5/(131.5 + API)+rDgD*Deng*1.225*rs*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre)+BSW*1000*Denag;
+		 var=(1-BSW)*(1000*141.5/(131.5 + API)+rDgD*Deng*1.225*rs*6.29/35.31467)+BSW*1000*Denag;
 	 return var;
 }
 
@@ -5944,7 +5944,7 @@ double ProFlu::MasGasLivre(double pres, double temp,double varRS) const{
 	 double rs;
 	 if(varRS<0)rs=RS(pres, temp);
 	 else rs=varRS;
-     const double freeGasMass = 1.225*Deng*(IRGO - rDgD*rs)*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre;
+     const double freeGasMass = 1.225*Deng*(IRGO - rDgD*rs)*6.29/35.31467;
      return freeGasMass < 0. ? 0. : freeGasMass;
 }
 double ProFlu::FracAguaInSitu(double pres, double temp,double varRS) const{
@@ -6033,7 +6033,7 @@ double ProFlu::MasGasLivreHidra(double pres, double temp,double varRS) const{
 	 double rs;
 	 if(varRS<0)rs=RS(pres, temp);
 	 else rs=varRS;
-	 const double freeGasMass = (1-BSW)*1.225*Deng*(IRGO - rDgD*rs)*units::kBarrelPerCubicMetre/units::kCubicFootPerCubicMetre;
+	 const double freeGasMass = (1-BSW)*1.225*Deng*(IRGO - rDgD*rs)*6.29/35.31467;
      return freeGasMass < 0. ? 0. : freeGasMass;
 }
 

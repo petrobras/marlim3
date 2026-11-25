@@ -8,7 +8,6 @@
 #include "Matriz.h"
 #include "Vetor.h"
 #include "SimulationContext.h"
-#include "UnitConversions.h"
 #include <algorithm>
 #include <complex>
 #include <fstream>
@@ -637,12 +636,12 @@ class ProFlu {
     double dRSdP(double, double) const;                                      // Unused
     double dBOSatdP(double, double) const;                                   // Unused
     double retornaR() const { return 8.0465 * 1000 / (Deng * 28.9625); }     // Returns the gas constant
-    double psia(const double p) const { return p * units::kPsiPerKgfPerCm2; } // Converts pressure from kgf/cm2 to psia
+    double psia(const double p) const { return (p * 0.9678411) * 14.69595; } // Converts pressure from kgf/cm2 to psia
     double Faren(const double t) const { return 1.8 * t + 32; }              // Converts temperature from degrees Celsius to degrees Fahrenheit
     double cel(const double t) const { return (t - 32) / 1.8; }              // Converts temperature from degrees Fahrenheit to degrees Celsius
-    double kgf(const double p) const { return p / units::kPsiPerKgfPerCm2; }  // Converts pressure from psia to kgf/cm2
-    double ft3bbl() const { return RGO * units::kCubicFootPerCubicMetre / units::kBarrelPerCubicMetre; }                  // Converts gas-oil ratio from m3/m3 to ft3/bbl
-    double m3m() const { return RGO * units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre; }                     // Converts gas-oil ratio from ft3/bbl to m3/m3
+    double kgf(const double p) const { return p / (14.69595 * 0.9678411); }  // Converts pressure from psia to kgf/cm2
+    double ft3bbl() const { return RGO * 35.31467 / 6.29; }                  // Converts gas-oil ratio from m3/m3 to ft3/bbl
+    double m3m() const { return RGO * 6.29 / 35.31467; }                     // Converts gas-oil ratio from ft3/bbl to m3/m3
 
     // The simulation time a diagnostic records; NaN for a fluid built without the run's globals
     double simulationTime() const { return simulationContext != nullptr ? (*simulationContext).simulationTime : NAN; }
@@ -650,7 +649,7 @@ class ProFlu {
     // Updates compositional-model variables for the specified pressure and temperature
     void atualizaPropCompStandard(double GivenInitialBeta = -1.0, double *GivenInitialLiqComposition = NULL,
                                   double *GivenInitialVapComposition = NULL) {
-        double pres = units::kAtmosphereInKgfPerCm2;
+        double pres = 1.03322;
         double temp = 20.;
         double tempRGO = 100.;
         int nuloL = 0;
@@ -690,7 +689,7 @@ class ProFlu {
             RGO = 1e6;
             diagnostics::recordStockTankDefault(diagnostics::StockTankDefault::GasOilRatio, simulationTime());
         }
-        IRGO = RGO * units::kCubicFootPerCubicMetre / units::kBarrelPerCubicMetre;
+        IRGO = RGO * 35.31467 / 6.29;
         if (nuloL == 1)
             delete[] GivenInitialLiqComposition;
         if (nuloV == 1)

@@ -388,15 +388,15 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
                 double rholcJ = cell.rcC;
                 double downstreamMixtureLiquidDensity = (1 - betJ) * downstreamLiquidDensity + betJ * rholcJ;
 
-                double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * leftCell.rgC) * kGravity / units::kPascalPerKgfPerCm2;
-                double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.rgC) * kGravity / units::kPascalPerKgfPerCm2;
+                double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * leftCell.rgC) * kGravity / 98600.;
+                double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.rgC) * kGravity / 98600.;
                 double upstreamGasMassFraction = chokeUpstreamVoidFraction * leftCell.rgC / (leftCell.rgC * chokeUpstreamVoidFraction + upstreamMixtureLiquidDensity * (1. - chokeUpstreamVoidFraction));
                 sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
                 sourceLiquidSpecificHeat = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
                 double upstreamLiquidJouleThomson = (1. - betE) * leftCell.flui.JTL(leftCell.presini - upstreamHydrostaticHead, leftCell.tempini) - betE / rholcJ; //(1. - betE) * leftCell.flui.JTL(leftCell.pres - upstreamHydrostaticHead, leftCell.temp)
                 double upstreamGasJouleThomson = leftCell.flui.JTG(leftCell.presini - upstreamHydrostaticHead, leftCell.tempini);
                 sourceTemperature = upstreamTemperature + ((1. - upstreamGasMassFraction) * upstreamLiquidJouleThomson / sourceLiquidSpecificHeat + upstreamGasMassFraction * upstreamGasJouleThomson / sourceGasSpecificHeat) *
-                                                              (cell.pres + downstreamHydrostaticHead - leftCell.pres - upstreamHydrostaticHead) * units::kPascalPerKgfPerCm2;
+                                                              (cell.pres + downstreamHydrostaticHead - leftCell.pres - upstreamHydrostaticHead) * 98066.52;
 
                 sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
 
@@ -494,8 +494,8 @@ TemperatureSourceTerms computeThermalMassTransferSourceTerms(
                 double rholcJ = cell.fluicol.MasEspFlu(cell.pres, cell.temp);
                 double downstreamMixtureLiquidDensity = (1 - betJ) * downstreamLiquidDensity + betJ * rholcJ;
 
-                double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp)) * kGravity / units::kPascalPerKgfPerCm2;
-                double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / units::kPascalPerKgfPerCm2;
+                double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp)) * kGravity / 98600.;
+                double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / 98600.;
 
                 double upstreamGasMassFraction = chokeUpstreamVoidFraction * leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp) / (leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp) * chokeUpstreamVoidFraction + upstreamMixtureLiquidDensity * (1. - chokeUpstreamVoidFraction));
 
@@ -810,7 +810,7 @@ DistributedMassTransferCoefficients updateDistributedMassTransferDerivatives(
     leftCell.DTransDtp =
         activeDerivative * coefficientFlowArea * (1. - leftCell.alf) *
         (1. - leftCell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
-        kAirDensityAtStandardConditions * leftCellSolutionGasPressureDerivative * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+        kAirDensityAtStandardConditions * leftCellSolutionGasPressureDerivative * (6.29 / 35.31467);
     cell.DTransDtpL = leftCell.DTransDtp;
     if (isLastCell) {
         const double cellSolutionGasPressureDerivative =
@@ -818,13 +818,13 @@ DistributedMassTransferCoefficients updateDistributedMassTransferDerivatives(
         cell.DTransDtp =
             activeDerivative * coefficientFlowArea * (1. - cell.alf) *
             (1. - cell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
-            kAirDensityAtStandardConditions * cellSolutionGasPressureDerivative * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+            kAirDensityAtStandardConditions * cellSolutionGasPressureDerivative * (6.29 / 35.31467);
     }
     if (state.input.cicloAcopTerm == 1) {
         leftCell.DTransDtT =
             activeDerivative * coefficientFlowArea * (1. - leftCell.alf) *
             (1. - leftCell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
-            kAirDensityAtStandardConditions * leftCellSolutionGasTemperatureDerivative * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+            kAirDensityAtStandardConditions * leftCellSolutionGasTemperatureDerivative * (6.29 / 35.31467);
         cell.DTransDtTL = leftCell.DTransDtT;
         if (isLastCell) {
 
@@ -832,7 +832,7 @@ DistributedMassTransferCoefficients updateDistributedMassTransferDerivatives(
             cell.DTransDtT =
                 activeDerivative * coefficientFlowArea * (1. - cell.alf) *
                 (1. - cell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
-                kAirDensityAtStandardConditions * leftCellSolutionGasTemperatureDerivative * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre);
+                kAirDensityAtStandardConditions * leftCellSolutionGasTemperatureDerivative * (6.29 / 35.31467);
         }
     }
 
@@ -942,9 +942,9 @@ void applyDistributedMassTransferModel(
 
     leftCell.transmassR =
         -(cell.QL * (1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng *
-          kAirDensityAtStandardConditions * (1. - leftFaceWaterCut) * leftFaceSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftFaceOilVolumeFactor) +
+          kAirDensityAtStandardConditions * (1. - leftFaceWaterCut) * leftFaceSolutionGasRatio * (6.29 / 35.31467) / leftFaceOilVolumeFactor) +
         (leftCell.QL * (1 - betL) * (leftCellLeftFaceFluid.rDgD) *
-         leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions * (1. - leftCellLeftFaceWaterCut) * leftCellLeftFaceSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) /
+         leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions * (1. - leftCellLeftFaceWaterCut) * leftCellLeftFaceSolutionGasRatio * (6.29 / 35.31467) /
          leftCellLeftFaceOilVolumeFactor);
 
     leftCell.transmassR /= leftCell.dx;
@@ -956,10 +956,10 @@ void applyDistributedMassTransferModel(
         leftCell.DTransDtT * leftCell.dTdtIni;
     if (leftCell.TMModel == 1) {
         leftCell.transmassR -=
-            activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor) /
+            activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
             leftCell.dt;
         leftCell.transmassR +=
-            activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor) /
+            activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
             leftCell.dt;
 
         cell.transmassL = leftCell.transmassR;
@@ -968,10 +968,10 @@ void applyDistributedMassTransferModel(
     }
     if (leftCell.TMModel == 0) {
         leftCell.FonteMudaFase -=
-            activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor) /
+            activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
             leftCell.dt;
         leftCell.FonteMudaFase +=
-            activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor) /
+            activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
             leftCell.dt;
     }
 
@@ -2098,8 +2098,8 @@ double applyReverseSteadyAnnulusCoupling(
             double downstreamMixtureLiquidDensity = (1 - betJ) * downstreamLiquidDensity + betJ * rholcJ;
 
             const double upstreamGasDensity = leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp);
-            double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * upstreamGasDensity) * kGravity / units::kPascalPerKgfPerCm2;
-            double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / units::kPascalPerKgfPerCm2;
+            double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * upstreamGasDensity) * kGravity / 98600.;
+            double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / 98600.;
 
             double upstreamGasMassFraction = chokeUpstreamVoidFraction * upstreamGasDensity / (upstreamGasDensity * chokeUpstreamVoidFraction + upstreamMixtureLiquidDensity * (1. - chokeUpstreamVoidFraction));
 
@@ -2684,68 +2684,68 @@ void updateEquilibriumMassTransferDerivatives(
     Cel &leftCell = state.cells[cellIndex - 1];
     cell.DTransDxR =
         -((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-          (1. - leftFaceWaterCut) * leftFaceSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftFaceOilVolumeFactor) /
+          (1. - leftFaceWaterCut) * leftFaceSolutionGasRatio * (6.29 / 35.31467) / leftFaceOilVolumeFactor) /
         (liquidDensity * leftCell.dx);
     cell.DtransDxLinear =
         -spatialCoupling * cell.QL *
             ((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftFaceWaterCut) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) *
+             (1. - leftFaceWaterCut) * (6.29 / 35.31467) *
              (leftFaceSolutionGasPressureDerivative * cell.dpresaux)) /
             (leftCell.dx) +
         spatialCoupling * cell.QL *
             ((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftFaceWaterCut) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) *
+             (1. - leftFaceWaterCut) * (6.29 / 35.31467) *
              (leftFaceSolutionGasPressureDerivative * cell.presaux)) /
             (leftCell.dx);
     cell.DTransDxRp =
         -spatialCoupling * cell.QL *
         ((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-         (1. - leftFaceWaterCut) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) * 0.5 * leftFaceSolutionGasPressureDerivative) /
+         (1. - leftFaceWaterCut) * (6.29 / 35.31467) * 0.5 * leftFaceSolutionGasPressureDerivative) /
         (leftCell.dx);
     cell.DTransDxL =
         ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-         (1. - leftCellLeftFaceWaterCut) * leftCellLeftFaceSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellLeftFaceOilVolumeFactor) /
+         (1. - leftCellLeftFaceWaterCut) * leftCellLeftFaceSolutionGasRatio * (6.29 / 35.31467) / leftCellLeftFaceOilVolumeFactor) /
         (leftCellLeftFaceMixtureLiquidDensity * leftCell.dx);
     cell.DtransDxLinear =
         cell.DtransDxLinear +
         spatialCoupling * leftCell.QL *
             ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftCellLeftFaceWaterCut) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) *
+             (1. - leftCellLeftFaceWaterCut) * (6.29 / 35.31467) *
              (leftCellLeftFaceSolutionGasPressureDerivative * leftCell.dpresaux)) /
             (leftCell.dx) -
         spatialCoupling * leftCell.QL *
             ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftCellLeftFaceWaterCut) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) *
+             (1. - leftCellLeftFaceWaterCut) * (6.29 / 35.31467) *
              (leftCellLeftFaceSolutionGasPressureDerivative * leftCell.presaux)) /
             (leftCell.dx);
     cell.DTransDxLp =
         spatialCoupling * leftCell.QL *
         ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-         (1. - leftCellLeftFaceWaterCut) * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) * 0.5 * leftCellLeftFaceSolutionGasPressureDerivative) /
+         (1. - leftCellLeftFaceWaterCut) * (6.29 / 35.31467) * 0.5 * leftCellLeftFaceSolutionGasPressureDerivative) /
         (leftCell.dx);
     cell.DTransDt1 =
         -activeDerivative * ((1. - leftCellWaterCut) * coefficientFlowArea *
                              (leftCell.flui.rDgD) *
                              leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio *
-                             (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor);
+                             (6.29 / 35.31467) / leftCellOilVolumeFactor);
     cell.DTransDt0 = -cell.DTransDt1;
 
     leftCell.CoefDTR =
         -((1. - leftCell.bet) * (1. - leftCellWaterCut) * coefficientFlowArea *
           (leftCell.flui.rDgD) *
           leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio *
-          (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor);
+          (6.29 / 35.31467) / leftCellOilVolumeFactor);
     leftCell.CoefDTL = -leftCell.CoefDTR;
     leftCell.coefTransBet =
         ((1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) *
          leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio *
-         (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor);
+         (6.29 / 35.31467) / leftCellOilVolumeFactor);
 
     cell.transmassL -=
-        activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor) /
+        activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
         leftCell.dt;
     cell.transmassL +=
-        activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre) / leftCellOilVolumeFactor) /
+        activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
         leftCell.dt;
 }
 
@@ -3755,7 +3755,7 @@ void advanceSteadyTemperature(const ThermalState &state, int cellIndex, int rung
         // gasJouleThomson = gas Joule-Thomson coefficient x cp
         double liquidJouleThomson = (1. - betmed) * leftCell.flui.JTL(interfaceMeanPressure, interfaceMeanTemperature) - betmed / rc;
         if (state.input.pocinjec > 0 && state.input.condpocinj.tipoFlui == 2) {
-            liquidJouleThomson = -(1 + (interfaceMeanTemperature + units::kZeroCelsiusInKelvin) * leftCell.fluicol.DrhoDtFlu(interfaceMeanPressure, interfaceMeanTemperature) / rc) / rc;
+            liquidJouleThomson = -(1 + (interfaceMeanTemperature + 273.14) * leftCell.fluicol.DrhoDtFlu(interfaceMeanPressure, interfaceMeanTemperature) / rc) / rc;
         }
         double gasJouleThomson = leftCell.flui.JTG(interfaceMeanPressure, interfaceMeanTemperature);
         // potential energy:
@@ -3903,7 +3903,7 @@ void advanceReverseSteadyTemperature(const ThermalState &state, int cellIndex, i
         // Gas Joule-Thomson coefficient multiplied by cp.
         double liquidJouleThomson = (1. - betmed) * rightCell.flui.JTL(interfaceMeanPressure, interfaceMeanTemperature) - betmed / rc;
         if (state.input.pocinjec > 0 && state.input.condpocinj.tipoFlui == 2) {
-            liquidJouleThomson = -(1 + (interfaceMeanTemperature + units::kZeroCelsiusInKelvin) * rightCell.fluicol.DrhoDtFlu(interfaceMeanPressure, interfaceMeanTemperature) / rc) / rc;
+            liquidJouleThomson = -(1 + (interfaceMeanTemperature + 273.14) * rightCell.fluicol.DrhoDtFlu(interfaceMeanPressure, interfaceMeanTemperature) / rc) / rc;
         }
         double gasJouleThomson = rightCell.flui.JTG(interfaceMeanPressure, interfaceMeanTemperature);
         // potential energy:
@@ -3939,7 +3939,7 @@ void advanceReverseSteadyTemperature(const ThermalState &state, int cellIndex, i
         else {
             // with an ESP or a pressure increment, the pressure of the cell to the left
             // and the pressure at the cell centre are used to compute Dp/Dx
-            pressureGradient = (interfaceMeanPressure - rightCell.pres) * units::kPascalPerKgfPerCm2 / cellLength;
+            pressureGradient = (interfaceMeanPressure - rightCell.pres) * 98600. / cellLength;
         }
         cell.VTemper = meanSuperficialLiquidVelocity; // transport velocity for subsequent thermal steps
 
@@ -4151,16 +4151,16 @@ double computeGasLiftDischargeTemperature(const ThermalState &state, int valveIn
     for (int cellIndex = 0; cellIndex < stepCount; cellIndex++) {
         double gasSpecificHeat = state.gasLiftChokes[valveIndex].flui.CalorGas(stageInletPressure, stageInletTemperature);
         double compressibilityTemperatureDerivative = state.gasLiftChokes[valveIndex].flui.DZDT(stageInletPressure, stageInletTemperature);
-        double inletTemperatureKelvin = stageInletTemperature + units::kZeroCelsiusInKelvin;
+        double inletTemperatureKelvin = stageInletTemperature + 273.23;
         stageOutletTemperature = 1.0 / (1.0 / inletTemperatureKelvin - ((286.998 / state.gasLiftChokes[valveIndex].flui.Deng) * compressibilityTemperatureDerivative / gasSpecificHeat) * log((stageOutletPressure) / (stageInletPressure)));
         stageInletPressure = stageOutletPressure;
         stageOutletPressure = stageOutletPressure - pressureStep;
-        stageInletTemperature = stageOutletTemperature - units::kZeroCelsiusInKelvin;
+        stageInletTemperature = stageOutletTemperature - 273.23;
     }
     if (stepCount == 0) {
         double gasSpecificHeat = state.gasLiftChokes[valveIndex].flui.CalorGas(stageInletPressure, stageInletTemperature);
         double gasJouleThomson = state.gasLiftChokes[valveIndex].flui.JTG(stageInletPressure, stageInletTemperature) / gasSpecificHeat;
-        stageInletTemperature -= gasJouleThomson * (state.gasLiftChokes[valveIndex].presEstag - state.gasLiftChokes[valveIndex].presGarg) * units::kPascalPerKgfPerCm2;
+        stageInletTemperature -= gasJouleThomson * (state.gasLiftChokes[valveIndex].presEstag - state.gasLiftChokes[valveIndex].presGarg) * 98066.52;
     }
     return stageInletTemperature;
 }
@@ -4194,7 +4194,7 @@ double surfaceChokeOutletTemperature(const ThermalState &state) {
     const double gasJouleThomson = outlet.flui.JTG(outlet.pres, outlet.temp);
     return outlet.temp + ((1. - quality) * liquidJouleThomson / liquidSpecificHeat +
                           quality * gasJouleThomson / gasSpecificHeat) *
-                             (state.gasSurfacePressure - outlet.pres) * units::kPascalPerKgfPerCm2;
+                             (state.gasSurfacePressure - outlet.pres) * 98066.52;
 }
 
 void computeOutletTemperature(const ThermalState &state) {

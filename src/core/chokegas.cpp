@@ -97,19 +97,19 @@ double ChokeGas::massica(int fluido, double salin) {
 	  double kad=flui.ConstAdG(presEstag,tempEstag);
 	  double rho0=flui.MasEspGas(presEstag,tempEstag);
 	  if(tipo==0 || tipo==1){
-	    double rt=presEstag*units::kPascalPerKgfPerCm2/(rho0*flui.Zdran(presEstag,tempEstag));
+	    double rt=presEstag*98066.52/(rho0*flui.Zdran(presEstag,tempEstag));
 	    double razcrit=pow((kad+1)/2.,-kad/(kad-1));
 	    if(presGarg/presEstag>razcrit){
 	      massica=sqrt(2.*kad/(kad-1.)*pow(presGarg/presEstag,2./kad)*
 			    (1.-pow(presGarg/presEstag,(kad-1.)/kad)));
-	      massica*=(areagarg*presEstag*units::kPascalPerKgfPerCm2/sqrt(rt));
+	      massica*=(areagarg*presEstag*98066.52/sqrt(rt));
 		  tempGarg=pow(presGarg/presEstag,(kad-1)/kad)*tempEstag;
 	    }
 	    else{
 
 		      max=sqrt(2.*kad/(kad-1.)*pow(razcrit,2./kad)*
 				    (1.-pow(razcrit,(kad-1.)/kad)));
-		      max*=(areagarg*presEstag*units::kPascalPerKgfPerCm2/sqrt(rt));
+		      max*=(areagarg*presEstag*98066.52/sqrt(rt));
 			  tempGarg=pow(razcrit,(kad-1)/kad)*tempEstag;
 
 	      massica=max;
@@ -117,7 +117,7 @@ double ChokeGas::massica(int fluido, double salin) {
 	  }
 	  else{
 		  double SGG=flui.Deng;
-		  double PBAR=units::kBarPerKgfPerCm2*presEstag;
+		  double PBAR=0.980665*presEstag;
 		  double TC=tempEstag;
 		  double agmm=areagarg*(1000*1000);
 		  double CR;
@@ -145,7 +145,7 @@ double ChokeGas::massica(int fluido, double salin) {
 		   CR = ((SGG - 0.5538)/(0.65 - 0.5538))*(CRDpos - CRDant) + CRDant;
 		  else
 		   CR = (10.0*(SGG - 0.55) - JDG)*(CRDpos - CRDant) + CRDant;
-		  double Rhostd=flui.MasEspGas(units::kAtmosphereInKgfPerCm2,20.);
+		  double Rhostd=flui.MasEspGas(1.03322745,20.);
 
 		  double Rg=(8.0465*1000*1E5)/((flui.Deng*28.9625)*100000.);
 
@@ -178,7 +178,7 @@ double ChokeGas::massica(int fluido, double salin) {
 	else{
 		double rho0=MasEspFlu(presEstag,tempEstag,salin);
 		if(presEstag>presGarg)
-		massica=areagarg*sqrt(2.*rho0*(presEstag-presGarg)*units::kPascalPerKgfPerCm2);
+		massica=areagarg*sqrt(2.*rho0*(presEstag-presGarg)*98066.52);
 		else massica=0.;
 		tempGarg=tempEstag;
 		double rho1=MasEspFlu(presGarg,tempGarg,salin);
@@ -192,7 +192,7 @@ double ChokeGas::massica(int fluido, double salin) {
 double ChokeGas::tgarg() {
 	double kad=flui.ConstAdG(presEstag,tempEstag);
 	double raz=pow(presEstag/presGarg,(kad-1)/kad);
-	return (tempEstag+units::kZeroCelsiusInKelvin)/raz-units::kZeroCelsiusInKelvin;
+	return (tempEstag+273.1)/raz-273.1;
 }
 
 double ChokeGas::razcrit() {

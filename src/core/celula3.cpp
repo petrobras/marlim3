@@ -1807,7 +1807,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
             }
             if (acsr.tipo == 4 && acsr.bcs.freqnova > 1. && j1 >= 0.) {
                 double vazmix = j1 * AC;
-                vazmix *= (86400 / units::kCubicMetrePerBarrel);
+                vazmix *= (86400 / 0.1589876);
                 acsr.bcs.NovaVis(viscmix1, rhomix1, vazmix);
                 acsr.dpB=dpB = 0.3048 * acsr.bcs.Hvis * rhomix1 * 9.82;
                 acsr.potB=potB = acsr.bcs.Pvis * 745.7;
@@ -1818,7 +1818,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
                 	acsr.potBT=potBT = 0.;
                 potTermo += potBT * (1. - acsr.bcs.eficM / 100.) * acsr.bcs.fracTermMotorEfic;
                 acsr.potTermo=potTermo;
-                double Cdpb = AC * (86400 / units::kCubicMetrePerBarrel);
+                double Cdpb = AC * (86400 / 0.1589876);
                 double djdm = (term1R / rholC + (1 - term1R) / rhogC) / AC;
                 acsr.bcs.NovaVis(viscmix1, rhomix1, vazmix * 1.001);
                 double dpdvaz = (0.3048 * acsr.bcs.Hvis * rhomix1 * 9.82 - dpB) / (0.001 * vazmix);
@@ -1852,18 +1852,18 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
                 acsr.multibcs.flui = flui;
                 acsr.multibcs.fluicol = fluicol;
                 acsr.multibcs.marchaMultiBcs((MR - MliqiniR) / rhogC, MliqiniR / rholC, presauxR, temp, alf0, bet0);
-                acsr.dpB=dpB = acsr.multibcs.dpB * units::kPascalPerKgfPerCm2;
+                acsr.dpB=dpB = acsr.multibcs.dpB * 98066.52;
                 acsr.potB=potB = acsr.multibcs.potB;
                 acsr.potBT=potBT = acsr.multibcs.potBT;
                 acsr.potTermo=potTermo = acsr.multibcs.potTermo;
                 potTermo += potBT * (1. - acsr.multibcs.eficM / 100.) * acsr.multibcs.fracTermMotorEfic;
                 acsr.potTermo=potTermo;
-                double Cdpb = AC * (86400 / units::kCubicMetrePerBarrel);
+                double Cdpb = AC * (86400 / 0.1589876);
                 double djdm = (term1R / rholC + (1 - term1R) / rhogC) / AC;
                 double vazmix = (MR - MliqiniR) / rhogC + MliqiniR / rholC;
-                vazmix *= (86400 / units::kCubicMetrePerBarrel);
+                vazmix *= (86400 / 0.1589876);
                 acsr.multibcs.marchaMultiBcs((MR - MliqiniR) * 1.001 / rhogC, MliqiniR * 1.001 / rholC, presauxR, temp, alf0, bet0);
-                double dpdvaz = (acsr.multibcs.dpB * units::kPascalPerKgfPerCm2 - dpB) / (0.001 * vazmix);
+                double dpdvaz = (acsr.multibcs.dpB * 98066.52 - dpB) / (0.001 * vazmix);
                 coefDpB = Cdpb * djdm * dpdvaz;
             }
             double delpChoke = 0.;
@@ -2303,7 +2303,7 @@ void Cel::avancalfPig() {
                 double areagarg = RazAreaPig * duto.area;
                 double rlm = (1. - alfPigEini) * ((1 - betPigEini) * rpC + betPigEini * rcC) +
                              alfPigEini * flui.MasEspGas(pres, temp);
-                double massica = areagarg * sqrt(2. * rlm * (DelPig * velPig) * units::kPascalPerKgfPerCm2);
+                double massica = areagarg * sqrt(2. * rlm * (DelPig * velPig) * 98066.52);
                 massica = cdpig * massica;
                 VazaPig = massica / rlm;
             } else
@@ -2375,7 +2375,7 @@ void Cel::avancalfPig() {
                 double areagarg = RazAreaPig * duto.area;
                 double rlm = (alfPigDini) * ((1 - betPigDini) * rpC + betPigDini * rcC) +
                              alfPigDini * flui.MasEspGas(pres, temp);
-                double massica = areagarg * sqrt(2. * rlm * (DelPig * fabs(velPig)) * units::kPascalPerKgfPerCm2);
+                double massica = areagarg * sqrt(2. * rlm * (DelPig * fabs(velPig)) * 98066.52);
                 massica = cdpig * massica;
                 VazaPig = -massica / rlm;
             } else

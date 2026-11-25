@@ -6,7 +6,6 @@
  */
 
 #include "solver.h"
-#include "UnitConversions.h"
 
 void solv2D::parse_materiais(Value &material_json) {
     // obter o tamanho do elemento do Json
@@ -175,7 +174,7 @@ void solv2D::parse_tempo(
     tempVF.tempoImp = 0;
     tempVF.parserieImp = 0;
     tempVF.confinado = 0;
-    tempVF.pRef = 1. * units::kPascalPerKgfPerCm2;
+    tempVF.pRef = 1. * 98066.52;
 
     tempVF.errP = 0.00001;
     tempVF.errV = 0.0001;
@@ -278,7 +277,7 @@ void solv2D::parse_tempo(
             tempo_json["anguloY"].GetDouble();
     if (tempo_json.HasMember("confinado")) {
         tempVF.confinado = tempo_json["confinado"].GetInt();
-        tempVF.pRef = tempo_json["pressaoReferencia"].GetDouble() * units::kPascalPerKgfPerCm2;
+        tempVF.pRef = tempo_json["pressaoReferencia"].GetDouble() * 98066.52;
     }
     if (tempo_json.HasMember("perm"))
         tempVF.perm =
@@ -583,7 +582,7 @@ void solv2D::parse_CC(
         CC.ccPres[i].val = new double[CC.ccPres[i].nserie];
         for (int j = 0; j < CC.ccPres[i].nserie; j++) {
             CC.ccPres[i].tempo[j] = CC_json["Outlet"][i]["tempo"][j].GetDouble();
-            CC.ccPres[i].val[j] = CC_json["Outlet"][i]["pres"][j].GetDouble() * units::kPascalPerKgfPerCm2;
+            CC.ccPres[i].val[j] = CC_json["Outlet"][i]["pres"][j].GetDouble() * 98066.52;
         }
     }
 
@@ -1423,7 +1422,7 @@ void solv2D::imprimeMalhaRegular(malha2dVF &malha, int var) {
                                   0 * malhaH[i][j].delx * malha.mlh2d[malhaH[i][j].indEle].cel2D.gradGreenPres[0] +
                                   0 * malhaH[i][j].dely * malha.mlh2d[malhaH[i][j].indEle].cel2D.gradGreenPres[1] +
                                   (1. - (*simulationContext).bodyForceDensityFactor) * forcaCorpo) /
-                                 units::kPascalPerKgfPerCm2;
+                                 98066.52;
                 } else
                     flut[i][j] = 0.;
             }
@@ -1563,11 +1562,11 @@ double solv2D::tempMed(malha2dVF &malha) {
 #pragma omp parallel for reduction(+ : varTemp, varCapTerm) num_threads(nthrdLocal)
     for (int i = 1; i < malha.nele; i++) {
         double capLocal = malha.mlh2d[i].cel2D.rho * malha.mlh2d[i].cel2D.cp * malha.mlh2d[i].cel2D.vElem;
-        varTemp += capLocal * (malha.mlh2d[i].cel2D.tempC + units::kZeroCelsiusInKelvin);
+        varTemp += capLocal * (malha.mlh2d[i].cel2D.tempC + 273.16);
         varCapTerm += capLocal;
     }
 
-    return varTemp / varCapTerm - units::kZeroCelsiusInKelvin;
+    return varTemp / varCapTerm - 273.16;
 }
 double solv2D::viscMed(malha2dVF &malha) {
     double varTemp = 0.;
@@ -2239,7 +2238,7 @@ void solv2D::resolve() {
                 double dh = yMaxWall - malha.mlh2d[i].cel2D.centroideElem[1];
                 double forcaCorpo = dh * (*simulationContext).gravitationalAcceleration * sin((*simulationContext).gravityAngleY) *
                                     malha.mlh2d[i].cel2D.rho * ((*simulationContext).bodyForceDensityFactor - 1. * malha.mlh2d[i].cel2D.beta * (malha.mlh2d[i].cel2D.tempC - malha.mlh2d[i].cel2D.tempRef));
-                malha.mlh2d[i].cel2D.presC = CI.pres[j] * units::kPascalPerKgfPerCm2 + forcaCorpo;
+                malha.mlh2d[i].cel2D.presC = CI.pres[j] * 98066.52 + forcaCorpo;
                 malha.mlh2d[i].cel2D.presCI = malha.mlh2d[i].cel2D.presC;
                 malha.mlh2d[i].cel2D.presC0 = malha.mlh2d[i].cel2D.presC;
                 break;

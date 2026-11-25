@@ -63,7 +63,7 @@ TransCal::TransCal(SimulationContext *context, const DadosGeo vgeom, const int v
     RGas = 8314.4621;
     pressao = pres;
     TCNitro = Faren(-146.9) + 460.;
-    PCNitro = psia(3399.9 * 1000. / units::kPascalPerKgfPerCm2);
+    PCNitro = psia(3399.9 * 1000. / 98066.52);
 
     reyi = 0;
     reye = 0;
@@ -692,7 +692,7 @@ double TransCal::MasEspGas(double temp) const {
     double itemp = Faren(temp);
     double PR = ipres / PCNitro;
     double TR = (itemp + 460) / TCNitro;
-    return ((Deng * 28.9625) * pressao * units::kPascalPerKgfPerCm2) / (8.0465 * 1000 * ZGopal(PR, TR) * (temp + units::kZeroCelsiusInKelvin));
+    return ((Deng * 28.9625) * pressao * 98066.5) / (8.0465 * 1000 * ZGopal(PR, TR) * (temp + 273));
 }
 
 double TransCal::CalorGas(double temp) const {

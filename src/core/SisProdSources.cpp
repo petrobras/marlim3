@@ -326,10 +326,10 @@ void addMasterValveFlow(const SourceState &state, int cellIndex) {
 
         double cellHydrostaticPressureCorrection = sin(cell.duto.teta) * (0.5 * cell.dx) *
             (cellMixedLiquidDensity * (1 - cellVoidFraction) + cellVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) *
-            kGravity / units::kPascalPerKgfPerCm2;
+            kGravity / 98600.;
         double nextCellHydrostaticPressureCorrection = sin(nextCell.duto.teta) * (0.5 * nextCell.dx) *
             (nextCellMixedLiquidDensity * (1 - nextCellVoidFraction) + nextCellVoidFraction * nextCell.flui.MasEspGas(nextCell.pres, nextCell.temp)) *
-            kGravity / units::kPascalPerKgfPerCm2;
+            kGravity / 98600.;
 
         double incomingTotalMassFlowRate = cell.MC;
         double incomingGasMassFlowRate = cell.MC - cell.Mliqini;
