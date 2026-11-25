@@ -16,7 +16,7 @@ struct TemperatureCase {
     double expected;
 };
 
-constexpr std::array<TemperatureCase, 15> cases{{
+constexpr std::array<TemperatureCase, 16> cases{{
     {40., 42., 1., 5., 1., -50., 42.},
     {40., 140., 1., 0., 1., -50., 50.},
     {40., -60., 1., 0., 1., -50., 30.},
@@ -32,6 +32,7 @@ constexpr std::array<TemperatureCase, 15> cases{{
     {-49., -55., 1., 0., 1., -50., -50.},
     {-38., -44., 1., 0., 1., -39., -39.},
     {40., 40., 1., 11., 1., -50., 40.},
+    {199., 199., 1., 0., 1., 205., 200.},
 }};
 
 bool checkTemperature(const TemperatureCase &test) {

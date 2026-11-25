@@ -22,7 +22,8 @@ inline double limitExplicitTemperature(double previousTemperature, double temper
     else if (rate > transportResetTemperatureRate &&
              std::abs(transportVelocity) > maximumTransportVelocityRatio * referenceMixtureVelocity)
         temperature = previousTemperature;
-    return std::clamp(temperature, minimumTemperature, kMaximumTemperatureCelsius);
+    temperature = std::max(temperature, minimumTemperature);
+    return std::min(temperature, kMaximumTemperatureCelsius);
 }
 
 }
