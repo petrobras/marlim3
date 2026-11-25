@@ -166,7 +166,7 @@ class PorosRadSimp {
     double BSW;
     SimulationContext *simulationContext;
 
-    double outerRadius = 0.;
+    double outerRadius;
 
     PorosRadSimp();
     PorosRadSimp(string nomeArquivoEntrada, SimulationContext *context = 0);

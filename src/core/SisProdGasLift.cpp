@@ -1094,8 +1094,7 @@ void computeSteadyGasFlowRate(const GasLiftState &state, const thermal::ThermalS
                 }
             }
 
-            if (cellIndex > 0)
-                state.gasCells[cellIndex - 1].VGasRR = cell.VGasR;
+            state.gasCells[cellIndex - 1].VGasRR = cell.VGasR;
             if (cellIndex < state.lastGasCell)
                 state.gasCells[cellIndex + 1].VGasL = cell.VGasR;
         }

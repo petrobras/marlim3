@@ -3708,7 +3708,7 @@ void advanceTransientEnergy(const ThermalState &state, const transient::Transien
         state.poissonSolver3D.renova();
     if (state.fullModel == 0) {
         if (cycle < maximumCycle) {
-            transient::solvePressureVolumeCoupling(transientStep, 0, cycle);
+            transient::solvePressureVolumeCoupling(transientStep, cycle);
             transient::updateCells(transientStep, 0);
         }
     }

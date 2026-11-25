@@ -691,7 +691,7 @@ void updateOutletAuxiliaryPressure(const TransientStepState &state, int i) {
         double dhid = 4 * area / perimeter;
         reynolds = cell.Rey(dhid, j, rhomix, viscmix);
     }
-    double frictionFactor = j == 0. ? 0. : cell.fric(reynolds, cell.duto.rug / diameter);
+    double frictionFactor = cell.fric(reynolds, cell.duto.rug / diameter);
     double medpres = 0.;
     double gradfric = (1 - medpres) * 0.5 * frictionFactor * rhomix * (fabs(j) * j) * perimeter * dx / area;
     double gradhidro = (1 - medpres) * kGravity * sin(cell.duto.teta) * rhomix * dx;
@@ -719,7 +719,7 @@ void updateOutletAuxiliaryPressure(const TransientStepState &state, int i) {
         double dhid = 4 * area / perimeter;
         reynolds = upstreamCell.Rey(dhid, j, rhomix, viscmix);
     }
-    frictionFactor = j == 0. ? 0. : upstreamCell.fric(reynolds, upstreamCell.duto.rug / diameter);
+    frictionFactor = upstreamCell.fric(reynolds, upstreamCell.duto.rug / diameter);
     gradfric = (1 - medpres) * 0.5 * frictionFactor * rhomix * (fabs(j) * j) * perimeter * dx / area;
     gradhidro = (1 - medpres) * kGravity * sin(upstreamCell.duto.teta) * rhomix * dx;
 

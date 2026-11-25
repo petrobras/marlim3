@@ -115,7 +115,6 @@ malha2dAxiSim& malha2dAxiSim::operator =(const malha2dAxiSim& vmalha) {
 	if (this != &vmalha) {
 		mlh2d.clear();
 		nele=vmalha.nele;
-		acopDir=vmalha.acopDir;
 		if(nele>0){
 			vecSolv=vmalha.vecSolv;
 		    for(int i=0; i<nele;i++){

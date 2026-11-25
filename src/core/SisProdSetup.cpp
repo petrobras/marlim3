@@ -610,7 +610,7 @@ void SProd::buildDynamicTablesAndInclinations() {
                 tabelaDinamica temp;
                 temp.celIni = i + 1;
                 tables.dynamicTables.back().celFim = i;
-                tables.dynamicTables.push_back(std::move(temp));
+                tables.dynamicTables.push_back(temp);
             }
         }
         tables.dynamicTables.back().celFim = ncel;
@@ -847,8 +847,8 @@ void SProd::writeInitialEventLog() {
     if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
         transient.eventLogCount = 0;
         int nevent = arq.logevento.size();
-        while (transient.eventLogCount < nevent &&
-               fabs(arq.logevento[transient.eventLogCount].instante - (*simulationContext).simulationTime) < dt) {
+        while (fabs(arq.logevento[transient.eventLogCount].instante - (*simulationContext).simulationTime) < dt &&
+               transient.eventLogCount < nevent) {
             time_t now = time(0);
             tm *ltm = localtime(&now);
             ofstream escreveIni(tmpLog.c_str(), ios_base::app);

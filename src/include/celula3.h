@@ -58,7 +58,7 @@ struct detalhaParafina {
         Vwax=temp.Vwax;
         muOilf=temp.muOilf;
         auxRatioHeatFluxMixtureThermalConductivity=temp.auxRatioHeatFluxMixtureThermalConductivity;
-        auxGradMolarConcentration_Component = temp.auxGradMolarConcentration_Component;
+        for(int icomp=0; icomp<comp; icomp++)auxGradMolarConcentration_Component.push_back(temp.auxGradMolarConcentration_Component[icomp]);
     }
     detalhaParafina &operator=(const detalhaParafina &temp) {
         if (this != &temp) {
@@ -72,7 +72,7 @@ struct detalhaParafina {
             Vwax=temp.Vwax;
             muOilf=temp.muOilf;
             auxRatioHeatFluxMixtureThermalConductivity=temp.auxRatioHeatFluxMixtureThermalConductivity;
-            auxGradMolarConcentration_Component = temp.auxGradMolarConcentration_Component;
+            for(int icomp=0; icomp<comp; icomp++)auxGradMolarConcentration_Component.push_back(temp.auxGradMolarConcentration_Component[icomp]);
         }
         return *this;
     }

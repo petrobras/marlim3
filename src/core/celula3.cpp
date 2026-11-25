@@ -4021,7 +4021,8 @@ void Cel::WaxDeposition(dadosParafina &detalParafina, int ncel) {
         // FIXME: Temporarily using the absolute value for testing purposes.
         // A negative thickness indicates that something may be incorrect in the calculation.
         double dCwaxdTemp = Sum_dCwaxdT;
-        detParCel.auxGradMolarConcentration_Component.resize(comp);
+        for (int icomp = 0; icomp < comp; icomp++)
+            detParCel.auxGradMolarConcentration_Component.push_back(0.);
         if (Sum_dCwaxdT < 0)
             dCwaxdTemp = 0.;
        // detParCel.auxRatioHeatFluxMixtureThermalConductivity = heatFluxInt / kMix; // Imprimir e comparar com o Olga - Obs: imprimir e comparar o fluxo de calor na interface do depósito também - Samuel - 30/07/2026

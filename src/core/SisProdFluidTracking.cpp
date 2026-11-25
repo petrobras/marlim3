@@ -163,8 +163,8 @@ void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &so
             source.viscL = state.cells[i].flui.VisOM(temperatureLow);
             source.viscH = state.cells[i].flui.VisOM(temperatureHigh);
         }
-    } else if (state.cells[i].acsrL != 0 && ((*state.cells[i].acsrL).tipo == kAccessoryChoke ||
-                                             (*state.cells[i].acsrL).tipo == kAccessoryVolumetricPump)) {
+    } else if ((*state.cells[i].acsrL).tipo == kAccessoryChoke ||
+               (*state.cells[i].acsrL).tipo == kAccessoryVolumetricPump) {
         double rholiq;
         double rhogas;
 
@@ -1531,8 +1531,8 @@ void phaseSourceStandardRatesByAccessory(const FluidTrackingState &state, PhaseS
                 source.viscL = state.cells[i].flui.VisOM(temperatureLow);
                 source.viscH = state.cells[i].flui.VisOM(temperatureHigh);
             }
-        } else if (state.cells[i].acsrL != 0 && ((*state.cells[i].acsrL).tipo == kAccessoryChoke ||
-                                                 (*state.cells[i].acsrL).tipo == kAccessoryVolumetricPump)) {
+        } else if ((*state.cells[i].acsrL).tipo == kAccessoryChoke ||
+                   (*state.cells[i].acsrL).tipo == kAccessoryVolumetricPump) {
             if (i > 0) {
                 (void)(state.cells[i - 1].flui.RS(state.cells[i].pres, state.cells[i].temp) *
                        (units::kBarrelPerCubicMetre / units::kCubicFootPerCubicMetre));
@@ -1557,7 +1557,7 @@ void phaseSourceStandardRatesByAccessory(const FluidTrackingState &state, PhaseS
                     source.deadOil *= ((1 - state.cells[i].flui.BSW) / rhoPSTF);
                     source.water *= (state.cells[i].flui.BSW / rhoPSTF);
                     source.BSW = state.cells[i].flui.BSW;
-                    source.denag = state.cells[i].flui.Denag;
+                    source.denag = state.cells[i - 1].flui.Denag;
                     source.viscL = state.cells[i].flui.VisOM(temperatureLow);
                     source.viscH = state.cells[i].flui.VisOM(temperatureHigh);
                 }

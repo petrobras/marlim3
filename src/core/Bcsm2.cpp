@@ -235,7 +235,6 @@ BomCentSub& BomCentSub::operator =(const BomCentSub& bombaantiga){
 
 
 double BomCentSub::Fhead(double xvaz) const{
- if (lenth == 0) return 0.;
  int klo=0;
  int khi;
  int mult=1.;
@@ -267,7 +266,6 @@ double BomCentSub::Fhead(double xvaz) const{
 }
 
 double BomCentSub::Fpower(double xvaz) const{
- if (lenth == 0) return 0.;
  int klo=0;
  int khi;
  int mult=1.;
@@ -298,7 +296,6 @@ double BomCentSub::Fpower(double xvaz) const{
 }
 
 double BomCentSub::Fefic(double xvaz) const{
- if (lenth == 0) return 0.;
  int klo=0;
  int khi;
  int mult=1.;
@@ -329,7 +326,6 @@ double BomCentSub::Fefic(double xvaz) const{
 }
 
 double BomCentSub::Defic(double xvaz) const{
- if (lenth == 0) return 0.;
  int klo=0;
  int khi;
  while(xvaz>vaz[klo]&&klo<lenth-1)klo++;

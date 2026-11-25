@@ -856,7 +856,7 @@ void PorosRadSimp::lerDados(string nomeArquivoEntrada) {
         temp.viscO = 0;
         temp.TBF = 0;
         temp.PBF = 0;
-        tabDin.push_back(std::move(temp));
+        tabDin.push_back(temp);
     }
 
     if (tipoModelOleo == 0) {

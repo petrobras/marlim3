@@ -3682,7 +3682,6 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
             }
             if ((arqRede.malha[i].nafluente == 0 || (permAflu == 0 && arqRede.malha[i].perm == 1)) &&
                 Resolv[i] == 0 && inativo[i] == 0) {
-                double valor = 0.;
                 if (arqRede.malha[i].perm == 1) {
                     (*arqRede.simulationContext).branchIndex = i;
                     if (malha[i].arq.ConContEntrada == 0) {
@@ -3831,9 +3830,9 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                         else
                             chutemass = malha[i].celula[0].acsr.injg.QGas;
                         if (malha[i].arq.chokep.abertura[0] > 0.6)
-                            valor = malha[i].buscaProdPresPresPerm(chutemass);
+                            malha[i].buscaProdPresPresPerm(chutemass);
                         else
-                            valor = malha[i].buscaProdPresPresPerm2(chutemass);
+                            malha[i].buscaProdPresPresPerm2(chutemass);
                     }
                 } else {
                     valor = 0;
@@ -6295,7 +6294,6 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
             }
             if ((arqRede.malha[i].nafluente == 0 || (permAflu == 0 && arqRede.malha[i].perm == 1)) &&
                 Resolv[i] == 0 && inativo[i] == 0) {
-                double valor = 0.;
                 if (arqRede.malha[i].perm == 1) {
                     (*arqRede.simulationContext).branchIndex = i;
                     if (malha[i].arq.ConContEntrada == 0) {
@@ -6451,9 +6449,9 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
                                 chutemass = 1000.;
                         }
                         if (malha[i].arq.chokep.abertura[0] > 0.6)
-                            valor = malha[i].buscaProdPresPresPerm(chutemass);
+                            malha[i].buscaProdPresPresPerm(chutemass);
                         else
-                            valor = malha[i].buscaProdPresPresPerm2(chutemass);
+                            malha[i].buscaProdPresPresPerm2(chutemass);
                     }
                 } else {
                     valor = 0;

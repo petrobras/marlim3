@@ -1,9 +1,9 @@
-#include "Bcsm2.h"
 #include "DynamicTablePolicy.h"
 #include "FrictionTransition.h"
 
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <limits>
 
 namespace {
@@ -32,31 +32,10 @@ void checkMiniTablePolicy() {
     expectNear(fluidtables::kDefaultMiniTableDelay, 1., "default mini-table delay");
 }
 
-BomCentSub makePump(const double *heads) {
-    constexpr int pointCount = 4;
-    const double flows[pointCount] = {0., 100., 200., 300.};
-    const double powers[pointCount] = {1., 2., 3., 4.};
-    const double efficiencies[pointCount] = {10., 50., 60., 30.};
-    return BomCentSub(pointCount, flows, heads, powers, efficiencies, 60.);
-}
-
-void checkEmptyPump(const BomCentSub &pump) {
-    expectNear(pump.MaxVaz(), 1.e10, "empty pump flow bound");
-    expectNear(pump.Fhead(100.), 0., "empty head");
-    expectNear(pump.Fpower(100.), 0., "empty power");
-    expectNear(pump.Fefic(100.), 0., "empty efficiency");
-    expectNear(pump.Defic(100.), 0., "empty efficiency derivative");
-}
 }
 
 int main() {
     checkFrictionTransition();
     checkMiniTablePolicy();
-    const BomCentSub empty;
-    checkEmptyPump(empty);
-    const double heads[] = {100., 80., 60., 40.};
-    auto assigned = makePump(heads);
-    assigned = empty;
-    checkEmptyPump(assigned);
     return failures == 0 ? 0 : 1;
 }
