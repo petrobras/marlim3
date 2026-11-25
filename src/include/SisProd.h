@@ -35,7 +35,6 @@
 #include "SimulationContext.h"
 #include <ctime>
 #include <cmath>
-#include <deque>
 #include <array>
 #include <string>
 #include <vector>
@@ -291,13 +290,13 @@ struct TransientRun {
     /// Accumulated void fraction used to compute movingMeanVoidFraction.
     double accumulatedVoidFraction = 0.;
     /// Pressure samples used by the moving-average calculation.
-    std::deque<double> pressureSamples;
+    std::vector<double> pressureSamples;
     /// Mixture-flux samples used by the moving-average calculation.
-    std::deque<double> fluxSamples;
+    std::vector<double> fluxSamples;
     /// Void-fraction samples used by the moving-average calculation.
-    std::deque<double> voidFractionSamples;
+    std::vector<double> voidFractionSamples;
     /// Time samples associated with the moving-average window.
-    std::deque<double> timeSamples;
+    std::vector<double> timeSamples;
     /// Current surface-choke open/closed state.
     int surfaceChokeOpen = 0;
     /// Previous-time-level surface-choke state.

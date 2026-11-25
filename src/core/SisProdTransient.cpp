@@ -1262,10 +1262,11 @@ double advanceStandaloneTransientStep(const TransientSolveState &state,
     return maximumUnloadingFlowRate;
 }
 
-void finalizeBuriedPipeConduction(const TransientStepState &state,
-                                 const std::vector<int> &cellIndices) {
-    for (int cellIndex : cellIndices)
-        state.cells[cellIndex].calor.poisson2D.finalizaPassoTransiente(state.timeStep, state.branchIndex);
+void finalizeBuriedPipeConduction(const TransientStepState &state) {
+    for (int cellIndex = 0; cellIndex <= state.lastCell; cellIndex++) {
+        if (state.cells[cellIndex].calor.difus2D == 1)
+            state.cells[cellIndex].calor.poisson2D.finalizaPassoTransiente(state.timeStep, state.branchIndex);
+    }
 }
 
 void finalizeTransientCellState(const TransientSolveState &state, const TransientDependencies &dependencies, const ProFlu *fluiRev) {
@@ -1325,13 +1326,13 @@ void updateTransientMovingMeans(const TransientSolveState &state) {
     state.totalVoidFraction += state.step.cells[state.step.lastCell - 1].alf * state.step.timeStep;
     if ((*state.step.globals).simulationTime > state.step.movingMeanStartTime) {
         state.totalPressure -= state.pressureHistory.front();
-        state.pressureHistory.pop_front();
+        state.pressureHistory.erase(state.pressureHistory.begin());
         state.totalFlux -= state.fluxHistory.front();
-        state.fluxHistory.pop_front();
+        state.fluxHistory.erase(state.fluxHistory.begin());
         state.totalVoidFraction -= state.voidFractionHistory.front();
-        state.voidFractionHistory.pop_front();
+        state.voidFractionHistory.erase(state.voidFractionHistory.begin());
         state.movingMeanCounter -= state.timeStepHistory.front();
-        state.timeStepHistory.pop_front();
+        state.timeStepHistory.erase(state.timeStepHistory.begin());
         state.step.movingMeanPressure = state.totalPressure / state.movingMeanCounter;
         state.step.movingMeanFlux = state.totalFlux / state.movingMeanCounter;
         state.movingMeanVoidFraction = state.totalVoidFraction / state.movingMeanCounter;
@@ -2445,8 +2446,7 @@ void refreshInletCondition(const TransientStepState &state) {
 void solveTransientStep(const TransientSolveState &state, const TransientDependencies &dependencies,
                         double reverseQuality, double reverseVoidFraction, double reverseLiquidFraction,
                         int networkIndex, const ProFlu *reverseFluid) {
-    const bool screenOutputEnabled = state.step.input.saidaTela == 1;
-    const auto begin = screenOutputEnabled ? chrono::steady_clock::now() : chrono::steady_clock::time_point{};
+    const auto begin = chrono::steady_clock::now();
     double maximumUnloadingFlowRate = 0.;
     if ((*state.step.globals).networkMode == 0)
         maximumUnloadingFlowRate = advanceStandaloneTransientStep(
@@ -2454,7 +2454,7 @@ void solveTransientStep(const TransientSolveState &state, const TransientDepende
 
     finalizeTransientCellState(state, dependencies, reverseFluid);
     updateTransientMovingMeans(state);
-    finalizeBuriedPipeConduction(state.step, dependencies.thermal.poisson2DCellIndices);
+    finalizeBuriedPipeConduction(state.step);
     thermal::finalizeAxisymmetricThermalField(dependencies.thermal, state.step.branchIndex);
 
     constexpr int maximumProgressReportInterval = 1000;
@@ -2470,7 +2470,7 @@ void solveTransientStep(const TransientSolveState &state, const TransientDepende
         (*state.step.globals).simulationTime = (*state.step.globals).networkSimulationTime;
     writeProfiles(state, networkIndex);
     writeTrends(state, dependencies, trendWriteOrder, maximumUnloadingFlowRate, networkIndex);
-    const auto end = screenOutputEnabled ? chrono::steady_clock::now() : chrono::steady_clock::time_point{};
+    const auto end = chrono::steady_clock::now();
     (*state.step.globals).timeStepIndex = state.step.stepIndex;
     writeScreenOutput(state, begin, end);
 

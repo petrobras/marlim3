@@ -18,7 +18,6 @@ template <class T> class BandMtx;
 #include "RuntimeDiagnostics.h"
 
 #include <chrono>
-#include <deque>
 #include <string>
 #include <vector>
 
@@ -426,7 +425,7 @@ struct TransientSolveState {
     int &compositionalRefreshCounter;
 
     /// SProd::transient.fluxSamples -- written or read by the solve; not promised const.
-    std::deque<double> &fluxHistory;
+    std::vector<double> &fluxHistory;
 
     /// SProd::trends.gasWallProfileCells -- written or read by the solve; not promised const.
     std::vector<int> &gasCrossSectionCellCounts;
@@ -501,7 +500,7 @@ struct TransientSolveState {
     solverP3D &poissonSolver3D;
 
     /// SProd::transient.pressureSamples -- written or read by the solve; not promised const.
-    std::deque<double> &pressureHistory;
+    std::vector<double> &pressureHistory;
 
     /// SProd::transient.printCounter -- written or read by the solve; not promised const.
     int &printCounter;
@@ -543,7 +542,7 @@ struct TransientSolveState {
     int &startNode;
 
     /// SProd::transient.timeSamples -- written or read by the solve; not promised const.
-    std::deque<double> &timeStepHistory;
+    std::vector<double> &timeStepHistory;
 
     /// SProd::transient.accumulatedFlux -- written or read by the solve; not promised const.
     double &totalFlux;
@@ -564,7 +563,7 @@ struct TransientSolveState {
     std::vector<int> &unitCellTimeCounters;
 
     /// SProd::transient.voidFractionSamples -- written or read by the solve; not promised const.
-    std::deque<double> &voidFractionHistory;
+    std::vector<double> &voidFractionHistory;
 
 };
 

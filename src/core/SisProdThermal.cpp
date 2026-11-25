@@ -1701,16 +1701,13 @@ void refreshPoissonTemperatures(const ThermalState &state) {
         refreshTemperatureCell(state, state.poisson2DCellIndices[0]);
         return;
     }
-    const int threadCount = std::max(1, std::min(state.globals->solverThreadCount, state.poisson2DCellCount));
-#pragma omp parallel for num_threads(threadCount) default(none) shared(state) schedule(static)
+#pragma omp parallel for num_threads((*state.globals).solverThreadCount)
     for (int index = 0; index < state.poisson2DCellCount; ++index)
         refreshTemperatureCell(state, state.poisson2DCellIndices[index]);
 }
 
 void refreshRegularTemperatures(const ThermalState &state) {
-    const int regularCellCount = state.lastCell + 1 - state.poisson2DCellCount;
-    const int threadCount = std::max(1, std::min(state.globals->solverThreadCount, regularCellCount));
-#pragma omp parallel for num_threads(threadCount) default(none) shared(state) schedule(static)
+#pragma omp parallel for num_threads((*state.globals).solverThreadCount)
     for (int index = 0; index <= state.lastCell; ++index)
         if (state.cells[index].calor.difus2D == 0)
             refreshTemperatureCell(state, index);
@@ -2585,22 +2582,16 @@ void prepareTransientOutletFlow(const ThermalState &state) {
 }
 
 void advanceCoupledThermalField(const ThermalState &state, int cycle, int maximumCycle) {
-    const auto prepareInterface = [&](int coupled) {
-        const int cellIndex = state.input.celAcop[coupled].indCel;
-        prepareNonDimensionalHeatDiffusion(state, cellIndex);
-        const int nextCouplingIndex = state.coupledCellIndices[coupled];
-        state.poissonSolver3D.dados.tInt[nextCouplingIndex] = state.cells[cellIndex].temp;
-        const double cellInterfaceCoefficient = state.cells[cellIndex].calor.hInt();
-        state.poissonSolver3D.dados.hI[nextCouplingIndex] = cellInterfaceCoefficient;
-    };
-    const int threadCount = std::max(1, std::min(state.globals->solverThreadCount, state.input.nacop));
-    if (threadCount == 1) {
-        for (int coupled = 0; coupled < state.input.nacop; ++coupled)
-            prepareInterface(coupled);
-    } else {
-#pragma omp parallel for num_threads(threadCount) default(none) shared(state, prepareInterface) schedule(static)
-        for (int coupled = 0; coupled < state.input.nacop; ++coupled)
-            prepareInterface(coupled);
+#pragma omp parallel for num_threads((*state.globals).solverThreadCount)
+    for (int cellIndex = 0; cellIndex <= state.lastCell; cellIndex++) {
+        const int coupled = thermalCouplingIndexOf(state, cellIndex);
+        if (coupled != -1) {
+            prepareNonDimensionalHeatDiffusion(state, cellIndex);
+            const int nextCouplingIndex = state.coupledCellIndices[coupled];
+            state.poissonSolver3D.dados.tInt[nextCouplingIndex] = state.cells[cellIndex].temp;
+            const double cellInterfaceCoefficient = state.cells[cellIndex].calor.hInt();
+            state.poissonSolver3D.dados.hI[nextCouplingIndex] = cellInterfaceCoefficient;
+        }
     }
     if (cycle < maximumCycle || maximumCycle == 0 || state.minimumCycleTimeStep != state.timeStep) {
         if (cycle == maximumCycle && maximumCycle > 0)

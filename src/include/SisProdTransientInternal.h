@@ -256,9 +256,7 @@ double advanceStandaloneTransientStep(const TransientSolveState &state,
                                       double reverseLiquidFraction);
 
 /// Commits buried-wall time levels and scheduled mesh output in cell order.
-/// The supplied list contains every 2D wall exactly once, including endpoints.
-void finalizeBuriedPipeConduction(const TransientStepState &state,
-                                 const std::vector<int> &cellIndices);
+void finalizeBuriedPipeConduction(const TransientStepState &state);
 
 /// Finalizes derivatives, deposition, sources, thermal coupling, transported properties and densities in order.
 void finalizeTransientCellState(const TransientSolveState &state, const TransientDependencies &dependencies, const ProFlu *fluiRev);
