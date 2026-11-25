@@ -437,7 +437,8 @@ void renewSourceTerms(const SourceState &state, int cellIndex) {
     }
 
     const bool hydrateModel = state.input.calculaEnvelope == 1 && (state.input.tipoHmodel == 2 || state.input.tipoHmodel == 3);
-    if (hydrateModel && state.cells[cellIndex].flui.BSW > 1e-12 && (*state.globals).simulationTime > 0.01) {
+    const double minimumWaterCut = state.input.tipoHmodel == 3 ? 1e-14 : 1e-12;
+    if (hydrateModel && state.cells[cellIndex].flui.BSW > minimumWaterCut && (*state.globals).simulationTime > 0.01) {
         state.cells[cellIndex].fontemassLR -= (consumedWaterMass / (*state.globals).simulationTime);
         state.cells[cellIndex].fontemassGR -= (consumedGasMass / (*state.globals).simulationTime);
     }
