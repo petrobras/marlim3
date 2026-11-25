@@ -646,10 +646,10 @@ void updateMaster2Source(const GasLiftState &state) {
     }
     const double upstreamGasDensity = upstreamCell.flui.MasEspGas(upstreamCell.pres, upstreamCell.temp);
     const double downstreamGasDensity = downstreamCell.flui.MasEspGas(downstreamCell.pres, downstreamCell.temp);
-    const double upstreamHead = -0.5 * upstreamGasDensity * units::kStandardGravity * upstreamCell.dx0 *
-                                sin(upstreamCell.duto.teta) / units::kPascalPerKgfPerCm2;
-    const double downstreamHead = 0.5 * downstreamGasDensity * units::kStandardGravity * downstreamCell.dx0 *
-                                  sin(downstreamCell.duto.teta) / units::kPascalPerKgfPerCm2;
+    const double upstreamHead =
+        -0.5 * upstreamGasDensity * upstreamCell.dx0 * sin(upstreamCell.duto.teta) / units::kPascalPerKgfPerCm2;
+    const double downstreamHead =
+        0.5 * downstreamGasDensity * downstreamCell.dx0 * sin(downstreamCell.duto.teta) / units::kPascalPerKgfPerCm2;
     if (downstreamCell.pres < upstreamCell.pres) {
         choke.presEstag = upstreamCell.pres + upstreamHead;
         choke.presGarg = downstreamCell.pres + downstreamHead;

@@ -657,19 +657,6 @@ void updateInteriorVolumeFlows(const TransientStepState &state, int i, double ar
 void updateOutletAuxiliaryPressure(const TransientStepState &state, int i) {
     Cel &cell = state.cells[i];
     Cel &upstreamCell = state.cells[i - 1];
-    if (state.input.MedSimpPresFront != 0) {
-        cell.presauxini = cell.presaux;
-        cell.presaux = cell.pres - upstreamCell.acsr.dpB / units::kPascalPerKgfPerCm2;
-        cell.presaux = 0.5 * cell.presaux + 0.5 * upstreamCell.pres;
-        cell.dpresaux = -0.5 * upstreamCell.acsr.dpB / units::kPascalPerKgfPerCm2;
-        upstreamCell.presauxRini = upstreamCell.presauxR;
-        upstreamCell.presauxR = cell.presaux;
-        if (i < state.lastCell) {
-            state.cells[i + 1].presauxLini = state.cells[i + 1].presauxL;
-            state.cells[i + 1].presauxL = cell.presaux;
-        }
-        return;
-    }
     double dx = 0.5 * cell.dx;
     double diameter = cell.duto.a;
     double area = 0.25 * std::numbers::pi * diameter * diameter;
@@ -1916,9 +1903,9 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
             masliq = sinal * maxSup * (1. - chokeGasMassFraction);
             masgas = sinal * maxSup * chokeGasMassFraction;
 
-            state.cells[state.lastCell].DmasschokeG = -1 * chokeGasMassFraction * dmaxsup;
-            state.cells[state.lastCell].DmasschokeL = -1 * (1. - chokeGasMassFraction) * ((1 - betSup) * rholp / rholmix) * dmaxsup;
-            state.cells[state.lastCell].DmasschokeC = -1 * (1. - chokeGasMassFraction) * (betSup * rholc / rholmix) * dmaxsup;
+            state.cells[state.lastCell].DmasschokeG = -1 * (1. - chokeGasMassFraction) * dmaxsup;
+            state.cells[state.lastCell].DmasschokeL = -1 * chokeGasMassFraction * ((1 - betSup) * rholp / rholmix) * dmaxsup;
+            state.cells[state.lastCell].DmasschokeC = -1 * chokeGasMassFraction * (betSup * rholc / rholmix) * dmaxsup;
 
             state.surfaceChokeMassFlag = 1;
             if (state.surfaceChokeMassFlag != masChkSup0)
