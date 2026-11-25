@@ -13,6 +13,12 @@ namespace sisprod::fluidtracking {
 
 namespace {
 
+/// The GOR tracking leaves the GOR of a fluid alone only while the fluid's
+/// PVTSim RS-Pb table is in use; a fluid still waiting for its table is tracked.
+bool usesSaturationTableGasOilRatio(const ProFlu &fluid) {
+    return fluid.corrSat == 4 && !fluid.awaitingSaturationTable;
+}
+
 void transportBlackOilBalances(const FluidTrackingState &state, const BlackOilFace &left,
                                const BlackOilFace &right, const BlackOilCell &cell,
                                const BlackOilSource &source, BlackOilBalance &balance, double dx,
@@ -962,7 +968,7 @@ void publishBlackOilCellProperties(const FluidTrackingState &state, int i, Vcr<d
                                    Vcr<double> &yco2, Vcr<double> &API, Vcr<double> &BSW, Vcr<double> &denag,
                                    Vcr<double> &VISCL, Vcr<double> &VISCH, double temperatureHigh,
                                    double temperatureLow) {
-    if (state.trackGasOilRatio > 0 && state.cells[i].flui.corrSat != 4)
+    if (state.trackGasOilRatio > 0 && !usesSaturationTableGasOilRatio(state.cells[i].flui))
         state.cells[i].flui.RGO = rgo[i];
     if (state.trackGasGravity > 0 && state.input.flashCompleto == 0) {
         state.cells[i].flui.Deng = dg[i];
@@ -992,7 +998,7 @@ void updateBlackOilOutletProperties(const FluidTrackingState &state, const ProFl
                                     double temperatureHigh, double temperatureLow) {
     if ((*state.globals).networkMode == 0 || state.endNode == 1 ||
         state.cells[state.lastCell].Mliqini > -(*state.globals).smallValueTolerance) {
-        if (state.trackGasOilRatio > 0 && state.cells[state.lastCell].flui.corrSat != 4)
+        if (state.trackGasOilRatio > 0 && !usesSaturationTableGasOilRatio(state.cells[state.lastCell].flui))
             state.cells[state.lastCell].flui.RGO = rgo[state.lastCell - 1];
         if (state.trackGasGravity > 0 && state.input.flashCompleto == 0) {
             state.cells[state.lastCell].flui.Deng = dg[state.lastCell - 1];
