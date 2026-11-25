@@ -53,7 +53,6 @@ class solverPAxiSim {
     solverPAxiSim &operator=(const solverPAxiSim &);
     ~solverPAxiSim();
 
-    /// Returns formation thermal resistance per unit axial length, in m K/W.
     double ResForm(double tempprod, double diaExt,double condform, double rhoform, double cpform);
     void indrazT(int &ind, double &raz);
     void permanentePoisson();

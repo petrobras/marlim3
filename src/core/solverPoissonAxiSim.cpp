@@ -6,7 +6,6 @@
  */
 #include "dados1PoissonAxiSim.h"
 #include "solverPoissonAxiSim.h"
-#include <algorithm>
 
 solverPAxiSim::solverPAxiSim(SimulationContext *context, string nomeArquivoEntrada, double* vresGlob,
                  double* vTint,double* vdiamI
@@ -28,10 +27,10 @@ solverPAxiSim::solverPAxiSim(SimulationContext *context, string nomeArquivoEntra
     for (int i = 0; i < dados->ncelPoco; i++){
     	for(int j=0;j<dados->ndR;j++){
             double xc = 2*malha.mlh2d[kontaEle].cel2D.centroideElem[0];
-            double yc = -malha.mlh2d[kontaEle].cel2D.centroideElem[1];
+            double yc = malha.mlh2d[kontaEle].cel2D.centroideElem[1];
             int indx;
             int indy;
-    		for(int iD=0;iD<dados->corte[0].ncam; iD++){
+    		for(int iD=0;iD<dados->ncorte; iD++){
     			indx=iD;
     			double dmenor;
     			double dmaior=dados->corte[0].diam[iD];
@@ -64,12 +63,12 @@ solverPAxiSim::solverPAxiSim(SimulationContext *context, string nomeArquivoEntra
             			malha.mlh2d[kontaEle].CC.ccRic[0].hAmb[0]=dados->CC.ccRic[0].hAmb[0]=dados->hE;
             		}
             		else if( malha.mlh2d[kontaEle].cel2D.ccFace[iface]==2){
-            			malha.mlh2d[kontaEle].CC.ccRic[1].valAmb[0]=dados->CC.ccRic[1].valAmb[0]=dados->perfiGeoterm[i];
+            			malha.mlh2d[kontaEle].CC.ccRic[0].valAmb[0]=dados->CC.ccRic[1].valAmb[0]=dados->perfiGeoterm[i];
             			int camFim=dados->corte[0].ncam-1;
             			imat=dados->corte[indy].indmat[camFim];
             			double resFim=ResForm(tempProd, dados->corte[0].diam[camFim],
             					dados->mat[imat].cond, dados->mat[imat].rho, dados->mat[imat].cp);
-            			malha.mlh2d[kontaEle].CC.ccRic[1].hAmb[0]=dados->CC.ccRic[1].hAmb[0]=1 / (M_PI * dados->corte[0].diam[camFim] * resFim);
+            			malha.mlh2d[kontaEle].CC.ccRic[0].hAmb[0]=dados->CC.ccRic[1].hAmb[0]=1 / (resFim);
             		}
             	}
             }
@@ -206,10 +205,10 @@ solverPAxiSim::solverPAxiSim(const solverPAxiSim &vPoisson) :
     for (int i = 0; i < dados->ncelPoco; i++){
     	for(int j=0;j<dados->ndR;j++){
             double xc = 2*malha.mlh2d[kontaEle].cel2D.centroideElem[0];
-            double yc = -malha.mlh2d[kontaEle].cel2D.centroideElem[1];
+            double yc = malha.mlh2d[kontaEle].cel2D.centroideElem[1];
             int indx;
             int indy;
-    		for(int iD=0;iD<dados->corte[0].ncam; iD++){
+    		for(int iD=0;iD<dados->ncorte; iD++){
     			indx=iD;
     			double dmenor;
     			double dmaior=dados->corte[0].diam[iD];
@@ -242,12 +241,12 @@ solverPAxiSim::solverPAxiSim(const solverPAxiSim &vPoisson) :
             			malha.mlh2d[kontaEle].CC.ccRic[0].hAmb[0]=dados->CC.ccRic[0].hAmb[0]=dados->hE;
             		}
             		else if( malha.mlh2d[kontaEle].cel2D.ccFace[iface]==2){
-            			malha.mlh2d[kontaEle].CC.ccRic[1].valAmb[0]=dados->CC.ccRic[1].valAmb[0]=dados->perfiGeoterm[i];
+            			malha.mlh2d[kontaEle].CC.ccRic[0].valAmb[0]=dados->CC.ccRic[1].valAmb[0]=dados->perfiGeoterm[i];
             			int camFim=dados->corte[0].ncam-1;
             			imat=dados->corte[indy].indmat[camFim];
             			double resFim=ResForm(tempProd, dados->corte[0].diam[camFim],
             					dados->mat[imat].cond, dados->mat[imat].rho, dados->mat[imat].cp);
-            			malha.mlh2d[kontaEle].CC.ccRic[1].hAmb[0]=dados->CC.ccRic[1].hAmb[0]=1 / (M_PI * dados->corte[0].diam[camFim] * resFim);
+            			malha.mlh2d[kontaEle].CC.ccRic[0].hAmb[0]=dados->CC.ccRic[1].hAmb[0]=1 / (resFim);
             		}
             	}
             }
@@ -370,10 +369,10 @@ solverPAxiSim &solverPAxiSim::operator=(const solverPAxiSim &vPoisson) {
         for (int i = 0; i < dados->ncelPoco; i++){
         	for(int j=0;j<dados->ndR;j++){
                 double xc = 2*malha.mlh2d[kontaEle].cel2D.centroideElem[0];
-                double yc = -malha.mlh2d[kontaEle].cel2D.centroideElem[1];
+                double yc = malha.mlh2d[kontaEle].cel2D.centroideElem[1];
                 int indx;
                 int indy;
-        		for(int iD=0;iD<dados->corte[0].ncam; iD++){
+        		for(int iD=0;iD<dados->ncorte; iD++){
         			indx=iD;
         			double dmenor;
         			double dmaior=dados->corte[0].diam[iD];
@@ -406,12 +405,12 @@ solverPAxiSim &solverPAxiSim::operator=(const solverPAxiSim &vPoisson) {
                 			malha.mlh2d[kontaEle].CC.ccRic[0].hAmb[0]=dados->CC.ccRic[0].hAmb[0]=dados->hE;
                 		}
                 		else if( malha.mlh2d[kontaEle].cel2D.ccFace[iface]==2){
-                			malha.mlh2d[kontaEle].CC.ccRic[1].valAmb[0]=dados->CC.ccRic[1].valAmb[0]=dados->perfiGeoterm[i];
+                			malha.mlh2d[kontaEle].CC.ccRic[0].valAmb[0]=dados->CC.ccRic[1].valAmb[0]=dados->perfiGeoterm[i];
                 			int camFim=dados->corte[0].ncam-1;
                 			imat=dados->corte[indy].indmat[camFim];
                 			double resFim=ResForm(tempProd, dados->corte[0].diam[camFim],
                 					dados->mat[imat].cond, dados->mat[imat].rho, dados->mat[imat].cp);
-                			malha.mlh2d[kontaEle].CC.ccRic[1].hAmb[0]=dados->CC.ccRic[1].hAmb[0]=1 / (M_PI * dados->corte[0].diam[camFim] * resFim);
+                			malha.mlh2d[kontaEle].CC.ccRic[0].hAmb[0]=dados->CC.ccRic[1].hAmb[0]=1 / (resFim);
                 		}
                 	}
                 }
@@ -586,9 +585,9 @@ void solverPAxiSim::permanentePoisson() {
 		int iter=malha.nele;
 		int retorna;
 		if (dados->solverMat == 0)
-			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,std::min(40, malha.nele));
+			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,40);
 		else if (dados->solverMat == 1)
-			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,std::min(40, malha.nele));
+			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,40);
 		else
 			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
         norma = 0.;
@@ -740,10 +739,9 @@ void solverPAxiSim::inicializaTransientePoisson(std::vector<double>& tInicial) {
             vecTransfer[i] = transfer;
             vecTransfer[i].Tint=tInicial[i];
             vecTransfer[i].Textern1=dados->perfiGeoterm[i];
-            int indFor=dados->nzonas-1;
-            const double cellDepth=prof+0.5*dados->dxPoco[i];
-            for(int iF=0;iF<dados->nzonas;iF++){
-            	if(cellDepth<dados->zonaProf[iF]){
+            int indFor=0;
+            for(int iF=0;iF<dados->nzonas-1;iF++){
+            	if(prof<=dados->zonaProf[iF]){
             		indFor=iF;
             		break;
             	}
@@ -752,7 +750,6 @@ void solverPAxiSim::inicializaTransientePoisson(std::vector<double>& tInicial) {
             vecTransfer[i].condform=dutosMRT[indFor].cond[dutosMRT[indFor].ncamadas-1];
             vecTransfer[i].cpform=dutosMRT[indFor].cp[dutosMRT[indFor].ncamadas-1];
             vecTransfer[i].rhoform=dutosMRT[indFor].rhoC[dutosMRT[indFor].ncamadas-1];
-            vecTransfer[i].resFim=vecTransfer[i].ResForm();
             vecTransfer[i].Textern1=dados->perfiGeoterm[i];
             vecTransfer[i].Textern2=dados->perfiGeoterm[i];
             vecTransfer[i].Tint=tInicial[i];
@@ -849,9 +846,9 @@ void solverPAxiSim::transientePoissonDummy(double vdelt) {
 		int iter=malha.nele;
 		int retorna;
 		if (dados->solverMat == 0)
-			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,std::min(40, malha.nele));
+			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,40);
 		else if (dados->solverMat == 1)
-			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,std::min(40, malha.nele));
+			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,40);
 		else
 			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
         norma = 0.;
@@ -976,9 +973,9 @@ void solverPAxiSim::transientePoisson(double vdelt) {
 		int iter=malha.nele;
 		int retorna;
 		if (dados->solverMat == 0)
-			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,std::min(40, malha.nele));
+			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,40);
 		else if (dados->solverMat == 1)
-			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,std::min(40, malha.nele));
+			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,40);
 		else
 			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
         norma = 0.;

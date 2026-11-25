@@ -999,7 +999,7 @@ void elem2dPoissonAxiSim::GeraLocal(){
 			int rich=0;
 			int vn=0;
 			int kcc=0;
-			int acoplado=0;
+			int acoplado;
 			tipoCC(i, diri, vn, rich,acoplado,kcc);
 			if(diri==1 || (acoplado==1 && acopD==1)){
 
@@ -1017,7 +1017,7 @@ void elem2dPoissonAxiSim::GeraLocal(){
 				double termMat=(condHarm*cordaArea/cel2D.modE[i]);
 				TL[0]+=termMat*ccTD[i];
 				local.mx[0][diag]+=termMat;
-				fluxTface[i][0]=condHarm*(escalGradArea-termoCorda*cordaArea)+termMat*(ccTD[i]-cel2D.tempC);
+				fluxTface[i][0]=TL[0]-termMat*cel2D.tempC;
 			}
 			else if(rich==1 || (acoplado==1 && acopD==0)){
 

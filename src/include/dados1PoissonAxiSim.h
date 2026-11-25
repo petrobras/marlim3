@@ -91,8 +91,8 @@ class dadosPAxiSim {
     corteAxiSim *corte;
     int nzonas;
     double* zonaProf;
-    double profIni;
-    double profFim;
+    int profIni;
+    int profFim;
     int ncelPoco;
     double* dxPoco;
     double* perfiGeoterm;

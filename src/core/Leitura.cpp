@@ -390,10 +390,6 @@ void Ler::iniciarVariaveis() {
 	pocoTermAxiSim=0;
 	anulAxiSim=0;
 	nAxiSim=0;
-	indAxiSim.clear();
-	geoTermAxiSim.clear();
-	dxAxiSim.clear();
-	diamAxiSim.clear();
 	pocoAxiSimJson="";
 	resGlobAxiSim=0;
 
@@ -641,10 +637,6 @@ void Ler::iniciarVariaveisConstrutorDefault() {
 	pocoTermAxiSim=0;
 	anulAxiSim=0;
 	nAxiSim=0;
-	indAxiSim.clear();
-	geoTermAxiSim.clear();
-	dxAxiSim.clear();
-	diamAxiSim.clear();
 	pocoAxiSimJson="";
 	resGlobAxiSim=0;
 
@@ -1679,7 +1671,6 @@ void Ler::copiaSemJson(Ler& vler) {
 		if(celAcop.size()>0)celAcop.clear();
 		if(geoAcop.size()>0)geoAcop.clear();
 
-		delete[] resGlobAxiSim;
 	    iniciarVariaveis();
 	    simulationContext= vler.simulationContext;
 	    impfile = vler.impfile;
@@ -7958,7 +7949,7 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 							if(IPRS[i].curvaCV==1){
 								IPRS[i].ncv=(int) ipr_json[indAtivo].cv1().size()-1;
 								IPRS[i].cvCurv = new detCV[IPRS[i].ncv];
-								for(int konta=0;konta<IPRS[i].ncv;konta++){
+								for(int konta=0;konta<valv[i].ncv;konta++){
 									IPRS[i].cvCurv[konta].x1=ipr_json[indAtivo].x1()[konta];
 									IPRS[i].cvCurv[konta].x2=ipr_json[indAtivo].x1()[konta+1];
 									IPRS[i].cvCurv[konta].cv1=ipr_json[indAtivo].cv1()[konta];
@@ -13529,6 +13520,7 @@ void Ler::lerArq() {
 			double posicfronteira = 0.;
 			int iniSegF = 0;
 			int iniSegC = 0;
+			nAxiSim=0;
 			for (int j = tempncel; j < (tempncel + unidadeP[i].ncel); j++) {
 				int kontauni = j - tempncel;
 				celp[j].duto = unidadeP[i].duto;
@@ -14386,7 +14378,7 @@ void Ler::copiaArq(Ler& arqAntigo) {
 				indAxiSim.push_back(j);
 				geoTermAxiSim.push_back(celp[j].textern);
 				dxAxiSim.push_back(celp[j].dx);
-				double diamInt=corte[duto[celp[j].duto].indcorte].a;
+				double diamInt=corte[celp[j].duto].a;
 				diamAxiSim.push_back(diamInt);
 				nAxiSim++;
 			}
@@ -14513,7 +14505,7 @@ void Ler::copiaArq(Ler& arqAntigo) {
 					indAxiSim.push_back(j);
 					geoTermAxiSim.push_back(celg[j].textern);
 					dxAxiSim.push_back(celg[j].dx);
-					double diamInt=corte[duto[celg[j].duto].indcorte].a;
+					double diamInt=corte[celg[j].duto].a;
 					diamAxiSim.push_back(diamInt);
 					nAxiSim++;
 				}
@@ -21949,9 +21941,9 @@ void Ler::copia_valv(Ler& arqAntigo) {
 				if(valv[i].cxv.nMon>0){
 					valv[i].cxv.serieAberturaMon=new double [valv[i].cxv.nMon];
 					valv[i].cxv.tempMon=new double [valv[i].cxv.nMon];
-					for(int sample=0; sample<valv[i].cxv.nMon;sample++){
-						valv[i].cxv.serieAberturaMon[sample]=arqAntigo.valv[i].cxv.serieAberturaMon[sample];
-						valv[i].cxv.tempMon[sample]=arqAntigo.valv[i].cxv.tempMon[sample];
+					for(int i=0; i<valv[i].cxv.nMon;i++){
+						valv[i].cxv.serieAberturaMon[i]=arqAntigo.valv[i].cxv.serieAberturaMon[i];
+						valv[i].cxv.tempMon[i]=arqAntigo.valv[i].cxv.tempMon[i];
 					}
 				}
 				else{
@@ -21962,9 +21954,9 @@ void Ler::copia_valv(Ler& arqAntigo) {
 				if(valv[i].cxv.nJus>0){
 					valv[i].cxv.serieAberturaJus=new double [valv[i].cxv.nJus];
 					valv[i].cxv.tempJus=new double [valv[i].cxv.nJus];
-					for(int sample=0; sample<valv[i].cxv.nJus;sample++){
-						valv[i].cxv.serieAberturaJus[sample]=arqAntigo.valv[i].cxv.serieAberturaJus[sample];
-						valv[i].cxv.tempJus[sample]=arqAntigo.valv[i].cxv.tempJus[sample];
+					for(int i=0; i<valv[i].cxv.nJus;i++){
+						valv[i].cxv.serieAberturaJus[i]=arqAntigo.valv[i].cxv.serieAberturaJus[i];
+						valv[i].cxv.tempJus[i]=arqAntigo.valv[i].cxv.tempJus[i];
 					}
 				}
 				else{

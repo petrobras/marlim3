@@ -941,13 +941,12 @@ void SProd::buildAxisymmetricThermalCoupling() {
             auto &cell = celula[arq.indAxiSim[index]];
             cell.calor.calcResGlobAxiSim();
             arq.resGlobAxiSim[index] = cell.calor.resGlobAxiSim;
-            interfaceTemperatures[index] = cell.temp;
         } else {
             auto &cell = gasLift.cells[arq.indAxiSim[index]];
             cell.calor.calcResGlobAxiSim();
             arq.resGlobAxiSim[index] = cell.calor.resGlobAxiSim;
-            interfaceTemperatures[index] = cell.temp;
         }
+        interfaceTemperatures[index] = celula[arq.indAxiSim[index]].temp;
     }
     axisymmetricThermalSolver = solverPAxiSim(
         simulationContext, arq.pocoAxiSimJson, arq.resGlobAxiSim,
