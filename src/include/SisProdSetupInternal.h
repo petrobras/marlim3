@@ -25,8 +25,8 @@ void forEachSourceFluid(Cel &cell, Apply &&apply);
 template <typename Row, typename Convert>
 void readPvtSimRow(std::ifstream &file, std::string &word, const char *name, Row &row, int last, Convert convert);
 
-/// Replaces the output file with a matrix and an optional quantity header.
-void writeTable(const std::string &path, const FullMtx<double> &table, const std::string &header = "");
+/// Replaces the output file with a matrix.
+void writeTable(const std::string &path, const FullMtx<double> &table);
 
 /// Evaluates reduced Rs/Rsb at a grid point above the temperature cutoff,
 /// with pressure in kgf/cm2, temperature in Celsius and bubble pressure in psi.

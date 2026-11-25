@@ -6,7 +6,6 @@
 #include "SisProdFluidTracking.h"
 #include "SisProdSteadyState.h"
 #include "SisProdSteadyStateInternal.h"
-#include "SisProdPressureMarchInternal.h"
 
 #include "GradientCorrelations.h"
 #include "Leitura.h"
@@ -17,7 +16,6 @@
 #include "SimulationContext.h"
 #include "UnitConversions.h"
 
-#include <cmath>
 #include <math.h>
 #include <numbers>
 
@@ -4578,13 +4576,6 @@ double marchProductionSteadySecondary(const SteadyStateState &state, const Stead
 }
 
 double marchProductionPressureToPressure(const SteadyStateState &state, const SteadyDependencies &dependencies, double mchute) {
-    return detail::marchProductionPressureToPressure(state, dependencies, mchute, nullptr);
-}
-
-double detail::marchProductionPressureToPressure(const SteadyStateState &state, const SteadyDependencies &dependencies,
-                                                double mchute, PressureMarchStop *stop) {
-    if (stop != nullptr)
-        *stop = {};
 
     double alfini = 0.;
     double betini = 0.;
@@ -4682,11 +4673,8 @@ double detail::marchProductionPressureToPressure(const SteadyStateState &state, 
                     advanceSteadyGasMassTransfer(state, i - 1);
             }
             i++;
-            if (state.cells[i - 1].pres <= 1) {
-                if (stop != nullptr)
-                    *stop = {i - 1, state.cells[i - 1].pres};
+            if (state.cells[i - 1].pres <= 1)
                 return -kSteadyMarchLimit;
-            }
         }
 
         state.steadyIteration++;

@@ -96,13 +96,6 @@ void writeLiquidInventory(const TransientStepState &state, std::ostream &output)
     output << "Volume de liquido a jusante da Master1 'standard'= " << liquidVolume << " (Sm3); " << endl;
 }
 
-void reportAcceptedArtificialGas(const TransientStepState &state) {
-    for (const diagnostics::ArtificialGasAddition &addition : state.artificialGasThisStep)
-        diagnostics::recordArtificialGas(state.input.impfile, addition, state.stepIndex, (*state.globals).simulationTime,
-                                         state.timeStep);
-    state.artificialGasThisStep.clear();
-}
-
 void advanceCouplingIteration(const TransientSolveState &state, const TransientDependencies &dependencies, int kontaAcop, int celpos, int vExpli, int ciclomax, double titRev, double alfRev, double betRev) {
     prepareCouplingModelFlags(state, celpos);
     evolveFractions(state.step, alfRev, betRev, kontaAcop);
@@ -949,10 +942,8 @@ double valveRestrictedTimeStep(const TransientStepState &state, int i, double dt
                 state.desperationMoment = 1;
             if (state.desperationMoment < 1.)
                 state.desperationMoment = 1.;
-            double artificialGasRate = state.desperationMoment * 10000 * state.cells[celpos].flui.Deng * kAirDensityAtStandardConditions / units::kSecondsPerDay;
-            state.cells[celpos].fontemassGL += artificialGasRate;
+            state.cells[celpos].fontemassGL += state.desperationMoment * 10000 * state.cells[celpos].flui.Deng * kAirDensityAtStandardConditions / units::kSecondsPerDay;
             state.cells[celpos - 1].fontemassGR = state.cells[celpos].fontemassGL;
-            state.artificialGasThisStep.push_back({i, celpos, artificialGasRate});
         }
         if (state.cells[celpos].alf < 0.5)
             state.masterCriticalRatio[i] = 0.01;
@@ -2479,7 +2470,6 @@ void solveTransientStep(const TransientSolveState &state, const TransientDepende
     writeEventLog(state, eventCount);
     writeProgressReport(state, maximumProgressReportInterval);
 
-    reportAcceptedArtificialGas(state.step);
     state.step.stepIndex++;
     state.printCounter++;
     if ((*state.step.globals).networkMode == 0)

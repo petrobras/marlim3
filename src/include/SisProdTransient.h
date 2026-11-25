@@ -15,7 +15,6 @@ template <class T> class Vcr;
 template <class T> class FullMtx;
 template <class T> class BandMtx;
 
-#include "RuntimeDiagnostics.h"
 
 #include <chrono>
 #include <string>
@@ -73,9 +72,6 @@ struct TransientStepState {
 
     /// SProd::transient.adjustTimeStep -- written.
     int &timeChanged;
-
-    /// SProd::transient.artificialGasThisStep -- written.
-    std::vector<diagnostics::ArtificialGasAddition> &artificialGasThisStep;
 
     /// SProd::betaE -- written.
     double &inletComplementaryFraction;

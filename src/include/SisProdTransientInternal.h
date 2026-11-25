@@ -123,9 +123,6 @@ double flowQuality(double gasMassFlow, double totalMassFlow);
 /// Computes the in-situ gas mass fraction from void fraction and mixture density.
 double inSituGasMassFraction(const Cel &cell, double voidFraction, double pressure, double mixtureDensity);
 
-/// Records accepted artificial gas with the final step length and clears pending additions.
-void reportAcceptedArtificialGas(const TransientStepState &state);
-
 /// Advances one ordered fraction, porous-flow, pressure-volume, and thermal coupling iteration.
 void advanceCouplingIteration(const TransientSolveState &state, const TransientDependencies &dependencies, int kontaAcop, int celpos, int vExpli, int ciclomax, double titRev, double alfRev, double betRev);
 

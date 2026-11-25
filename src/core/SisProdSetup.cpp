@@ -1,6 +1,5 @@
 #include "SisProd.h"
 #include "SisProdSetupInternal.h"
-#include "OutputI18n.h"
 #include "SisProdConstants.h"
 #include "UnitConversions.h"
 #include <concepts>
@@ -55,10 +54,8 @@ void readPvtSimRow(ifstream &file, string &word, const char *name, Row &row, int
     }
 }
 
-void writeTable(const string &path, const FullMtx<double> &table, const string &header) {
+void writeTable(const string &path, const FullMtx<double> &table) {
     ofstream file(path.c_str(), ios_base::out);
-    if (!header.empty())
-        file << "# " << header << "\n";
     file << table;
 }
 
@@ -180,13 +177,9 @@ void SProd::loadPvtSimSaturationTables() {
             RSTemp[i][0] = tables.liviaSolutionGasRatioTable[i][0];
             RSTemp[0][i] = tables.liviaSolutionGasRatioTable[0][i];
             for (int j = 1; j <= ndiv + 1; j++)
-                RSTemp[i][j] = tables.liviaSolutionGasRatioTable[i][j];
+                RSTemp[i][j] = tables.liviaSolutionGasRatioTable[i][j] * 6.29 / 35.31467;
         }
-        // The table holds the reduced ratio Rs/Rsb, which has no unit to convert.
-        writeTable(pathPrefixoArqSaida + "perfilRSLivia", RSTemp,
-                   output_i18n::tr(arq.idiomaSaida,
-                                   "Razao de solubilidade reduzida Rs/Rsb (-); primeira coluna: pressao (kgf/cm2); primeira linha: temperatura (C)",
-                                   "Reduced solution gas-oil ratio Rs/Rsb (-); first column: pressure (kgf/cm2); first row: temperature (C)"));
+        writeTable(pathPrefixoArqSaida + "perfilRSLivia", RSTemp);
 
         auto pointAtRatioTable = [&](ProFlu &fluid) {
             fluid.TabRSLivia = tables.liviaSolutionGasRatioTable.data();
@@ -235,10 +228,7 @@ void SProd::generateSaturationTablesFromCorrelations() {
     }
 
     writeTable(pathPrefixoArqSaida + "perfilBolha", PBTemp);
-    writeTable(pathPrefixoArqSaida + "perfilRSLivia", RSTemp,
-               output_i18n::tr(arq.idiomaSaida,
-                               "Razao de solubilidade Rs (m3/m3); primeira coluna: pressao (kgf/cm2); primeira linha: temperatura (C)",
-                               "Solution gas-oil ratio Rs (m3/m3); first column: pressure (kgf/cm2); first row: temperature (C)"));
+    writeTable(pathPrefixoArqSaida + "perfilRSLivia", RSTemp);
 
     auto pointAtTables = [&](ProFlu &fluid) {
         fluid.PBPVTSim = tables.pvtSimBubblePressures.data();

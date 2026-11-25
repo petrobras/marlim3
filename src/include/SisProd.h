@@ -20,7 +20,6 @@
 #include "Matriz.h"
 #include "PropFlu.h"
 #include "PropFluCol.h"
-#include "RuntimeDiagnostics.h"
 #include "SisProdConstants.h"
 #include "Vetor.h"
 #include "celula3.h"
@@ -234,9 +233,6 @@ struct TransientRun {
     /// Multiplier applied to a small artificial upstream gas flow during difficult Master1 closures. It mitigates a
     /// pressure blind spot when the upstream side contains only liquid and increases if the problem persists.
     double artificialGasMultiplier = 0;
-    /// The artificial gas the closing-valve control added in the current time step, kept until the step is accepted,
-    /// when it goes to the run's diagnostics.
-    std::vector<diagnostics::ArtificialGasAddition> artificialGasThisStep;
     /// Recent maximum pressure-change rates.
     std::vector<double> maximumPressureRates;
     /// Average maximum pressure-change rate.

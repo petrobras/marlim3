@@ -8,6 +8,7 @@
 #include "UnitConversions.h"
 
 #include <algorithm>
+#include <iostream>
 #include <math.h>
 
 namespace sisprod::sources {
@@ -43,10 +44,15 @@ void consumeHydrateFormationMass(const SourceState &state, double &consumedGasMa
         double remainingWaterVolume = waterVolume - consumedWaterMass / waterDensity;
         if (remainingWaterVolume < 0.0) remainingWaterVolume = 0.0;
 
+        const double previousWaterCut = state.cells[cellIndex].flui.BSW;
         double remainingProducedLiquidVolume = oilVolume + remainingWaterVolume;
         if (remainingProducedLiquidVolume > 1e-12) {
             state.cells[cellIndex].flui.BSW = remainingWaterVolume / remainingProducedLiquidVolume;
         }
+        if (hydrateModel2Active && cellIndex == 3)
+            std::cout << " t [s]: " << (*state.globals).simulationTime << " BSW: " << previousWaterCut
+                      << " FW: " << state.cells[cellIndex].FW << " frac_agua: " << waterVolumeFraction
+                      << " BSW atualizada apos acoplamento " << state.cells[cellIndex].flui.BSW << std::endl;
 
     }
 }

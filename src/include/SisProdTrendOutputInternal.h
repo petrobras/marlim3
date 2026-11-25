@@ -92,8 +92,9 @@ void writeCrossSectionCaptions(std::ostream &trendFile, const CaptionTranslator 
 
 /// Builds a production or service file name using an integer position in metres.
 /// Uses the output-path prefix and either the AP suffix or the branch and network indices.
+/// Outside a network, a rounded position is written as a double (exponent form at or above 1e6).
 std::string lineTrendFileName(const TrendState &state, const char *prefix,
-                         int position, int networkIndex);
+                         int position, int networkIndex, bool roundedPosition);
 
 /// Returns the file-name position in metres and the zero-based layer and discretization indices.
 /// The position is trend.comp; trend.posic is the separate mesh-cell index.

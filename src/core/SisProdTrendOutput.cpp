@@ -4,6 +4,7 @@
 #include "Leitura.h"
 #include "SimulationContext.h"
 
+#include <cmath>
 #include <cstddef>
 #include <fstream>
 #include <sstream>
@@ -215,12 +216,16 @@ void writeCrossSectionCaptions(std::ostream &trendFile, const CaptionTranslator 
 // ------------------------------------------------------------- file names --
 
 std::string lineTrendFileName(const TrendState &state, const char *prefix,
-                         int position, int networkIndex) {
+                         int position, int networkIndex, bool roundedPosition) {
     std::ostringstream fileNameStream;
     fileNameStream << pathPrefixoArqSaida;
-    if (state.branchIndex < 0)
-        fileNameStream << prefix << (state.input.AP == 1 ? "-AP-" : "-") << position;
-    else
+    if (state.branchIndex < 0) {
+        fileNameStream << prefix << (state.input.AP == 1 ? "-AP-" : "-");
+        if (roundedPosition)
+            fileNameStream << round(position);
+        else
+            fileNameStream << position;
+    } else
         fileNameStream << "Tramo" << state.branchIndex << "-R-" << networkIndex
                        << "-" << prefix << "-" << position;
     fileNameStream << ".dat";
@@ -273,6 +278,11 @@ int pendingRowCount(const TrendSeries &series, int trendIndex) {
 SampleWindow windowOf(const TrendSeries &series, int trendIndex, int columnCount) {
     return {series.samples[trendIndex], series.countBase[trendIndex],
             pendingRowCount(series, trendIndex), columnCount};
+}
+
+// A cross-section row writer takes as many rows as are pending, from the start of the buffer.
+SampleWindow crossSectionWindowOf(const TrendSeries &series, int trendIndex, int columnCount) {
+    return {series.samples[trendIndex], 0, pendingRowCount(series, trendIndex), columnCount};
 }
 
 // Time values at or below this limit stop the current sample scan.
@@ -333,7 +343,7 @@ void writeProductionTrendHeader(const TrendState &state, int trendIndex, int net
         const CaptionTranslator translate{state.input.idiomaSaida};
         const detTRENDP &trend = state.input.trendp[trendIndex];
         writeTrendHeaderFile(
-            state, lineTrendFileName(state, "TENDP", trend.comp, networkIndex),
+            state, lineTrendFileName(state, "TENDP", trend.comp, networkIndex, /*roundedPosition=*/true),
             [&](std::ofstream &trendFile) {
                 writeLineTrendMetadata(trendFile, translate, state, trend,
                                        state.input.celp,
@@ -357,7 +367,8 @@ void writeProductionTrendRows(const TrendState &state, int trendIndex, int netwo
     if (state.input.ntendp > 0) {
         const detTRENDP &trend = state.input.trendp[trendIndex];
         writeTrendRowsFile(
-            state, lineTrendFileName(state, "TENDP", trend.comp, networkIndex),
+            state, lineTrendFileName(state, "TENDP", trend.comp, networkIndex,
+                                     /*roundedPosition=*/state.input.AP == 1),
             windowOf(state.production, trendIndex, state.input.nvartrendp[trendIndex] + 1),
             /*supportsApSequence=*/true, /*blankLineBeforeClose=*/false);
     }
@@ -368,7 +379,7 @@ void writeGasLineTrendHeader(const TrendState &state, int trendIndex, int networ
         const CaptionTranslator translate{state.input.idiomaSaida};
         const detTRENDG &trend = state.input.trendg[trendIndex];
         writeTrendHeaderFile(
-            state, lineTrendFileName(state, "TENDG", trend.comp, networkIndex),
+            state, lineTrendFileName(state, "TENDG", trend.comp, networkIndex, /*roundedPosition=*/false),
             [&](std::ofstream &trendFile) {
                 writeLineTrendMetadata(trendFile, translate, state, trend,
                                        state.input.celg,
@@ -384,7 +395,7 @@ void writeGasLineTrendRows(const TrendState &state, int trendIndex, int networkI
     if (state.input.ntendg > 0 && state.input.lingas > 0) {
         const detTRENDG &trend = state.input.trendg[trendIndex];
         writeTrendRowsFile(
-            state, lineTrendFileName(state, "TENDG", trend.comp, networkIndex),
+            state, lineTrendFileName(state, "TENDG", trend.comp, networkIndex, /*roundedPosition=*/false),
             windowOf(state.gasLine, trendIndex, state.input.nvartrendg[trendIndex] + 1),
             /*supportsApSequence=*/true, /*blankLineBeforeClose=*/false);
     }
@@ -408,7 +419,7 @@ void writeProductionCrossSectionTrendRows(const TrendState &state, int trendInde
         writeTrendRowsFile(
             state,
             crossSectionTrendFileName(state, "TENDTRANSP", crossSectionPositionOf(trend)),
-            windowOf(state.productionCrossSection, trendIndex, kCrossSectionColumnCount),
+            crossSectionWindowOf(state.productionCrossSection, trendIndex, kCrossSectionColumnCount),
             /*supportsApSequence=*/false, /*blankLineBeforeClose=*/true);
     }
 }
@@ -430,8 +441,9 @@ void writeGasLineCrossSectionTrendRows(const TrendState &state, int trendIndex) 
         const detTRENDTrans &trend = state.input.trendtransg[trendIndex];
         writeTrendRowsFile(
             state,
-            crossSectionTrendFileName(state, "TENDTRANSG", crossSectionPositionOf(trend)),
-            windowOf(state.gasLineCrossSection, trendIndex, kCrossSectionColumnCount),
+            crossSectionTrendFileName(state, state.branchIndex >= 0 ? "TENDTRANSP" : "TENDTRANSG",
+                                      crossSectionPositionOf(trend)),
+            crossSectionWindowOf(state.gasLineCrossSection, trendIndex, kCrossSectionColumnCount),
             /*supportsApSequence=*/false, /*blankLineBeforeClose=*/true);
     }
 }

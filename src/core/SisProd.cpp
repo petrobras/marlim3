@@ -530,7 +530,6 @@ sisprod::transient::TransientStepState SProd::transientStateOf() {
         .surfaceChokeOpen = transient.surfaceChokeOpen,
         .initiallyOpen = transient.previousSurfaceChokeOpen,
         .timeChanged = transient.adjustTimeStep,
-        .artificialGasThisStep = transient.artificialGasThisStep,
         .inletComplementaryFraction = betaE,
         .interfaceCell = gasLift.interfaceCell,
         .masterCounter = transient.masterValveCounter,
@@ -774,8 +773,8 @@ trendoutput::TrendState SProd::trendStateOf() const {
         .gasLine = {trends.gasTrendMatrices, trends.gasTrendCounts, trends.gasTrendBufferedCounts},
         .productionCrossSection = {trends.productionWallTrendMatrices, trends.productionWallTrendCounts,
                                    trends.productionWallTrendBufferedCounts},
-        .gasLineCrossSection = {trends.gasWallTrendMatrices, trends.gasWallTrendCounts,
-                                trends.gasWallTrendBufferedCounts}};
+        .gasLineCrossSection = {trends.gasWallTrendMatrices, trends.productionWallTrendCounts,
+                                trends.productionWallTrendBufferedCounts}};
 }
 
 SProd::SteadyCallState SProd::steadyCallStateOf() {
