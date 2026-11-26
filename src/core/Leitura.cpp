@@ -13628,6 +13628,12 @@ void Ler::lerArq() {
 		if(conINIAmbP==0)parse_unidades_producao(jsonDoc.dutosProducao());
 		else parse_unidades_producaoAmb(jsonDoc.dutosProducao());
 
+		// the cells are built and marched with an inlet cell and an outlet cell
+		if (ncelp < 2)
+			logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+					"A linha de producao precisa de pelo menos duas celulas", "#/dutosProducao",
+					to_string(ncelp) + " celula(s)");
+
 		// gerar celulas de producao
 		celp = new detcelp[ncelp]();
 		int tempncel = 0;
@@ -16726,7 +16732,7 @@ void Ler::geracelp(Cel* celula) {
 			vMliqR = ((1 - betP) * flup[indfluPIni].MasEspLiq(presauxR, tauxR)
 					+ betP * fluc.MasEspFlu(presauxR, tauxR)) * celp[i + 1].uls
 					* dutosMRT[idutoR].area;
-		} else if (i == 1) {
+		} else if (i == 1 && ncelp > 2) {
 			vdx = celp[i].dx;
 			vdxL = celp[i - 1].dx;
 			vdxR = celp[i + 1].dx;
@@ -16837,7 +16843,7 @@ void Ler::geracelp(Cel* celula) {
 			if(i>=2)vdxLL=celp[i-2].dx;
 			else vdxLL=vdxL;
 			razdx = celp[i].dx / (celp[i].dx + celp[i - 1].dx);
-			razdxL = celp[i - 1].dx / (celp[i - 1].dx + celp[i - 2].dx);
+			razdxL = i >= 2 ? celp[i - 1].dx / (celp[i - 1].dx + celp[i - 2].dx) : 1.;
 			razdxR = 0.;
 			pmedL = celp[i - 1].pres;
 			tmedL = celp[i - 1].temp;
@@ -16845,10 +16851,12 @@ void Ler::geracelp(Cel* celula) {
 			tmedR = celp[i].temp;
 			presaux = razdx * celp[i].pres + (1. - razdx) * celp[i - 1].pres;
 			taux = razdx * celp[i].temp + (1. - razdx) * celp[i - 1].temp;
-			presauxL = razdxL * celp[i - 1].pres
-					+ (1. - razdxL) * celp[i - 2].pres;
-			tauxL = razdxL * celp[i - 1].temp
-					+ (1. - razdxL) * celp[i - 2].temp;
+			presauxL = razdxL * celp[i - 1].pres;
+			tauxL = razdxL * celp[i - 1].temp;
+			if (i >= 2) {
+				presauxL += (1. - razdxL) * celp[i - 2].pres;
+				tauxL += (1. - razdxL) * celp[i - 2].temp;
+			}
 			presauxR = (1. - razdxR) * celp[i].pres;
 			tauxR = (1. - razdxR) * celp[i].temp;
 			vQL = celp[i].uls * dutosMRT[iduto].area;

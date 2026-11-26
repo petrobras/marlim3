@@ -332,6 +332,9 @@ Service line ambient fields have simpler conditional logic (no thermal coupling 
 !!! tip
     Start with coarse cells (20-50 m) to validate setup, then refine near strong gradients (valves, pumps, major elevation changes, thermal-coupling regions).
 
+!!! note
+    The production pipes need at least two cells in all: the solver works with an inlet cell and an outlet cell. A model whose production line has a single cell stops while it is read, with event `1003` ("A linha de producao precisa de pelo menos duas celulas", property `#/dutosProducao`) and exit code 1.
+
 ---
 
 ## Advanced Thermal Models
