@@ -330,10 +330,13 @@ struct TransientRun {
     double minimumCycleTimeStep = 0.;
 };
 
-/// The storage of one family of trends: for each trend, its rows of samples, and its reset time
-/// and sample counts. The solve reads it through the pointers allocate() points at it.
+/// The storage of one family of trends: for each trend, its rows of samples in one contiguous
+/// block, and its reset time and sample counts. The solve reads it through the pointers
+/// allocate() points at it.
 struct TrendSet {
-    std::vector<std::vector<std::vector<double>>> values;
+    /// For each trend, its rows one after the other.
+    std::vector<std::vector<double>> values;
+    /// For each trend, the start of each of its rows in values.
     std::vector<std::vector<double *>> rows;
     std::vector<double **> matrices;
     std::vector<double> resetTimers;
@@ -352,12 +355,13 @@ struct TrendSet {
         matrices.resize(count);
         for (int i = 0; i < count; i++) {
             const int n = length(i);
-            values[i].assign(n, std::vector<double>(rowWidth(i)));
+            const std::size_t width = rowWidth(i);
+            values[i].assign(n * width, 0.);
             rows[i].resize(n);
             for (int j = 0; j < n; j++) {
-                rows[i][j] = values[i][j].data();
+                rows[i][j] = values[i].data() + j * width;
                 for (int k = 0; k < sentinelCount(i); k++)
-                    values[i][j][k] = kTrendSentinel;
+                    rows[i][j][k] = kTrendSentinel;
             }
             matrices[i] = rows[i].data();
         }
