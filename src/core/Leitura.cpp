@@ -14105,6 +14105,11 @@ void Ler::lerArq() {
 			master1.posic = 0;
 			master1.abertura[0] = 1;
 			master1.tempo[0] = 0;
+			// the defaults of parse_master1: no valve box, discharge coefficient, active area ratio and quality mode
+			master1.cxvVerifica = 0;
+			master1.cd = 0.84;
+			master1.razareaativ = 0.4;
+			master1.modoTitulo = 0;
 			eventoabre = 0;
 			eventofecha = 0;
 			Tevento = new double[master1.parserie];
