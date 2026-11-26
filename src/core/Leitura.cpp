@@ -5916,7 +5916,8 @@ void Ler::parse_unidades_producao(
 								}
 							}
 						}
-						unidadeP[ind].nponts++;
+						// the duct now has the two points 0 and 1 (its arrays hold two)
+						unidadeP[ind].nponts = 2;
 				}
 			}
 
