@@ -3915,8 +3915,7 @@ void ProFlu::tabela(double pmax, double tmax,
 	  ofstream escreveZ(tmp.c_str(), ios_base::out);
 	  escreveZ<<zdran;
 	  escreveZ.close();
-	  arqRelatorioPerfis << tmp.c_str() << endl;
-	  arqRelatorioPerfis.flush();*/
+	  registraArquivoRelatorio(tmp);*/
    }
 }
 void ProFlu::tabelaDZDP(double pmax, double tmax,
@@ -3948,8 +3947,7 @@ void ProFlu::tabelaDZDP(double pmax, double tmax,
 	  ofstream escreveDZDP(tmp.c_str(), ios_base::out);
 	  escreveDZDP<<saida;
 	  escreveDZDP.close();
-	  arqRelatorioPerfis << tmp.c_str() << endl;
-	  arqRelatorioPerfis.flush();*/
+	  registraArquivoRelatorio(tmp);*/
     }
 }
 void ProFlu::tabelaDZDT(double pmax, double tmax,
@@ -3981,8 +3979,7 @@ void ProFlu::tabelaDZDT(double pmax, double tmax,
 	  ofstream escreveDZDT(tmp.c_str(), ios_base::out);
 	  escreveDZDT<<saida;
 	  escreveDZDT.close();
-	  arqRelatorioPerfis << tmp.c_str() << endl;
-	  arqRelatorioPerfis.flush();*/
+	  registraArquivoRelatorio(tmp);*/
     }
 }
 

@@ -1791,8 +1791,7 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
                 escreveMass.close();
                 // caso nao seja simulacao POCO_INJETOR
                 if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-                    arqRelatorioPerfis << tmp.c_str() << endl;
-                    arqRelatorioPerfis.flush();
+                    registraArquivoRelatorio(tmp);
                 }
             }
         }
@@ -15227,8 +15226,7 @@ void SProd::ImprimeTrendPCab(int i, int nrede) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
@@ -15272,8 +15270,7 @@ void SProd::ImprimeTrendP(int i, int nrede) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
@@ -15375,8 +15372,7 @@ void SProd::ImprimeTrendGCab(int i, int nrede) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
@@ -15420,8 +15416,7 @@ void SProd::ImprimeTrendG(int i, int nrede) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
@@ -15451,8 +15446,7 @@ void SProd::ImprimeTrendTransPCab(int i) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
@@ -15490,8 +15484,7 @@ void SProd::ImprimeTrendTransP(int i) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
@@ -15520,8 +15513,7 @@ void SProd::ImprimeTrendTransGCab(int i) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
@@ -15560,8 +15552,7 @@ void SProd::ImprimeTrendTransG(int i) {
         escreveTrend.close();
         // caso nao seja simulacao POCO_INJETOR
         if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }

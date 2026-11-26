@@ -52,6 +52,8 @@ extern string pathPrefixoArqSaida;
 
 // Output stream used to generate simulation data file reports
 extern ofstream arqRelatorioPerfis;
+// Writes an output file name to arqRelatorioPerfis, from one thread at a time
+void registraArquivoRelatorio(const string &nome);
 
 // Logger instance used by the application
 extern Logger logger;

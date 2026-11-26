@@ -244,6 +244,15 @@ struct convergeNoPerm {
 // criar relatorio dos arquivos de dados de saida da simulacao
 ofstream arqRelatorioPerfis;
 
+// The parallel parametric analysis writes output file names from several threads: one at a time.
+void registraArquivoRelatorio(const string &nome) {
+#pragma omp critical(relatorioPerfis)
+    {
+        arqRelatorioPerfis << nome.c_str() << endl;
+        arqRelatorioPerfis.flush();
+    }
+}
+
 // criar objeto de logger
 Logger logger("");
 
