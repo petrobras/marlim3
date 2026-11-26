@@ -2408,21 +2408,21 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
         kontaTempoProf = 0;
         kontaTempoProfG = 0;
         if (arq.nperfisp > 0) {
-            if (arq.profp.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            if (arq.profp.tempo[0] <= 0 + (*vg1dSP).localtiny && arq.profp.n > 1)
                 kontaTempoProf++;
         }
         if (arq.nperfisg > 0 && arq.lingas > 0) {
-            if (arq.profg.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            if (arq.profg.tempo[0] <= 0 + (*vg1dSP).localtiny && arq.profg.n > 1)
                 kontaTempoProfG++;
         }
         kontaTempoTransProf = 0;
         kontaTempoTransProfG = 0;
         if (arq.nperfistransp > 0) {
-            if (arq.proftransp.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            if (arq.proftransp.tempo[0] <= 0 + (*vg1dSP).localtiny && arq.proftransp.n > 1)
                 kontaTempoTransProf++;
         }
         if (arq.nperfistransg > 0 && arq.lingas > 0) {
-            if (arq.proftransg.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            if (arq.proftransg.tempo[0] <= 0 + (*vg1dSP).localtiny && arq.proftransg.n > 1)
                 kontaTempoTransProfG++;
         }
 
