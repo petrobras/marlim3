@@ -16863,9 +16863,8 @@ void Ler::geracelp(Cel* celula) {
 			if (vQL <= 0)
 				bet0 = bet;
 			betN = betL;
+			// The last cell has no right neighbour: its right-hand liquid fraction is its own.
 			betP = bet;
-			if (celp[i + 1].uls <= 0)
-				betP = betR;
 			vrhol = (1 - bet0) * flup[indfluPIni].MasEspLiq(presaux, taux)
 					+ bet0 * fluc.MasEspFlu(presaux, taux);
 			vrhog = flup[indfluPIni].MasEspGas(presaux, taux);
