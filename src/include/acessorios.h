@@ -59,6 +59,9 @@ class acessorio {
     double eficGas;
     int indJusRecic;
     int indMonRecic;
+    double DmasschokeG;
+    double DmasschokeL;
+    double DmasschokeC;
     acessorio(const int vtipo = 0);                // construtor
     acessorio(const acessorio &antigo);            // construtor de copia
     acessorio &operator=(const acessorio &antigo); // sobrecarga do operador =

@@ -235,12 +235,14 @@ double DTBocConH(const double pres, const double temp,const double alf,const dou
 	AreaTub=tub;
 	razpres=1.;
 	cdchk=tcd;
+	modoTitulo=0;
 }
 	choke::choke(const choke& antigo){
 	AreaGarg=antigo.AreaGarg;
 	AreaTub=antigo.AreaTub;
 	razpres=antigo.razpres;
 	cdchk=antigo.cdchk;
+	modoTitulo=antigo.modoTitulo;
 }
 choke& choke::operator=(const choke& antigo){
    if (this != &antigo) {
@@ -248,6 +250,7 @@ choke& choke::operator=(const choke& antigo){
     AreaTub=antigo.AreaTub;
     razpres=antigo.razpres;
     cdchk=antigo.cdchk;
+    modoTitulo=antigo.modoTitulo;
    }
    return *this;
 }
