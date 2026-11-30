@@ -63,6 +63,7 @@ fontemaschk::fontemaschk() {
     ambGas = 0;
     indMon=-1;
     indJus=-1;
+    modoTitulo=0;
 }
 
 fontemaschk::fontemaschk(const fontemaschk &vinj) { // construtor de c�pia
@@ -89,6 +90,7 @@ fontemaschk::fontemaschk(const fontemaschk &vinj) { // construtor de c�pia
     ambGas = vinj.ambGas;
     indMon=vinj.indMon;
     indJus=vinj.indJus;
+    modoTitulo=vinj.modoTitulo;
 }
 
 fontemaschk &fontemaschk::operator=(const fontemaschk &vinj) {
@@ -112,6 +114,7 @@ fontemaschk &fontemaschk::operator=(const fontemaschk &vinj) {
     chk = vinj.chk;
     check = vinj.check;
     ambGas = vinj.ambGas;
+    modoTitulo=vinj.modoTitulo;
 
     return *this;
 }

@@ -4824,11 +4824,11 @@ double ProFlu::JTL(double pres,double temp) const{
 	double fw=BSW/(bo+BSW-BSW*bo);
 	double jtl;
 	jtl=-(1./roIS+(1.- JTLiquidoSimple)*(temp+273.15)*(DrholDT(pres, temp)/(roIS*roIS)));
-	double jtw;
+	double jtw=0.;
 	double corrjtw=1;
 	if(Modeljtl==2)corrjtw=0;
 	if(flashCompleto!=1 || modelaAgua==1)jtw=(-1/(1000.*Denag)+corrjtw*(temp+273.15)*(3*1e-4)/(1000.*Denag));
-	else{
+	else if(jtw>0.){
 		double drhowdt=interpolaVarProd(pres, temp, DrhowDtF);
 		jtw=-1/(1000.*Denag)+(temp+273.15)*drhowdt/(1000.*Denag*1000*Denag);
 	}

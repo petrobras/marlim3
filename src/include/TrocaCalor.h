@@ -8,6 +8,7 @@
 #ifndef TROCACALOR_H_
 #define TROCACALOR_H_
 
+#include <cmath>
 #include "Geometria.h"
 #include "Matriz.h"
 #include "Vetor.h"
@@ -101,6 +102,8 @@ class TransCal {
     int condiTparede;
     double novoHi;
     int difus2D;
+    double enterramento;
+    double condEnterramento;
     // Buried-pipeline heat transfer model
     solverP poisson2D;
     int indCel;
@@ -116,7 +119,8 @@ class TransCal {
              const double vrhoextern1 = 0, const double vviscextern1 = 0, const int vformac = 0,
              const int vambext = 0,
              const double vtempprod = -100,
-             const double vcondform = 0, const double vcpform = 0, const double vrhoform = 0, const double pres = 0, const double vdx = 1, const double vkextern2 = 0,
+             const double vcondform = 0, const double vcpform = 0, const double vrhoform = 0, const double venterramento=-1.,
+			 const double condEnterra=-1., const double pres = 0, const double vdx = 1, const double vkextern2 = 0,
              const double vcpextern2 = 0,
              const double vrhoextern2 = 0, const double vviscextern2 = 0, const int vcoluna = 0,
              const double vcolunaDia = 0);
@@ -163,6 +167,7 @@ class TransCal {
     void defineConf(double pr, double ra);
     void definePet(double tb, double tw);
     double ResForm();
+    double ResEnterra();
     double MasEspLiq(double temp) const;
     double VisLiq(double temp) const;
     double CalorLiq(double temp) const;

@@ -30,6 +30,10 @@ acessorio::acessorio(const int vtipo):
    indJusRecic=-1;
    indMonRecic=-1;
 
+   DmasschokeG=0.;
+   DmasschokeL=0.;
+   DmasschokeC=0.;
+
    tipo=vtipo;
 }
 
@@ -64,6 +68,10 @@ acessorio::acessorio(const acessorio& antigo){//construtor c�pia
 
    indJusRecic=antigo.indJusRecic;
    indMonRecic=antigo.indMonRecic;
+
+   DmasschokeG=antigo.DmasschokeG;
+   DmasschokeL=antigo.DmasschokeL;
+   DmasschokeC=antigo.DmasschokeC;
 }
 
 acessorio& acessorio::operator =(const acessorio& antigo){
@@ -97,6 +105,10 @@ acessorio& acessorio::operator =(const acessorio& antigo){
 
    indJusRecic=antigo.indJusRecic;
    indMonRecic=antigo.indMonRecic;
+
+   DmasschokeG=antigo.DmasschokeG;
+   DmasschokeL=antigo.DmasschokeL;
+   DmasschokeC=antigo.DmasschokeC;
    return *this;
 }
 //0-> sem acess�rio,1->Fonte de g�s, 2->IPR, 3-> BCS, 4-> choke, 5-> mudan�a de d�metro
