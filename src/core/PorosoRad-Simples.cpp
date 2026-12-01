@@ -937,8 +937,8 @@ void PorosRadSimp::parse_tempo(Value &tempo_json) {
     if (flashCompleto == 0) {
         if (tempo_json.HasMember("tabP"))
             tabp = tempo_json["tabP"].GetInt();
-        if (tempo_json.HasMember("correcaoDenGasFivreBlackOil"))
-            corrDeng = tempo_json["correcaoDenGasFivreBlackOil"].GetInt();
+        if (tempo_json.HasMember("correcaoDenGasLivreBlackOil"))
+            corrDeng = tempo_json["correcaoDenGasLivreBlackOil"].GetInt();
     }
     if (flashCompleto == 2) {
         if (tempo_json.HasMember("miniTabDinAtraso"))
