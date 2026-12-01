@@ -2063,16 +2063,6 @@
                   "type": "number",
                   "unit": "cP"
                 }
-              },
-              "enterramento": {
-                "type": "number",
-                "unit": "m",
-                "default": 0,
-                "description": "Profundidade de enterramento do duto, medida entre o centro do duto e a superfície do solo. Se não informada (ou igual a zero), considera-se que a linha não é enterrada. Quando o enterramento está ativo, a temperatura ambiente é considerada diretamente como a temperatura da superfície do solo e não se calcula a resistência térmica da convecção externa; portanto, velExterna não é necessária."
-              },
-              "materialEnterramento": {
-                "type": "integer",
-                "description": "Índice do material do solo, correspondente a um elemento do campo material do JSON. Utilizado para obter as propriedades térmicas do solo quando o duto está enterrado."
               }
             }
           },
@@ -2130,6 +2120,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "enterramento": {
+            "type": "number",
+            "unit": "m",
+            "default": 0,
+            "description": "Profundidade de enterramento do duto, medida entre o centro do duto e a superfície do solo. Se não informada (ou igual a zero), considera-se que a linha não é enterrada. Quando o enterramento está ativo, a temperatura ambiente é considerada diretamente como a temperatura da superfície do solo e não se calcula a resistência térmica da convecção externa; portanto, velExterna não é necessária."
+          },
+          "materialEnterramento": {
+            "type": "integer",
+            "description": "Índice do material do solo, correspondente a um elemento do campo material do JSON. Utilizado para obter as propriedades térmicas do solo quando o duto está enterrado."
           }
         }
       }
@@ -2316,16 +2316,6 @@
                   "type": "number",
                   "unit": "cP"
                 }
-              },
-              "enterramento": {
-                "type": "number",
-                "unit": "m",
-                "default": 0,
-                "description": "Profundidade de enterramento do duto, medida entre o centro do duto e a superfície do solo. Se não informada (ou igual a zero), considera-se que a linha não é enterrada. Quando o enterramento está ativo, a temperatura ambiente é considerada diretamente como a temperatura da superfície do solo e não se calcula a resistência térmica da convecção externa; portanto, velExterna não é necessária."
-              },
-              "materialEnterramento": {
-                "type": "integer",
-                "description": "Índice do material do solo, correspondente a um elemento do campo material do JSON. Utilizado para obter as propriedades térmicas do solo quando o duto está enterrado."
               }
             }
           },
@@ -2340,6 +2330,16 @@
           "dTdL": {
             "type": "integer",
             "description": "Índice do elemento do vetor dTdL do objeto 'correcao' usado como fator de ajuste para corrigir o gradiente de temperatura no presente duto."
+          },
+          "enterramento": {
+            "type": "number",
+            "unit": "m",
+            "default": 0,
+            "description": "Profundidade de enterramento do duto, medida entre o centro do duto e a superfície do solo. Se não informada (ou igual a zero), considera-se que a linha não é enterrada. Quando o enterramento está ativo, a temperatura ambiente é considerada diretamente como a temperatura da superfície do solo e não se calcula a resistência térmica da convecção externa; portanto, velExterna não é necessária."
+          },
+          "materialEnterramento": {
+            "type": "integer",
+            "description": "Índice do material do solo, correspondente a um elemento do campo material do JSON. Utilizado para obter as propriedades térmicas do solo quando o duto está enterrado."
           }
         }
       }
