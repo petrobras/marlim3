@@ -2547,6 +2547,9 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
          else pbtemp=varPb;
 
          double P_psi = ipres - 14.69;
+         // a correlacao usa pressao manometrica: na pressao atmosferica ou abaixo (estado de tanque), Rs = 0
+         if (P_psi < 0.)
+             P_psi = 0.;
          PbLivia=pbtemp-14.69;
 
          double Pr = P_psi/PbLivia; //eq. 2b do paper
