@@ -3,8 +3,10 @@
 //    without motor heat (motorHeatFraction 0, the demo's value) and with it (motorHeatFraction 0.5);
 //  - a copy made with the copy constructor or the assignment operator right after a march must hold the results of
 //    that march before any new one.
-// Each scenario copies the deck and its PVTSim table into its own run directory, builds the system as Marlim3's
-// main() does and calls the march of the pump directly.
+// Each run of a scenario creates a new directory of its own under <run root>/<scenario>, so it neither reads nor
+// overwrites a file of an earlier or concurrent run, and earlier run directories are kept. It copies the deck and
+// its PVTSim table into that directory, builds the system as Marlim3's main() does and calls the march of the pump
+// directly.
 //
 // usage: test_multi_esp_power <demos/MultiESP directory> <run root> <scenario>
 // Exit status: 0 expected behaviour, 1 otherwise, 2 usage or setup error (also when the engine ends the process).
@@ -18,6 +20,7 @@
 #include "rapidjson/prettywriter.h"
 #include "rapidjson/stringbuffer.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -102,6 +105,24 @@ void reportEngineExit() {
     std::_Exit(kSetupError);
 }
 
+// create_directory reports whether this call created the directory, so two runs never get the same one.
+std::filesystem::path newRunDirectory(const std::filesystem::path &scenarioRoot) {
+    std::error_code error;
+    std::filesystem::create_directories(scenarioRoot, error);
+    if (error)
+        setupError("cannot create " + scenarioRoot.string());
+    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+    for (int attempt = 0; attempt < 1000; attempt++) {
+        const std::filesystem::path dir =
+            scenarioRoot / ("run-" + std::to_string(stamp) + "-" + std::to_string(attempt));
+        if (std::filesystem::create_directory(dir, error))
+            return dir;
+        if (error)
+            setupError("cannot create " + dir.string());
+    }
+    setupError("no new run directory under " + scenarioRoot.string());
+}
+
 void writeDeck(const std::filesystem::path &demo, const std::filesystem::path &dir, double motorHeatFraction) {
     std::ifstream in(demo / "MultiESP.mr3", std::ios::binary);
     if (!in.is_open())
@@ -127,8 +148,7 @@ void writeDeck(const std::filesystem::path &demo, const std::filesystem::path &d
     if (!out)
         setupError("cannot write the deck");
     std::error_code error;
-    std::filesystem::copy_file(demo / "PVTSIM-MARLIM.tab", dir / "PVTSIM-MARLIM.tab",
-                               std::filesystem::copy_options::overwrite_existing, error);
+    std::filesystem::copy_file(demo / "PVTSIM-MARLIM.tab", dir / "PVTSIM-MARLIM.tab", error);
     if (error)
         setupError("cannot copy the PVTSim table");
 }
@@ -248,11 +268,11 @@ int main(int argc, char **argv) {
     std::printf("scenario %s: %s\n", scenario->name, scenario->expectation);
 
     const std::filesystem::path demo = std::filesystem::absolute(argv[1]);
-    const std::filesystem::path runDir = std::filesystem::absolute(std::filesystem::path(argv[2]) / name);
+    const std::filesystem::path runDir =
+        newRunDirectory(std::filesystem::absolute(std::filesystem::path(argv[2]) / name));
+    std::printf("run directory %s\n", runDir.string().c_str());
     std::error_code error;
-    std::filesystem::create_directories(runDir, error);
-    if (!error)
-        std::filesystem::current_path(runDir, error); // for files the engine writes to the working directory
+    std::filesystem::current_path(runDir, error); // for files the engine writes to the working directory
     if (error)
         setupError("cannot use the run directory " + runDir.string());
     writeDeck(demo, runDir, scenario->motorHeatFraction);
