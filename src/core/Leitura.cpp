@@ -11833,6 +11833,7 @@ void Ler::parse_tendencia_producao(
 				trendp[i].calor = 0;
 				trendp[i].masstrans = 0;
 				trendp[i].qlst = 0;
+				trendp[i].qlwst = 0;
 				trendp[i].qlstTot = 0;
 				trendp[i].qgst = 0;
 				trendp[i].api = 0;
@@ -22649,6 +22650,7 @@ void Ler::copia_tendencia_producao(Ler& arqAntigo) {
 				trendp[i].calor = arqAntigo.trendp[i].calor;
 				trendp[i].masstrans = arqAntigo.trendp[i].masstrans;
 				trendp[i].qlst = arqAntigo.trendp[i].qlst;
+				trendp[i].qlwst = arqAntigo.trendp[i].qlwst;
 				trendp[i].qlstTot = arqAntigo.trendp[i].qlstTot;
 				trendp[i].qgst = arqAntigo.trendp[i].qgst;
 				trendp[i].api = arqAntigo.trendp[i].api;
