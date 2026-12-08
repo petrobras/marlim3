@@ -11,10 +11,10 @@ celradSimp::celradSimp(varGlob1D* Vvg1dSP, int vncel,int vicel,double vr0, doubl
 		double vkYL,double vkYR,double vporo,double vcompresPoro,double vPcamada,double vPint,
 		double vpresRes2,double vpresRes,double vQL, double vQR, double vtRes, double vdt, double vzD0,
 		double vzD,
-		double vzD1,double vdh,double vsL,double vsW,double vsLRes,
+		double vzD1,double vdh,double vsF,double vsW,double vsFRes,
 		double vsWPoc,double vsWRes,
-		double vsatConata,const double vip,tabelaPemRelOA vkRelOA,tabelaPemRelOG vkRelOG,tabelaPresCapOA vpcOA,tabelaPresCapGO vpcGO,
-		ProFluCol vfluc, ProFlu vflup):
+		double vsatConata,const double vip,tabelaPemRelOA vkRelFA,tabelaPemRelOG vkRelFG,tabelaPresCapOA vpcFA,tabelaPresCapGO vpcGO,
+		tabelaPresCapGA vpcGA,ProFluCol vfluc, ProFlu vflup):
 		localvet(4),localmat(4,11){
 
 	vg1dSP=Vvg1dSP;
@@ -65,39 +65,40 @@ celradSimp::celradSimp(varGlob1D* Vvg1dSP, int vncel,int vicel,double vr0, doubl
 
 
 	condiTparede=0;
-	dtSL=dt;
+	dtSF=dt;
 	dtSW=dt;
 
-	sLR=vsL;
-	sL=vsL;
-	sLL=vsL;
-	sLini=vsL;
-	sLiter=vsL;
+	sFR=vsF;
+	sF=vsF;
+	sFL=vsF;
+	sFini=vsF;
+	sFiter=vsF;
 	sWR=vsW;
 	sW=vsW;
 	sWL=vsW;
 	sWini=vsW;
 	sWiter=vsW;
-	sLRes=vsLRes;
+	sFRes=vsFRes;
 	sWRes=vsWRes;
 	sWPoc=vsWPoc;
 
-	kRelOACel=vkRelOA;
-	kRelOGCel=vkRelOG;
-	pcOACel=vpcOA;
-	pcGOCel=vpcGO;
+	kRelFACel=vkRelFA;
+	kRelFGCel=vkRelFG;
+	pcFACel=vpcFA;
+	pcGFCel=vpcGO;
+	pcGACel=vpcGA;
 
 	satConata=vsatConata;
 	ip=vip;
 
 	QwcamadaR=0;
 	QwcamadaL=0;
-	QocamadaR=0;
-	QocamadaL=0;
+	QfcamadaR=0;
+	QfcamadaL=0;
 	QgcamadaR=0;
 	QgcamadaL=0;
 	Qwini=0;
-	Qoini=0;
+	Qfini=0;
 	Qgini=0;
 
 	double rq1=0.5*(r1+rm);
@@ -112,77 +113,131 @@ celradSimp::celradSimp(varGlob1D* Vvg1dSP, int vncel,int vicel,double vr0, doubl
 	drP0=rm-r0;
 
 	pmed1=0.5*(PcamadaR+Pcamada);
-	slmed1=0.5*(sLR+sL);
+	slmed1=0.5*(sFR+sF);
 	samed1=0.5*(sWR+sW);
 	pmed0=0.5*(Pcamada+PcamadaL);
-	slmed0=0.5*(sL+sLL);
+	slmed0=0.5*(sF+sFL);
 	samed0=0.5*(sW+sWL);
 
 	 if(flup.flashCompleto==2){
 	       flup.atualizaPropComp(Pcamada,  tRes,-1,NULL,NULL,0);
 	 }
 
-	vbo=flup.BOFunc(Pcamada, tRes);
-	vboIni=vbo;
-	rhostd=1000.*141.5/(131.5+flup.API);
-	rhogstd=flup.MasEspGas(1.033, 20.);
-	rhoa=flup.MasEspAgua(Pcamada, tRes);
+		if(ncel>0){
+			vbo=flup.BOFunc(Pcamada, tRes);
+			vboIni=vbo;
+			rhostd=1000.*141.5/(131.5+flup.API);
+			rhogstd=flup.MasEspGas(1.033, 20.);
+			rhoa=flup.MasEspAgua(Pcamada, tRes);
 
-	rhoP1=flup.MasEspoleo(PcamadaR, tRes);
-	rhoP=flup.MasEspoleo(Pcamada, tRes);
-	rhoPIni=rhoP;
-	rhoP0=flup.MasEspoleo(PcamadaL, tRes);
+			rhoP1=flup.MasEspoleo(PcamadaR, tRes);
+			rhoP=flup.MasEspoleo(Pcamada, tRes);
+			rhoPIni=rhoP;
+			rhoP0=flup.MasEspoleo(PcamadaL, tRes);
 
-	rhogP1=flup.MasEspGas(PcamadaR, tRes);
-	rhogP=flup.MasEspGas(Pcamada, tRes);
-	rhogPIni=rhogP;
-	rhogP0=flup.MasEspGas(PcamadaL, tRes);
+			rhogP1=flup.MasEspGas(PcamadaR, tRes);
+			rhogP=flup.MasEspGas(Pcamada, tRes);
+			rhogPIni=rhogP;
+			rhogP0=flup.MasEspGas(PcamadaL, tRes);
 
-	rhog1=flup.MasEspGas(pmed1, tRes);
-	rhog0=flup.MasEspGas(pmed0, tRes);
+			rhog1=flup.MasEspGas(pmed1, tRes);
+			rhog0=flup.MasEspGas(pmed0, tRes);
 
-	rho1=flup.MasEspoleo(pmed1, tRes);
-	rho0=flup.MasEspoleo(pmed0, tRes);
+			rho1=flup.MasEspoleo(pmed1, tRes);
+			rho0=flup.MasEspoleo(pmed0, tRes);
 
-	rhoa1=flup.MasEspAgua(pmed1, tRes);
-	rhoa0=flup.MasEspAgua(pmed0, tRes);
+			rhoa1=flup.MasEspAgua(pmed1, tRes);
+			rhoa0=flup.MasEspAgua(pmed0, tRes);
 
-	rhoPa1=flup.MasEspAgua(PcamadaR, tRes);
-	rhoPa=rhoa;
-	rhoPaIni=rhoPa;
-	rhoPa0=flup.MasEspAgua(PcamadaL, tRes);
+			rhoPa1=flup.MasEspAgua(PcamadaR, tRes);
+			rhoPa=rhoa;
+			rhoPaIni=rhoPa;
+			rhoPa0=flup.MasEspAgua(PcamadaL, tRes);
 
-	mio1=flup.ViscOleo(pmed1, tRes)/1000.;
-	mio0=flup.ViscOleo(pmed0, tRes)/1000.;
-	mig1=flup.ViscGas(pmed1, tRes)/1000.;
-	mig0=flup.ViscGas(pmed0, tRes)/1000.;
-	mia1=flup.VisAgua(tRes)/1000.;
-	mia0=flup.VisAgua(tRes)/1000.;
+			mif1=flup.ViscOleo(pmed1, tRes)/1000.;
+			mif0=flup.ViscOleo(pmed0, tRes)/1000.;
+			mig1=flup.ViscGas(pmed1, tRes)/1000.;
+			mig0=flup.ViscGas(pmed0, tRes)/1000.;
+			mia1=flup.VisAgua(tRes)/1000.;
+			mia0=flup.VisAgua(tRes)/1000.;
 
-	double tit=flup.FracMassHidra(Pcamada, tRes);
-	alf=0*tit+1*(tit/rhogP)/((tit/rhogP)+((1.-tit)/rhoP));
-	tit=flup.FracMassHidra(PcamadaR, tRes);
-	alf1=0*tit+1*(tit/rhogP1)/((tit/rhogP1)+((1.-tit)/rhoP1));
-	tit=flup.FracMassHidra(PcamadaL, tRes);
-	alf0=0*tit+1*(tit/rhogP0)/((tit/rhogP0)+((1.-tit)/rhoP0));
-	tit=flup.FracMassHidra(pmed1, tRes);
-	alfmed1=0*tit+1*(tit/rhog1)/((tit/rhog1)+((1.-tit)/rho1));
-	tit=flup.FracMassHidra(pmed1, tRes);
-	alfmed0=0*tit+1*(tit/rhog0)/((tit/rhog0)+((1.-tit)/rho0));
+			double tit=flup.FracMassHidra(Pcamada, tRes);
+			alf=0*tit+1*(tit/rhogP)/((tit/rhogP)+((1.-tit)/rhoP));
+			tit=flup.FracMassHidra(PcamadaR, tRes);
+			alf1=0*tit+1*(tit/rhogP1)/((tit/rhogP1)+((1.-tit)/rhoP1));
+			tit=flup.FracMassHidra(PcamadaL, tRes);
+			alf0=0*tit+1*(tit/rhogP0)/((tit/rhogP0)+((1.-tit)/rhoP0));
+			tit=flup.FracMassHidra(pmed1, tRes);
+			alfmed1=0*tit+1*(tit/rhog1)/((tit/rhog1)+((1.-tit)/rho1));
+			tit=flup.FracMassHidra(pmed1, tRes);
+			alfmed0=0*tit+1*(tit/rhog0)/((tit/rhog0)+((1.-tit)/rho0));
+		}
+		else{
+			vbo=1.;
+			vboIni=vbo;
+			rhostd=1000.;
+			rhogstd=1.22;
+			rhoa=1000.;
 
-	if(kRelOGCel.npont>0 && kRelOACel.npont>0 && pcGOCel.npont>0 && pcOACel.npont>0){
-		kmed1=fkO(samed1, 1.-slmed1);
-		kmed0=fkO(samed0, 1.-slmed0);
-		kmedG1=interpolaTabela(kRelOGCel.npont, 1.-slmed1, kRelOGCel.satG, kRelOGCel.permRelG);
-		kmedG0=interpolaTabela(kRelOGCel.npont, 1.-slmed0, kRelOGCel.satG, kRelOGCel.permRelG);
-		kmedA1=interpolaTabela(kRelOACel.npont, samed1, kRelOACel.satW, kRelOACel.permRelW);
-		kmedA0=interpolaTabela(kRelOACel.npont, samed0, kRelOACel.satW, kRelOACel.permRelW);
-		pcOG1=interpolaTabela(pcGOCel.npont, 1.-sLR, pcGOCel.satG, pcGOCel.presCapGO);
-		pcOGm=interpolaTabela(pcGOCel.npont, 1.-sL, pcGOCel.satG, pcGOCel.presCapGO);
-		pcOG0=interpolaTabela(pcGOCel.npont, 1.-sLL, pcGOCel.satG, pcGOCel.presCapGO);
-		pcAO1=interpolaTabela(pcOACel.npont, sWR, pcOACel.satW, pcOACel.presCapOW);
-		pcAOm=interpolaTabela(pcOACel.npont, sW, pcOACel.satW, pcOACel.presCapOW);
-		pcAO0=interpolaTabela(pcOACel.npont, sWL, pcOACel.satW, pcOACel.presCapOW);
+			rhoP1=1000.;
+			rhoP=1000.;
+			rhoPIni=rhoP;
+			rhoP0=1000.;
+
+			rhogP1=1000.;
+			rhogP=1000.;
+			rhogPIni=rhogP;
+			rhogP0=1000.;
+
+			rhog1=1000.;
+			rhog0=1000.;
+
+			rho1=1000.;
+			rho0=1000.;
+
+			rhoa1=1000.;
+			rhoa0=1000.;
+
+			rhoPa1=1000.;
+			rhoPa=rhoa;
+			rhoPaIni=rhoPa;
+			rhoPa0=1000.;
+
+			mif1=1./1000.;
+			mif0=1./1000.;
+			mig1=1./1000.;
+			mig0=1./1000.;
+			mia1=1./1000.;
+			mia0=flup.VisAgua(tRes)/1000.;
+
+			double tit=1.;
+			alf=0*tit+1*(tit/rhogP)/((tit/rhogP)+((1.-tit)/rhoP));
+			tit=1.;
+			alf1=0*tit+1*(tit/rhogP1)/((tit/rhogP1)+((1.-tit)/rhoP1));
+			tit=1.;
+			alf0=0*tit+1*(tit/rhogP0)/((tit/rhogP0)+((1.-tit)/rhoP0));
+			tit=1.;
+			alfmed1=0*tit+1*(tit/rhog1)/((tit/rhog1)+((1.-tit)/rho1));
+			tit=1.;
+			alfmed0=0*tit+1*(tit/rhog0)/((tit/rhog0)+((1.-tit)/rho0));
+		}
+
+	if(kRelFGCel.npont>0 && kRelFACel.npont>0 && pcGFCel.npont>0 && pcFACel.npont>0){
+		kmed1=fkF(samed1, 1.-slmed1);
+		kmed0=fkF(samed0, 1.-slmed0);
+		kmedG1=interpolaTabela(kRelFGCel.npont, 1.-slmed1, kRelFGCel.satG, kRelFGCel.permRelG);
+		kmedG0=interpolaTabela(kRelFGCel.npont, 1.-slmed0, kRelFGCel.satG, kRelFGCel.permRelG);
+		kmedA1=interpolaTabela(kRelFACel.npont, samed1, kRelFACel.satW, kRelFACel.permRelW);
+		kmedA0=interpolaTabela(kRelFACel.npont, samed0, kRelFACel.satW, kRelFACel.permRelW);
+		pcFG1=interpolaTabela(pcGFCel.npont, 1.-sFR, pcGFCel.satG, pcGFCel.presCapGO);
+		pcFGm=interpolaTabela(pcGFCel.npont, 1.-sF, pcGFCel.satG, pcGFCel.presCapGO);
+		pcFG0=interpolaTabela(pcGFCel.npont, 1.-sFL, pcGFCel.satG, pcGFCel.presCapGO);
+		pcAF1=interpolaTabela(pcFACel.npont, sWR, pcFACel.satW, pcFACel.presCapOW);
+		pcAFm=interpolaTabela(pcFACel.npont, sW, pcFACel.satW, pcFACel.presCapOW);
+		pcAF0=interpolaTabela(pcFACel.npont, sWL, pcFACel.satW, pcFACel.presCapOW);
+		pcAG1=interpolaTabela(pcGACel.npont, sWR, pcGACel.satW, pcGACel.presCapGW);
+		pcAGm=interpolaTabela(pcGACel.npont, sW, pcGACel.satW, pcGACel.presCapGW);
+		pcAG0=interpolaTabela(pcGACel.npont, sWL, pcGACel.satW, pcGACel.presCapGW);
 	}
 	else{
 		kmed1=0;
@@ -191,19 +246,22 @@ celradSimp::celradSimp(varGlob1D* Vvg1dSP, int vncel,int vicel,double vr0, doubl
 		kmedG0=0;
 		kmedA1=0;
 		kmedA0=0;
-		pcOG1=0;
-		pcOGm=0;
-		pcOG0=0;
-		pcAO1=0;
-		pcAOm=0;
-		pcAO0=0;
+		pcFG1=0;
+		pcFGm=0;
+		pcFG0=0;
+		pcAF1=0;
+		pcAFm=0;
+		pcAF0=0;
+		pcAG1=0;
+		pcAGm=0;
+		pcAG0=0;
 	}
 
 	kabsol1=sqrt(kXR*kYR);
 	kabsol0=sqrt(kXL*kYL);
 
-	darcyO1=kmed1*kabsol1*98066.22/((1.-alfmed1)*mio1+alfmed1*mig1);
-	darcyO0=kmed0*kabsol0*98066.22/((1.-alfmed0)*mio0+alfmed0*mig0);
+	darcyF1=kmed1*kabsol1*98066.22/((1.-alfmed1)*mif1+alfmed1*mig1);
+	darcyF0=kmed0*kabsol0*98066.22/((1.-alfmed0)*mif0+alfmed0*mig0);
 	darcyG1=kmedG1*kabsol1*98066.22/mig1;
 	darcyG0=kmedG0*kabsol0*98066.22/mig0;
 	darcyA1=kmedA1*kabsol1*98066.22/mia1;
@@ -212,7 +270,7 @@ celradSimp::celradSimp(varGlob1D* Vvg1dSP, int vncel,int vicel,double vr0, doubl
 	reiniciaSL=0;
 	reiniciaSW=0;
 
-	BSW=0.;
+	AguaLivreFrac=0.;
 	pBolha=1000.;
 
 }
@@ -266,39 +324,40 @@ celradSimp::celradSimp(const celradSimp& vcel):
 
 
 	condiTparede=0;
-	dtSL=vcel.dtSL;
+	dtSF=vcel.dtSF;
 	dtSW=vcel.dtSW;
 
-	sLR=vcel.sL;
-	sL=vcel.sL;
-	sLL=vcel.sL;
-	sLini=vcel.sL;
-	sLiter=vcel.sL;
+	sFR=vcel.sF;
+	sF=vcel.sF;
+	sFL=vcel.sF;
+	sFini=vcel.sF;
+	sFiter=vcel.sF;
 	sWR=vcel.sW;
 	sW=vcel.sW;
 	sWL=vcel.sW;
 	sWini=vcel.sW;
 	sWiter=vcel.sW;
-	sLRes=vcel.sLRes;
+	sFRes=vcel.sFRes;
 	sWRes=vcel.sWRes;
 	sWPoc=vcel.sWPoc;
 
-	kRelOACel=vcel.kRelOACel;
-	kRelOGCel=vcel.kRelOGCel;
-	pcOACel=vcel.pcOACel;
-	pcGOCel=vcel.pcGOCel;
+	kRelFACel=vcel.kRelFACel;
+	kRelFGCel=vcel.kRelFGCel;
+	pcFACel=vcel.pcFACel;
+	pcGFCel=vcel.pcGFCel;
+	pcGACel=vcel.pcGACel;
 
 	satConata=vcel.satConata;
 	ip=vcel.ip;
 
 	QwcamadaR=vcel.QwcamadaR;
 	QwcamadaL=vcel.QwcamadaL;
-	QocamadaR=vcel.QocamadaR;
-	QocamadaL=vcel.QocamadaL;
+	QfcamadaR=vcel.QfcamadaR;
+	QfcamadaL=vcel.QfcamadaL;
 	QgcamadaR=vcel.QgcamadaR;
 	QgcamadaL=vcel.QgcamadaL;
 	Qwini=vcel.Qwini;
-	Qoini=vcel.Qoini;
+	Qfini=vcel.Qfini;
 	Qgini=vcel.Qgini;
 
 	volCel=vcel.volCel;
@@ -347,8 +406,8 @@ celradSimp::celradSimp(const celradSimp& vcel):
 	rhoPaIni=vcel.rhoPaIni;
 	rhoPa0=vcel.rhoPa0;
 
-	mio1=vcel.mio1;
-	mio0=vcel.mio0;
+	mif1=vcel.mif1;
+	mif0=vcel.mif0;
 	mig1=vcel.mig1;
 	mig0=vcel.mig0;
 	mia1=vcel.mia1;
@@ -360,18 +419,22 @@ celradSimp::celradSimp(const celradSimp& vcel):
 	kmedG0=vcel.kmedG0;
 	kmedA1=vcel.kmedA1;
 	kmedA0=vcel.kmedA0;
-	pcOG1=vcel.pcOG1;
-	pcOGm=vcel.pcOGm;
-	pcOG0=vcel.pcOG0;
-	pcAO1=vcel.pcAO1;
-	pcAOm=vcel.pcAOm;
-	pcAO0=vcel.pcAO0;
+	pcFG1=vcel.pcFG1;
+	pcFGm=vcel.pcFGm;
+	pcFG0=vcel.pcFG0;
+	pcAF1=vcel.pcAF1;
+	pcAFm=vcel.pcAFm;
+	pcAF0=vcel.pcAF0;
+	pcAG1=vcel.pcAG1;
+	pcAGm=vcel.pcAGm;
+	pcAG0=vcel.pcAG0;
+
 
 	kabsol1=vcel.kabsol1;
 	kabsol0=vcel.kabsol0;
 
-	darcyO1=vcel.darcyO1;
-	darcyO0=vcel.darcyO0;
+	darcyF1=vcel.darcyF1;
+	darcyF0=vcel.darcyF0;
 	darcyG1=vcel.darcyG1;
 	darcyG0=vcel.darcyG0;
 	darcyA1=vcel.darcyA1;
@@ -386,7 +449,7 @@ celradSimp::celradSimp(const celradSimp& vcel):
 	alfmed1=vcel.alfmed1;
 	alfmed0=vcel.alfmed0;
 
-	BSW=vcel.BSW;
+	AguaLivreFrac=vcel.AguaLivreFrac;
 
 	tipoModelOleo=vcel.tipoModelOleo;
 	compOleo=vcel.compOleo;
@@ -443,39 +506,40 @@ celradSimp& celradSimp::operator =(const celradSimp& vcel){
 
 
 		condiTparede=0;
-		dtSL=vcel.dtSL;
+		dtSF=vcel.dtSF;
 		dtSW=vcel.dtSW;
 
-		sLR=vcel.sL;
-		sL=vcel.sL;
-		sLL=vcel.sL;
-		sLini=vcel.sL;
-		sLiter=vcel.sL;
+		sFR=vcel.sF;
+		sF=vcel.sF;
+		sFL=vcel.sF;
+		sFini=vcel.sF;
+		sFiter=vcel.sF;
 		sWR=vcel.sW;
 		sW=vcel.sW;
 		sWL=vcel.sW;
 		sWini=vcel.sW;
 		sWiter=vcel.sW;
-		sLRes=vcel.sLRes;
+		sFRes=vcel.sFRes;
 		sWRes=vcel.sWRes;
 		sWPoc=vcel.sWPoc;
 
-		kRelOACel=vcel.kRelOACel;
-		kRelOGCel=vcel.kRelOGCel;
-		pcOACel=vcel.pcOACel;
-		pcGOCel=vcel.pcGOCel;
+		kRelFACel=vcel.kRelFACel;
+		kRelFGCel=vcel.kRelFGCel;
+		pcFACel=vcel.pcFACel;
+		pcGFCel=vcel.pcGFCel;
+		pcGACel=vcel.pcGACel;
 
 		satConata=vcel.satConata;
 		ip=vcel.ip;
 
 		QwcamadaR=vcel.QwcamadaR;
 		QwcamadaL=vcel.QwcamadaL;
-		QocamadaR=vcel.QocamadaR;
-		QocamadaL=vcel.QocamadaL;
+		QfcamadaR=vcel.QfcamadaR;
+		QfcamadaL=vcel.QfcamadaL;
 		QgcamadaR=vcel.QgcamadaR;
 		QgcamadaL=vcel.QgcamadaL;
 		Qwini=vcel.Qwini;
-		Qoini=vcel.Qoini;
+		Qfini=vcel.Qfini;
 		Qgini=vcel.Qgini;
 
 		volCel=vcel.volCel;
@@ -524,8 +588,8 @@ celradSimp& celradSimp::operator =(const celradSimp& vcel){
 		rhoPaIni=vcel.rhoPaIni;
 		rhoPa0=vcel.rhoPa0;
 
-		mio1=vcel.mio1;
-		mio0=vcel.mio0;
+		mif1=vcel.mif1;
+		mif0=vcel.mif0;
 		mig1=vcel.mig1;
 		mig0=vcel.mig0;
 		mia1=vcel.mia1;
@@ -537,18 +601,21 @@ celradSimp& celradSimp::operator =(const celradSimp& vcel){
 		kmedG0=vcel.kmedG0;
 		kmedA1=vcel.kmedA1;
 		kmedA0=vcel.kmedA0;
-		pcOG1=vcel.pcOG1;
-		pcOGm=vcel.pcOGm;
-		pcOG0=vcel.pcOG0;
-		pcAO1=vcel.pcAO1;
-		pcAOm=vcel.pcAOm;
-		pcAO0=vcel.pcAO0;
+		pcFG1=vcel.pcFG1;
+		pcFGm=vcel.pcFGm;
+		pcFG0=vcel.pcFG0;
+		pcAF1=vcel.pcAF1;
+		pcAFm=vcel.pcAFm;
+		pcAF0=vcel.pcAF0;
+		pcAG1=vcel.pcAG1;
+		pcAGm=vcel.pcAGm;
+		pcAG0=vcel.pcAG0;
 
 		kabsol1=vcel.kabsol1;
 		kabsol0=vcel.kabsol0;
 
-		darcyO1=vcel.darcyO1;
-		darcyO0=vcel.darcyO0;
+		darcyF1=vcel.darcyF1;
+		darcyF0=vcel.darcyF0;
 		darcyG1=vcel.darcyG1;
 		darcyG0=vcel.darcyG0;
 		darcyA1=vcel.darcyA1;
@@ -563,7 +630,7 @@ celradSimp& celradSimp::operator =(const celradSimp& vcel){
 		alfmed1=vcel.alfmed1;
 		alfmed0=vcel.alfmed0;
 
-		BSW=vcel.BSW;
+		AguaLivreFrac=vcel.AguaLivreFrac;
 		tipoModelOleo=vcel.tipoModelOleo;
 		compOleo=vcel.compOleo;
 		rhoRef=vcel.rhoRef;
@@ -610,16 +677,16 @@ double celradSimp::interpolaTabela(int nserie, double valx, double* x, double* y
 	return val;
 }
 
-double celradSimp::fkO(double satW, double satG){
+double celradSimp::fkF(double satW, double satG){
 
 
 
 
-	double krw=interpolaTabela(kRelOACel.npont, satW, kRelOACel.satW, kRelOACel.permRelW);
-	double krow=interpolaTabela(kRelOACel.npont, satW, kRelOACel.satW, kRelOACel.permRelOW);
-	double krowC=interpolaTabela(kRelOACel.npont, satConata, kRelOACel.satW, kRelOACel.permRelOW);
-	double krg=interpolaTabela(kRelOGCel.npont, satG, kRelOGCel.satG, kRelOGCel.permRelG);
-	double krog=interpolaTabela(kRelOGCel.npont, satG, kRelOGCel.satG, kRelOGCel.permRelOG);
+	double krw=interpolaTabela(kRelFACel.npont, satW, kRelFACel.satW, kRelFACel.permRelW);
+	double krow=interpolaTabela(kRelFACel.npont, satW, kRelFACel.satW, kRelFACel.permRelOW);
+	double krowC=interpolaTabela(kRelFACel.npont, satConata, kRelFACel.satW, kRelFACel.permRelOW);
+	double krg=interpolaTabela(kRelFGCel.npont, satG, kRelFGCel.satG, kRelFGCel.permRelG);
+	double krog=interpolaTabela(kRelFGCel.npont, satG, kRelFGCel.satG, kRelFGCel.permRelOG);
 
 	double val=krowC*(((krow/krowC)+krw)*((krog/krowC)+krg)-(krw+krg));
 	if(val<0)val=0.;
@@ -628,56 +695,76 @@ double celradSimp::fkO(double satW, double satG){
 }
 
 double celradSimp::dFW(double satW, double satG){
-	double krw=interpolaTabela(kRelOACel.npont, satW, kRelOACel.satW, kRelOACel.permRelW);
-	double krow=interpolaTabela(kRelOACel.npont, satW, kRelOACel.satW, kRelOACel.permRelOW);
-	double krowC=interpolaTabela(kRelOACel.npont, satConata, kRelOACel.satW, kRelOACel.permRelOW);
-	double krg=interpolaTabela(kRelOGCel.npont, satG, kRelOGCel.satG, kRelOGCel.permRelG);
-	double krog=interpolaTabela(kRelOGCel.npont, satG, kRelOGCel.satG, kRelOGCel.permRelOG);
-	double ko=krowC*(((krow/krowC)+krw)*(1.+0*(krog/krowC)+0*krg)-(krw+0*krg));
+	double val;
+	if(tipoModelOleo!=2){
+		double krw=interpolaTabela(kRelFACel.npont, satW, kRelFACel.satW, kRelFACel.permRelW);
+		double krow=interpolaTabela(kRelFACel.npont, satW, kRelFACel.satW, kRelFACel.permRelOW);
+		double krowC=interpolaTabela(kRelFACel.npont, satConata, kRelFACel.satW, kRelFACel.permRelOW);
+		double krg=interpolaTabela(kRelFGCel.npont, satG, kRelFGCel.satG, kRelFGCel.permRelG);
+		double krog=interpolaTabela(kRelFGCel.npont, satG, kRelFGCel.satG, kRelFGCel.permRelOG);
+		double ko=krowC*(((krow/krowC)+krw)*(1.+0*(krog/krowC)+0*krg)-(krw+0*krg));
 
-	double fracA=krw/(ko+krw+krg);
+		double fracA=krw/(ko+krw+krg);
 
-	double satwD=satW*1.001;
-	if(satwD>1)satwD=satW*0.999;
-	double dsatW=satwD-satW;
-	krw=interpolaTabela(kRelOACel.npont, satwD, kRelOACel.satW, kRelOACel.permRelW);
-	krow=interpolaTabela(kRelOACel.npont, satwD, kRelOACel.satW, kRelOACel.permRelOW);
-	ko=krowC*(((krow/krowC)+krw)*((krog/krowC)+krg)-(krw+krg));
+		double satwD=satW*1.001;
+		if(satwD>1)satwD=satW*0.999;
+		double dsatW=satwD-satW;
+		krw=interpolaTabela(kRelFACel.npont, satwD, kRelFACel.satW, kRelFACel.permRelW);
+		krow=interpolaTabela(kRelFACel.npont, satwD, kRelFACel.satW, kRelFACel.permRelOW);
+		ko=krowC*(((krow/krowC)+krw)*((krog/krowC)+krg)-(krw+krg));
 
-	double fracAD=krw/(ko+krw+krg);
+		double fracAD=krw/(ko+krw+krg);
 
-	double val=(fracAD-fracA)/dsatW;
+		val=(fracAD-fracA)/dsatW;
+	}
+	else{
+		satG=1.-satW;
+		double krw=interpolaTabela(kRelFACel.npont, satW, kRelFACel.satW, kRelFACel.permRelW);
+		double krg=interpolaTabela(kRelFGCel.npont, satG, kRelFGCel.satG, kRelFGCel.permRelG);
+		double fracA=krw/(krw+krg);
 
-
-
+		double satwD=satW*1.001;
+		if(satwD>1)satwD=satW*0.999;
+		satG=1.-satwD;
+		double dsatW=satwD-satW;
+		krw=interpolaTabela(kRelFACel.npont, satwD, kRelFACel.satW, kRelFACel.permRelW);
+		krg=interpolaTabela(kRelFGCel.npont, satG, kRelFGCel.satG, kRelFGCel.permRelG);
+		double fracAD=krw/(krw+krg);
+		val=(fracAD-fracA)/dsatW;
+	}
 	return val;
 }
 
-void celradSimp::calcVazOWG(){
+void celradSimp::calcVazFWG(){
 
 	pmed1=0.5*(PcamadaR+Pcamada);
-	slmed1=sLR;
-	if((QwcamadaR+QocamadaR)>0)slmed1=sL;
+	slmed1=sFR;
+	if((QwcamadaR+QfcamadaR)<0)slmed1=sF;
 	samed1=sWR;
-	if((QwcamadaR+QocamadaR)>0)samed1=sW;
+	if((QwcamadaR+QfcamadaR)<0)samed1=sW;
 	pmed0=0.5*(Pcamada+PcamadaL);
-	slmed0=sL;
-	if((QwcamadaL+QocamadaL)>0)slmed0=sLL;
+	slmed0=sF;
+	if((QwcamadaL+QfcamadaL)<0)slmed0=sFL;
 	samed0=sW;
-	if((QwcamadaL+QocamadaL)>0)samed0=sWL;
+	if((QwcamadaL+QfcamadaL)<0)samed0=sWL;
 
 	vbo=flup.BOFunc(Pcamada, tRes);
 	rhoa=flup.MasEspAgua(Pcamada, tRes);
 
 	if(tipoModelOleo==1){
-		rhoP1=flup.MasEspoleo(PcamadaR, tRes);
-		rhoP=flup.MasEspoleo(Pcamada, tRes);
-		rhoP0=flup.MasEspoleo(PcamadaL, tRes);
+		rhoP1=flup.MasEspLiq(PcamadaR, tRes);
+		rhoP=flup.MasEspLiq(Pcamada, tRes);
+		rhoP0=flup.MasEspLiq(PcamadaL, tRes);
 	}
-	else{
+	else if(tipoModelOleo==0){
 		rhoP1=rhoRef*(1-compOleo*(presRes2-PcamadaR));
 		rhoP=rhoRef*(1-compOleo*(presRes2-Pcamada));
 		rhoP0=rhoRef*(1-compOleo*(presRes2-PcamadaL));
+	}
+	else{
+		rhoP1=0.;
+		rhoP=0.;
+		rhoP0=0.;
 	}
 
 	rhogP1=flup.MasEspGas(PcamadaR, tRes);
@@ -688,12 +775,16 @@ void celradSimp::calcVazOWG(){
 	rhog0=flup.MasEspGas(pmed0, tRes);
 
 	if(tipoModelOleo==1){
-		rho1=flup.MasEspoleo(pmed1, tRes);
-		rho0=flup.MasEspoleo(pmed0, tRes);
+		rho1=flup.MasEspLiq(pmed1, tRes);
+		rho0=flup.MasEspLiq(pmed0, tRes);
 	}
-	else{
+	else if(tipoModelOleo==0){
 		rho1=rhoRef*(1-compOleo*(presRes2-pmed1));
 		rho0=rhoRef*(1-compOleo*(presRes2-pmed0));
+	}
+	else{
+		rho1=0.;
+		rho0=0.;
 	}
 
 	rhoa1=flup.MasEspAgua(pmed1, tRes);
@@ -703,8 +794,14 @@ void celradSimp::calcVazOWG(){
 	rhoPa=rhoa;
 	rhoPa0=flup.MasEspAgua(PcamadaL, tRes);
 
-		mio1=flup.ViscOleo(pmed1, tRes)/1000.;
-		mio0=flup.ViscOleo(pmed0, tRes)/1000.;
+	if(tipoModelOleo!=2){
+		mif1=flup.ViscOleo(pmed1, tRes)/1000.;
+		mif0=flup.ViscOleo(pmed0, tRes)/1000.;
+	}
+	else{
+		mif1=0.;
+		mif0=0.;
+	}
 	mig1=flup.ViscGas(pmed1, tRes)/1000.;
 	mig0=flup.ViscGas(pmed0, tRes)/1000.;
 	mia1=flup.VisAgua(tRes)/1000.;
@@ -722,39 +819,75 @@ void celradSimp::calcVazOWG(){
 		tit=flup.FracMassHidra(pmed1, tRes);
 		alfmed0=0*tit+1*(tit/rhog0)/((tit/rhog0)+((1.-tit)/rho0));
 	}
-	else{
+	else if(tipoModelOleo==0){
 		alf=0;
 		alf1=0;
 		alf0=0;
 		alfmed1=0;
 		alfmed0=0;
 	}
+	else{
+		alf=1.;
+		alf1=1.;
+		alf0=1.;
+		alfmed1=1.;
+		alfmed0=1.;
+	}
 
-	kmed1=fkO(samed1, 1*alfmed1*(1.-samed1));
-	kmed0=fkO(samed0, 1*alfmed0*(1.-samed0));
-	kmedG1=0;
-	kmedG0=0;
-	kmedA1=interpolaTabela(kRelOACel.npont, samed1, kRelOACel.satW, kRelOACel.permRelW);
-	kmedA0=interpolaTabela(kRelOACel.npont, samed0, kRelOACel.satW, kRelOACel.permRelW);
-	pcOG1=0;
-	pcOGm=0;
-	pcOG0=0;
-	pcAO1=interpolaTabela(pcOACel.npont, sWR, pcOACel.satW, pcOACel.presCapOW);
-	pcAOm=interpolaTabela(pcOACel.npont, sW, pcOACel.satW, pcOACel.presCapOW);
-	pcAO0=interpolaTabela(pcOACel.npont, sWL, pcOACel.satW, pcOACel.presCapOW);
+	if(tipoModelOleo!=2){
+		kmed1=fkF(samed1, 1*alfmed1*(1.-samed1));
+		kmed0=fkF(samed0, 1*alfmed0*(1.-samed0));
+		kmedG1=0;
+		kmedG0=0;
+		kmedA1=interpolaTabela(kRelFACel.npont, samed1, kRelFACel.satW, kRelFACel.permRelW);
+		kmedA0=interpolaTabela(kRelFACel.npont, samed0, kRelFACel.satW, kRelFACel.permRelW);
+		pcFG1=0;
+		pcFGm=0;
+		pcFG0=0;
+		pcAF1=interpolaTabela(pcFACel.npont, sWR, pcFACel.satW, pcFACel.presCapOW);
+		pcAFm=interpolaTabela(pcFACel.npont, sW, pcFACel.satW, pcFACel.presCapOW);
+		pcAF0=interpolaTabela(pcFACel.npont, sWL, pcFACel.satW, pcFACel.presCapOW);
+		pcAG1=0;
+		pcAGm=0;
+		pcAG0=0;
 
-	darcyO1=kmed1*kabsol1*98066.22/((1.-alfmed1)*mio1+alfmed1*mig1);
-	darcyO0=kmed0*kabsol0*98066.22/((1.-alfmed0)*mio0+alfmed0*mig0);
-	darcyG1=0;
-	darcyG0=0;
-	darcyA1=kmedA1*kabsol1*98066.22/mia1;
-	darcyA0=kmedA0*kabsol0*98066.22/mia0;
+		darcyF1=kmed1*kabsol1*98066.22/((1.-alfmed1)*mif1+alfmed1*mig1);
+		darcyF0=kmed0*kabsol0*98066.22/((1.-alfmed0)*mif0+alfmed0*mig0);
+		darcyG1=0;
+		darcyG0=0;
+		darcyA1=kmedA1*kabsol1*98066.22/mia1;
+		darcyA0=kmedA0*kabsol0*98066.22/mia0;
+	}
+	else{
+		kmed1=interpolaTabela(kRelFGCel.npont, 1.-samed1, kRelFGCel.satG, kRelFGCel.permRelG);
+		kmed0=interpolaTabela(kRelFGCel.npont, 1.-samed0, kRelFGCel.satG, kRelFGCel.permRelG);
+		kmedG1=interpolaTabela(kRelFGCel.npont, 1.-samed1, kRelFGCel.satG, kRelFGCel.permRelG);
+		kmedG0=interpolaTabela(kRelFGCel.npont, 1.-samed0, kRelFGCel.satG, kRelFGCel.permRelG);
+		kmedA1=interpolaTabela(kRelFACel.npont, samed1, kRelFACel.satW, kRelFACel.permRelW);
+		kmedA0=interpolaTabela(kRelFACel.npont, samed0, kRelFACel.satW, kRelFACel.permRelW);
+		pcFG1=0;
+		pcFGm=0;
+		pcFG0=0;
+		pcAF1=0.;
+		pcAFm=0.;
+		pcAF0=0.;
+		pcAF1=pcAG1=interpolaTabela(pcGACel.npont, sWR, pcGACel.satW, pcGACel.presCapGW);
+		pcAFm=pcAGm=interpolaTabela(pcGACel.npont, sW, pcGACel.satW, pcGACel.presCapGW);
+		pcAF0=pcAG0=interpolaTabela(pcGACel.npont, sWL, pcGACel.satW, pcGACel.presCapGW);
+
+		darcyF1=0.;
+		darcyF0=0.;
+		darcyF1=darcyG1=kmedG1*kabsol1*98066.22/(mig1);
+		darcyF0=darcyG0=kmedG0*kabsol0*98066.22/(mig0);
+		darcyA1=kmedA1*kabsol1*98066.22/mia1;
+		darcyA0=kmedA0*kabsol0*98066.22/mia0;
+	}
 }
 
-double celradSimp::cflO(){
+double celradSimp::cflF(){
    double vazTot=0.;
-   if((QocamadaR+QwcamadaR)<0.)vazTot+=fabs((QocamadaR+QwcamadaR)/(2.*M_PI));
-   if((QocamadaL+QwcamadaL)>0.)vazTot+=fabs((QocamadaL+QwcamadaL)/(2.*M_PI));
+   if((QfcamadaR+QwcamadaR)<0.)vazTot+=fabs((QfcamadaR+QwcamadaR)/(2.*M_PI));
+   if((QfcamadaL+QwcamadaL)>0.)vazTot+=fabs((QfcamadaL+QwcamadaL)/(2.*M_PI));
    double porod=poro*(1-compresPoro*(Pcamada-presRes2));
    double massCel=porod*(rQcamadaR*rQcamadaR-rQcamadaL*rQcamadaL)/2.;
    return massCel/vazTot;
@@ -770,7 +903,7 @@ double celradSimp::cflA(){
    else return 10000000;
 }
 
-void celradSimp::evoluiSL(int& reinicia,int ciclo,double dpdt){
+void celradSimp::evoluiSF(int& reinicia,int ciclo,double dpdt){
 
 	double poro0=poro*(1-compresPoro*(Pini-presRes2));
 	double area=(rQcamadaR*rQcamadaR-rQcamadaL*rQcamadaL)/2.;
@@ -802,47 +935,47 @@ void celradSimp::evoluiSL(int& reinicia,int ciclo,double dpdt){
 	multR0=(1.-rhogstd*rs0/(bo0*rho0))*rho0;
 
 
-	double mo1=QocamadaR/(2.*M_PI);
-	double mo0=QocamadaL/(2.*M_PI);
+	double mo1=QfcamadaR/(2.*M_PI);
+	double mo0=QfcamadaL/(2.*M_PI);
 	double ma1=QwcamadaR/(2.*M_PI);
 	double ma0=QwcamadaL/(2.*M_PI);
 
 	double balanco=(1./multTO)*(multR1*mo1-multR0*mo0)+(1./multTA)*(rhoa1*ma1-rhoa0*ma0)-
-			vbo*(sLini-sWini)*dPoroRhosBO*dpdt/(poro0*rhostd)-sWini*dPoroRhow*dpdt/(poro0*rhoa);
+			vbo*(sFini-sWini)*dPoroRhosBO*dpdt/(poro0*rhostd)-sWini*dPoroRhow*dpdt/(poro0*rhoa);
 
-	double val=sLini+balanco*dt;
-	if(val<satConata && sLini==satConata)val=satConata;
-	else if(val>1. && sLini==1.)val=1.;
+	double val=sFini+balanco*dt;
+	if(val<satConata && sFini==satConata)val=satConata;
+	else if(val>1. && sFini==1.)val=1.;
     double alfx=1.-val;
     double localtiny=1e-5;
 
 	if(((alfx<=localtiny)&&(alfx>=-localtiny))){
-		   sL=1.;
+		   sF=1.;
 	}
 	else if(alfx<-localtiny){
 	      double dtaux;
-	      dtaux=(1.-sLini)/(balanco);
+	      dtaux=(1.-sFini)/(balanco);
 	      if(reinicia==0){
-	        dtSL=dtaux;
+	        dtSF=dtaux;
 	        reiniciaSL=-1;
-	        sL=1.;
+	        sF=1.;
 	      }
-	      else sL=1.;
+	      else sF=1.;
 	}
 	else if((val<=(satConata+localtiny)&&val>=(satConata-localtiny))){
-		   sL=fabs(satConata);
+		   sF=fabs(satConata);
 	}
 	else if(val<(satConata-localtiny)){
 	      double dtaux;
-	      dtaux=(satConata-sLini)/(balanco);
+	      dtaux=(satConata-sFini)/(balanco);
 	      if(reinicia==0){
-	        dtSL=dtaux;
+	        dtSF=dtaux;
 	        reiniciaSL=-1;
-	        sL=fabs(satConata);
+	        sF=fabs(satConata);
 	      }
-	      else sL=fabs(satConata);
+	      else sF=fabs(satConata);
 	}
-	else sL=val;
+	else sF=val;
 
 
 }
@@ -874,20 +1007,20 @@ void celradSimp::evoluiSW(int& reinicia,int ciclo,double dpdt){
 	else if(val>1. && sWini==1.)val=1.;
     double localtiny=1e-5;
 
-	if(((val<=sL+localtiny)&&(val>=sL-localtiny))){
-		   sW=sL;
+	if(((val<=sF+localtiny)&&(val>=sF-localtiny))){
+		   sW=sF;
 	}
-	else if(val>sL+localtiny){
+	else if(val>sF+localtiny){
 	      double dtaux;
 	      if(fabs(balanco)>1e-15)
-	      dtaux=(sL-sWini)/(balanco);
+	      dtaux=(sF-sWini)/(balanco);
 	      else{
 	    	  dtaux=0.;
 	      }
 	      if(reinicia==0 && dtaux>1e-5){
 	        dtSW=dtaux;
 	        reiniciaSW=-1;
-	        sW=sL;
+	        sW=sF;
 	      }
 	      else sW=1.;
 	}
@@ -917,7 +1050,7 @@ void celradSimp::transcel(int idisc){
   double vr2;
   double grav=9.82/98066.22;
 
-  calcVazOWG();
+  calcVazFWG();
 
   double area=(rQcamadaR*rQcamadaR-rQcamadaL*rQcamadaL)/2.;
   double poro0=poro*(1-compresPoro*(Pcamada-presRes2));
@@ -938,16 +1071,16 @@ void celradSimp::transcel(int idisc){
 	  double tite;
 	  double alfe;
 	  if(tipoModelOleo==1){
-		  rhood=flup.MasEspoleo(pmedT*1.00001, tRes);
+		  rhood=flup.MasEspLiq(pmedT*1.00001, tRes);
 		  rhogd=flup.MasEspGas(pmedT*1.00001, tRes);
 		  titd=flup.FracMassHidra(pmedT*1.00001, tRes);
 		  alfd=0*titd+1*(titd/rhogd)/((titd/rhogd)+((1.-titd)/rhood));
-		  rhooe=flup.MasEspoleo(pmedT*(1-0.00001), tRes);
+		  rhooe=flup.MasEspLiq(pmedT*(1-0.00001), tRes);
 		  rhoge=flup.MasEspGas(pmedT*(1-0.00001), tRes);
 		  tite=flup.FracMassHidra(pmedT*(1-0.00001), tRes);
 		  alfe=0*titd+1*(tite/rhoge)/((tite/rhoge)+((1.-tite)/rhooe));
 	  }
-	  else{
+	  else if(tipoModelOleo==0){
 		  rhood=rhoRef*(1-compOleo*(presRes2-pmedT*1.00001));
 		  rhogd=flup.MasEspGas(pmedT*1.00001, tRes);
 		  alfd=0;
@@ -955,16 +1088,26 @@ void celradSimp::transcel(int idisc){
 		  rhoge=flup.MasEspGas(pmedT*(1-0.00001), tRes);
 		  alfe=0;
 	  }
+	  else {
+		  rhood=0.;
+		  rhogd=flup.MasEspGas(pmedT*1.00001, tRes);
+		  titd=1.;
+		  alfd=1.;
+		  rhooe=0.;
+		  rhoge=flup.MasEspGas(pmedT*(1-0.00001), tRes);
+		  tite=1.;
+		  alfe=1.;
+	  }
 	  dPoroRhoo=dporo*((1.-alf)*rhoP+alf*rhogP)+
 		    poro0*(((1-alfd)*rhood+alfd*rhogd)-((1.-alfe)*rhooe+alfe*rhoge))/(pmedT*0.00002);
 
-	  dPoroRhog=(porod*rhogd-poro0*rhogP)/(Pcamada*0.0001);
-	  dPoroRhog=dporo*(rhogP)+
-		    poro0*((rhogd)-(rhogP))/(Pcamada*0.0001);
+		  dPoroRhog=(porod*rhogd-poro0*rhogP)/(Pcamada*0.0001);
+		  dPoroRhog=dporo*(rhogP)+
+			    poro0*((rhogd)-(rhogP))/(Pcamada*0.0001);
 
 	  dPoroRhow=dporo*(rhoa)+
 		    poro0*flup.DMasEspAgua(pmedT, tRes);
-	  multTot=((sL-sW-0*satConata)*dPoroRhoo+(1.-sL)*dPoroRhog+(sW-1.*satConata)*dPoroRhow)*area;
+	  multTot=((sF-sW-0*satConata)*dPoroRhoo+0.*(1.-sF)*dPoroRhog+(sW-1.*satConata)*dPoroRhow)*area;
   }
   else{
 	  double poro0B=poro*(1-compresPoro*(Pini-presRes2));
@@ -976,23 +1119,30 @@ void celradSimp::transcel(int idisc){
 	  double alf0B;
 	  if(tipoModelOleo==1){
 		  tit0B=flup.FracMassHidra(Pini, tRes);
-		  rho0B=flup.MasEspoleo(Pini, tRes);
+		  rho0B=flup.MasEspLiq(Pini, tRes);
 		  rhog0B=flup.MasEspGas(Pini, tRes);
 		  rhoa0B=flup.MasEspAgua(Pini, tRes);
 		  alf0B=(tit0B/rhog0B)/((tit0B/rhog0B)+((1.-tit0B)/rho0B));
 	  }
-	  else{
+	  else  if(tipoModelOleo==0){
 		  rho0B=rhoRef*(1-compOleo*(presRes2-Pini));
 		  rhog0B=flup.MasEspGas(Pini, tRes);
 		  rhoa0B=flup.MasEspAgua(Pini, tRes);
 		  alf0B=0;
 	  }
-	  multTot=((sL-sW-0*satConata)*(poro1B*((1.-alf)*rhoP+alf*rhogP)-poro0B*((1.-alf0B)*rho0B+alf0B*rhog0B))/(Pcamada-Pini)+
+	  else{
+		  tit0B=1.;
+		  rho0B=0.;
+		  rhog0B=flup.MasEspGas(Pini, tRes);
+		  rhoa0B=flup.MasEspAgua(Pini, tRes);
+		  alf0B=1.;
+	  }
+	  multTot=((sF-sW-0*satConata)*(poro1B*((1.-alf)*rhoP+alf*rhogP)-poro0B*((1.-alf0B)*rho0B+alf0B*rhog0B))/(Pcamada-Pini)+
 			  (sW-1.*satConata)*(poro1B*rhoa-poro0B*rhoa0B)/(Pcamada-Pini))*area;
   }
 
-  double multTO=((1.-alf)*rhoP+alf*rhogP)*(sL-sW-sLini+sWini);
-  double multTG=rhogP*(-sL+sLini);
+  double multTO=((1.-alf)*rhoP+alf*rhogP)*(sF-sW-sFini+sWini);
+  double multTG=rhogP*(-sF+sFini);
   double multTA=rhoa*(sW-sWini);
   double termoSat=1*poro0*(multTO+multTG+multTA)*area/dt;
 
@@ -1004,9 +1154,9 @@ void celradSimp::transcel(int idisc){
   vr1=rm;
   vr2=r1;
 
-  if(idisc==0 || idisc==ncel-1){
-	  cond=kabsol1*fluc.rholStd*98066.22/fluc.VisFlu(1., tRes);
-  }
+  //if(idisc==0 || idisc==ncel-1){
+	  //cond=kabsol1*fluc.rholStd*98066.22/fluc.VisFlu(1., tRes);
+  //}
 
   if(idisc>0){
 	  if(idisc<ncel-1){
@@ -1020,19 +1170,30 @@ void celradSimp::transcel(int idisc){
   	  localvet[0]=Pini*multTot/dt-termoSat;
 	  }
 	  else{
-	  	  localmat[0][0]=0;
+	  	  /*localmat[0][0]=0;
 	  	  localmat[0][1]=0;
 	  	  localmat[0][2]=0;
 	  	  localmat[0][3]=1;
 	  	  localmat[0][4]=0;
 	  	  localmat[0][5]=0;
 	  	  localmat[0][6]=0;
-	  	  localvet[0]=presRes;
+	  	  localvet[0]=presRes;*/
+
+	  	  localmat[0][0]=((1.-alfmed0)*rho0+alfmed0*rhog0);
+	  	  localmat[0][1]=rhog0;
+	  	  localmat[0][2]=rhoa0;
+	  	  localmat[0][3]=multTot/dt;
+	  	  localmat[0][4]=-((1.-alfmed1)*rho1+alfmed1*rhog1);
+	  	  localmat[0][5]=-rhog1;
+	  	  localmat[0][6]=-rhoa1;
+	  	  localvet[0]=Pini*multTot/dt-termoSat;
+
+
 	  }
 	  if(idisc<ncel-1){
 		  double grav=9.82/98066.22;
 		  double ciL;
-		  ciL=darcyO1*rQcamadaR/drP1;
+		  ciL=darcyF1*rQcamadaR/drP1;
 		  localmat[1][3]=ciL;
 		  localmat[1][4]=1.;
 		  localmat[1][7]=-ciL;
@@ -1042,23 +1203,23 @@ void celradSimp::transcel(int idisc){
 		  localmat[2][3]=ciL;
 		  localmat[2][5]=1.;
 		  localmat[2][7]=-ciL;
-		  localvet[2]=-ciL*(-pcOG1+pcOGm+zD1*rhogP1*grav-zD*rhogP*grav);
+		  localvet[2]=-ciL*(-pcFG1+pcFGm+zD1*rhogP1*grav-zD*rhogP*grav);
 
 
 		  ciL=darcyA1*rQcamadaR/drP1;
 		  localmat[3][3]=ciL;
 		  localmat[3][6]=1.;
 		  localmat[3][7]=-ciL;
-		  localvet[3]=-ciL*(pcAO1-pcAOm+zD1*rhoPa1*grav-zD*rhoPa*grav);
+		  localvet[3]=-ciL*(pcAF1-pcAFm+zD1*rhoPa1*grav-zD*rhoPa*grav);
 	  }
 	  else{
-		  double fracO;
+		  /*double fracO;
 		  double fracA;
 		  double fracG;
-		  fracO=darcyO1/(darcyO1+darcyA1+0*darcyG1);
-		  fracA=darcyA1/(darcyO1+darcyA1+0*darcyG1);
-		  fracG=0*darcyG1/(darcyO1+darcyA1+0*darcyG1);
-		  h1=(darcyO0+0*darcyG0+darcyA0)/drcamada;
+		  fracO=darcyF1/(darcyF1+darcyA1+0*darcyG1);
+		  fracA=darcyA1/(darcyF1+darcyA1+0*darcyG1);
+		  fracG=0*darcyG1/(darcyF1+darcyA1+0*darcyG1);
+		  h1=(darcyF0+0*darcyG0+darcyA0)/drcamada;
 		  localmat[1][3]=fracO*h1*vr2;
 		  localmat[1][4]=1.;
 		  localvet[1]=fracO*h1*vr2*presRes;
@@ -1069,7 +1230,30 @@ void celradSimp::transcel(int idisc){
 
 		  localmat[3][3]=fracA*h1*vr2;
 		  localmat[3][6]=1.;
-		  localvet[3]=fracA*h1*vr2*presRes;
+		  localvet[3]=fracA*h1*vr2*presRes;*/
+
+		  double grav=9.82/98066.22;
+		  double ciL;
+		  ciL=darcyF1*rQcamadaR/drP0;
+		  localmat[1][3]=ciL;
+		  localmat[1][4]=1.;
+		  localmat[1][7]=0;
+		  localvet[1]=-ciL*(zD1*((1.-alf1)*rhoP1+alf1*rhogP1)*grav-zD*((1.-alf)*rhoP+rhogP*alf)*grav)+ciL*presRes;
+
+		  ciL=0*darcyG1*rQcamadaR/drP0;
+		  localmat[2][3]=ciL;
+		  localmat[2][5]=1.;
+		  localmat[2][7]=0;
+		  localvet[2]=-ciL*(-pcFG1+pcFGm+zD1*rhogP1*grav-zD*rhogP*grav)+ciL*presRes;
+
+
+		  ciL=darcyA1*rQcamadaR/drP0;
+		  localmat[3][3]=ciL;
+		  localmat[3][6]=1.;
+		  localmat[3][7]=0;
+		  localvet[3]=-ciL*(pcAF1-pcAFm+zD1*rhoPa1*grav-zD*rhoPa*grav)+ciL*presRes;
+
+
 	  }
   }
   else{
@@ -1083,14 +1267,17 @@ void celradSimp::transcel(int idisc){
 		double dG;
 		double dA;
 
-		if((QwcamadaR+QocamadaR+QgcamadaR)>=0.){
-			ko=fkO(sWR,alf);
-			ka=interpolaTabela(kRelOACel.npont, sWR, kRelOACel.satW, kRelOACel.permRelW);
+		if((QwcamadaR+QfcamadaR+QgcamadaR)>=0.){
+			if(tipoModelOleo==0)ko=fkF(sWR,alf);
+			else ko=interpolaTabela(kRelFGCel.npont, 1.-sWR, kRelFGCel.satG, kRelFGCel.permRelG);
+			ka=interpolaTabela(kRelFACel.npont, sWR, kRelFACel.satW, kRelFACel.permRelW);
 
-			double mio;
+			double mif;
 			double mia;
 			double mig;
-				mio=flup.ViscOleo( PcamadaR, tRes)/1000.;
+			if(tipoModelOleo!=2)
+			mif=flup.ViscOleo( PcamadaR, tRes)/1000.;
+			else mif=0.;
 			mig=flup.ViscGas( PcamadaR, tRes)/1000.;
 			mia=flup.VisAgua(tRes)/1000.;
 			double alfC;
@@ -1098,22 +1285,28 @@ void celradSimp::transcel(int idisc){
 				double tit=flup.FracMassHidra(PcamadaR, tRes);
 				alfC=(tit/rhogP1)/((tit/rhogP1)+((1.-tit)/rhoP1));
 			}
+			else if(tipoModelOleo==0){
+				alfC=0.;
+			}
 			else{
-				alfC=0;
+				alfC=1.;
 			}
 
-			dO=ko/((1.-alfC)*mio+alfC*mig);
+			dO=ko/((1.-alfC)*mif+alfC*mig);
 			dG=0.;
 			dA=ka/mia;
 		}
 		else{
-			ko=fkO(sW,alf);
-			ka=interpolaTabela(kRelOACel.npont, sW, kRelOACel.satW, kRelOACel.permRelW);
+			if(tipoModelOleo==0)ko=fkF(sW,alf);
+			else ko=interpolaTabela(kRelFGCel.npont, 1.-sW, kRelFGCel.satG, kRelFGCel.permRelG);
+			ka=interpolaTabela(kRelFACel.npont, sW, kRelFACel.satW, kRelFACel.permRelW);
 
-			double mio;
+			double mif;
 			double mia;
 			double mig;
-			mio=flup.ViscOleo( Pcamada, tRes)/1000.;
+			if(tipoModelOleo!=2)
+			mif=flup.ViscOleo( Pcamada, tRes)/1000.;
+			else mif=0.;
 			mig=flup.ViscGas( Pcamada, tRes)/1000.;
 			mia=flup.VisAgua(tRes)/1000.;
 			double alfC;
@@ -1121,11 +1314,14 @@ void celradSimp::transcel(int idisc){
 				double tit=flup.FracMassHidra(Pcamada, tRes);
 				alfC=(tit/rhogP)/((tit/rhogP)+((1.-tit)/rhoP));
 			}
-			else{
+			else  if(tipoModelOleo==0){
 				alfC=0;
 			}
+			else{
+				alfC=1.;
+			}
 
-			dO=ko/((1.-alfC)*mio+alfC*mig);
+			dO=ko/((1.-alfC)*mif+alfC*mig);
 			dG=0.;
 			dA=ka/mia;
 		}
@@ -1136,11 +1332,11 @@ void celradSimp::transcel(int idisc){
 	  h1=ip/(2*M_PI*rm*86400);
 
 
-	  localmat[0][3]=-((1.+0*fracO+0*fracA+0*fracG)*h1*rm+(dO+0*dG+dA)*rQcamadaR/drcamada);
-	  localmat[0][7]=(dO+0*dG+dA)*rQcamadaR/drcamada;
+	  localmat[0][3]=-((1.+0*fracO+0*fracA+0*fracG)*h1*rm+1.*(dO+0*dG+dA)*(rQcamadaR)/drcamada);
+	  localmat[0][7]=1.*(dO+0*dG+dA)*(rQcamadaR)/drcamada;
 	  localvet[0]=-(1+0*fracO+0*fracA+0*fracG)*h1*rm*Pint+0.*(dO*rm/drcamada)*(zD1*rhoP1*grav-zD*rhoP*grav)+
-			  0*(dG*rm/drcamada)*(-pcOG1+pcOGm+zD1*rhogP1*grav-zD*rhogP*grav)+
-			  0*(dA*rm/drcamada)*(pcAO1-pcAOm+zD1*rhoPa1*grav-zD*rhoPa*grav);
+			  0*(dG*rm/drcamada)*(-pcFG1+pcFGm+zD1*rhogP1*grav-zD*rhogP*grav)+
+			  0*(dA*rm/drcamada)*(pcAF1-pcAFm+zD1*rhoPa1*grav-zD*rhoPa*grav);
 	  localmat[1][3]=-fracO*h1*rm;
 	  localmat[1][4]=1.;
 	  localvet[1]=-fracO*h1*rm*Pint;
@@ -1160,9 +1356,9 @@ void celradSimp::FeiticoDoTempo(){
 	 QcamadaR=QiniR;
 	 QcamadaL=QiniL;
 	 QwcamadaR=Qwini;
-	 QocamadaR=Qoini;
+	 QfcamadaR=Qfini;
 	 QgcamadaR=Qgini;
-	 sL=sLini;
+	 sF=sFini;
 	 sW=sWini;
 }
 
@@ -1171,6 +1367,6 @@ void celradSimp::FeiticoDoTempoPQ(){
 	 QcamadaR=QiniR;
 	 QcamadaL=QiniL;
 	 QwcamadaR=Qwini;
-	 QocamadaR=Qoini;
+	 QfcamadaR=Qfini;
 	 QgcamadaR=Qgini;
 }

@@ -784,14 +784,18 @@ Ler& Ler::operator =(const Ler& vler) {
 				delete[] IPRS[i].tpres;
 				delete[] IPRS[i].temp;
 				delete[] IPRS[i].ttemp;
-				if(IPRS[i].tipoIPR==0 || IPRS[i].tipoIPR==1){
-					  delete [] IPRS[i].ip;
-					  delete [] IPRS[i].tip;
-				}
-				else{
-					  delete [] IPRS[i].qMax;
-					  delete [] IPRS[i].tqMax;
-				}
+                if (IPRS[i].tipoIPR == 0 || IPRS[i].tipoIPR == 1) {
+                    delete[] IPRS[i].ip;
+                    delete[] IPRS[i].tip;
+                } else if(IPRS[i].tipoIPR == 2){
+                    delete[] IPRS[i].qMax;
+                    delete[] IPRS[i].tqMax;
+                }
+                else{
+                    delete[] IPRS[i].aForchheimer;
+                    delete[] IPRS[i].bForchheimer;
+                    delete[] IPRS[i].tempoForchheimer;
+                }
 				delete[] IPRS[i].jp;
 				delete[] IPRS[i].tjp;
                 ////////////////////////////////////////////////////////////
@@ -5328,6 +5332,15 @@ void Ler::parse_unidades_producao(
 				else unidadeP[ind].correlacaoMR2 =-1;
 				validarDisponibilidadeTuffp(unidadeP[ind].correlacaoMR2);
 
+				unidadeP[ind].enterramento =-1.;
+				unidadeP[ind].materialEnterramento=-1;
+				if(dutos_producao_json[indAtivo].enterramento().exists()){
+					unidadeP[ind].enterramento = dutos_producao_json[indAtivo].enterramento();
+					unidadeP[ind].materialEnterramento=-1;
+					if(unidadeP[ind].enterramento>0)
+						unidadeP[ind].materialEnterramento = dutos_producao_json[indAtivo].materialEnterramento();
+				}
+
 				double lxy=0.;
 				if(modoXY==0){
 					if (sentidoGeometriaSegueEscoamento ) {
@@ -5969,6 +5982,15 @@ void Ler::parse_unidades_producaoAmb(
 				if(tipoModeloDrift==0)unidadeP[ind].correlacaoMR2 = dutos_producao_json[indAtivo].correlacaoMR2();
 				else unidadeP[ind].correlacaoMR2 =-1;
 				validarDisponibilidadeTuffp(unidadeP[ind].correlacaoMR2);
+
+				unidadeP[ind].enterramento =-1.;
+				unidadeP[ind].materialEnterramento=-1;
+				if(dutos_producao_json[indAtivo].enterramento().exists()){
+					unidadeP[ind].enterramento = dutos_producao_json[indAtivo].enterramento();
+					unidadeP[ind].materialEnterramento=-1;
+					if(unidadeP[ind].enterramento>0)
+						unidadeP[ind].materialEnterramento = dutos_producao_json[indAtivo].materialEnterramento();
+				}
 
 				double lxy=0.;
 				if(modoXY==0){
@@ -6665,6 +6687,16 @@ void Ler::parse_unidades_servico(
 					unidadeG[i].inddTdL=dutos_servico_json[indAtivo].dTdL();
 					unidadeG[i].dTdL = correcao.dTdL[unidadeG[i].inddTdL];
 				}
+
+				unidadeG[i].enterramento =-1.;
+				unidadeG[i].materialEnterramento=-1;
+				if(dutos_servico_json[indAtivo].enterramento().exists()){
+					unidadeG[i].enterramento = dutos_servico_json[indAtivo].enterramento();
+					unidadeG[i].materialEnterramento=-1;
+					if(unidadeG[i].enterramento>0)
+						unidadeG[i].materialEnterramento = dutos_servico_json[indAtivo].materialEnterramento();
+				}
+
 				if (dutos_servico_json[indAtivo].idFormacao().exists()
 						&& (dutos_servico_json[indAtivo].idFormacao()
 								!= -1)) {
@@ -7151,6 +7183,16 @@ void Ler::parse_unidades_servicoAmb(
 					unidadeG[i].inddTdL=dutos_servico_json[indAtivo].dTdL();
 					unidadeG[i].dTdL = correcao.dTdL[unidadeG[i].inddTdL];
 				}
+
+				unidadeG[i].enterramento =-1.;
+				unidadeG[i].materialEnterramento=-1;
+				if(dutos_servico_json[indAtivo].enterramento().exists()){
+					unidadeG[i].enterramento = dutos_servico_json[indAtivo].enterramento();
+					unidadeG[i].materialEnterramento=-1;
+					if(unidadeG[i].enterramento>0)
+						unidadeG[i].materialEnterramento = dutos_servico_json[indAtivo].materialEnterramento();
+				}
+
 				if (dutos_servico_json[indAtivo].idFormacao().exists()
 						&& (dutos_servico_json[indAtivo].idFormacao()
 								!= -1)) {
@@ -7737,6 +7779,8 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 				// parse do vetor de pressÃµes estÃ¡ticas
 				IPRS[i].tipoIPR=1;
 				if (ipr_json[indAtivo].tipoIPR().exists())IPRS[i].tipoIPR=ipr_json[indAtivo].tipoIPR();
+				IPRS[i].modoTituloInj=0;
+				if (ipr_json[indAtivo].modoTituloInj().exists())IPRS[i].modoTituloInj=ipr_json[indAtivo].modoTituloInj();
 				IPRS[i].seriep =
 						(int) ipr_json[indAtivo].pressaoEstatica().size();
 				if(IPRS[i].seriep>0){
@@ -7798,6 +7842,9 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 				IPRS[i].serieqm=0;
 				IPRS[i].qMax=0;
 				IPRS[i].tqMax=0;
+				IPRS[i].aForchheimer=0;
+				IPRS[i].bForchheimer=0;
+				IPRS[i].tempoForchheimer=0;
 				if(IPRS[i].tipoIPR==0 || IPRS[i].tipoIPR==1){
 					// parse do vetor de ip
 					IPRS[i].serieip = (int) ipr_json[indAtivo].ip().size();
@@ -7848,6 +7895,23 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 							IPRS[i].tqMax[j] =
 									ipr_json[indAtivo].tempoqMax()[j];
 						}
+					}
+				}
+				else if(IPRS[i].tipoIPR==3){
+					IPRS[i].serieForch = (int) ipr_json[indAtivo].tempoForchheimer().size();
+					if(IPRS[i].serieForch!=ipr_json[indAtivo].aForchheimer().size() ||
+					   IPRS[i].serieForch!=ipr_json[indAtivo].bForchheimer().size())
+						logger.log(LOGGER_FALHA,
+						LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, chaveJson,
+						chaveJson,
+						"Chaves #Forchheimer com tamanhos diferentes");
+					IPRS[i].aForchheimer = new double[IPRS[i].serieForch];
+					IPRS[i].bForchheimer = new double[IPRS[i].serieForch];
+					IPRS[i].tempoForchheimer = new double[IPRS[i].serieForch];
+					for (int j = 0; j < IPRS[i].serieForch; j++) {
+						IPRS[i].aForchheimer[j] = ipr_json[indAtivo].aForchheimer()[j];
+						IPRS[i].bForchheimer[j] = ipr_json[indAtivo].bForchheimer()[j];
+						IPRS[i].tempoForchheimer[j] =ipr_json[indAtivo].tempoForchheimer()[j];
 					}
 				}
 				if (ipr_json[indAtivo].ii().exists()){
@@ -8549,6 +8613,9 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 				valv[i].ncv=0;
 				if (valvula_json[indAtivo].curvaCV().exists())
 					valv[i].curvaCV = valvula_json[indAtivo].curvaCV();
+				valv[i].modoTitulo=0;
+				if (valvula_json[indAtivo].modoTitulo().exists())
+					valv[i].modoTitulo = valvula_json[indAtivo].modoTitulo();
 				if (valvula_json[indAtivo].curvaDinamic().exists())
 					valv[i].curvaDinamic = valvula_json[indAtivo].curvaDinamic();
 				if(valv[i].curvaCV==1){
@@ -8617,6 +8684,8 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 					valv[i].cxv.ambiente=0;
 					valv[i].cxv.tamb=0;
 					valv[i].cxv.velAmb=0;
+					valv[i].cxv.enterramento=-1;
+					valv[i].cxv.materialEnterramento=-1;
 					valv[i].cxv.nMon=0;
 					valv[i].cxv.serieAberturaMon=0;
 					valv[i].cxv.tempMon=0;
@@ -8646,6 +8715,12 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 					valv[i].cxv.ambiente=valvula_json[indAtivo].ambiente();
 					valv[i].cxv.tamb=valvula_json[indAtivo].tempAmbiente();
 					valv[i].cxv.velAmb=valvula_json[indAtivo].velAmbiente();
+					valv[i].cxv.enterramento=-1.;
+					valv[i].cxv.materialEnterramento=-1;
+					if (valvula_json[indAtivo].enterramento().exists()){
+						valv[i].cxv.enterramento=valvula_json[indAtivo].enterramento();
+						if(valv[i].cxv.enterramento>0.)valv[i].cxv.materialEnterramento=valvula_json[indAtivo].materialEnterramento();
+					}
 					valv[i].cxv.nMon=valvula_json[indAtivo].aberturaMon().size();
 					valv[i].cxv.serieAberturaMon=new double [valv[i].cxv.nMon];
 					valv[i].cxv.tempMon=new double [valv[i].cxv.nMon];
@@ -9293,6 +9368,11 @@ void Ler::parse_furo(JSON_entrada_fontePressao &fontePressao_json) {
 				furo[i].titAmb=0;
 				if (fontePressao_json[indAtivo].titAmb().exists() && furo[i].recircula==0){
 					furo[i].titAmb=fontePressao_json[indAtivo].titAmb();
+				}
+
+				furo[i].modoTitulo=0;
+				if (fontePressao_json[indAtivo].modoTitulo().exists()){
+					furo[i].modoTitulo=fontePressao_json[indAtivo].modoTitulo();
 				}
 
 				// caso os tamanhos dos vetores das chaves difiram entre si
@@ -10037,6 +10117,9 @@ void Ler::parse_master1(JSON_entrada_master1& master1_json) {
 		master1.razareaativ = 0.4;
 		if (master1_json.razaoAreaAtiva().exists())
 			master1.razareaativ = master1_json.razaoAreaAtiva();
+		master1.razareaativ = 0;
+		if (master1_json.modoTitulo().exists())
+			master1.modoTitulo = master1_json.modoTitulo();
 		master1.comp = master1_json.comprimentoMedido();
 		// sentido plataforma para fundo-poco
 		if (!sentidoGeometriaSegueEscoamento && reverso<2){
@@ -10102,6 +10185,8 @@ void Ler::parse_master1(JSON_entrada_master1& master1_json) {
 			master1.cxv.ambiente=0;
 			master1.cxv.tamb=0;
 			master1.cxv.velAmb=0;
+			master1.cxv.enterramento=-1.;
+			master1.cxv.materialEnterramento=-1;
 			master1.cxv.nMon=0;
 			master1.cxv.serieAberturaMon=0;
 			master1.cxv.tempMon=0;
@@ -10131,6 +10216,12 @@ void Ler::parse_master1(JSON_entrada_master1& master1_json) {
 			master1.cxv.ambiente=master1_json.ambiente();
 			master1.cxv.tamb=master1_json.tempAmbiente();
 			master1.cxv.velAmb=master1_json.velAmbiente();
+			master1.cxv.enterramento=-1.;
+			master1.cxv.materialEnterramento=-1;
+			if (master1_json.enterramento().exists()){
+				master1.cxv.enterramento=master1_json.enterramento();
+				if(master1.cxv.enterramento>0.)master1.cxv.materialEnterramento=master1_json.materialEnterramento();
+			}
 			master1.cxv.nMon=master1_json.aberturaMon().size();
 			master1.cxv.serieAberturaMon=new double [master1.cxv.nMon];
 			master1.cxv.tempMon=new double [master1.cxv.nMon];
@@ -10243,7 +10334,8 @@ void Ler::parse_master2(JSON_entrada_master2& master2_json) {
 	string chaveJson("#/master2");
 	try {
 		// caso a propriedade "ativo" esteja habilitada
-		if (is_ativo(master2_json)) {
+		if (is_ativo(master2_json)
+				&& (master2_json.tempo().size() > 0 || master2_json.abertura().size()> 0)) {
 			master2.curvaCV=0;
 			master2.ncv=0;
 			// caso os tamanhos dos vetores das chaves difiram entre si
@@ -10297,6 +10389,8 @@ void Ler::parse_master2(JSON_entrada_master2& master2_json) {
 		master2.cxv.ambiente=0;
 		master2.cxv.tamb=0;
 		master2.cxv.velAmb=0;
+		master2.cxv.enterramento=-1.;
+		master2.cxv.materialEnterramento=-1;
 		master2.cxv.nMon=0;
 		master2.cxv.serieAberturaMon=0;
 		master2.cxv.tempMon=0;
@@ -10470,6 +10564,10 @@ void Ler::parse_chokeSup(JSON_entrada_chokeSup& chokeSup_json) {
 					chokep.modelo = 0.;
 					if (chokeSup_json.modelo().exists())
 					chokep.modelo = chokeSup_json.modelo();
+
+					chokep.modoTitulo = 1;
+					if (chokeSup_json.modoTitulo().exists())
+					chokep.modoTitulo = chokeSup_json.modoTitulo();
 
 					for (int i = 0; i < chokep.parserie; i++) {
 						chokep.abertura[i] =
@@ -13451,26 +13549,27 @@ void Ler::lerArq() {
 					tabentCrit.tmin);
 		}
 
-		// geracelp usa flup[indfluPIni] mesmo com permanente: o id precisa virar indice em qualquer caso
-		{
-			int iflu;
-			for(iflu=0;iflu<nfluP;iflu++){
-				if(indFlup[iflu]==indfluPIni){
-					indfluPIni=iflu;
-					break;
-				}
-			}
-			if(iflu==nfluP){
-				if(perm==0 || indfluPIni<0 || indfluPIni>=nfluP)
-					logger.log(LOGGER_FALHA,
-							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "#/configuracaoInicial",
-							"#/configuracaoInicial",
-								"Chaves #/indice de fluido de producao inexistente");
+		// iniFluidoP e condicaoPressao/indFluido sao ids de fluidosProducao; geracelp, fontem e o permanente
+		// usam a posicao em flup. Converter uma unica vez, depois de ler os fluidos (o injetor nao le as chaves).
+		// Como no #153: um valor que nao e id, mas e posicao valida, e aceito com AVISO quando ha permanente.
+		if (pocinjec == 0) {
+			auto posicaoFluido = [&](int valor, const string& chave, bool aceitaPosicao) {
+				for (int iflu = 0; iflu < nfluP; iflu++)
+					if (flup[iflu].id == valor)
+						return iflu;
+				if (aceitaPosicao && valor >= 0 && valor < nfluP)
+					logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
+							chave + " nao corresponde a um id de fluido; usado como posicao na lista de fluidos",
+							chave, to_string(valor));
 				else
-					logger.log(LOGGER_AVISO,
-							LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION, "iniFluidoP nao corresponde a um id de fluido; usado como posicao na lista de fluidos",
-							"#/configuracaoInicial/iniFluidoP", to_string(indfluPIni));
-			}
+					logger.log(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, chave, chave,
+							"Chaves #/indice de fluido de producao inexistente: " + to_string(valor));
+				return valor;
+			};
+			if (flashCompleto == 0 && jsonDoc.configuracaoInicial().iniFluidoP().exists())
+				indfluPIni = posicaoFluido(indfluPIni, "#/configuracaoInicial/iniFluidoP", perm != 0);
+			if (ConContEntrada == 1 && CCPres.indFluido != -1)
+				CCPres.indFluido = posicaoFluido(CCPres.indFluido, "#/configuracaoInicial/condicaoPressao/indFluido", true);
 		}
 
 
@@ -13542,6 +13641,8 @@ void Ler::lerArq() {
 				int kontauni = j - tempncel;
 				celp[j].duto = unidadeP[i].duto;
 				celp[j].correlacaoMR2 = unidadeP[i].correlacaoMR2;
+				celp[j].enterramento=unidadeP[i].enterramento;
+				celp[j].materialEnterramento=unidadeP[i].materialEnterramento;
 				celp[j].dirconv = unidadeP[i].dirconv;
 				celp[j].acopcol = unidadeP[i].acopcol;
 				celp[j].acopcolRede = unidadeP[i].acopcolRede;
@@ -13709,6 +13810,8 @@ void Ler::lerArq() {
 					celg[j].inddPdLHidro=unidadeG[i].inddPdLHidro;
 					celg[j].inddPdLFric=unidadeG[i].inddPdLFric;
 					celg[j].inddTdL=unidadeG[i].inddTdL;
+					celg[j].enterramento=unidadeG[i].enterramento;
+					celg[j].materialEnterramento=unidadeG[i].materialEnterramento;
 					if (para == 0) {
 						if (j > 1) {
 							if (celg[j].acopcol == 1
@@ -13999,6 +14102,9 @@ void Ler::lerArq() {
 			Tevento = new double[master1.parserie];
 			Teventof = new double[master1.parserie];
 
+			master1.curvaCV=0;
+			master1.ncv=0;
+
 			int testaMaster = 1;
 			int indMaster = 0;
 			while (testaMaster) {
@@ -14287,6 +14393,8 @@ void Ler::copiaArq(Ler& arqAntigo) {
 		for (int j = tempncel; j < (tempncel + unidadeP[i].ncel); j++) {
 			int kontauni = j - tempncel;
 			celp[j].correlacaoMR2 = unidadeP[i].correlacaoMR2;
+			celp[j].enterramento=unidadeP[i].enterramento;
+			celp[j].materialEnterramento=unidadeP[i].materialEnterramento;
 			celp[j].duto = unidadeP[i].duto;
 			celp[j].dirconv = unidadeP[i].dirconv;
 			celp[j].acopcol = unidadeP[i].acopcol;
@@ -14454,6 +14562,8 @@ void Ler::copiaArq(Ler& arqAntigo) {
 				celg[j].inddPdLHidro=unidadeG[i].inddPdLHidro;
 				celg[j].inddPdLFric=unidadeG[i].inddPdLFric;
 				celg[j].inddTdL=unidadeG[i].inddTdL;
+				celg[j].enterramento=unidadeG[i].enterramento;
+				celg[j].materialEnterramento=unidadeG[i].materialEnterramento;
 				if (para == 0) {
 					if (j > 1) {
 						if (celg[j].acopcol == 1
@@ -16422,6 +16532,7 @@ void Ler::novatrans(TransCal& transfer,
 		double dt, double ki, double cpi, double rhoi,
 		double visci, double ke, double cpe, double rhoe,
 		double visce, int vformacao, int litologia, int ambext,
+		double enterra, int matEnterra,
 		double pres, double dx) {
 
 	int* vncamada;
@@ -16461,10 +16572,13 @@ void Ler::novatrans(TransCal& transfer,
 
 	if (equilterm == 1 && fabs(vint)<1e-15)vint=0.1;
 
+	double condEnterra=-1.;
+	if(matEnterra>=0)condEnterra=mat[matEnterra].cond;
+
 	transfer = TransCal(vg1dSP,geom, perm, vncamada, vdrcamada, vTcamada,
 			tint, text, 0., vint, vext, dircon, dt, ki, cpi, rhoi, visci, ke,
 			cpe, rhoe, visce, vformacao, ambext, formacPoc[kL].tempo,
-			formacPoc[kL].cond, formacPoc[kL].cp, formacPoc[kL].rho, pres);
+			formacPoc[kL].cond, formacPoc[kL].cp, formacPoc[kL].rho,enterra, condEnterra, pres);
 	if (equilterm == 1)
 		transfer.transperm();
 	delete[] vncamada;
@@ -16814,7 +16928,7 @@ void Ler::geracelp(Cel* celula) {
 				celp[i].textern, celp[i].vextern, jmix, celp[i].dirconv, dtmax,
 				vkint, vcpint, vrhomix, vviscint, celp[i].kextern,
 				celp[i].cpextern, celp[i].rhoextern, celp[i].viscextern,
-				celp[i].formacCel, celp[i].lito, celp[i].ambext,
+				celp[i].formacCel, celp[i].lito, celp[i].ambext,celp[i].enterramento,celp[i].materialEnterramento,
 				1.0197 + celp[i].profundiM * 1000 * 9.81 / 98066.52, dxC);
 		celula[i] = Cel(vg1dSP,dutosMRT[idutoL], dutosMRT[iduto],
 				dutosMRT[idutoR], flup[indfluPIni], fluc, tmedL, tmed, tmedR,
@@ -16936,7 +17050,7 @@ void Ler::geracelg(CelG* celula) {
 				celg[i].textern, celg[i].vextern, jmix, 0, dtmax, vkint, vcpint,
 				vrhog, vviscint, celg[i].kextern, celg[i].cpextern,
 				celg[i].rhoextern, celg[i].viscextern, celg[i].formacCel,
-				celg[i].lito, celg[i].ambext,
+				celg[i].lito, celg[i].ambext,celg[i].enterramento, celg[i].materialEnterramento,
 				1.0197 + celg[i].profundiM * 1000 * 9.81 / 98066.52,dxC);
 		entrada.coluna = celg[i].acopcol;
 
@@ -17078,16 +17192,23 @@ void Ler::geraipr(Cel* celula) {
 
 		double ip=0.;
 		double qm=0.;
+		double vbF=0.;
+		double vaF=0.;
 		if(IPRS[i].tipoIPR==0 || IPRS[i].tipoIPR==1) ip=IPRS[i].ip[0];
 		else if(IPRS[i].tipoIPR==2)qm=IPRS[i].qMax[0];
+		else if(IPRS[i].tipoIPR==3){
+			vaF=IPRS[i].aForchheimer[0];
+			vbF=IPRS[i].bForchheimer[0];
+		}
 
 		if(flashCompleto==2){
 			flup[IPRS[i].indfluP].atualizaPropComp(celula[IPRS[i].indcel].pres,celula[IPRS[i].indcel].temp,-1,NULL,NULL,pocinjec);
 		}
 		IPR iprMRT(IPRS[i].pres[0], IPRS[i].temp[0], ip,
-				IPRS[i].jp[0],qm, flup[IPRS[i].indfluP],IPRS[i].tipoIPR, IPRS[i].ICV,IPRS[i].ncv);
+				IPRS[i].jp[0],qm,vaF,vbF, flup[IPRS[i].indfluP],IPRS[i].tipoIPR, IPRS[i].ICV,IPRS[i].ncv);
 		celula[IPRS[i].indcel].acsr.tipo = 3;
 		celula[IPRS[i].indcel].acsr.ipr = iprMRT;
+		celula[IPRS[i].indcel].acsr.ipr.modoTituloInj=IPRS[i].modoTituloInj;
 		if(IPRS[i].ICV==1){
 			double area = celula[IPRS[i].indcel].duto.area;
 			double abertura=IPRS[i].abertura[0];
@@ -17210,7 +17331,6 @@ void Ler::gerafPoroRadFonte(Cel* celula) {
 		celula[iposp].acsr.radialPoro = poroRadMR3;
 		celula[iposp].acsr.radialPoro.posicMarlim=porosoRad[i].comp;
 	}
-
 }
 
 void Ler::gerafPoro2DFonte(Cel* celula) {
@@ -17247,6 +17367,7 @@ void Ler::geraFuro(Cel* celula) {
 				            celula[iposp].duto.area, 0.,0.,furo[i].beta, celula[iposp].temp, celula[iposp].pres,
 				            furo[i].temp, furo[i].pres,flup[0],fluAmb, fluc, furo[i].check[0],furo[i].ambGas);
 		celula[iposp].acsr.fontechk = furoMRT;
+		celula[iposp].acsr.fontechk.modoTitulo=furo[i].modoTitulo;
 		if(furo[i].recircula==0) celula[iposp].acsr.tipo = 9;
 		else{
 			celula[iposp].acsr.tipo = 19;
@@ -17378,6 +17499,7 @@ void Ler::geraValv(Cel* celula) {
 		choke valvula(area, razarea * area,valv[i].cd);
 		celula[posicM].acsr.tipo = 5;
 		celula[posicM].acsr.chk = valvula;
+		celula[posicM].acsr.chk.modoTitulo=valv[i].modoTitulo;
 		if (posicM < ncelp - 1)
 			celula[posicM + 1].acsrL = &celula[posicM].acsr;
 		if(posicM > 1)
@@ -17433,7 +17555,7 @@ void Ler::geraValv(Cel* celula) {
 					valv[i].cxv.tamb, valv[i].cxv.velAmb, celula[posicM].calor.Vint, celp[posicM].dirconv, dtmax,
 					celula[posicM].calor.kint, celula[posicM].calor.cpint, celula[posicM].calor.rhoint, celula[posicM].calor.viscint,
 					celp[posicM].kextern,celp[posicM].cpextern, celp[posicM].rhoextern, celp[posicM].viscextern,
-					valv[i].cxv.formac, valv[i].cxv.lito, valv[i].cxv.ambiente,
+					valv[i].cxv.formac, valv[i].cxv.lito, valv[i].cxv.ambiente,valv[i].cxv.enterramento,valv[i].cxv.materialEnterramento,
 					1.0197 + celp[posicM].profundiM * 1000 * 9.81 / 98066.52, valv[i].cxv.lCaixa);
 			caixaValv cxvTemp(posicM,valv[i].cxv.lCaixa, valv[i].cxv.nMon,valv[i].cxv.nJus,valv[i].cxv.nfonte, valv[i].cxv.temperaturaFonte, valv[i].cxv.formac, valv[i].cxv.lito,
 					          dutosCXV,entrada,vg1dSP);
@@ -17492,6 +17614,7 @@ void Ler::geraMaster1(Cel* celula) {
 	choke master(area, razarea * area, master1.cd);
 	celula[posicM].acsr.tipo = 5;
 	celula[posicM].acsr.chk = master;
+	celula[posicM].acsr.chk.modoTitulo=master1.modoTitulo;
 	if (posicM < ncelp - 1)
 		celula[posicM + 1].acsrL = &celula[posicM].acsr;
 	if(posicM > 1)
@@ -17546,7 +17669,7 @@ void Ler::geraMaster1(Cel* celula) {
 				master1.cxv.tamb, master1.cxv.velAmb, celula[posicM].calor.Vint, celp[posicM].dirconv, dtmax,
 				celula[posicM].calor.kint, celula[posicM].calor.cpint, celula[posicM].calor.rhoint, celula[posicM].calor.viscint,
 				celp[posicM].kextern,celp[posicM].cpextern, celp[posicM].rhoextern, celp[posicM].viscextern,
-				master1.cxv.formac, master1.cxv.lito, master1.cxv.ambiente,
+				master1.cxv.formac, master1.cxv.lito, master1.cxv.ambiente,master1.cxv.enterramento,master1.cxv.materialEnterramento,
 				1.0197 + celp[posicM].profundiM * 1000 * 9.81 / 98066.52, master1.cxv.lCaixa);
 		vecCaixa.push_back(caixaValv(posicM,master1.cxv.lCaixa, master1.cxv.nMon,
 				master1.cxv.nJus,master1.cxv.nfonte, master1.cxv.temperaturaFonte, master1.cxv.formac, master1.cxv.lito, dutosCXV,	entrada,vg1dSP));
@@ -17637,6 +17760,7 @@ void Ler::gerachokesup(choke& chokeSup) {
 		chokeSup.AreaGarg = chokep.abertura[0] * area;
 	chokeSup.AreaTub = area;
 	chokeSup.cdchk = chokep.cd;
+	chokeSup.modoTitulo = chokep.modoTitulo;
 }
 
 void Ler::gerachokeinj(ChokeGas& chokeInj) {
@@ -18155,6 +18279,22 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 			else
 				sup = IPRS[i].qMax[ind];
 			celula[celpos].acsr.ipr.qMax = inf * raz + (1 - raz) * sup;
+		}
+		else if(IPRS[i].tipoIPR==3){
+			indraz(ind, raz, tempo, IPRS[i].serieForch, IPRS[i].tempoForchheimer);
+				inf = IPRS[i].aForchheimer[ind];
+			if (ind < IPRS[i].serieForch - 1)
+				sup = IPRS[i].aForchheimer[ind + 1];
+			else
+				sup = IPRS[i].aForchheimer[ind];
+			celula[celpos].acsr.ipr.aForch = inf * raz + (1 - raz) * sup;
+
+			inf = IPRS[i].bForchheimer[ind];
+			if (ind < IPRS[i].serieForch - 1)
+				sup = IPRS[i].bForchheimer[ind + 1];
+			else
+				sup = IPRS[i].bForchheimer[ind];
+			celula[celpos].acsr.ipr.bForch = inf * raz + (1 - raz) * sup;
 		}
 
 		indraz(ind, raz, tempo, IPRS[i].seriejp, IPRS[i].tjp);
@@ -21411,6 +21551,8 @@ void Ler::copia_unidades_producao(Ler& arqAntigo) {
 	nCompTotalUnidadesP=arqAntigo.nCompTotalUnidadesP;
 	for (int ind = 0; ind < nunidadep; ind++) {
 		unidadeP[ind].correlacaoMR2 =arqAntigo.unidadeP[ind].correlacaoMR2;
+		unidadeP[ind].enterramento=arqAntigo.unidadeP[ind].enterramento;
+		unidadeP[ind].materialEnterramento=arqAntigo.unidadeP[ind].materialEnterramento;
 		duto[ind].ang =arqAntigo.duto[ind].ang;
 		duto[ind].indcorte = arqAntigo.duto[ind].indcorte;
 		duto[ind].servico = arqAntigo.duto[ind].servico;
@@ -21502,6 +21644,9 @@ void Ler::copia_unidades_servico(Ler& arqAntigo) {
 			unidadeG[i].dTdL=arqAntigo.unidadeG[i].dTdL;
 			unidadeG[i].inddTdL=arqAntigo.unidadeG[i].inddTdL;
 
+			unidadeG[i].enterramento=arqAntigo.unidadeG[i].enterramento;
+			unidadeG[i].materialEnterramento=arqAntigo.unidadeG[i].materialEnterramento;
+
 			unidadeG[i].Lini = arqAntigo.unidadeG[i].Lini;
 			unidadeG[i].acopcol =arqAntigo.unidadeG[i].acopcol;
 			unidadeG[i].agrupaDiscre=arqAntigo.unidadeG[i].agrupaDiscre;
@@ -21576,7 +21721,9 @@ void Ler::copia_ipr(Ler& arqAntigo) {
 		IPRS[i].serieip=arqAntigo.IPRS[i].serieip;
 		IPRS[i].serieqm=arqAntigo.IPRS[i].serieqm;
 		IPRS[i].seriejp =arqAntigo.IPRS[i].seriejp;
+		IPRS[i].serieForch =arqAntigo.IPRS[i].serieForch;
 		IPRS[i].indfluP=arqAntigo.IPRS[i].indfluP;
+		IPRS[i].modoTituloInj=arqAntigo.IPRS[i].modoTituloInj;
 
 		IPRS[i].pres = 0;
 		IPRS[i].tpres =0;
@@ -21588,6 +21735,9 @@ void Ler::copia_ipr(Ler& arqAntigo) {
 		IPRS[i].tqMax=0;
 		IPRS[i].jp = 0;
 		IPRS[i].tjp = 0;
+		IPRS[i].aForchheimer = 0;
+		IPRS[i].bForchheimer = 0;
+		IPRS[i].tempoForchheimer = 0;
 		if(IPRS[i].seriep>0){
 			IPRS[i].pres = new double[IPRS[i].seriep];
 			IPRS[i].tpres = new double[IPRS[i].seriep];
@@ -21620,6 +21770,16 @@ void Ler::copia_ipr(Ler& arqAntigo) {
 				IPRS[i].tqMax[j] =arqAntigo.IPRS[i].tqMax[j];
 			}
 
+		}
+		if(IPRS[i].serieForch >0){
+			IPRS[i].aForchheimer = new double[IPRS[i].serieForch];
+			IPRS[i].bForchheimer = new double[IPRS[i].serieForch];
+			IPRS[i].tempoForchheimer = new double[IPRS[i].serieForch];
+			for (int j = 0; j < IPRS[i].serieForch; j++) {
+				IPRS[i].aForchheimer[j] = arqAntigo.IPRS[i].aForchheimer[j];
+				IPRS[i].bForchheimer[j] = arqAntigo.IPRS[i].bForchheimer[j];
+				IPRS[i].tempoForchheimer[j] =arqAntigo.IPRS[i].tempoForchheimer[j];
+			}
 		}
 		if(IPRS[i].seriejp >0){
 			IPRS[i].jp = new double[IPRS[i].seriejp];
@@ -21728,6 +21888,7 @@ void Ler::copia_chokeSup(Ler& arqAntigo) {
 		chokep.tempo = new double[chokep.parserie];
 		chokep.cd = arqAntigo.chokep.cd;
 		chokep.modelo = arqAntigo.chokep.modelo;
+		chokep.modoTitulo = arqAntigo.chokep.modoTitulo;
 
 		for (int i = 0; i < chokep.parserie; i++) {
 			chokep.abertura[i] = arqAntigo.chokep.abertura[i];
@@ -21773,6 +21934,7 @@ void Ler::copia_master1(Ler& arqAntigo) {
 	master1.cd=arqAntigo.master1.cd;
 	master1.comp = arqAntigo.master1.comp;
 	master1.posic = arqAntigo.master1.posic;
+	master1.modoTitulo = arqAntigo.master1.modoTitulo;
 
 	if(master1.curvaCV==1){
 		master1.cvCurv= new detCV [master1.ncv];
@@ -21807,6 +21969,8 @@ void Ler::copia_master1(Ler& arqAntigo) {
 		master1.cxv.ambiente=arqAntigo.master1.cxv.ambiente;
 		master1.cxv.tamb=arqAntigo.master1.cxv.tamb;
 		master1.cxv.velAmb=arqAntigo.master1.cxv.velAmb;
+		master1.cxv.enterramento=arqAntigo.master1.cxv.enterramento;
+		master1.cxv.materialEnterramento=arqAntigo.master1.cxv.materialEnterramento;
 		master1.cxv.nMon=arqAntigo.master1.cxv.nMon;
 		if(master1.cxv.nMon>0){
 			master1.cxv.serieAberturaMon=new double [master1.cxv.nMon];
@@ -21857,6 +22021,8 @@ void Ler::copia_master1(Ler& arqAntigo) {
 		master1.cxv.ambiente=0;
 		master1.cxv.tamb=0;
 		master1.cxv.velAmb=0;
+		master1.cxv.enterramento=-1.;
+		master1.cxv.materialEnterramento=-1;
 		master1.cxv.nMon=0;
 		master1.cxv.serieAberturaMon=0;
 		master1.cxv.tempMon=0;
@@ -21899,6 +22065,8 @@ void Ler::copia_master2(Ler& arqAntigo) {
 		master2.cxv.ambiente=0;
 		master2.cxv.tamb=0;
 		master2.cxv.velAmb=0;
+		master2.cxv.enterramento=-1.;
+		master2.cxv.materialEnterramento=-1;
 		master2.cxv.nMon=0;
 		master2.cxv.serieAberturaMon=0;
 		master2.cxv.tempMon=0;
@@ -21937,6 +22105,7 @@ void Ler::copia_valv(Ler& arqAntigo) {
 			valv[i].abertura = new double[valv[i].parserie];
 			valv[i].tempo = new double[valv[i].parserie];
 			valv[i].cd=arqAntigo.valv[i].cd;
+			valv[i].modoTitulo=arqAntigo.valv[i].modoTitulo;
 			// parse does vetores
 			for (int j = 0; j < valv[i].parserie; j++) {
 				valv[i].abertura[j] =arqAntigo.valv[i].abertura[j];
@@ -21953,6 +22122,8 @@ void Ler::copia_valv(Ler& arqAntigo) {
 				valv[i].cxv.ambiente=arqAntigo.valv[i].cxv.ambiente;
 				valv[i].cxv.tamb=arqAntigo.valv[i].cxv.tamb;
 				valv[i].cxv.velAmb=arqAntigo.valv[i].cxv.velAmb;
+				valv[i].cxv.enterramento=arqAntigo.valv[i].cxv.enterramento;
+				valv[i].cxv.materialEnterramento=arqAntigo.valv[i].cxv.materialEnterramento;
 				valv[i].cxv.nMon=arqAntigo.valv[i].cxv.nMon;
 				if(valv[i].cxv.nMon>0){
 					valv[i].cxv.serieAberturaMon=new double [valv[i].cxv.nMon];
@@ -22002,6 +22173,8 @@ void Ler::copia_valv(Ler& arqAntigo) {
 				valv[i].cxv.ambiente=0;
 				valv[i].cxv.tamb=0;
 				valv[i].cxv.velAmb=0;
+				valv[i].cxv.enterramento=-1.;
+				valv[i].cxv.materialEnterramento=-1;
 				valv[i].cxv.nMon=0;
 				valv[i].cxv.serieAberturaMon=0;
 				valv[i].cxv.tempMon=0;
@@ -22193,6 +22366,7 @@ void Ler::copia_furo(Ler& arqAntigo) {
 			furo[i].compR=arqAntigo.furo[i].compR;
 			furo[i].indJus=arqAntigo.furo[i].indJus;
 			furo[i].indMon=arqAntigo.furo[i].indMon;
+			furo[i].modoTitulo=arqAntigo.furo[i].modoTitulo;
 		}
 	}
 }

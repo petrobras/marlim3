@@ -72,6 +72,10 @@ extern time_t nowGlobFim;
 /// Broken-down local time corresponding to nowGlobFim.
 extern tm *ltmGlobFim;
 
+// Logger instance used by the application
+extern Logger logger;
+
+
 /**
  * @brief Models and solves a one-dimensional production system.
  *
@@ -1005,6 +1009,8 @@ class SProd {
 
     vector<int> kontaTempoCelUni;
 
+    double titVerifica;
+
     const char *saidaTextoSis[16] = {"                          Post Coitum Omine Animal Triste Est                   ",
                                      "           'Ouca-me. O fim quase nunca esta longe, em nenhum momento!'          ",
                                      "      So nos curamos de um sofrimento depois de o haver suportado ate o fim.    ",
@@ -1242,6 +1248,11 @@ class SProd {
     /// Evaluates thermal mass-transfer terms; currently unused.
     void calcTransMassTermo(int i);
 
+    void atualizaTituloIPR(int ind, double& tit ,double& titH,double& titBeta, double deri=0. );
+
+    void atualizaTituloFonteValve(int ind, double& pmon, double& pjus,double& hidroM, double& hidroJ,
+    		 double& rholc, double& rholp, double& rholmix,double& rholcJ, double& rholpJ, double& rholmixJ, double& tit );
+
     /// Calculates flow through Master1 while it operates as a choke.
     void FonteValv(int ind);
     /// Stores source terms from the previous time level for possible rollback.
@@ -1318,6 +1329,10 @@ class SProd {
     void renovaTemp();
     /// Evaluates wax deposition and its effects.
     void avaliaParafina();
+
+    double atualizaBSWPorosoDuto(int i);
+    double atualizaAguaLivreDutoPoroso(int i);
+
     /// Transports black-oil properties such as GOR, API, gas density, and CO2 fraction.
     void renovaRGOdgYco2(ProFlu fluiRev = ProFlu());
     /// Transports compositional molar fractions.

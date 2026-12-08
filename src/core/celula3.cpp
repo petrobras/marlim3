@@ -119,6 +119,7 @@ Cel::Cel(varGlob1D *Vvg1dSP, const DadosGeo vdutoL, const DadosGeo vduto,
     betLI = betL;
     betI = bet;
     betRI = betR;
+    dalfdt=0.;
     MliqiniL = vMliqiniL;
     Mliqini = vMliqini;
     MliqiniR = vMliqiniR;
@@ -565,6 +566,7 @@ Cel::Cel(const Cel &vcel) : TL(2), local(2, 6) { // construtor por copia
     betLini = vcel.betLini;
     betini = vcel.betini;
     betRini = vcel.betRini;
+    dalfdt=vcel.dalfdt;
     FW = vcel.FW;
     FWini = vcel.FWini;
     TL = vcel.TL;
@@ -948,6 +950,7 @@ Cel &Cel::operator=(const Cel &vcel) {
         betLI = vcel.betLI;
         betI = vcel.betI;
         betRI = vcel.betRI;
+        dalfdt=vcel.dalfdt;
         FW = vcel.FW;
         FWini = vcel.FWini;
         MliqiniL = vcel.MliqiniL;
@@ -1608,8 +1611,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
                                                                                     rholL);
                         TL[0] -= ((*acsrL).radialPoro.DfluxIniG / rhogL + ((*acsrL).radialPoro.DfluxIni +
                                                                            (*acsrL).radialPoro.DfluxIniA) /
-                                                                              rholL) *
-                                 presL;
+                                                                              rholL) *presL;
                     }
                     if ((*acsrL).tipo == 16) {
                         local[0][2] -= ((*acsrL).poroso2D.dados.transfer.DfluxIniG / rhogL + ((*acsrL).poroso2D.dados.transfer.DfluxIni +
@@ -1841,6 +1843,9 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
                 }
                 perdArea = -(bernou + perdLoc) * Amed / dxmed;
             }
+            acsr.dpB=dpB =0.;
+            acsr.potB=potB =0.;
+            acsr.potTermo=potTermo=0.;
             if (acsr.tipo == 4 && acsr.bcs.freqnova > 1. && j1 >= 0.) {
                 double vazmix = j1 * AC;
                 vazmix *= (86400 / 0.1589876);
@@ -3386,12 +3391,16 @@ void Cel::GeraLocalExplicito(double presfim, int masChkSup, int ncel, double raz
                 local[1][0] = 0.;
                 local[1][1] = 0.;
                 local[1][2] = -((1. / rhog) * (1. - term1) + multL * term1);
-                local[1][3] = coluna * dxncel * AC * (((alf / rhog) / dpdrho) * 98066.5 + corDRholC * (deriPres * (1. - alf) * (1 - bet) * drhoLdp / rpC + deriPres * (1 / AC) * (1 / rhog - 1 / rpC) * DTransDtp)) / dt -
+                local[1][3] = coluna * dxncel * AC * (((alf / rhog) / dpdrho) * 98066.5 +
+                		corDRholC * (deriPres * (1. - alf) * (1 - bet) * drhoLdp / rpC +
+                				deriPres * (1 / AC) * (1 / rhog - 1 / rpC) * DTransDtp)) / dt -
                               (DmasschokeG / rhog + DmasschokeL / rpC + DmasschokeC / rcC);
                 local[1][4] = 0.;
                 local[1][5] = 0.;
 
-                TL[1] = coluna * dxncel * AC * (((alf / rhog) / dpdrho) * pres * 98066.5 + corDRholC * (deriPres * (1. - alf) * (1 - bet) * drhoLdp * pres / rpC + deriPres * (1 / AC) * (1 / rhog - 1 / rpC) * DTransDtp * pres)) / dt - (1 / rhog - multL) * term2 +
+                TL[1] = coluna * dxncel * AC * (((alf / rhog) / dpdrho) * pres * 98066.5 +
+                		corDRholC * (deriPres * (1. - alf) * (1 - bet) * drhoLdp * pres / rpC +
+                				deriPres * (1 / AC) * (1 / rhog - 1 / rpC) * DTransDtp * pres)) / dt - (1 / rhog - multL) * term2 +
                         ((fontemassGR - DmasschokeG * pres) / rhog + (fontemassLR - DmasschokeL * pres) / rpC +
                          (fontemassCR - DmasschokeC * pres) / rcC);
             }
@@ -3581,20 +3590,23 @@ double Cel::somVel() {
         double rlmix = rpCi * (1. - betI) + rcCi * betI;
         double cg2 = kad / flui.drhodp(presaux, tempMed);
         double vl;
-        if (alfI < 1 - 1e-15)
+        if (alfI < 1 - 1e-3)
             vl = QL / (duto.area * (1. - alfI));
         else
             vl = 0;
         double vg;
-        if (alfI > 1e-15)
+        if (alfI > 1e-3)
             vg = QG / (duto.area * alfI);
         else
             vg = 0.;
         double val1 = 1. - c0 * alfI + c0 * alfI * alfI * (vg - vl) * (vg - vl) * (c0 * alfI - 1.) / (cg2) + c0 * alfI * rgCi / rlmix;
         val1 *= rgCi * cg2;
         val1 = sqrt(val1);
-        val1 /= sqrt(alfI * rlmix);
-        val1 /= (1. - c0 * alfI + c0 * alfI * (rgCi / rlmix));
+        if(alfI>1e-3){
+        	val1 /= sqrt(alfI * rlmix);
+        	val1 /= (1. - c0 * alfI + c0 * alfI * (rgCi / rlmix));
+        }
+        else val1=1000.;
         val = val1;
         if (val > 1500.)
             val = 1500.;
@@ -4064,7 +4076,7 @@ void Cel::WaxDeposition(dadosParafina &detalParafina, int ncel) {
         if (Sum_dCwaxdT < 0)
             dCwaxdTemp = 0.;
        // detParCel.auxRatioHeatFluxMixtureThermalConductivity = heatFluxInt / kMix; // Imprimir e comparar com o Olga - Obs: imprimir e comparar o fluxo de calor na interface do depósito também - Samuel - 30/07/2026
-        detParCel.auxRatioHeatFluxMixtureThermalConductivity = heatFluxInt / (2*M_PI*duto.a*kMix);
+        detParCel.auxRatioHeatFluxMixtureThermalConductivity = heatFluxInt / (M_PI*duto.a*kMix);
         detParCel.gradienteConcentracao = detParCel.auxRatioHeatFluxMixtureThermalConductivity * dCwaxdTemp; // Já está sendo imprimida - Aqui eu só usei a variável auxiliar criada - Samuel - 30/07/2026
 		for (int i = 0; i < comp; i++) {
 			detParCel.auxGradMolarConcentration_Component[i] = detParCel.auxRatioHeatFluxMixtureThermalConductivity * flui.oInterpolatedWaxConcsTDerivOutput[i]; // Imprimir para cada pseudocomponente parafínico e comparar com o Olga - Samuel - 30/07/2026
