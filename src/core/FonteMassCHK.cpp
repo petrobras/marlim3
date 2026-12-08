@@ -66,7 +66,7 @@ fontemaschk::fontemaschk() {
     modoTitulo=0;
 }
 
-fontemaschk::fontemaschk(const fontemaschk &vinj) { // construtor de c�pia
+fontemaschk::fontemaschk(const fontemaschk &vinj) { // construtor de cópia
     masP = vinj.masP;
     masC = vinj.masC;
     masG = vinj.masG;
