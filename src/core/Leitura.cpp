@@ -11931,6 +11931,7 @@ void Ler::parse_tendencia_producao(
 				trendp[i].calor = 0;
 				trendp[i].masstrans = 0;
 				trendp[i].qlst = 0;
+				trendp[i].qlwst = 0;
 				trendp[i].qlstTot = 0;
 				trendp[i].qgst = 0;
 				trendp[i].api = 0;
@@ -13360,6 +13361,13 @@ void Ler::lerArq() {
 			flup[0] = ProFlu(vg1dSP, 20, 100., 0.7, 0., 1., 20, 10, 40,
 					2, 0, 0.8, tabp, 0, 0);
 			flup[0].npontos = npontos;
+			// the default fluid has id 0 and no viscosity table, like the first fluid of a parsed list
+			indFlup = new int [nfluP];
+			indFlup[0] = 0;
+			tabVisc = new detTabVisc[nfluP];
+			tabVisc[0].parserie = 0;
+			tabVisc[0].temp = 0;
+			tabVisc[0].visc = 0;
 		}
 
 		for (int i = 0; i < nfluP; i++) {
@@ -22823,6 +22831,7 @@ void Ler::copia_tendencia_producao(Ler& arqAntigo) {
 				trendp[i].calor = arqAntigo.trendp[i].calor;
 				trendp[i].masstrans = arqAntigo.trendp[i].masstrans;
 				trendp[i].qlst = arqAntigo.trendp[i].qlst;
+				trendp[i].qlwst = arqAntigo.trendp[i].qlwst;
 				trendp[i].qlstTot = arqAntigo.trendp[i].qlstTot;
 				trendp[i].qgst = arqAntigo.trendp[i].qgst;
 				trendp[i].api = arqAntigo.trendp[i].api;
