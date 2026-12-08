@@ -21,7 +21,6 @@
 #include <utility> // Provides std::pair
 #include <vector>
 #include <set>
-//#include <filesystem>
 #include <limits.h>
 #include <stdlib.h>
 #include "Acidentes2.h"
@@ -196,6 +195,9 @@ struct detalhaP {
     // Otherwise, each cell length is defined individually in the system
     double *dx; // Length of each discretized cell
     int correlacaoMR2;
+
+    double enterramento;
+    int materialEnterramento;
 };
 
 // Describes a production cell; populated after parsing the production unit rather than directly from JSON
@@ -243,6 +245,9 @@ struct detcelp {
     int difusAxiSim;
 
     int correlacaoMR2;
+
+    double enterramento;
+    int materialEnterramento;
 };
 
 // Contains the complete data for a service-line flow unit
@@ -268,6 +273,9 @@ struct detalhaG {
     int inddPdLHidro;
     int inddPdLFric;
     int inddTdL;
+
+    double enterramento;
+    int materialEnterramento;
 };
 
 // Describes a service-line cell; populated after parsing the service line rather than directly from JSON
@@ -301,6 +309,9 @@ struct detcelg {
     int inddTdL;
 
     int difusAxiSim;
+
+    double enterramento;
+    int materialEnterramento;
 };
 
 struct caixaV{
@@ -311,6 +322,8 @@ struct caixaV{
 	double tamb;
 	int formac;
 	int lito;
+	double enterramento;
+	int materialEnterramento;
 	int secaoTrans;
 	int nMon;
 	double* serieAberturaMon;
@@ -331,6 +344,8 @@ struct caixaV{
 		secaoTrans=-1;
 		formac=0;
 		lito=-1;
+		enterramento=-1.;
+		materialEnterramento=-1;
 		ambiente=0;
 		velAmb=0.;
 		tamb=0.;
@@ -395,6 +410,11 @@ struct detIPR {
     double *qMax;  // Maximum-flow-rate series in stdm3/d
     double *tqMax; // Times associated with the maximum-flow-rate series
     int indfluP;   // Production-fluid index used by the IPR
+    int modoTituloInj;
+    int serieForch;
+    double *aForchheimer;
+    double *bForchheimer;
+    double *tempoForchheimer;
 	/////////////////////////////////////////////////////////////////
 	int ICV;
     int serieICV;     // Number of elements in the time series
@@ -499,6 +519,7 @@ struct detValv {
     detCV *cvCurv;
     int cxvVerifica;
     caixaV cxv;
+    int modoTitulo;
 };
 
 // Defines a liquid source
@@ -552,6 +573,7 @@ struct detFURO {
     double compR;
     int indJus;
     int indMon;
+    int modoTitulo;
 };
 
 // Defines an ESP
@@ -673,6 +695,7 @@ struct detMASTER1 {
     detCV *cvCurv;
     int cxvVerifica;
     caixaV cxv;
+    int modoTitulo;
 };
 
 // Defines the downstream line pressure, corresponding to the separator pressure
@@ -705,6 +728,7 @@ struct detCHOKESUP {
     int parserie;     // Number of elements in the time series
     double cd;        // Discharge coefficient
     int modelo;       // Multiphase choke model: 0 = Sachdeva
+    int modoTitulo;
     double *abertura; // Choke relative-opening values referenced to the pipe area
     double *tempo;    // Time-series values
     int curvaCV;
@@ -1656,9 +1680,14 @@ class Ler {
                 if (IPRS[i].tipoIPR == 0 || IPRS[i].tipoIPR == 1) {
                     delete[] IPRS[i].ip;
                     delete[] IPRS[i].tip;
-                } else {
+                } else if(IPRS[i].tipoIPR == 2){
                     delete[] IPRS[i].qMax;
                     delete[] IPRS[i].tqMax;
+                }
+                else{
+                    delete[] IPRS[i].aForchheimer;
+                    delete[] IPRS[i].bForchheimer;
+                    delete[] IPRS[i].tempoForchheimer;
                 }
                 delete[] IPRS[i].jp;
                 delete[] IPRS[i].tjp;
@@ -2106,6 +2135,8 @@ class Ler {
                    int formac /*Indicates whether heat transfer with a formation is enabled*/,
                    int litologia /*Index selecting the lithology from the formacPoc array*/,
                    int ambext /*External-environment selector: user-defined, atmospheric, or marine*/,
+				   double enterra,
+				   int matEnterra,
                    double pres /*Internal pressure used only to initialize the object*/,
                    double dx /*Length of the cell associated with the TransCal object*/); // Constructs the
     // TransCal object assigned to cell objects

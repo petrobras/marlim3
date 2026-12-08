@@ -74,6 +74,7 @@ class choke {
     double AreaTub;
     double razpres;
     double cdchk;
+    int modoTitulo;
     choke(const double tub = 1, const double garg = 1, const double tcd = 0.84); // construtor
     choke(const choke &antigo);                                                  // construtor de copia
     choke &operator=(const choke &antigo);

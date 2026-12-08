@@ -8116,6 +8116,7 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
                 sistem1.ImprimeTrendG(i);
             }
         }
+        WriteSnapShot(sistem1, (*sistem1.vg1dSP).lixo5);
     }
     if ((*sistem1.vg1dSP).chaverede == 0 && sistem1.arq.transiente == 0) { // impressao do arquivo de log, quando a
         // opcao transiente nao esta ativa
@@ -12606,8 +12607,8 @@ void RedeInj(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoV
                 }
             }
         }
-    if (arqRede.nsisprod > 0)
-        delete[] malha;
+    //if (arqRede.nsisprod > 0)
+        //delete[] malha;
 }
 
 /*

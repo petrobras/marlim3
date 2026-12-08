@@ -562,22 +562,14 @@ capturaOmp.relanca();
             malha.vecSolv[i] = malha.mlh3d[i].cel3D.tempC;
         }
         norma = 0.;
-{
-CapturaExcecao capturaOmp;
-#pragma omp parallel for num_threads((*DGP3D).ntrd3DP)
+//#pragma omp parallel for num_threads((*DGP3D).ntrd3DP)
         for (int i = 0; i < malha.nele; i++) {
-    try {
             malha.mlh3d[i].cel3D.tempCI = malha.mlh3d[i].cel3D.tempC;
             malha.mlh3d[i].cel3D.tempC = malha.vecSolv[i];
             norma += fabs(malha.mlh3d[i].cel3D.tempC - malha.mlh3d[i].cel3D.tempCI);
             if (fabs(malha.mlh3d[i].cel3D.tempC - malha.mlh3d[i].cel3D.tempCI) > 1) {
             }
-            } catch (...) {
-        capturaOmp.guarda();
-    }
-}
-capturaOmp.relanca();
-}
+        }
         norma /= malha.nele;
 
         if (dados.acop == 1) {

@@ -172,6 +172,9 @@ SProd::SProd(string nomeArquivoEntrada, string nomeArquivoLog, tipoValidacaoJson
     redeParalelaCCsecundario = -1;
     redeParalelaP = -1;
     redeParalelaS = -1;
+
+    titVerifica=1;
+
     montasistema(compfonte, posicfonte, nfontes);
 }
 SProd::SProd() : arq(), flut(1, 1 + 2 + 1 + 1 + 1), flutG(1, 1 + 2 + 1 + 1 + 1 + 1), matglobP(2 * 1, 3, 2), termolivreP(2 * 1), matglobG(
@@ -410,6 +413,8 @@ SProd::SProd() : arq(), flut(1, 1 + 2 + 1 + 1 + 1), flutG(1, 1 + 2 + 1 + 1 + 1 +
     redeParalelaS = -1;
 
     pocoAxiSim=solverPAxiSim();
+
+    titVerifica=1;
 }
 
 SProd &SProd::operator=(const SProd &sp) {
@@ -710,6 +715,8 @@ SProd &SProd::operator=(const SProd &sp) {
     fonteMcRedeParalelaIni.clear();
     fonteMgRedeParalelaIni.clear();
 
+    titVerifica=1;
+
     montasistema();
 
     return *this;
@@ -995,6 +1002,8 @@ void SProd::copiaSemJson(Ler &sp, int vnoextremo, int vnoinicial, int vderivaAne
     redeParalelaCCsecundario = -1;
     redeParalelaP = -1;
     redeParalelaS = -1;
+
+    titVerifica=1;
 
     montasistema();
 }
@@ -1950,7 +1959,7 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
                             a3 = C0 * pow(Deng, C1) * pow(API, C2) * pow(TFa, C3) * pow(pbtemp, C4);
 
                             double Rsr = a1 * pow(pr, a2) + (1. - a1) * pow(pr, a3);
-                            double rstemp = 0.;
+                            double rstemp = Rsr;
                             if (rstemp < 0.)
                                 rstemp = 0.;
                             else if ((RSLivia[i][0] * 0.9678411) * 14.69595 > pbtemp)
@@ -2146,15 +2155,15 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
                 }
                 if (celula[i].acsr.tipo == 15) {
                     celula[i].acsr.radialPoro.flup.rDgD = 1.;
-                    celula[i].acsr.radialPoro.flup.rDgD = 1.;
+                    celula[i].acsr.radialPoro.flup.rDgL = 1.;
                     for (int iRP = 0; iRP < celula[i].acsr.radialPoro.ncel; iRP++) {
                         celula[i].acsr.radialPoro.celula[iRP].flup.rDgD = 1.;
-                        celula[i].acsr.radialPoro.celula[iRP].flup.rDgD = 1.;
+                        celula[i].acsr.radialPoro.celula[iRP].flup.rDgL = 1.;
                     }
                 }
                 if (celula[i].acsr.tipo == 16) {
                     celula[i].acsr.poroso2D.dados.flup.rDgD = 1.;
-                    celula[i].acsr.poroso2D.dados.flup.rDgD = 1.;
+                    celula[i].acsr.poroso2D.dados.flup.rDgL = 1.;
                     for (int iRP = 0; iRP < celula[i].acsr.poroso2D.dados.transfer.ncel; iRP++) {
                         celula[i].acsr.poroso2D.dados.transfer.celula[iRP].flup.rDgD = 1.;
                         celula[i].acsr.poroso2D.dados.transfer.celula[iRP].flup.rDgL = 1.;
@@ -2178,18 +2187,18 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
                     celula[i].acsr.injm.FluidoPro.razDegD(celula[i].pres, celula[i].temp);
                     celula[i].acsr.injm.FluidoPro.rzDegL(celula[i].pres, celula[i].temp);
                 } else if (celula[i].acsr.tipo == 15) {
-                    celula[i].acsr.radialPoro.flup.razDegD(celula[i].pres, celula[i].temp);
-                    celula[i].acsr.radialPoro.flup.rzDegL(celula[i].pres, celula[i].temp);
-                    for (int iRP = 0; iRP < celula[i].acsr.radialPoro.ncel; iRP++) {
+                    //celula[i].acsr.radialPoro.flup.razDegD(celula[i].pres, celula[i].temp);
+                    //celula[i].acsr.radialPoro.flup.rzDegL(celula[i].pres, celula[i].temp);
+                    /*for (int iRP = 0; iRP < celula[i].acsr.radialPoro.ncel; iRP++) {
                         double pres = celula[i].acsr.radialPoro.celula[iRP].Pcamada;
                         double temp = celula[i].acsr.radialPoro.tRes;
                         celula[i].acsr.radialPoro.celula[iRP].flup.razDegD(pres, temp);
                         celula[i].acsr.radialPoro.celula[iRP].flup.rzDegL(pres, temp);
-                    }
+                    }*/
                 } else if (celula[i].acsr.tipo == 16) {
                     celula[i].acsr.poroso2D.dados.flup.razDegD(celula[i].pres, celula[i].temp);
                     celula[i].acsr.poroso2D.dados.flup.rzDegL(celula[i].pres, celula[i].temp);
-                    for (int iRP = 0; iRP < celula[i].acsr.poroso2D.dados.transfer.ncel; iRP++) {
+                    /*for (int iRP = 0; iRP < celula[i].acsr.poroso2D.dados.transfer.ncel; iRP++) {
                         double pres = celula[i].acsr.poroso2D.dados.transfer.celula[iRP].Pcamada;
                         double temp = celula[i].acsr.poroso2D.dados.transfer.tRes;
                         celula[i].acsr.poroso2D.dados.transfer.celula[iRP].flup.razDegD(pres, temp);
@@ -2200,11 +2209,10 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
                         double temp = celula[i].acsr.poroso2D.malha.mlh2d[iRP].tRes;
                         celula[i].acsr.poroso2D.malha.mlh2d[iRP].flup.razDegD(pres, temp);
                         celula[i].acsr.poroso2D.malha.mlh2d[iRP].flup.rzDegL(pres, temp);
-                    }
+                    }*/
                 }
             }
         }
-
         if (celula[0].acsr.tipo == 1) {
             celula[0].flui = celula[0].acsr.injg.FluidoPro;
         } else if (celula[0].acsr.tipo == 2) {
@@ -2216,8 +2224,10 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
             ;
         } else if (celula[0].acsr.tipo == 15) {
             celula[0].flui = celula[0].acsr.radialPoro.flup;
+            celula[0].flui.razDegD(celula[0].pres, celula[0].temp);
         } else if (celula[0].acsr.tipo == 16) {
             celula[0].flui = celula[0].acsr.poroso2D.dados.flup;
+            celula[0].flui.razDegD(celula[0].pres, celula[0].temp);
         }
 
         for (int i = 0; i < ncel; i++) {
@@ -3010,8 +3020,8 @@ void SProd::ValvGasTrans() {
         celulaG[posicM2].chkcell.tempEstag = celulaG[posicM2].temp;
         double rhoM = celulaG[posicM2].flui.MasEspGas(celulaG[posicM2].pres, celulaG[posicM2].temp);
         double rhoJ = celulaG[posicM2 + 1].flui.MasEspGas(celulaG[posicM2 + 1].pres, celulaG[posicM2 + 1].temp);
-        double hidroM = -0.5 * rhoM * celulaG[posicM2].dx0 * sin(celulaG[posicM2].duto.teta) / 98066.52;
-        double hidroJ = 0.5 * rhoJ * celulaG[posicM2 + 1].dx0 * sin(celulaG[posicM2 + 1].duto.teta) / 98066.52;
+        double hidroM = -0.5 * rhoM * celulaG[posicM2].dx0 * sin(celulaG[posicM2].duto.teta) *9.80665/ 98066.52;
+        double hidroJ = 0.5 * rhoJ * celulaG[posicM2 + 1].dx0 * sin(celulaG[posicM2 + 1].duto.teta)*9.80665 / 98066.52;
         celulaG[posicM2].chkcell.presEstag = celulaG[posicM2].pres + hidroM;
         celulaG[posicM2].chkcell.presGarg = celulaG[posicM2 + 1].pres + hidroJ;
         if (celulaG[posicM2 + 1].pres < celulaG[posicM2].pres)
@@ -3504,6 +3514,7 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
         double betmed = celula[i].bet;
         double ugsmed;
         double ulsmed;
+        double celeridade=celula[i].somVel();
         if (i > 0 && (celula[i - 1].acsr.tipo != 5 ||
                       celula[i - 1].acsr.chk.AreaGarg > (1e-3 + arq.master1.razareaativ) * celula[i - 1].duto.area)) {
             if (celula[i].alf > (*vg1dSP).localtiny)
@@ -3675,20 +3686,29 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
             double ulmed = 0;
             double ugmedini = 0;
             double ulmedini = 0;
-            if ((i < ncel - 1 && celula[i].acsr.tipo == 0 && celula[i + 1].acsr.tipo == 0) ||
+            double dxCin=1.;
+            double rpcin=0.;
+            double rccin=0.;
+            double rholcin=0.;
+            double rhogcin=0.;
+            double areaauxCin=0.;
+            double alfCin=0.;
+            if ((i < ncel - 1 && (celula[i].acsr.tipo == 0 && celula[i + 1].acsr.tipo == 0)) ||
             	(i==ncel-1 && chokeSup.AreaGarg > 0.6 * chokeSup.AreaTub)) {
 
-                double dxCin = celula[i].dx;
+                dxCin = celula[i].dx;
                 double diaaux = celula[i].duto.a;
                 double areaaux = 0.25 * M_PI * diaaux * diaaux;
+                areaauxCin=areaaux;
 
-                double rpcin = celula[i + 1].rpCi;
-                double rccin = celula[i + 1].rcCi;
-                double rholcin = (1. - betmed) * rpcin + betmed * rccin;
-                double rhogcin = celula[i + 1].rgCi;
+                rpcin = celula[i + 1].rpCi;
+                rccin = celula[i + 1].rcCi;
+                rholcin = (1. - betmed) * rpcin + betmed * rccin;
+                rhogcin = celula[i + 1].rgCi;
 
                 double alf;
                 double alfini;
+                double alf0;
 
                 ugsmed = celula[i + 1].QG / area;
                 ulsmed = celula[i + 1].QL / area;
@@ -3703,48 +3723,65 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
                 else
                     alfini = celula[i + 1].alfini;
 
-                double alf0;
                 if (celula[i].QG > 0)
                     alf0 = celula[i - 1].alf;
                 else
                     alf0 = celula[i].alf;
 
-                if (alf0 > 1e-3) {
+                if (alf0 > 1e-2) {
                     ugmed0 = celula[i].QG / (areaaux);
                     ugmed0 /= alf0;
                 }
 
-                if (alf0 < 1. - 1e-3) {
+                if (alf0 < 1. - 1e-2) {
                     ulmed0 = celula[i].QL / (areaaux);
                     ulmed0 /= (1. - alf0);
                 }
 
-                if (alf > 1e-3) {
+                if (alf > 1e-2) {
                     ugmed = ugsmed;
                     ugmed /= alf;
                 }
 
-                if (alf < 1. - 1e-3) {
+                if (alf < 1. - 1e-2) {
                     ulmed = ulsmed;
                     ulmed /= (1. - alf);
                 }
 
-                if (alfini > 1e-3) {
+                if (alfini > 1e-2) {
 
                     ugmedini = celula[i + 1].QGini / (areaaux);
                     ugmedini /= alfini;
                 }
 
-                if (alfini < 1. - 1e-3) {
+                if (alfini < 1. - 1e-2) {
 
                     ulmedini = celula[i + 1].QLini / (areaaux);
                     ulmedini /= (1. - alfini);
                 }
-
+                if(fabs(ugmed)<1e-5 || fabs(ugmedini)<1e-5){
+                   ugmed=0.;
+                   ugmedini=0.;
+                }
+                if(fabs(ugmed)<1e-5 || fabs(ugmed0)<1e-5){
+                	ugmed=0.;
+                	ugmed0=0.;
+                }
+                if(fabs(ulmed)<1e-5 || fabs(ulmedini)<1e-5){
+                    ulmed=0.;
+                    ulmedini=0.;
+                }
+                if(fabs(ulmed)<1e-5 || fabs(ulmed0)<1e-5){
+                    ulmed=0.;
+                    ulmed0=0.;
+                }
+                alfCin=alf;
                 cinetico = rholcin * (1 - alf) * areaaux * (0.5 * (ulmed * ulmed - ulmedini * ulmedini)) / celula[i].dt +
                            rhogcin * alf * areaaux * (0.5 * (ugmed * ugmed - ugmedini * ugmedini)) / celula[i].dt +
                            ((celula[i + 1].MC - celula[i + 1].Mliqini) * ugmed * (ugmed - ugmed0) / dxCin +
                             celula[i + 1].Mliqini * ulmed * (ulmed - ulmed0) / dxCin);
+                //limitador do componente cinetico, impedindo de ser maior que o termo de enetgia potencial, observar que o modelo tem dificuldades com termos mais dinamicos do sistema de equacoes
+                //cinetico=0.;
             }
 
             double fontemassG = 0.;
@@ -3762,7 +3799,7 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
             } else if (celula[i].acsr.tipo == 2) {
                 tfonte = celula[i].acsr.injl.temp;
                 cpgF = celula[i].acsr.injl.FluidoPro.CalorGas(celula[i].presini, celula[i].temp);                                                                                                                                        // celula[i].acsr.injl.FluidoPro.CalorGas(celula[i].pres, celula[i].temp);
-                razcpF = celula[i].acsr.injl.FluidoPro.CalorGas(celula[i].presini, celula[i].temp);                                                                                                                                      // celula[i].acsr.injl.FluidoPro.ConstAdG(celula[i].pres, celula[i].temp);
+                razcpF = celula[i].acsr.injl.FluidoPro.ConstAdG(celula[i].presini, celula[i].temp);                                                                                                                                      // celula[i].acsr.injl.FluidoPro.ConstAdG(celula[i].pres, celula[i].temp);
                 cplF = (1. - celula[i].acsr.injl.bet) * celula[i].acsr.injl.FluidoPro.CalorLiq(celula[i].presini, celula[i].temp) + celula[i].acsr.injl.bet * celula[i].acsr.injl.fluidocol.CalorLiq(celula[i].presini, celula[i].temp); //(1. - celula[i].acsr.injl.bet) * celula[i].acsr.injl.FluidoPro.CalorLiq(celula[i].pres, celula[i].temp)
             } else if (celula[i].acsr.tipo == 10) {
                 tfonte = celula[i].acsr.injm.temp;
@@ -3784,6 +3821,12 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
                 cpgF = celula[i].acsr.radialPoro.flup.CalorGas(celula[i].presini, celula[i].temp);
                 razcpF = celula[i].acsr.radialPoro.flup.ConstAdG(celula[i].presini, celula[i].temp);
                 cplF = celula[i].acsr.radialPoro.flup.CalorLiq(celula[i].presini, celula[i].temp);
+                double cpaF=celula[i].acsr.radialPoro.fluc.CalorLiq(celula[i].presini, celula[i].temp);
+                double beta=0.;
+                double fracA=celula[i].acsr.radialPoro.celula[0].AguaLivreFrac;
+                double alfa=celula[i].acsr.radialPoro.celula[0].alf;
+                if((fracA+(1.-alfa)*(1.-fracA))>0.)beta=fracA/(fracA+(1.-alfa)*(1.-fracA));
+                cplF=beta*cpaF+(1.-beta)*cplF;
             } else if (celula[i].acsr.tipo == 9) {
                 double betM = celula[i].acsr.fontechk.betISamb;
                 double pamb = celula[i].acsr.fontechk.pamb;
@@ -3836,9 +3879,10 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
                     double ypres = (celula[i].pres) / (celula[i - 1].pres);
                     tfonte = celula[i - 1].tempini * pow(ypres, (n - 1) / n);
                 } else {
-                    cpgF = 0.;
-                    razcpF = 1.;
-                    cplF = 0.;
+                    cpgF =  celula[i].flui.CalorGas(celula[i].presini, celula[i].temp);
+                    razcpF = celula[i].flui.ConstAdG(celula[i].presini, celula[i].temp);
+                    cplF =(1 - celula[i].bet) * celula[i].flui.CalorLiq(celula[i].presini, celula[i].temp) +
+                    		celula[i].bet * celula[i].fluicol.CalorLiq(celula[i].presini, celula[i].temp);
                 }
             } else if (i == ncel && (celula[i].fontemassLR + celula[i].fontemassCR + celula[i].fontemassGR) > 0.) {
                 if ((*vg1dSP).chaverede == 0 || noextremo == 1 || (*vg1dSP).chaveRedeParalela == 1)
@@ -3867,7 +3911,8 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
 
             fontemassG = celula[i].fontemassGR / dx;
             if (fontemassG > 0.)
-                fontemassG *= (cpgF / razcpF) * (tfonte - celula[i].temp);
+                //fontemassG *= (cpgF / razcpF) * (tfonte - celula[i].temp);
+            	fontemassG *= (cpgF) * (tfonte - celula[i].temp);
             else
                 fontemassG = 0;
 
@@ -3926,10 +3971,166 @@ void SProd::calctemp(int i, double tempantiga, int modoPerm) {
             }
 
             if (fabs(celula[i].temp - celula[i].tempini) / celula[i].dt > 10.) {
+
+            	//"Problema pontual na Resolucao da marcha transiente de temperatura, variacao de incremento de temperatura muito grande, "<<endl;
+            	//"recomenda-se limitacao do incremneto de tempo nesta janela de tempo, "<<endl;
+            	//"a variação de temperatura nesta célula será limitada para manter o andamento da simulacao";
+            	/*std::string aviso1="Problema pontual na Resolucao da marcha transiente de temperatura, variacao de incremento de temperatura muito grande, a variação de temperatura nesta célula será limitada para manter o andamento da simulacao. ";
+            	std::string aviso2="Celula ";
+            	std::string aviso3=" e Tempo ";
+            	std::string aviso4=" tramo ";
+            	std::string aviso=aviso1+aviso2+std::to_string(i)+aviso3 +std::to_string((*vg1dSP).lixo5)+aviso4+std::to_string(indTramo);
+				#pragma omp critical
+            	logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+            	          aviso,
+						  "", "");*/
+
+                /*ostringstream saidaT;
+                if (indTramo < 0) {
+                    saidaT << tmpLog;
+                } else {
+                    saidaT << "Tramo" << indTramo << "-" << tmpLog;
+                }
+                string tmp = saidaT.str();
+                ofstream escreveIni(tmp.c_str(), ios_base::app);
+                escreveIni << "************************************************************************************************";
+                escreveIni << endl;
+                escreveIni << "Percentual alcancado = " << (*vg1dSP).lixo5 * (100.) / arq.tfinal << " % da simulacao alcancado" << endl;
+                escreveIni << "| Passo de Tempo = " << kSP << "| Tempo (s) = " << (*vg1dSP).lixo5 << "| Incremento de Tempo (s) = " << dt;
+                escreveIni << " |" << " Incremento de Tempo Medio CFL (s) = ";
+                escreveIni << dtCFLMed << "| Incremento de Tempo Medio Simulado (s) = " << dtSimMed;
+                escreveIni << " |" << endl;
+
+                escreveIni<<"Problema pontual na Resolucao da marcha transiente de temperatura, variacao de incremento de temperatura muito grande, "<<endl;
+                escreveIni<<"recomenda-se limitacao do incremneto de tempo nesta janela de tempo, "<<endl;
+                escreveIni<<"a variação de temperatura nesta célula será limitada para manter o andamento da simulacao";
+
+                escreveIni<<endl;
+                escreveIni<<"teste problema dT/dt "<< (celula[i].temp - celula[i].tempini) / celula[i].dt<<" tramo "<<indTramo<<" celula "<<i;
+                escreveIni<<endl;
+                escreveIni<<"ncel "<<ncel<<endl;
+                escreveIni<<"alfa "<<celula[i].alf<<endl;
+                if(i<ncel)escreveIni<<"alfa+ "<<celula[i+1].alf<<endl;
+                if(i<ncel)escreveIni<<"celula[i+1].QG "<<celula[i+1].QG<<endl;
+                if(i<ncel)escreveIni<<"celula[i+1].QL "<<celula[i+1].QL<<endl;
+                escreveIni<<"celula[i].QG "<<celula[i].QG<<endl;
+                escreveIni<<"celula[i].QL "<<celula[i].QL<<endl;
+                escreveIni<<"ugmed "<<ugmed<<endl;
+                escreveIni<<"ulmed "<<ulmed<<endl;
+                escreveIni<<"alfCin "<<alfCin<<endl;
+                escreveIni<<"rholcin * (1 - alf) * areaaux * (0.5 * (ulmed * ulmed - ulmedini * ulmedini)) / celula[i].dt "<<rholcin * (1 - alfCin) * areaauxCin * (0.5 * (ulmed * ulmed - ulmedini * ulmedini)) / celula[i].dt<<endl;
+                escreveIni<<"rhogcin * alf * areaaux * (0.5 * (ugmed * ugmed - ugmedini * ugmedini)) / celula[i].dt "<<rhogcin * alfCin * areaauxCin * (0.5 * (ugmed * ugmed - ugmedini * ugmedini)) / celula[i].dt<<endl;
+                if(i<ncel)escreveIni<<"(celula[i + 1].MC - celula[i + 1].Mliqini) * ugmed * (ugmed - ugmed0) / dxCin "<<(celula[i + 1].MC - celula[i + 1].Mliqini) * ugmed * (ugmed - ugmed0) / dxCin<<endl;
+                if(i<ncel)escreveIni<<"celula[i + 1].Mliqini * ulmed * (ulmed - ulmed0) / dxCin "<<celula[i + 1].Mliqini * ulmed * (ulmed - ulmed0) / dxCin<<endl;
+                escreveIni<<"-coefdxT * dtdx "<<-coefdxT * dtdx<<endl;
+                escreveIni<<"coefdxP * dpdx "<<coefdxP * dpdx<<endl;
+                escreveIni<<"cinetico "<<cinetico<<endl;
+                escreveIni<<"- (hidro) "<<- (hidro - 0. * verifica)<<endl;
+                escreveIni<<"fontemassL "<<fontemassL<<endl;
+                escreveIni<<"fontemassG "<<fontemassG<<endl;
+                escreveIni<<"fluxcal "<<fluxcal<<endl;
+                escreveIni<<"- latente "<<- latente<<endl;
+                escreveIni<<"(-coefPresTempo * (celula[i].pres - celula[i].presini) * 98066.5 / celula[i].dt) "<<(-coefPresTempo * (celula[i].pres - celula[i].presini) * 98066.5 / celula[i].dt)<<endl;
+                escreveIni<<"(coefTempo / celula[i].dt) * celula[i].temp "<<(coefTempo / celula[i].dt) * celula[i].temp<<endl;
+                escreveIni<<"JmixRef "<<JmixRef<<endl;
+                escreveIni<<"celeridade "<<celeridade<<endl;
+                escreveIni<<"temp "<<celula[i].temp<<endl;
+
+
+        		time_t now = time(0);
+                tm *ltm = localtime(&now); ///////////Retirado de https://www.tutorialspoint.com/cplusplus/cpp_date_time.htm
+                escreveIni << "datahora = ";
+                escreveIni << ltm->tm_mday << "/";
+                escreveIni << 1 + ltm->tm_mon << "/";
+                escreveIni << 1900 + ltm->tm_year << " ";
+                escreveIni << 0 + ltm->tm_hour << ":";
+                escreveIni << 0 + ltm->tm_min << ":";
+                escreveIni << 0 + ltm->tm_sec;
+                escreveIni << endl;
+
+                escreveIni.close();*/
                 celula[i].temp = celula[i].tempini +
                                  (fabs(celula[i].temp - celula[i].tempini) / (celula[i].temp - celula[i].tempini)) * 10 * celula[i].dt;
-            } else if (fabs(celula[i].temp - celula[i].tempini) / celula[i].dt > 1. && fabs(celula[i].VTemper) > 10 * JmixRef)
-                celula[i].temp = celula[i].tempini;
+            } else if (fabs(celula[i].temp - celula[i].tempini) / celula[i].dt > 1. && fabs(celula[i].VTemper) > 10 * JmixRef){
+
+                //"Problema pontual na Resolucao da marcha transiente de temperatura, velocidade de advecção e derivada temporal da temperatura muito grande, "<<endl;
+                //"recomenda-se limitacao do incremento de tempo nesta janela de tempo, "<<endl;
+                //"a variação de temperatura nesta célula será limitada para manter o andamento da simulacao";
+            	/*std::string aviso1="Problema pontual na Resolucao da marcha transiente de temperatura, velocidade de adveccao e derivada temporal da temperatura muito grande, a variacao de temperatura nesta celula sera limitada para manter o andamento da simulacao. ";
+            	std::string aviso2="Celula ";
+            	std::string aviso3=" e Tempo ";
+            	std::string aviso4=" tramo ";
+            	std::string aviso=aviso1+aviso2+std::to_string(i)+aviso3 +std::to_string((*vg1dSP).lixo5)+aviso4+std::to_string(indTramo);
+				#pragma omp critical
+            	logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+            			aviso,
+            			"", "");*/
+
+            	/*ostringstream saidaT;
+                if (indTramo < 0) {
+                    saidaT << tmpLog;
+                } else {
+                    saidaT << "Tramo" << indTramo << "-" << tmpLog;
+                }
+                string tmp = saidaT.str();
+                ofstream escreveIni(tmp.c_str(), ios_base::app);
+                escreveIni << "************************************************************************************************"
+                           << endl;
+                escreveIni << "Percentual alcancado = " << (*vg1dSP).lixo5 * (100.) / arq.tfinal << " % da simulacao alcancado" << endl;
+                escreveIni << "| Passo de Tempo = " << kSP << "| Tempo (s) = " << (*vg1dSP).lixo5 << "| Incremento de Tempo (s) = " << dt
+                           << " |" << " Incremento de Tempo Medio CFL (s) = "
+                           << dtCFLMed << "| Incremento de Tempo Medio Simulado (s) = " << dtSimMed
+                           << " |" << endl;
+
+                escreveIni<<"Problema pontual na Resolucao da marcha transiente de temperatura, velocidade de advecção e derivada temporal da temperatura muito grande, "<<endl;
+                escreveIni<<"recomenda-se limitacao do incremento de tempo nesta janela de tempo, "<<endl;
+                escreveIni<<"a variação de temperatura nesta célula será limitada para manter o andamento da simulacao";
+
+                escreveIni<<endl;
+                escreveIni<<"teste problema dT/dt "<< (celula[i].temp - celula[i].tempini) / celula[i].dt<<" tramo "<<indTramo<<" celula "<<i;
+                escreveIni<<endl;
+                escreveIni<<"ncel "<<ncel<<endl;
+                escreveIni<<"Vel. Temperatura "<<celula[i].VTemper<<endl;
+                escreveIni<<"alfa "<<celula[i].alf<<endl;
+                if(i<ncel)escreveIni<<"alfa+ "<<celula[i+1].alf<<endl;
+                if(i<ncel)escreveIni<<"celula[i+1].QG "<<celula[i+1].QG<<endl;
+                if(i<ncel)escreveIni<<"celula[i+1].QL "<<celula[i+1].QL<<endl;
+                escreveIni<<"celula[i].QG "<<celula[i].QG<<endl;
+                escreveIni<<"celula[i].QL "<<celula[i].QL<<endl;
+                escreveIni<<"ugmed "<<ugmed<<endl;
+                escreveIni<<"ulmed "<<ulmed<<endl;
+                escreveIni<<"alfCin "<<alfCin<<endl;
+                escreveIni<<"rholcin * (1 - alf) * areaaux * (0.5 * (ulmed * ulmed - ulmedini * ulmedini)) / celula[i].dt "<<rholcin * (1 - alfCin) * areaauxCin * (0.5 * (ulmed * ulmed - ulmedini * ulmedini)) / celula[i].dt<<endl;
+                escreveIni<<"rhogcin * alf * areaaux * (0.5 * (ugmed * ugmed - ugmedini * ugmedini)) / celula[i].dt "<<rhogcin * alfCin * areaauxCin * (0.5 * (ugmed * ugmed - ugmedini * ugmedini)) / celula[i].dt<<endl;
+                if(i<ncel)escreveIni<<"(celula[i + 1].MC - celula[i + 1].Mliqini) * ugmed * (ugmed - ugmed0) / dxCin "<<(celula[i + 1].MC - celula[i + 1].Mliqini) * ugmed * (ugmed - ugmed0) / dxCin<<endl;
+                if(i<ncel)escreveIni<<"celula[i + 1].Mliqini * ulmed * (ulmed - ulmed0) / dxCin "<<celula[i + 1].Mliqini * ulmed * (ulmed - ulmed0) / dxCin<<endl;
+                escreveIni<<"-coefdxT * dtdx "<<-coefdxT * dtdx<<endl;
+                escreveIni<<"coefdxP * dpdx "<<coefdxP * dpdx<<endl;
+                escreveIni<<"cinetico "<<cinetico<<endl;
+                escreveIni<<"- (hidro) "<<- (hidro - 0. * verifica)<<endl;
+                escreveIni<<"fontemassL "<<fontemassL<<endl;
+                escreveIni<<"fontemassG "<<fontemassG<<endl;
+                escreveIni<<"fluxcal "<<fluxcal<<endl;
+                escreveIni<<"- latente "<<- latente<<endl;
+                escreveIni<<"(-coefPresTempo * (celula[i].pres - celula[i].presini) * 98066.5 / celula[i].dt) "<<(-coefPresTempo * (celula[i].pres - celula[i].presini) * 98066.5 / celula[i].dt)<<endl;
+                escreveIni<<"(coefTempo / celula[i].dt) * celula[i].temp "<<(coefTempo / celula[i].dt) * celula[i].temp<<endl;
+                escreveIni<<"temp "<<celula[i].temp<<endl;
+
+
+        		time_t now = time(0);
+                tm *ltm = localtime(&now); ///////////Retirado de https://www.tutorialspoint.com/cplusplus/cpp_date_time.htm
+                escreveIni << "datahora = ";
+                escreveIni << ltm->tm_mday << "/";
+                escreveIni << 1 + ltm->tm_mon << "/";
+                escreveIni << 1900 + ltm->tm_year << " ";
+                escreveIni << 0 + ltm->tm_hour << ":";
+                escreveIni << 0 + ltm->tm_min << ":";
+                escreveIni << 0 + ltm->tm_sec;
+                escreveIni << endl;
+
+                escreveIni.close();*/
+            	celula[i].temp = celula[i].tempini;
+            }
             double tminimo = -50.;
             if (arq.usaTabela == 1)
                 tminimo = arq.tabent.tmin + 1.;
@@ -4462,6 +4663,94 @@ void SProd::calcTransMassTermo(int i) {
     celula[i].FonteMudaFase /= latente;
 }
 
+void SProd::atualizaTituloIPR(int ind,double& tit ,double& titH,double& titBeta, double deri){
+    double pr=celula[ind].pres*(1.+deri);
+    double tr = celula[ind].temp;
+    double alfr = celula[ind].alf;
+    double betr = celula[ind].bet;
+    double rholp = celula[ind + 1].flui.MasEspLiq(pr, tr);
+    double rholc = celula[ind + 1].fluicol.MasEspFlu(pr, tr);
+    double rholmix= (1 - betr) * rholp + betr * rholc;
+
+
+	if(alfr>1.-1e-9) tit=1.;
+	else if(alfr<1e-9) tit=0.;
+	else{
+		titBeta=(1 - betr) * rholp/rholmix;
+		titH=celula[ind].flui.FracMassHidra(pr, tr);
+		if(titBeta>1e-9)tit=titH/(titH+(1.-titH)/titBeta);
+		else{
+			tit=alfr*celula[ind].flui.MasEspGas(pr, tr);
+			tit=tit/(tit+(1-alfr)*rholc);
+		}
+	}
+}
+
+void SProd::atualizaTituloFonteValve(int ind, double& pmon, double& pjus,double& hidroM, double& hidroJ,
+		double& rholc, double& rholp, double& rholmix,double& rholcJ, double& rholpJ, double& rholmixJ, double& tit ) {
+    double tE = celula[ind].temp;
+    double alfE = celula[ind].alf;
+    double betE = celula[ind].bet;
+    double sense = 1.;
+
+    double maxSup = 0.;
+
+    rholp = celula[ind].flui.MasEspLiq(pmon, celula[ind].temp);
+    rholc = celula[ind].fluicol.MasEspFlu(pmon, celula[ind].temp);
+    rholmix = (1 - betE) * rholp + betE * rholc;
+
+    double alfJ = celula[ind + 1].alf;
+    double betJ = celula[ind + 1].bet;
+    rholpJ = celula[ind + 1].flui.MasEspLiq(pjus, celula[ind + 1].temp);
+    rholcJ = celula[ind + 1].fluicol.MasEspFlu(pjus, celula[ind + 1].temp);
+    rholmixJ = (1 - betJ) * rholpJ + betJ * rholcJ;
+    double titBeta;
+
+    hidroM = sin(celula[ind].duto.teta) * (0.5 * celula[ind].dx) *
+    		(rholmix * (1 - alfE) + alfE * celula[ind].flui.MasEspGas(pmon, celula[ind].temp)) * 9.82 / 98600.;
+    hidroJ = sin(celula[ind + 1].duto.teta) * (0.5 * celula[ind + 1].dx) *
+    		(rholmixJ * (1 - alfJ) + alfJ * celula[ind + 1].flui.MasEspGas(pjus, celula[ind + 1].temp)) * 9.82 / 98600.;
+    if(celula[ind].acsr.chk.modoTitulo==1){
+    	if((pmon - hidroM)>(pjus + hidroJ)){
+    		if(alfE>1.-1e-9) tit=1.;
+    		else if(alfE<1e-9) tit=0.;
+    		else{
+    			titBeta=(1 - betE) * rholp/rholmix;
+    			double titH=celula[ind].flui.FracMassHidra(pmon, celula[ind].temp);
+    			if(titBeta>1e-9)tit=titH/(titH+(1.-titH)/titBeta);
+    			else{
+    				tit=alfE*celula[ind].flui.MasEspGas(pmon, celula[ind].temp);
+    				tit=tit/(tit+(1-alfE)*rholc);
+    			}
+    		}
+    	}
+    	else{
+    		if(alfJ>1.-1e-9) tit=1.;
+    		else if(alfJ<1e-9) tit=0.;
+    		else{
+    			titBeta=(1 - betJ) * rholpJ/rholmixJ;
+    			double titH=celula[ind+1].flui.FracMassHidra(pjus, celula[ind+1].temp);
+    			if(titBeta>1e-9)tit=titH/(titH+(1.-titH)/titBeta);
+    			else{
+    				tit=alfJ*celula[ind+1].flui.MasEspGas(pjus, celula[ind+1].temp);
+    				tit=tit/(tit+(1-alfJ)*rholcJ);
+    			}
+    		}
+    	}
+    }
+    else{
+    	if((pmon - hidroM)>(pjus + hidroJ)){
+    		tit = alfE * celula[ind].flui.MasEspGas(pmon, celula[ind].temp) /
+					(celula[ind].flui.MasEspGas(pmon, celula[ind].temp) * alfE + rholmix * (1. - alfE));
+    	}
+    	else{
+    		tit = alfJ * celula[ind+1].flui.MasEspGas(pjus, celula[ind+1].temp) /
+					(celula[ind+1].flui.MasEspGas(pjus, celula[ind+1].temp) * alfJ + rholmixJ * (1. - alfJ));
+    	}
+    }
+
+}
+
 void SProd::FonteValv(int ind) {
     if (celula[ind].acsr.chk.AreaGarg < (1e-3 + arq.master1.razareaativ) * celula[ind].duto.area && celula[ind].acsr.chk.AreaGarg > 1e-3 * celula[ind].duto.area) {
         double tE = celula[ind].temp;
@@ -4487,19 +4776,64 @@ void SProd::FonteValv(int ind) {
         double masentrada = celula[ind].MC;
         double massgas = celula[ind].MC - celula[ind].Mliqini;
         double tit;
-        if (fabs(masentrada) < 1e-9 && fabs(massgas) < 1e-9) {
-            tit = alfE * celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp) / (celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp) * alfE + rholmix * (1. - alfE));
-        } else {
-            if ((massgas >= 0 && celula[ind].Mliqini <= 0) || (massgas < 0 && celula[ind].Mliqini == 0))
-                tit = 1.;
-            else if (massgas <= 0 && celula[ind].Mliqini > 0)
-                tit = 0.;
-            else if (masentrada < 0)
-                tit = 1.;
-            else
-                tit = fabs(massgas / masentrada);
-            if (tit > 1)
-                tit = 1;
+        double titBeta;
+        if(celula[ind].acsr.chk.modoTitulo==2){
+        	if (fabs(masentrada) < 1e-9 && fabs(massgas) < 1e-9) {
+            	if((celula[ind].pres - hidroM)>(celula[ind + 1].pres + hidroJ))
+            		tit = alfE * celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp) /
+    						(celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp) * alfE + rholmix * (1. - alfE));
+            	else
+            		tit = alfJ * celula[ind+1].flui.MasEspGas(celula[ind+1].pres, celula[ind+1].temp) /
+    						(celula[ind+1].flui.MasEspGas(celula[ind+1].pres, celula[ind+1].temp) * alfJ + rholmixJ * (1. - alfJ));
+
+        	} else {
+        		if ((massgas >= 0 && celula[ind].Mliqini <= 0) || (massgas < 0 && celula[ind].Mliqini == 0))
+        			tit = 1.;
+        		else if (massgas <= 0 && celula[ind].Mliqini > 0)
+        			tit = 0.;
+        		else if (masentrada < 0)
+        			tit = 1.;
+        		else
+        			tit = fabs(massgas / masentrada);
+        		if (tit > 1)
+        			tit = 1;
+        	}
+        }
+        else if(celula[ind].acsr.chk.modoTitulo==1){
+        	if((celula[ind].pres - hidroM)>(celula[ind + 1].pres + hidroJ)){
+        		if(alfE>1.-1e-9)tit=1.;
+        		else if(alfE<1e-9)tit=0.;
+        		else{
+        			titBeta=(1 - betE) * rholp/rholmix;
+        			double titH=celula[ind].flui.FracMassHidra(celula[ind].pres, celula[ind].temp);
+        			if(titBeta>1e-9)tit=titH/(titH+(1.-titH)/titBeta);
+        			else{
+        				tit=alfE*celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp);
+        				tit=tit/(tit+(1-alfE)*rholc);
+        			}
+        		}
+        	}
+        	else{
+        		if(alfJ>1.-1e-9)tit=1.;
+        		else if(alfJ<1e-9)tit=0.;
+        		else{
+        			titBeta=(1 - betJ) * rholpJ/rholmixJ;
+        			double titH=celula[ind+1].flui.FracMassHidra(celula[ind+1].pres, celula[ind+1].temp);
+        			if(titBeta>1e-9)tit=titH/(titH+(1.-titH)/titBeta);
+        			else{
+        				tit=alfJ*celula[ind+1].flui.MasEspGas(celula[ind+1].pres, celula[ind+1].temp);
+        				tit=tit/(tit+(1-alfJ)*rholcJ);
+        			}
+        		}
+        	}
+        }
+        else{
+        	if((celula[ind].pres - hidroM)>(celula[ind + 1].pres + hidroJ))
+        		tit = alfE * celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp) /
+						(celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp) * alfE + rholmix * (1. - alfE));
+        	else
+        		tit = alfJ * celula[ind+1].flui.MasEspGas(celula[ind+1].pres, celula[ind+1].temp) /
+						(celula[ind+1].flui.MasEspGas(celula[ind+1].pres, celula[ind+1].temp) * alfJ + rholmixJ * (1. - alfJ));
         }
 
         double masChk;
@@ -4542,14 +4876,41 @@ void SProd::FonteValv(int ind) {
         double masgas;
         masliq = sense * maxSup * (1. - tit);
         masgas = sense * maxSup * tit;
+        double mastot=masliq+masgas;
 
-        celula[ind].fontemassLR += (-1 * masliq * (1 - betE) * rholp / rholmix);
+        if(sense>0){
+        	celula[ind].fontemassLR += (-1 * masliq * (1 - betE) * rholp / rholmix);
+        	celula[ind].fontemassCR += (-1 * masliq * betE * rholc / rholmix);
+        	celula[ind].fontemassGR += (-1 * masgas);
+        	double titH=celula[ind].flui.FracMassHidra(celula[ind+1].pres, celula[ind+1].temp);
+        	if(celula[ind].alf>1.-1e-5)titH=1.;
+        	double masc=-celula[ind].fontemassCR;
+        	masgas=(mastot-masc)*titH;
+        	masliq=mastot-masc-masgas;
+        	celula[ind+1].fontemassLR +=masliq;
+        	celula[ind+1].fontemassCR +=masc;
+        	celula[ind+1].fontemassGR +=masgas;
+        }
+        else{
+        	celula[ind + 1].fontemassLR += (masliq * (1 - betE) * rholp / rholmix);
+        	celula[ind + 1].fontemassCR += (masliq * betE * rholc / rholmix);
+        	celula[ind + 1].fontemassGR += (masgas);
+        	double titH=celula[ind+1].flui.FracMassHidra(celula[ind].pres, celula[ind].temp);
+        	if(celula[ind+1].alf>1.-1e-5)titH=1.;
+        	double masc=-celula[ind].fontemassCR;
+        	mastot*=-1.;
+        	masgas=(mastot-masc)*titH;
+        	masliq=mastot-masc-masgas;
+        	celula[ind].fontemassLR +=masliq;
+        	celula[ind].fontemassCR +=masc;
+        	celula[ind].fontemassGR +=masgas;
+        }
+        /*celula[ind].fontemassLR += (-1 * masliq * (1 - betE) * rholp / rholmix);
         celula[ind].fontemassCR += (-1 * masliq * betE * rholc / rholmix);
         celula[ind].fontemassGR += (-1 * masgas);
-
-        celula[ind + 1].fontemassLR += (masliq * (1 - betE) * rholp / rholmix);
-        celula[ind + 1].fontemassCR += (masliq * betE * rholc / rholmix);
-        celula[ind + 1].fontemassGR += (masgas);
+        celula[ind+1].fontemassLR += (1 * masliq * (1 - betE) * rholp / rholmix);
+        celula[ind+1].fontemassCR += (1 * masliq * betE * rholc / rholmix);
+        celula[ind+1].fontemassGR += (1 * masgas);*/
     }
 }
 
@@ -4687,23 +5048,154 @@ void SProd::renovaFonte(int ind) {
         celula[ind].fontemassGR += fracmasshidra * massic;
     }
     if (celula[ind].acsr.tipo == 3) {
-    	if(celula[ind].acsr.ipr.ICV==0){
+    	if(celula[ind].acsr.ipr.ICV==0 ||
+    	   celula[ind].acsr.ipr.chokeICV.AreaGarg >= (1e-3 + 0.5) * celula[ind].acsr.ipr.chokeICV.AreaTub){
+    		if(celula[ind].acsr.ipr.ICV==1)celula[ind].acsr.ipr.presAnul=pr;
     		if (pr < celula[ind].acsr.ipr.Pres) {
     			celula[ind].fontemassLR += celula[ind].acsr.ipr.MasL(pr, tr);
     			celula[ind].fontemassCR = 0.;
     			celula[ind].fontemassGR += celula[ind].acsr.ipr.MasG(pr, tr);
     		} else {
-    			double tit;
-    			tit = celula[ind].alf * celula[ind].flui.MasEspGas(pr, tr) /
-    					(celula[ind].alf * celula[ind].flui.MasEspGas(pr, tr) +
-    							(1. - celula[ind].alf) * (1. - celula[ind].bet) * celula[ind].flui.MasEspLiq(pr, tr) +
-								(1. - celula[ind].alf) * celula[ind].bet * celula[ind].fluicol.MasEspFlu(pr, tr));
-    			celula[ind].fontemassLR += (1. - celula[ind].alf) * (1. - celula[ind].bet) * celula[ind].acsr.ipr.VMas(pr, tr) * celula[ind].flui.MasEspLiq(pr, tr);
-    			celula[ind].fontemassCR += (1. - celula[ind].alf) * celula[ind].bet * celula[ind].acsr.ipr.VMas(pr, tr) * celula[ind].fluicol.MasEspFlu(pr, tr);
-    			celula[ind].fontemassGR += 1 * celula[ind].alf * celula[ind].acsr.ipr.VMas(pr, tr) * celula[ind].flui.MasEspGas(pr, tr);
-    			celula[ind].acsr.ipr.deriP *= (1. - celula[ind].alf) * (1. - celula[ind].bet) * celula[ind].flui.MasEspLiq(pr, tr);
-    			celula[ind].acsr.ipr.deriC *= (1. - celula[ind].alf) * celula[ind].bet * celula[ind].fluicol.MasEspFlu(pr, tr);
-    			celula[ind].acsr.ipr.deriG *= 1 * celula[ind].alf * celula[ind].flui.MasEspGas(pr, tr);
+    			if(celula[ind].acsr.ipr.modoTituloInj==1){
+    				double tit;
+    				double titBeta;
+    				double titH;
+    				double tit2;
+    				double titBeta2;
+    				double titH2;
+    				double deri=0.001;
+    				atualizaTituloIPR(ind,tit ,titH,titBeta);
+    				atualizaTituloIPR(ind,tit2 ,titH2,titBeta2,deri);
+    				double Rhogs = celula[ind].flui.Deng * 1.225;
+    				double rhocs=celula[ind].fluicol.MasEspFlu(1., 20.);
+    				double rholc=celula[ind].fluicol.MasEspFlu(pr, tr);
+    				double bo=celula[ind].flui.BOFunc(pr, tr);
+    				double ba=celula[ind].flui.BAFunc(pr, tr);
+    				double bc=rhocs/rholc;
+    				double xa=celula[ind].flui.FracAguaInSitu(pr,tr);
+    				double fo=(1.-xa)*(1.-celula[ind].bet)/bo;
+    				double fa=xa*(1.-celula[ind].bet)/ba;
+    				double fc=celula[ind].bet/bc;
+    				double ft=fo+fa+fc;
+    				double Rhols = ((1000 * 141.5 / (131.5 + celula[ind].flui.API)) * (1 - celula[ind].flui.BSW) +
+                                        1000. * celula[ind].flui.Denag * celula[ind].flui.BSW);
+    				double multiplica=((1000 * 141.5 / (131.5 + celula[ind].flui.API))*fo/ft +
+    						1000. * celula[ind].flui.Denag*fa/ft+
+                		            celula[ind].flui.RGO * Rhogs * fo/ft+rhocs*fc/ft);
+    				if(celula[ind].alf>1.-1e-9)multiplica=Rhogs;
+    				if(celula[ind].bet>1.-1e-9 && celula[ind].alf>1e-9){
+    					double rhog=celula[ind].flui.MasEspGas(pr, tr);
+    					multiplica=celula[ind].alf*rhog/(1-celula[ind].alf)+rhocs;
+
+    				}
+    				double rholc2=celula[ind].fluicol.MasEspFlu(pr*(1.+deri), tr);
+    				double bo2=celula[ind].flui.BOFunc(pr*(1.+deri), tr);
+    				double ba2=celula[ind].flui.BAFunc(pr*(1.+deri), tr);
+    				double bc2=rhocs/rholc2;
+    				double xa2=celula[ind].flui.FracAguaInSitu(pr*(1.+deri),tr);
+    				double fo2=(1.-xa2)*(1.-celula[ind].bet)/bo2;
+    				double fa2=xa2*(1.-celula[ind].bet)/ba2;
+    				double fc2=celula[ind].bet/bc2;
+    				double ft2=fo2+fa2+fc2;
+    				double multiplica2=((1000 * 141.5 / (131.5 + celula[ind].flui.API))*fo2/ft2 +
+    						1000. * celula[ind].flui.Denag*fa2/ft2+
+                		            celula[ind].flui.RGO * Rhogs * fo2/ft2+rhocs*fc2/ft2);
+    				if(celula[ind].alf>1.-1e-9)multiplica2=Rhogs;
+    				if(celula[ind].bet>1.-1e-9 && celula[ind].alf>1e-9){
+    					double rhog2=celula[ind].flui.MasEspGas(pr*(1.+deri), tr);
+    					multiplica2=celula[ind].alf*rhog2/(1-celula[ind].alf)+rhocs;
+    				}
+
+
+    				double vmassT=multiplica*celula[ind].acsr.ipr.VMas(pr, tr);
+    				double vmassT2=multiplica2*celula[ind].acsr.ipr.VMas(pr*(1.+deri), tr);
+    				celula[ind].fontemassLR += titBeta*(1.-titH)*vmassT;
+    				celula[ind].fontemassCR += (1.-titBeta)*vmassT;
+    				celula[ind].fontemassGR += titBeta*titH*vmassT;
+    				//celula[ind].acsr.ipr.deriP *= titBeta*(1.-titH);
+    				//celula[ind].acsr.ipr.deriC *= (1.-titBeta);
+    				//celula[ind].acsr.ipr.deriG *= titBeta*titH;
+    				celula[ind].acsr.ipr.deriP = (titBeta2*(1.-titH2)*vmassT2-titBeta*(1.-titH)*vmassT)/(deri*pr);
+    				celula[ind].acsr.ipr.deriC = ((1.-titBeta2)*vmassT2-(1.-titBeta2)*(1.-titH)*vmassT)/(deri*pr);
+    				celula[ind].acsr.ipr.deriG = (titBeta2*titH2*vmassT2-titBeta*titH*vmassT)/(deri*pr);
+    			}
+    			else{
+    				double deri=0.001;
+    				double vmassT=celula[ind].acsr.ipr.VMas(pr, tr);
+    				double vmassT2=celula[ind].acsr.ipr.VMas(pr*(1.+deri), tr);
+    				double rhol=celula[ind].flui.MasEspLiq(pr, tr);
+    				double rhoc=celula[ind].fluicol.MasEspFlu(pr, tr);
+    				double rhog=celula[ind].flui.MasEspGas(pr, tr);
+    				double rhol2=celula[ind].flui.MasEspLiq(pr*(1.+deri), tr);
+    				double rhoc2=celula[ind].fluicol.MasEspFlu(pr*(1.+deri), tr);
+    				double rhog2=celula[ind].flui.MasEspGas(pr*(1.+deri), tr);
+    				double rhocs=celula[ind].fluicol.MasEspFlu(1., 20.);
+    				double Rhogs = celula[ind].flui.Deng * 1.225;
+
+    				double bo=celula[ind].flui.BOFunc(pr, tr);
+    				double ba=celula[ind].flui.BAFunc(pr, tr);
+    				double bc=rhocs/rhoc;
+    				double bg=Rhogs/rhog;
+    				double xa=celula[ind].flui.FracAguaInSitu(pr,tr);
+    				double fo=(1.-xa)*(1.-celula[ind].bet)/bo;
+    				double fa=xa*(1.-celula[ind].bet)/ba;
+    				double fc=celula[ind].bet/bc;
+    				double ft=fo+fa+fc;
+
+    				double bo2=celula[ind].flui.BOFunc(pr*(1.+deri), tr);
+    				double ba2=celula[ind].flui.BAFunc(pr*(1.+deri), tr);
+    				double bc2=rhocs/rhoc2;
+    				double bg2=Rhogs/rhog2;
+    				double xa2=celula[ind].flui.FracAguaInSitu(pr*(1.+deri),tr);
+    				double fo2=(1.-xa2)*(1.-celula[ind].bet)/bo2;
+    				double fa2=xa2*(1.-celula[ind].bet)/ba2;
+    				double fc2=celula[ind].bet/bc2;
+    				double ft2=fo2+fa2+fc2;
+
+    				if(celula[ind].alf<1.-1e-5 && xa<1.-1e-5 && celula[ind].bet<1-1e-5){
+    					vmassT*=(bo/((1.-celula[ind].alf)*(1.-xa)*(1.-celula[ind].bet)));
+    					vmassT2*=(bo2/((1.-celula[ind].alf)*(1.-celula[ind].bet)));
+    				}
+    				else if(celula[ind].alf<1.-1e-5&& celula[ind].bet<1-1e-5){
+    					vmassT*=(ba/((1.-celula[ind].alf)*(1.-celula[ind].bet)));
+    					vmassT2*=(ba2/((1.-celula[ind].alf)*(1.-celula[ind].bet)));
+    				}
+    				else if(celula[ind].alf<1.-1e-5){
+    					vmassT*=(bc/((1.-celula[ind].alf)));
+    					vmassT2*=(bc2/((1.-celula[ind].alf)));
+    				}
+    				else{
+    					vmassT*=(bg/((1.-celula[ind].alf)));
+    					vmassT2*=(bg2/((1.-celula[ind].alf)));
+    				}
+
+    				celula[ind].fontemassLR += (1. - celula[ind].alf) * (1. - celula[ind].bet) *
+    						vmassT * rhol;
+    				celula[ind].fontemassCR += (1. - celula[ind].alf) * celula[ind].bet *
+    						vmassT * rhoc;
+    				celula[ind].fontemassGR += 1 * celula[ind].alf *
+    						vmassT * rhog;
+
+
+    				celula[ind].acsr.ipr.deriP = ((1. - celula[ind].alf)*(1. - celula[ind].bet)*rhol2*vmassT2-
+    						celula[ind].fontemassLR)/(deri*pr);
+    				celula[ind].acsr.ipr.deriC = ((1. - celula[ind].alf)*celula[ind].bet*rhoc2*vmassT2-
+    						celula[ind].fontemassCR)/(deri*pr);
+    				celula[ind].acsr.ipr.deriG = (celula[ind].alf*rhog2*vmassT2-
+    						celula[ind].fontemassGR)/(deri*pr);
+
+    				/*celula[ind].fontemassLR += (1. - celula[ind].alf) * (1. - celula[ind].bet) *
+    						celula[ind].acsr.ipr.VMas(pr, tr) * celula[ind].flui.MasEspLiq(pr, tr);
+    				celula[ind].fontemassCR += (1. - celula[ind].alf) * celula[ind].bet *
+    						celula[ind].acsr.ipr.VMas(pr, tr) * celula[ind].fluicol.MasEspFlu(pr, tr);
+    				celula[ind].fontemassGR += 1 * celula[ind].alf *
+    						celula[ind].acsr.ipr.VMas(pr, tr) * celula[ind].flui.MasEspGas(pr, tr);
+    				celula[ind].acsr.ipr.deriP *= (1. - celula[ind].alf) * (1. - celula[ind].bet) *
+    						celula[ind].flui.MasEspLiq(pr, tr);
+    				celula[ind].acsr.ipr.deriC *= (1. - celula[ind].alf) * celula[ind].bet *
+    						celula[ind].fluicol.MasEspFlu(pr, tr);
+    				celula[ind].acsr.ipr.deriG *= 1 * celula[ind].alf * celula[ind].flui.MasEspGas(pr, tr);*/
+    			}
     		}
     	}
     	else{
@@ -4753,7 +5245,24 @@ void SProd::renovaFonte(int ind) {
         double rhog = celula[ind].flui.MasEspGas(pres, temp);
         double rhoP = celula[ind].flui.MasEspLiq(pres, temp);
         double rhoC = celula[ind].fluicol.MasEspFlu(pres, temp);
-        celula[ind].acsr.fontechk.titT = alf * rhog / (alf * rhog + (1 - alf) * (bet * rhoC + (1 - bet) * rhoP));
+        if(celula[ind].acsr.fontechk.modoTitulo==0)
+        	celula[ind].acsr.fontechk.titT = alf * rhog / (alf * rhog + (1 - alf) * (bet * rhoC + (1 - bet) * rhoP));
+        else{
+        	celula[ind].acsr.fontechk.titT =celula[ind].acsr.fontechk.fluidoP.FracMassHidra(pres, temp);
+
+        	if(alf>1.-1e-9)celula[ind].acsr.fontechk.titT=1.;
+        	else if(alf<1e-9)celula[ind].acsr.fontechk.titT=0.;
+        	else{
+        		double rholmix=bet*rhoC+(1.-bet)*rhoP;
+        		double titBeta=(1 - bet) * rhoP/rholmix;
+        		double titH=celula[ind].acsr.fontechk.titT;
+        		if(titBeta>1e-9)celula[ind].acsr.fontechk.titT=titH/(titH+(1.-titH)/titBeta);
+        		else{
+        			celula[ind].acsr.fontechk.titT=alf*celula[ind].flui.MasEspGas(pres, temp);
+        			celula[ind].acsr.fontechk.titT=celula[ind].acsr.fontechk.titT/(celula[ind].acsr.fontechk.titT+(1-alf)*rhoC);
+        		}
+        	}
+        }
         celula[ind].acsr.fontechk.betIST = bet;
         if ((*vg1dSP).chaveRedeParalela == 0 || (*vg1dSP).iterRede > 0 || redeParalelaS == 1 || redeParalelaCCsecundario == 1) {
             celula[ind].acsr.fontechk.VMas();
@@ -4797,7 +5306,87 @@ void SProd::renovaFonte(int ind) {
         }
     }
     if (celula[ind].acsr.tipo == 15) {
-        celula[ind].acsr.radialPoro.pW.val[0] = celula[ind].pres;
+        double rs;
+        double bo;
+        double ba;
+
+        if (celula[ind].flui.RGO < 1e7) {
+            rs = celula[ind + 1].flui.RS(celula[ind].pres, celula[ind].temp);
+            bo = celula[ind + 1].flui.BOFunc(celula[ind].pres, celula[ind].temp, rs);
+            ba = celula[ind + 1].flui.BAFunc(celula[ind].pres, celula[ind].temp);
+            rs = rs * 6.29 / 35.31467;
+        } else {
+            bo = 1;
+            rs = 0;
+            ba = 0.;
+        }
+        // BSW in-situ da celula anterior, na marcha, a i-esima celula
+        double vfw = celula[ind + 1].flui.BSW * ba / (bo + ba * celula[ind + 1].flui.BSW - celula[ind + 1].flui.BSW * bo);
+        //celula[ind].acsr.radialPoro.sWPoc = vfw * (1. - celula[ind].acsr.radialPoro.satAconat) + celula[ind].acsr.radialPoro.satAconat;
+        celula[ind].acsr.radialPoro.Pint = celula[ind].pres;
+        celula[ind].acsr.radialPoro.sWPoc =celula[ind].acsr.radialPoro.AguaLivreFracPoc[0]=atualizaAguaLivreDutoPoroso(ind);
+        //celula[ind].acsr.radialPoro.sWPoc =celula[ind].acsr.radialPoro.AguaLivreFracPoc[0]=vfw;
+        celula[ind].acsr.radialPoro.pW.val[0] =celula[ind].pres;
+        if (modoPerm == 0 && (*vg1dSP).lixo5 > 1e-15) {
+            if(celula[ind].acsr.radialPoro.celula[1].Pcamada<celula[ind].acsr.radialPoro.celula[2].Pcamada ||
+            		celula[ind].acsr.radialPoro.tipoModelOleo==2){
+            	celula[ind].acsr.radialPoro.celula[0].ip=celula[ind].acsr.radialPoro.ip;
+            	celula[ind].acsr.radialPoro.avancoPressao();
+            	celula[ind].fontemassLR = celula[ind].acsr.radialPoro.fluxIni + celula[ind].acsr.radialPoro.fluxIniA;
+            	celula[ind].fontemassCR = 0.;
+            	celula[ind].fontemassGR = celula[ind].acsr.radialPoro.fluxIniG;
+            }
+            else{
+            	celula[ind].acsr.radialPoro.celula[0].ip=0*celula[ind].acsr.radialPoro.ipInj;
+            	celula[ind].acsr.radialPoro.avancoPressao();
+            	double vmassT=celula[ind].acsr.radialPoro.fluxIni +
+            			celula[ind].acsr.radialPoro.fluxIniA+celula[ind].acsr.radialPoro.fluxIniG;
+            	double deriTot=celula[ind].acsr.radialPoro.DfluxIni+
+            			celula[ind].acsr.radialPoro.DfluxIniG+celula[ind].acsr.radialPoro.DfluxIniA;
+
+   				double tit;
+    				double titBeta;
+    				double titH;
+    				tit = celula[ind].alf * celula[ind].flui.MasEspGas(pr, tr) /
+    					(celula[ind].alf * celula[ind].flui.MasEspGas(pr, tr) +
+    							(1. - celula[ind].alf) * (1. - celula[ind].bet) * celula[ind].flui.MasEspLiq(pr, tr) +
+								(1. - celula[ind].alf) * celula[ind].bet * celula[ind].fluicol.MasEspFlu(pr, tr));
+    				if(celula[ind].alf>1.-1e-9)tit=1.;
+    				else if(celula[ind].alf<1e-9)tit=0.;
+    				else{
+    					double rholp=celula[ind].flui.MasEspLiq(pr, tr);
+    					double rholc=celula[ind].fluicol.MasEspFlu(pr, tr);
+    					double rholmixL=(1. - celula[ind].bet) * rholp+celula[ind].bet * rholc;
+    					titBeta=(1 - celula[ind].bet) * rholp/rholmixL;
+    					titH=celula[ind].flui.FracMassHidra(celula[ind].pres, celula[ind].temp);
+    					if(titBeta>1e-9)tit=titH/(titH+(1.-titH)/titBeta);
+    					else{
+    						tit=celula[ind].alf*celula[ind].flui.MasEspGas(celula[ind].pres, celula[ind].temp);
+    						tit=tit/(tit+(1-celula[ind].alf)*rholc);
+    					}
+    				}
+
+    				celula[ind].fontemassLR += (1.-titH)*vmassT;
+    				celula[ind].fontemassCR += 0.;
+    				celula[ind].fontemassGR += titH*vmassT;
+
+    				celula[ind].acsr.radialPoro.DfluxIni = (1.-titH)*deriTot;
+    				celula[ind].acsr.radialPoro.DfluxIniA = 0.;
+    				celula[ind].acsr.radialPoro.DfluxIniG = titH*deriTot;
+
+            }
+        } else {
+            celula[ind].acsr.radialPoro.pseudoTrans(1);
+            //for(int it=0;it<1000;it++)celula[ind].acsr.radialPoro.solveTrans();
+            celula[ind].fontemassLR = celula[ind].acsr.radialPoro.fluxIni + celula[ind].acsr.radialPoro.fluxIniA;
+            celula[ind].fontemassCR = 0.;
+            celula[ind].fontemassGR = celula[ind].acsr.radialPoro.fluxIniG;
+        }
+        double bswRad=atualizaBSWPorosoDuto(ind);
+        celula[ind].acsr.radialPoro.flup.BSW=bswRad;
+        //celula[ind].acsr.radialPoro.flup.BSW=celula[ind].flui.BSW;
+
+        /*celula[ind].acsr.radialPoro.pW.val[0] = celula[ind].pres;
         double rs;
         double bo;
         double ba;
@@ -4813,7 +5402,8 @@ void SProd::renovaFonte(int ind) {
         }
         // BSW in-situ da celula anterior, na marcha, a i-esima celula
         double vfw = celula[ind + 1].flui.BSW * ba / (bo + ba * celula[ind + 1].flui.BSW - celula[ind + 1].flui.BSW * bo);
-        celula[ind].acsr.radialPoro.sWPoc = vfw * (1. - celula[ind].acsr.radialPoro.satAconat) + celula[ind].acsr.radialPoro.satAconat;
+        celula[ind].acsr.radialPoro.AguaLivreFracPoc[0]=celula[ind].acsr.radialPoro.sWPoc =
+        		vfw * (1. - celula[ind].acsr.radialPoro.satAconat) + celula[ind].acsr.radialPoro.satAconat;
         celula[ind].acsr.radialPoro.Pint = celula[ind].pres;
         if (modoPerm == 0) {
             celula[ind].acsr.radialPoro.avancoPressao();
@@ -4825,7 +5415,7 @@ void SProd::renovaFonte(int ind) {
             celula[ind].fontemassLR = celula[ind].acsr.radialPoro.fluxIni + celula[ind].acsr.radialPoro.fluxIniA;
             celula[ind].fontemassCR = 0.;
             celula[ind].fontemassGR = celula[ind].acsr.radialPoro.fluxIniG;
-        }
+        }*/
     }
     if (celula[ind].acsr.tipo == 16) {
         celula[ind].acsr.poroso2D.dados.pW.val[0] = celula[ind].pres;
@@ -4869,13 +5459,34 @@ void SProd::renovaFonte(int ind) {
         double temp = celula[iJus].temp;
         double alf = celula[iJus].alf;
         double bet = celula[iJus].bet;
+        if(celula[iJus].pres<celula[ind].pres){
+            alf = celula[iJus].alf;
+            bet = celula[iJus].bet;
+        }
         double rhog = celula[iJus].flui.MasEspGas(pres, temp);
         double rhoP = celula[iJus].flui.MasEspLiq(pres, temp);
         double rhoC = celula[iJus].fluicol.MasEspFlu(pres, temp);
         celula[iJus].acsr.fontechk.pamb=celula[ind].pres;
         celula[iJus].acsr.fontechk.tamb=celula[ind].temp;
         celula[iJus].acsr.fontechk.fluidoPamb=celula[ind].flui;
-        celula[iJus].acsr.fontechk.titT = alf* rhog / (alf * rhog + (1 - alf) * (bet * rhoC + (1 - bet) * rhoP));
+        if(celula[iJus].acsr.fontechk.modoTitulo==0)
+        	celula[iJus].acsr.fontechk.titT = alf* rhog / (alf * rhog + (1 - alf) * (bet * rhoC + (1 - bet) * rhoP));
+        else if(celula[iJus].acsr.fontechk.modoTitulo==1){
+        	celula[iJus].acsr.fontechk.titT =celula[iJus].acsr.fontechk.fluidoP.FracMassHidra(pres, temp);
+
+        	if(alf>1.-1e-9)celula[iJus].acsr.fontechk.titT=1.;
+        	else if(alf<1e-9)celula[iJus].acsr.fontechk.titT=0.;
+        	else{
+        		double rholmix=bet*rhoC+(1.-bet)*rhoP;
+        		double titBeta=(1 - bet) * rhoP/rholmix;
+        		double titH=celula[iJus].acsr.fontechk.titT;
+        		if(titBeta>1e-9)celula[iJus].acsr.fontechk.titT=titH/(titH+(1.-titH)/titBeta);
+        		else{
+        			celula[iJus].acsr.fontechk.titT=alf*celula[iJus].flui.MasEspGas(pres, temp);
+        			celula[iJus].acsr.fontechk.titT=celula[iJus].acsr.fontechk.titT/(celula[iJus].acsr.fontechk.titT+(1-alf)*rhoC);
+        		}
+        	}
+        }
         celula[iJus].acsr.fontechk.betIST = bet;
         pres = celula[ind].pres;
         temp = celula[ind].temp;
@@ -4884,18 +5495,53 @@ void SProd::renovaFonte(int ind) {
         rhog = celula[ind].flui.MasEspGas(pres, temp);
         rhoP = celula[ind].flui.MasEspLiq(pres, temp);
         rhoC = celula[ind].fluicol.MasEspFlu(pres, temp);
-        celula[iJus].acsr.fontechk.titamb = alf * rhog / (alf * rhog + (1 - alf) * (bet * rhoC + (1 - bet) * rhoP));
+        if(celula[iJus].acsr.fontechk.modoTitulo==0)
+        	celula[iJus].acsr.fontechk.titamb = alf* rhog / (alf * rhog + (1 - alf) * (bet * rhoC + (1 - bet) * rhoP));
+        else{
+        	celula[iJus].acsr.fontechk.titamb = celula[ind].acsr.fontechk.fluidoPamb.FracMassHidra(pres, temp);
+        	if(alf>1.-1e-9)celula[iJus].acsr.fontechk.titamb=1.;
+        	else if(alf<1e-9)celula[iJus].acsr.fontechk.titamb=0.;
+        	else{
+        		double rholmix=bet*rhoC+(1.-bet)*rhoP;
+        		double titBeta=(1 - bet) * rhoP/rholmix;
+        		double titH=celula[iJus].acsr.fontechk.titamb;
+        		if(titBeta>1e-9)celula[iJus].acsr.fontechk.titamb=titH/(titH+(1.-titH)/titBeta);
+        		else{
+        			celula[iJus].acsr.fontechk.titamb=alf*celula[ind].flui.MasEspGas(pres, temp);
+        			celula[iJus].acsr.fontechk.titamb=celula[iJus].acsr.fontechk.titamb/(celula[iJus].acsr.fontechk.titamb+(1-alf)*rhoC);
+        		}
+        	}
+        }
         celula[iJus].acsr.fontechk.betISamb = bet;
         celula[iJus].acsr.fontechk.VMas();
-        celula[ind].fontemassLR -= celula[iJus].acsr.fontechk.masP;
-        celula[ind].fontemassCR -= celula[iJus].acsr.fontechk.masC;
-        celula[ind].fontemassGR -= celula[iJus].acsr.fontechk.masG;
+        double massTot=celula[iJus].acsr.fontechk.masP+celula[iJus].acsr.fontechk.masC+celula[iJus].acsr.fontechk.masG;
+        double tit;
+        if(celula[ind].pres>celula[iJus].pres){
+        	celula[ind].fontemassLR -= celula[iJus].acsr.fontechk.masP;
+        	celula[ind].fontemassCR -= celula[iJus].acsr.fontechk.masC;
+        	celula[ind].fontemassGR -= celula[iJus].acsr.fontechk.masG;
+        }
+        else{
+        	double titH=celula[iJus].acsr.fontechk.fluidoP.FracMassHidra(celula[ind].pres, celula[ind].temp);
+        	celula[ind].fontemassCR -= celula[iJus].acsr.fontechk.masC;
+        	celula[ind].fontemassGR-=(massTot-celula[iJus].acsr.fontechk.masC)*titH;
+        	celula[ind].fontemassLR-=(massTot-celula[iJus].acsr.fontechk.masC)*(1.-titH);
+        }
     }
     if (celula[ind].acsr.tipo == 19) {
     	int iMon=celula[ind].acsr.indMonRecic;
-        celula[ind].fontemassLR -= celula[iMon].fontemassLR;
-        celula[ind].fontemassCR -= celula[iMon].fontemassCR;
-        celula[ind].fontemassGR -= celula[iMon].fontemassGR;
+    	if(celula[ind].pres>=celula[iMon].pres){
+            celula[ind].fontemassLR += celula[ind].acsr.fontechk.masP;
+            celula[ind].fontemassCR += celula[ind].acsr.fontechk.masC;
+            celula[ind].fontemassGR += celula[ind].acsr.fontechk.masG;
+    	}
+    	else{
+    		double massTot=celula[ind].acsr.fontechk.masP+celula[ind].acsr.fontechk.masC+celula[ind].acsr.fontechk.masG;
+        	double titH=celula[ind].acsr.fontechk.fluidoPamb.FracMassHidra(celula[ind].pres, celula[ind].temp);
+        	celula[ind].fontemassCR += celula[ind].acsr.fontechk.masC;
+        	celula[ind].fontemassGR+=(massTot-celula[ind].acsr.fontechk.masC)*titH;
+        	celula[ind].fontemassLR+=(massTot-celula[ind].acsr.fontechk.masC)*(1.-titH);
+    	}
     }
 
     if (arq.calculaEnvelope == 1 && arq.tipoHmodel == 2 && celula[ind].flui.BSW > 1e-12 && (*vg1dSP).lixo5 > 0.01) {
@@ -4911,7 +5557,8 @@ void SProd::renovaFonte(int ind) {
 
 void SProd::renovaalbetini() {
 
-    celula[0].alfini = celula[0].alf;
+    celula[0].dalfdt=(celula[0].alf-celula[0].alfini)/celula[0].dt;
+	celula[0].alfini = celula[0].alf;
     celula[0].betini = celula[0].bet;
     celula[0].alfPigDini = celula[0].alfPigD;
     celula[0].betPigDini = celula[0].betPigD;
@@ -4933,6 +5580,7 @@ void SProd::renovaalbetini() {
 
     for (int i = 0; i <= ncel; i++) {
         celula[i].estadoPigini = celula[i].estadoPig;
+        celula[i].dalfdt=(celula[i].alf-celula[i].alfini)/celula[i].dt;
         celula[i].alfini = celula[i].alf;
         if (i > 0)
             celula[i - 1].alfRini = celula[i].alfini;
@@ -6700,7 +7348,7 @@ void SProd::auxMiniTab(ProFlu &flui) {
     }
     if(titVec[3].first>1.-1e-3){
     	int busca=2;
-    	while(busca>=0 && titVec[busca].first>1.+1e-3)busca--;
+    	while(busca>=0 && titVec[busca].first>1.-1e-3)busca--;
     	if(busca>=0){
     		int jtroca;
     		int ktroca;
@@ -7819,6 +8467,65 @@ void SProd::avaliaParafina() {
     }
 }
 
+double SProd::atualizaBSWPorosoDuto(int i) {
+	 double bsw=celula[i].acsr.radialPoro.celula[2].flup.BSW;
+	 double pres=celula[i].pres;
+	 double temp=celula[i].temp;
+	 double fw=celula[i].acsr.radialPoro.celula[2].flup.FracAguaInSitu(pres, temp);
+	 double FG=celula[i].acsr.radialPoro.celula[2].alf;
+	 double ba=celula[i].acsr.radialPoro.celula[2].flup.BAFunc(pres, temp);
+	 double bo=celula[i].acsr.radialPoro.celula[2].flup.BOFunc(pres, temp);
+	 double FAL=celula[i].acsr.radialPoro.celula[2].AguaLivreFrac;
+
+	 double qal=celula[i].acsr.radialPoro.celula[2].QwcamadaR;
+	 double qaa=celula[i].acsr.radialPoro.celula[2].QfcamadaR*(1.-FG)*fw;
+	 double qov=celula[i].acsr.radialPoro.celula[2].QfcamadaR*(1.-FG)*(1.-fw);
+
+	 double qom=fabs(qov/bo);
+	 double qat=fabs(qal+qaa)/ba;
+
+	 if(qom+qat>1e-5)return qat/(qom+qat);
+	 else return 1.;
+
+	 /*//double qom=(1.-FAL)*(1-FG)*(1-fw)/bo;
+	 double qom=1.;
+	 //double qaa;
+	 if(bsw<1.-1e-5)qaa=bsw*qom/(1.-bsw);
+	 double qal;
+	 //qal=FAL/ba;
+	 if(fw<1.-1e-5 && FG<1.-1e-5 && FAL<1.-1e-5){
+		 double razG=FG/(1.-FG);
+		 double razw=fw/(1.-fw);
+		 qal=(bo/ba)*(1.+razG+razG*razw+razw)*FAL/(1.-FAL);
+		 qal=(bo/ba)*(1.-fw*FG)/((1.-FG)*(1.-fw)*(1.-FAL));
+		 qaa=bsw/(1.-bsw);
+		 return (qal+qaa)/(qom+qal+qaa);
+	 }
+	 else return 1.;*/
+}
+
+double SProd::atualizaAguaLivreDutoPoroso(int i) {
+
+	double qgas=0.;
+	if(celula[i].QG<0)qgas=fabs(celula[i].QG);
+	double qliq=0.;
+	double qad=0.;
+	if(celula[i].QL<0){
+		qliq=fabs(celula[i].QL);
+		if(celula[i].bet<1.-1e-5 && celula[i].flui.BSW>celula[i].acsr.radialPoro.celula[0].flup.BSW){
+			double pres=celula[i].pres;
+			double temp=celula[i].temp;
+			double ba=celula[i].flui.BAFunc(pres, temp);
+			double bo=celula[i].flui.BOFunc(pres, temp);
+			double delBSW=ba*(celula[i].flui.BSW-celula[i].acsr.radialPoro.celula[0].flup.BSW);
+			qad=((1.-celula[i].bet)/(bo+celula[i].flui.BSW*ba/(1.-celula[i].flui.BSW)))*(delBSW/(1.-celula[i].flui.BSW))*qliq;
+		}
+	}
+	double fracagualivre=0.;
+	if((qliq+qgas)>1e-5)fracagualivre=(celula[i].bet*qliq+qad)/(qliq+qgas);
+	return fracagualivre;
+}
+
 void SProd::renovaRGOdgYco2(ProFlu fluiRev) {
     Vcr<double> rgo(ncel);
     Vcr<double> dg(ncel);
@@ -7843,7 +8550,7 @@ void SProd::renovaRGOdgYco2(ProFlu fluiRev) {
     if ((*vg1dSP).chaverede != 0 && (celula[0].acsr.tipo == 10 || arq.ConContEntrada > 0))
         imin = 0;
     if (celula[0].acsr.tipo == 15 && (celula[0].fontemassCR + celula[0].fontemassGR + celula[0].fontemassLR) > 0.)
-        celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+        celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
     else if (celula[0].acsr.tipo == 16 && (celula[0].fontemassCR + celula[0].fontemassGR + celula[0].fontemassLR) > 0.)
         celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
 {
@@ -8089,11 +8796,18 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            if (celula[i].acsr.injg.FluidoPro.BSW < 1 - (*vg1dSP).localtiny)
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            /*if (celula[i].acsr.injg.FluidoPro.BSW < 1 - (*vg1dSP).localtiny)
                 rholSTF = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag + fluF.Deng * 1.225 * rgoFO * (1. - fluF.BSW);
             else
                 rholSTF = fluF.BSW * 1000 * fluF.Denag;
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
+            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);*/
 
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
@@ -8132,11 +8846,18 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            if (fluF.BSW < 1 - (*vg1dSP).localtiny)
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            /*if (fluF.BSW < 1 - (*vg1dSP).localtiny)
                 rholSTF = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag + fluF.Deng * 1.225 * rgoFO * (1. - fluF.BSW);
             else
                 rholSTF = fluF.BSW * 1000 * fluF.Denag;
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
+            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);*/
 
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
@@ -8175,11 +8896,18 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            rholSTF = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) +
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            /*rholSTF = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) +
                       fluF.BSW * 1000 *
                           fluF.Denag +
                       fluF.Deng * 1.225 * rgoFO * (1. - fluF.BSW);
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
+            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);*/
 
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
@@ -8222,7 +8950,14 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            //fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
                 double contrabsw = 1. - bswaux;
@@ -8266,10 +9001,17 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            if (celula[i].acsr.fontechk.ambGas != 1 || (fonteO + fonteG) < 0.)
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            /*if (celula[i].acsr.fontechk.ambGas != 1 || (fonteO + fonteG) < 0.)
                 fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
             else
-                fonteO = 0.;
+                fonteO = 0.;*/
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
                 double contrabsw = 1. - bswaux;
@@ -8304,13 +9046,22 @@ CapturaExcecao capturaOmp;
             yco2FO = fluF.yco2;
             rgoFO = fluF.RGO;
 
-            rholSTF = (1 - celula[i].acsr.radialPoro.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + celula[i].acsr.radialPoro.BSW * 1000 * fluF.Denag + fluF.Deng * 1.225 * rgoFO * (1. - celula[i].acsr.radialPoro.BSW);
+            rholSTF = (1 - celula[i].acsr.radialPoro.flup.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) +
+            		celula[i].acsr.radialPoro.flup.BSW * 1000 * fluF.Denag +
+					fluF.Deng * 1.225 * rgoFO * (1. - celula[i].acsr.radialPoro.flup.BSW);
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - celula[i].acsr.radialPoro.BSW) / rholSTF);
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            //fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - celula[i].acsr.radialPoro.BSW) / rholSTF);
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
-                double bswaux = celula[i].acsr.radialPoro.BSW;
+                double bswaux = celula[i].acsr.radialPoro.flup.BSW;
                 double contrabsw = 1. - bswaux;
                 if (contrabsw <= (*vg1dSP).localtiny)
                     contrabsw = 0.9 * (*vg1dSP).localtiny;
@@ -8324,10 +9075,10 @@ CapturaExcecao capturaOmp;
                     fonteA *= ((bswaux / contrabsw) / rhoPSTF);
                 } else {
                     fonteP = 0.;
-                    fonteA *= (1 / (celula[i].acsr.radialPoro.BSW * 1000 * fluF.Denag));
+                    fonteA *= (1 / (celula[i].acsr.radialPoro.flup.BSW * 1000 * fluF.Denag));
                 }
                 APIF = fluF.API;
-                BSWF = celula[i].acsr.radialPoro.BSW;
+                BSWF = celula[i].acsr.radialPoro.flup.BSW;
                 denagF = fluF.Denag;
                 viscLF = 0 * 30 + 1 * fluF.VisOM(tL);
                 viscHF = 0 * 20 + 1 * fluF.VisOM(tH);
@@ -8347,7 +9098,14 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - celula[i].acsr.poroso2D.dados.transfer.BSW) / rholSTF);
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            //fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - celula[i].acsr.poroso2D.dados.transfer.BSW) / rholSTF);
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = celula[i].acsr.poroso2D.dados.transfer.BSW;
                 double contrabsw = 1. - bswaux;
@@ -8387,11 +9145,18 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            if (fluF.BSW < 1 - (*vg1dSP).localtiny)
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+            /*if (fluF.BSW < 1 - (*vg1dSP).localtiny)
                 rholSTF = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag + fluF.Deng * 1.225 * rgoFO * (1. - fluF.BSW);
             else
                 rholSTF = fluF.BSW * 1000 * fluF.Denag;
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
+            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);*/
 
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
@@ -8425,6 +9190,7 @@ CapturaExcecao capturaOmp;
                 fluF = celula[imon].flui;
 
             titFonte = fluF.dStockTankVaporMassFraction;
+
             dgFO = fluF.Deng;
             yco2FO = fluF.yco2;
             rgoFO = fluF.RGO;
@@ -8432,11 +9198,18 @@ CapturaExcecao capturaOmp;
             double rsF = fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             razdgdF = 1 / fluF.rDgD;
             razdglF = 1 / fluF.rDgL;
-            if (fluF.BSW < 1 - (*vg1dSP).localtiny)
+            double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+            double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+            double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+            if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+            	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+            }
+            else fonteO=0.;
+           /* if (fluF.BSW < 1 - (*vg1dSP).localtiny)
                 rholSTF = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag + fluF.Deng * 1.225 * rgoFO * (1. - fluF.BSW);
             else
                 rholSTF = fluF.BSW * 1000 * fluF.Denag;
-            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);
+            fonteO = (fonteO + fonteG) * razdgdF * (fluF.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / rholSTF);*/
 
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
@@ -8479,7 +9252,14 @@ CapturaExcecao capturaOmp;
                 double rsF = celula[i].flui.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
                 razdgdF = 1 / celula[i].flui.rDgD;
                 razdglF = 1 / celula[i].flui.rDgL;
-                fonteO = (fonteO + fonteG) * (razdgdF * rsF * (1. - celula[i].flui.BSW) / rholSTF);
+                double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+                double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+                double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+                if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+                	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+                }
+                else fonteO=0.;
+               // fonteO = (fonteO + fonteG) * (razdgdF * rsF * (1. - celula[i].flui.BSW) / rholSTF);
                 if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                     double rhoPSTF = (1 - celula[i].flui.BSW) * (1000 * 141.5 / (131.5 + celula[i].flui.API)) + celula[i].flui.BSW * 1000 * celula[i].flui.Denag;
                     fonteP *= ((1 - celula[i].flui.BSW) / rhoPSTF);
@@ -8506,8 +9286,14 @@ CapturaExcecao capturaOmp;
                     double rsF = celula[i - 1].flui.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
                     razdgdF = 1 / celula[i - 1].flui.rDgD;
                     razdglF = 1 / celula[i - 1].flui.rDgL;
-                    fonteO = (fonteO + fonteG) * (razdgdF * rsF *
-                                                  (1. - celula[i - 1].flui.BSW) / rholSTF);
+                    double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+                    double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+                    double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+                    if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+                    	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+                    }
+                    else fonteO=0.;
+                    //fonteO = (fonteO + fonteG) * (razdgdF * rsF *(1. - celula[i - 1].flui.BSW) / rholSTF);
                     if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                         double rhoPSTF = (1 - celula[i - 1].flui.BSW) * (1000 * 141.5 / (131.5 + celula[i - 1].flui.API)) +
                                          celula[i - 1].flui.BSW * 1000 *
@@ -8533,8 +9319,15 @@ CapturaExcecao capturaOmp;
                     double rsF = celula[i].flui.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
                     razdgdF = 1 / celula[i].flui.rDgD;
                     razdglF = 1 / celula[i].flui.rDgL;
-                    fonteO = (fonteO + fonteG) * (razdgdF * celula[i].flui.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) *
-                                                  (1. - celula[i].flui.BSW) / rholSTF);
+                    double fwF=fluF.FracAguaInSitu(celula[i].pres, celula[i].temp, rsF);
+                    double boF=fluF.BOFunc(celula[i].pres, celula[i].temp, rsF);
+                    double rhoLF=fluF.MasEspLiq(celula[i].pres, celula[i].temp,rsF);
+                    if (fluF.BSW < 1 - (*vg1dSP).localtiny){
+                    	fonteO*=((1.-fwF)/rhoLF)*rsF/(boF);
+                    }
+                    else fonteO=0.;
+                   // fonteO = (fonteO + fonteG) * (razdgdF * celula[i].flui.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467) *
+                   //                               (1. - celula[i].flui.BSW) / rholSTF);
                     if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
                         double rhoPSTF = (1 - celula[i].flui.BSW) * (1000 * 141.5 / (131.5 + celula[i].flui.API)) +
                                          celula[i].flui.BSW * 1000 *
@@ -8560,10 +9353,12 @@ CapturaExcecao capturaOmp;
 
         MultOe = 0.;
         if (celula[i].flui.dStockTankVaporMassFraction < 1. - 1e-15)
-            MultOe = celula[i].QL * (1 - betI0) * (1 - bsw0) * razdgd0 * rs0 / bo0;
+            //MultOe = celula[i].QL * (1 - betI0) * (1 - bsw0) * razdgd0 * rs0 / bo0;
+        	MultOe = celula[i].QL * (1 - betI0) * (1 - bsw0)  * rs0 / bo0;
         MultOd = 0.;
         if (celula[i + 1].flui.dStockTankVaporMassFraction < 1. - 1e-15)
-            MultOd = celula[i + 1].QL * (1 - betI1) * (1 - bsw1) * razdgd1 * rs1 / bo1;
+            //MultOd = celula[i + 1].QL * (1 - betI1) * (1 - bsw1) * razdgd1 * rs1 / bo1;
+        	MultOd = celula[i + 1].QL * (1 - betI1) * (1 - bsw1) * rs1 / bo1;
         double MultGe = (celula[i].MC - celula[i].Mliqini) * razdgl0 / (rhogST0);
         double MultGd = (celula[i + 1].MC - celula[i + 1].Mliqini) * razdgl1 / (rhogST1);
         double volleveFim = (((1 - hol) * rhog * razdgl / (rhogST)) + hol * (1 - bet) * (1. - bsw) * rs * razdgd / (bo));
@@ -8636,10 +9431,13 @@ CapturaExcecao capturaOmp;
         if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
             if ((volaguaFim + volpesFim) > 1e-3 && ((fonteP > 0 || fonteA > 0) ||
                                                     ((MultPd < 0 || MultPe > 0) || (MultAd < 0 || MultAe > 0)))) {
-                BSW[i] = (dt * (BSWF * (fonteA + fonteP) / dx + 1. * BSWini * (residuoA + residuoP) - (BSW1 * (MultAd + MultPd) - BSW0 * (MultAe + MultPe)) / dx) + BSWini * (celula[i].VolAguaST + celula[i].VolPesaST) * at) /
+                BSW[i] = (dt * (BSWF * (fonteA + fonteP) / dx + 1. * BSWini * (residuoA + residuoP) - (BSW1 * (MultAd + MultPd) - BSW0 * (MultAe + MultPe)) / dx) +
+                		BSWini * (celula[i].VolAguaST + celula[i].VolPesaST) * at) /
                          ((volaguaFim + volpesFim) * at - 0. * (residuoA + residuoP) * dt);
-                denag[i] = (dt * (denagF * (fonteA) / dx + 1. * denagini * (residuoA) - (denag1 * (MultAd)-denag0 * (MultAe)) / dx) + denagini * (celula[i].VolAguaST) * at) /
-                           ((volaguaFim)*at - 0. * (residuoA)*dt);
+                if((volaguaFim) > 1e-3)
+                denag[i] = (dt * (denagF * (fonteA) / dx + 1. * denagini * (residuoA) - (denag1 * (MultAd)-denag0 * (MultAe)) / dx) +
+                		denagini * (celula[i].VolAguaST) * at) /((volaguaFim)*at - 0. * (residuoA)*dt);
+                else denag[i] = celula[i].flui.Denag;
                 if (BSW[i] < 0.)
                     BSW[i] = 0.;
                 else if (BSW[i] > 1.)
@@ -8661,7 +9459,7 @@ capturaOmp.relanca();
 }
     for (int i = imin; i <= ncel - 1; i++) {
         if (trackRGO > 0 && celula[i].flui.corrSat != 4)
-            celula[i].flui.RGO = rgo[i];
+            	celula[i].flui.RGO = rgo[i];
         if (trackDeng > 0 && arq.flashCompleto == 0) {
             celula[i].flui.Deng = dg[i];
             if ((celula[i].flui.Deng > 5 || celula[i].flui.Deng < 0) && i > 0)
@@ -8748,7 +9546,7 @@ void SProd::renovaFracMol(ProFlu fluiRev) {
     double tL = 0.;
     double tH = 70.;
     if (celula[0].acsr.tipo == 15 && (celula[0].fontemassCR + celula[0].fontemassGR + celula[0].fontemassLR) > 0.)
-        celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+        celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
     else if (celula[0].acsr.tipo == 16 && (celula[0].fontemassCR + celula[0].fontemassGR + celula[0].fontemassLR) > 0.)
         celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     int imin = 1;
@@ -9169,7 +9967,7 @@ void SProd::renovaFracMol(ProFlu fluiRev) {
         } else if (celula[i].acsr.tipo == 15) {
             double rsF = celula[i].acsr.radialPoro.flup.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             if (arq.nfluP > 1 || (*vg1dSP).chaverede != 0) {
-                double bswaux = celula[i].acsr.radialPoro.BSW;
+                double bswaux = celula[i].acsr.radialPoro.flup.BSW;
                 double contrabsw = 1. - bswaux;
                 if (contrabsw <= (*vg1dSP).localtiny)
                     contrabsw = 0.9 * (*vg1dSP).localtiny;
@@ -9183,9 +9981,9 @@ void SProd::renovaFracMol(ProFlu fluiRev) {
                     fonteA *= ((bswaux / contrabsw) / rhoPSTF);
                 } else {
                     fonteP = 0.;
-                    fonteA *= (1 / (celula[i].acsr.radialPoro.BSW * 1000 * celula[i].acsr.radialPoro.flup.Denag));
+                    fonteA *= (1 / (celula[i].acsr.radialPoro.flup.BSW * 1000 * celula[i].acsr.radialPoro.flup.Denag));
                 }
-                BSWF = celula[i].acsr.radialPoro.BSW;
+                BSWF = celula[i].acsr.radialPoro.flup.BSW;
                 viscLF = 0 * 30 + 1 * celula[i].acsr.radialPoro.flup.VisOM(tL);
                 viscHF = 0 * 20 + 1 * celula[i].acsr.radialPoro.flup.VisOM(tH);
             }
@@ -9356,7 +10154,7 @@ void SProd::renovaFracMol2(ProFlu fluiRev) {
     Vcr<double> fracMol1G(ncomp);
     Vcr<double> fracMolF(ncomp);
     if (celula[0].acsr.tipo == 15 && (celula[0].fontemassCR + celula[0].fontemassGR + celula[0].fontemassLR) > 0.)
-        celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+        celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
     else if (celula[0].acsr.tipo == 16 && (celula[0].fontemassCR + celula[0].fontemassGR + celula[0].fontemassLR) > 0.)
         celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     double dt = celula[1].dt;
@@ -10150,7 +10948,7 @@ void SProd::renovaFracMol2(ProFlu fluiRev) {
         } else if (celula[i].acsr.tipo == 15) {
             double rsF = celula[i].acsr.radialPoro.flup.RS(celula[i].pres, celula[i].temp) * (6.29 / 35.31467);
             if (arq.nfluP > 0 || (*vg1dSP).chaverede != 0) {
-                double bswaux = celula[i].acsr.radialPoro.BSW;
+                double bswaux = celula[i].acsr.radialPoro.flup.BSW;
                 double contrabsw = 1. - bswaux;
                 if (contrabsw <= (*vg1dSP).localtiny)
                     contrabsw = 0.9 * (*vg1dSP).localtiny;
@@ -10164,9 +10962,9 @@ void SProd::renovaFracMol2(ProFlu fluiRev) {
                     fonteA *= ((bswaux / contrabsw) / rhoPSTF);
                 } else {
                     fonteP = 0.;
-                    fonteA *= (1 / (celula[i].acsr.radialPoro.BSW * 1000 * celula[i].acsr.radialPoro.flup.Denag));
+                    fonteA *= (1 / (celula[i].acsr.radialPoro.flup.BSW * 1000 * celula[i].acsr.radialPoro.flup.Denag));
                 }
-                BSWF = celula[i].acsr.radialPoro.BSW;
+                BSWF = celula[i].acsr.radialPoro.flup.BSW;
                 denagF = celula[i].acsr.radialPoro.flup.Denag;
                 viscLF = 0 * 30 + 1 * celula[i].acsr.radialPoro.flup.VisOM(tL);
                 viscHF = 0 * 20 + 1 * celula[i].acsr.radialPoro.flup.VisOM(tH);
@@ -10340,10 +11138,14 @@ void SProd::renovaFracMol2(ProFlu fluiRev) {
                     (volaguaFim + volpesFim) > 1e-3) &&
                 ((fonteP > 0 || fonteA > 0) ||
                  ((MultPd < 0 || MultPe > 0) || (MultAd < 0 || MultAe > 0)))) {
-                BSW[i] = (dt * (BSWF * (fonteA + fonteP) / dx + 1. * BSWini * (residuoA + residuoP) - (BSW1 * (MultAd + MultPd) - BSW0 * (MultAe + MultPe)) / dx) + BSWini * (celula[i].VolAguaST + celula[i].VolPesaST) * at) / ((volaguaFim + volpesFim) * at -
-                                                                                                                                                                                                                                  0. * dt * (residuoA + residuoP));
-                denag[i] = (dt * (denagF * (fonteA) / dx + 1. * denagini * (residuoA) - (denag1 * (MultAd)-denag0 * (MultAe)) / dx) + denagini * (celula[i].VolAguaST) * at) / ((volaguaFim)*at -
-                                                                                                                                                                                0. * dt * (residuoA));
+                BSW[i] = (dt * (BSWF * (fonteA + fonteP) / dx + 1. * BSWini * (residuoA + residuoP) -
+                		(BSW1 * (MultAd + MultPd) - BSW0 * (MultAe + MultPe)) / dx) +
+                		BSWini * (celula[i].VolAguaST + celula[i].VolPesaST) * at) / ((volaguaFim + volpesFim) * at -
+                        0. * dt * (residuoA + residuoP));
+                if((volaguaFim) > 1e-3)
+                denag[i] = (dt * (denagF * (fonteA) / dx + 1. * denagini * (residuoA) - (denag1 * (MultAd)-denag0 * (MultAe)) / dx) +
+                		denagini * (celula[i].VolAguaST) * at) / ((volaguaFim)*at -  0. * dt * (residuoA));
+                else denag[i] = celula[i].flui.Denag;
                 if (BSW[i] < 0.)
                     BSW[i] = 0.;
                 else if (BSW[i] > 1.)
@@ -11887,24 +12689,42 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
     double romix = alfSup * celula[ncel].rgC + (1 - alfSup) * rholmix;
 
     double tit;
-    if ((massgas >= 0 && celula[ncel - 1].MliqiniR <= 0) || (massgas < 0 && celula[ncel - 1].MliqiniR == 0))
-        tit = 1.;
-    else if (massgas <= 0 && celula[ncel - 1].MliqiniR > 0)
-        tit = 0.;
-    else if (masentrada < 0) {
-        tit = 1.;
-    } else if (fabs(masentrada) < 1e-15)
-        tit = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].pres, celula[ncel].temp) / romix;
-    else
-        tit = fabs(massgas / masentrada);
+    if(chokeSup.modoTitulo==2){
+    	if ((massgas >= 0 && celula[ncel - 1].MliqiniR <= 0) || (massgas < 0 && celula[ncel - 1].MliqiniR == 0))
+    		tit = 1.;
+    	else if (massgas <= 0 && celula[ncel - 1].MliqiniR > 0)
+    		tit = 0.;
+    	else if (masentrada < 0) {
+    		tit = 1.;
+    	} else if (fabs(masentrada) < 1e-15)
+    		tit = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].pres, celula[ncel].temp) / romix;
+    	else
+    		tit = fabs(massgas / masentrada);
+    	if (tit == 0 && alfSup > 0.05)
+    			tit = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].pres, celula[ncel].temp) / romix;
+    }
+    else if(chokeSup.modoTitulo==1)
+    	tit = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].pres, celula[ncel].temp) / romix;
+    else{
+    	if(alfSup>1.-1e-9)tit=1.;
+    	else if(alfSup<1e-9)tit=0.;
+    	else{
+    		double titBeta=(1 - betSup) * rholp/rholmix;
+    		double titH=celula[ncel].flui.FracMassHidra(celula[ncel].pres, celula[ncel].temp);
+    		if(titBeta>1e-9)tit=titH/(titH+(1.-titH)/titBeta);
+    		else{
+    			tit=alfSup*celula[ncel].flui.MasEspGas(celula[ncel].pres, celula[ncel].temp);
+    			tit=tit/(tit+(1-alfSup)*rholc);
+    		}
+    	}
+    }
+
     if (tit > 1)
         tit = 1;
     if (presfim < pGSup) {
         tit = 1.;
     }
 
-    if (tit == 0 && alfSup > 0.05)
-        tit = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].pres, celula[ncel].temp) / romix;
 
     romix = tit * (1. / celula[ncel].rgC) + (1 - tit) * (1. / rholmix);
     romix = 1 / romix;
@@ -11916,7 +12736,7 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
 
     double ypres = pGSup / presfim;
     if (chokeSup.AreaGarg > (1e-3) * celula[ncel - 1].duto.area && ypres < 1.) {
-        double cplM = (1. - betSup) * celula[ncel].flui.CalorLiq(presfim, tESup) -
+        double cplM = (1. - betSup) * celula[ncel].flui.CalorLiq(presfim, tESup) +
                       betSup * celula[ncel].fluicol.CalorLiq(presfim, tESup);
         double jtlM = (1. - betSup) * celula[ncel].flui.JTL(presfim, tESup) - betSup / rholc;
         double cpg = celula[ncel].flui.CalorGas(presfim, tESup);
@@ -11948,9 +12768,53 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
     double sinal2 = 1.;
     pmon = presfim * 1.0001;
     ypres = pGSup / pmon;
+
+    double rholp2 = celula[ncel].flui.MasEspLiq(pmon, celula[ncel].temp);
+    double rholc2 = celula[ncel].fluicol.MasEspFlu(pmon, celula[ncel].temp);
+    double rholmix2 = (1 - betSup) * rholp2 + betSup * rholc2;
+    double romix2 = alfSup * celula[ncel].flui.MasEspGasComp(pmon, celula[ncel].temp) + (1 - alfSup) * rholmix2;
+
+    double tit2;
+    if(chokeSup.modoTitulo==2){
+    	if ((massgas >= 0 && celula[ncel - 1].MliqiniR <= 0) || (massgas < 0 && celula[ncel - 1].MliqiniR == 0))
+    		tit2 = 1.;
+    	else if (massgas <= 0 && celula[ncel - 1].MliqiniR > 0)
+    		tit2 = 0.;
+    	else if (masentrada < 0) {
+    		tit2 = 1.;
+    	} else if (fabs(masentrada) < 1e-15)
+    		tit2 = alfSup * celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp) / romix;
+    	else
+    		tit2 = fabs(massgas / masentrada);
+
+    	if (tit2 == 0 && alfSup > 0.05)
+    		tit2 = alfSup * celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp) / romix2;
+    }
+    if(chokeSup.modoTitulo==1)
+    	tit2 = alfSup * celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp) / romix2;
+    else{
+    	if(alfSup>1.-1e-9)tit2=1.;
+    	else if(alfSup<1e-9)tit2=0.;
+    	else{
+    		double titBeta=(1 - betSup) * rholp2/rholmix2;
+    		double titH=celula[ncel].flui.FracMassHidra(pmon, celula[ncel].temp);
+    		if(titBeta>1e-9)tit2=titH/(titH+(1.-titH)/titBeta);
+    		else{
+    			tit2=alfSup*celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp);
+    			tit2=tit2/(tit2+(1-alfSup)*rholc2);
+    		}
+    	}
+    }
+    if (tit2 > 1)
+        tit2 = 1;
+    if (pmon < pGSup) {
+        tit2 = 1.;
+    }
+
+
     if (ypres > 1.) {
         sinal2 = -1.;
-        tit = 1;
+        tit2 = 1;
         pmon = pGSup;
         ypres = 1. / ypres;
         if (arq.chkv == 0)
@@ -11959,9 +12823,9 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
             sinal2 = 0.;
     }
 
-    double masChk2 = chokeSup.vazmassSachd(ypres, pmon, tESup, alfSup, betSup, tit, celula[ncel - 1].flui,
+    double masChk2 = chokeSup.vazmassSachd(ypres, pmon, tESup, alfSup, betSup, tit2, celula[ncel - 1].flui,
                                            celula[ncel - 1].fluicol);
-    double maxSup2 = chokeSup.vazmaxSachd(pmon, tESup, alfSup, betSup, tit, celula[ncel - 1].flui,
+    double maxSup2 = chokeSup.vazmaxSachd(pmon, tESup, alfSup, betSup, tit2, celula[ncel - 1].flui,
                                           celula[ncel - 1].fluicol);
 
     fluxcri = 1;
@@ -11978,7 +12842,8 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
     int abertoini = aberto;
     double delp;
     if (chokeSup.AreaGarg > (1e-3) * celula[ncel - 1].duto.area)
-        delp = (0.5 / 98066.5) * (1 / romix) * (1 / (chokeSup.AreaGarg * chokeSup.AreaGarg * chokeSup.cdchk * chokeSup.cdchk)) * masentrada * masentrada;
+        delp = (0.5 / 98066.5) * (1 / romix) * (1 / (chokeSup.AreaGarg * chokeSup.AreaGarg * chokeSup.cdchk * chokeSup.cdchk)) *
+		masentrada * masentrada;
     else
         delp = 0;
 
@@ -12003,10 +12868,12 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
     } else {
         if (chokeSup.AreaGarg > (1e-3) * celula[ncel - 1].duto.area &&
             ((((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) &&
-              fabs(presMedMov - pGSup) / presMedMov < 0.05 && fabs(jMedMov) < 0.5) ||
-             (((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) &&
-              fabs(presMedMov - pGSup) < (0.05 * pGSup) && fabs(jMedMov) < 5. && delp < 0.01 * pGSup) ||
-             (((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) && (pGSup - presMedMov) / presMedMov > 0.001 && arq.chkv == 0) || (fabs(delp) < 0.1 && (presfim - pGSup) / presfim < 0.05 && arq.chkv == 0))) {
+            fabs(presMedMov - pGSup) / presMedMov < 0.05 && fabs(jMedMov) < 0.5) ||
+            (((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) &&
+             fabs(presMedMov - pGSup) < (0.05 * pGSup) && fabs(jMedMov) < 5. && delp < 0.01 * pGSup) ||
+            (((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) &&
+            (pGSup - presMedMov) / presMedMov > 0.001 && arq.chkv == 0) ||
+			(fabs(delp) < 0.1 && (presfim - pGSup) / presfim < 0.05 && arq.chkv == 0))) {
             aberto = 1;
             if (abertoini != aberto)
                 tempoaberto = 1;
@@ -12015,16 +12882,22 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
             if (tempoaberto > 60)
                 tempoaberto = 0;
         }
-        if ((((tit > -0.01 && celula[ncel].alf > -0.01) || chokeSup.AreaGarg < (1e-3) * celula[ncel - 1].duto.area) && chokeSup.AreaGarg < 0.6 * celula[ncel - 1].duto.area && (aberto == 0 && (tempoaberto == 0 || tempoaberto > 60)))) {
+        if ((((tit > -0.01 && celula[ncel].alf > -0.01) || chokeSup.AreaGarg < (1e-3) * celula[ncel - 1].duto.area) &&
+        	chokeSup.AreaGarg < 0.6 * celula[ncel - 1].duto.area && (aberto == 0 && (tempoaberto == 0 || tempoaberto > 60)))) {
 
             aberto = 0;
             tempoaberto = 0;
             masliq = sinal * maxSup * (1. - tit);
             masgas = sinal * maxSup * tit;
 
-            celula[ncel].DmasschokeG = -1 * (1. - tit) * dmaxsup;
-            celula[ncel].DmasschokeL = -1 * tit * ((1 - betSup) * rholp / rholmix) * dmaxsup;
-            celula[ncel].DmasschokeC = -1 * tit * (betSup * rholc / rholmix) * dmaxsup;
+            //celula[ncel].DmasschokeG = -1. * (1.-tit) * dmaxsup;
+            //celula[ncel].DmasschokeL = -1. * (tit) * ((1 - betSup) * rholp / rholmix) * dmaxsup;
+            //celula[ncel].DmasschokeC = -1. * (tit) * (betSup * rholc / rholmix) * dmaxsup;
+            celula[ncel].DmasschokeG=-1.*(tit2*sinal2 * maxSup2 - tit*sinal * maxSup) / (presfim * 0.0001);
+            celula[ncel].DmasschokeL =-1.*((1.-tit2)* ((1 - betSup) * rholp2 / rholmix2)*sinal2 * maxSup2 -
+                    (1.-tit)* ((1 - betSup) * rholp2 / rholmix)*sinal * maxSup) / (presfim * 0.0001);
+            celula[ncel].DmasschokeC=-1.*((1.-tit2)* (betSup * rholc2 / rholmix2)*sinal2 * maxSup2 -
+            		                      (1.-tit)* (betSup * rholc / rholmix)*sinal * maxSup) / (presfim * 0.0001);
 
             masChkSup = 1;
             if (masChkSup != masChkSup0)
@@ -12069,6 +12942,7 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
         celula[ncel].fontemassLR = -sinal * (celula[ncel - 1].MliqiniR + celula[ncel].fontemassCR);
         celula[ncel].fontemassGR = -sinal * (celula[ncel - 1].MR - celula[ncel - 1].MliqiniR);
     }
+    titVerifica=tit;
 }
 
 void SProd::calcCCBuffer(double titRev, double alfRev, double betRev) {
@@ -12087,7 +12961,7 @@ void SProd::calcCCBuffer(double titRev, double alfRev, double betRev) {
     double romix = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].presBuf, celula[ncel].temp) + (1 - alfSup) * rholmix;
 
     double tit;
-    if (massgas > 0 && celula[ncel - 1].MliqiniRBuf < 0)
+   /* if (massgas > 0 && celula[ncel - 1].MliqiniRBuf < 0)
         tit = 1.;
     else if (massgas <= 0 && celula[ncel - 1].MliqiniRBuf >= 0)
         tit = 0.;
@@ -12102,7 +12976,9 @@ void SProd::calcCCBuffer(double titRev, double alfRev, double betRev) {
     } else if (fabs(masentrada) < 1e-15)
         tit = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].presBuf, celula[ncel].temp) / romix;
     else
-        tit = fabs(massgas / masentrada);
+        tit = fabs(massgas / masentrada);*/
+
+    tit = alfSup * celula[ncel].flui.MasEspGas(celula[ncel].presBuf, celula[ncel].temp) / romix;
     if (tit > 1)
         tit = 1;
     if (celula[ncel].presBuf < pGSup) {
@@ -12193,7 +13069,13 @@ void SProd::calcCCBuffer(double titRev, double alfRev, double betRev) {
         fontemassGRBuf = -sinal * (celula[ncel - 1].MRBuf - celula[ncel - 1].MliqiniRBuf);
     } else {
         if (chokeSup.AreaGarg > (1e-3) * celula[ncel - 1].duto.area &&
-            ((((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) && fabs(presMedMov - pGSup) / presMedMov < 0.05 && fabs(jMedMov) < 0.5) || (((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) && fabs(presMedMov - pGSup) < (0.05 * pGSup) && fabs(jMedMov) < 5. && delp < 0.01 * pGSup) || (((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) && (pGSup - presMedMov) > 0.01 && arq.chkv == 0) || (fabs(delp) < 0.1 && (celula[ncel].presBuf - pGSup) / celula[ncel].presBuf < 0.05 && arq.chkv == 0))) {
+            ((((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) &&
+            fabs(presMedMov - pGSup) / presMedMov < 0.05 && fabs(jMedMov) < 0.5) ||
+            (((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) &&
+            fabs(presMedMov - pGSup) < (0.05 * pGSup) && fabs(jMedMov) < 5. && delp < 0.01 * pGSup) ||
+			(((*vg1dSP).lixo5 - 2 * arq.dtmax > tMedMov || arq.perm == 2) && (pGSup - presMedMov) > 0.01 && arq.chkv == 0) ||
+			(fabs(delp) < 0.1 && (celula[ncel].presBuf - pGSup) / celula[ncel].presBuf < 0.05 && arq.chkv == 0))) {
+        	abertoini = aberto;
         } else {
             abertoini = aberto;
         }
@@ -12370,6 +13252,8 @@ void SProd::determinaDT(int vexpli) {
             }
         }
         mult = 0.8;
+        //for (int i = 0; i <= ncel; i++)
+        	//if(fabs(celula[i].dalfdt)>0.05)mult=0.1;
         if ((((*vg1dSP).lixo5 - 2 * arq.dtmax) > tMedMov && (fabs(presMedMov - presfim) / presfim > 0.4)) || (presfim < pGSup && masChkSup == 1 && chokeSup.AreaGarg > (1e-3) * celula[ncel - 1].duto.area) || (celula[ncel].alf <= 0.1 && chokeSup.AreaGarg < 0.6 * celula[ncel - 1].duto.area && chokeSup.AreaGarg > 1e-3 * celula[ncel - 1].duto.area && aberto == 0)) {
             double denominador = 10.;
             double progres = 0.95;
@@ -12695,13 +13579,13 @@ void SProd::EvoluiFrac(double alfrev, double betrev, int ciclo) {
 {
 CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*vg1dSP).ntrd)
-    for (int i = 0; i <= ncel; i++) {
+    for (int i = 0; i < ncel; i++) {
     try {
 
         if (i < ncel) {
             celula[i].avancalf(reinicia, ncel);
         }
-        if (i == ncel) {
+        /*if (i == ncel) {
 
             if (((*vg1dSP).chaverede == 0 || noextremo == 1 || (*vg1dSP).chaveRedeParalela == 1)) {
                 if (masChkSup == 0 || celula[ncel].Mliqini > 0)
@@ -12716,22 +13600,37 @@ CapturaExcecao capturaOmp;
                 else
                     celula[i].avancalf(reinicia, ncel);
             }
-        }
+        }*/
         } catch (...) {
         capturaOmp.guarda();
     }
 }
 capturaOmp.relanca();
 }
+
+    if (((*vg1dSP).chaverede == 0 || noextremo == 1 || (*vg1dSP).chaveRedeParalela == 1)) {
+         if (masChkSup == 0 || celula[ncel].Mliqini > 0)
+             celula[ncel].alf = celula[ncel - 1].alf;
+         else
+             celula[ncel].avancalf(reinicia, ncel);
+    } else {
+         if (celula[ncel].Mliqini > 0)
+             celula[ncel].alf = celula[ncel - 1].alf;
+         else if (masChkSup == 0 && arq.chkv == 0)
+             celula[ncel].alf = alfrev;
+         else
+             celula[ncel].avancalf(reinicia, ncel);
+   }
+    if(celula[ncel].alf<0.01 && aberto==0)celula[ncel].alf=0.01;
 {
 CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*vg1dSP).ntrd)
-    for (int i = 0; i <= ncel; i++) {
+    for (int i = 0; i < ncel; i++) {
     try {
         if (i < ncel) {
             celula[i].avancbet(reinicia, ncel);
         }
-        if (i == ncel) {
+        /*if (i == ncel) {
             if (((*vg1dSP).chaverede == 0 || noextremo == 1 || (*vg1dSP).chaveRedeParalela == 1)) {
                 if (masChkSup == 0 || celula[ncel].Mliqini > 0)
                     celula[i].bet = celula[i - 1].bet;
@@ -12743,13 +13642,26 @@ CapturaExcecao capturaOmp;
                 else if (arq.chkv == 1)
                     celula[i].bet = celula[i - 1].bet;
             }
-        }
+        }*/
         } catch (...) {
         capturaOmp.guarda();
     }
 }
 capturaOmp.relanca();
 }
+
+    if (((*vg1dSP).chaverede == 0 || noextremo == 1 || (*vg1dSP).chaveRedeParalela == 1)) {
+        if (masChkSup == 0 || celula[ncel].Mliqini > 0)
+            celula[ncel].bet = celula[ncel - 1].bet;
+        else
+            celula[ncel].avancbet(reinicia, ncel);
+    } else {
+       if (masChkSup == 1)
+            celula[ncel].avancbet(reinicia, ncel);
+       else if (arq.chkv == 1)
+            celula[ncel].bet = celula[ncel - 1].bet;
+    }
+
 {
 CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*vg1dSP).ntrd)
@@ -13282,10 +14194,10 @@ void SProd::SolveTrans(double titRev, double alfRev, double betRev, int nrede, P
         if (arq.flashCompleto == 2 && (*vg1dSP).lixo5 < 1e-15 && arq.miniTabAtraso>0) {
             atualizaMiniTab();
         }
-        if ((*vg1dSP).lixo5 >=3100) {
+        if ((*vg1dSP).lixo5 >=1000) {
             int para;
             para = 0;
-           // arq.imprimeProfile(celula, flut, (*vg1dSP).lixo5, indTramo, nrede);
+            //arq.imprimeProfile(celula, flut, (*vg1dSP).lixo5, indTramo, nrede);
         }
 
         if ((*vg1dSP).lixo5 < 1e-15) {
@@ -13303,6 +14215,7 @@ void SProd::SolveTrans(double titRev, double alfRev, double betRev, int nrede, P
             }
             renovaTemp();
         }
+
         int ciclomax = arq.cicloAcopTerm;
 
         int vExpli = 0;
@@ -13813,7 +14726,7 @@ void SProd::SolveTrans(double titRev, double alfRev, double betRev, int nrede, P
     end = chrono::steady_clock::now();
     (*vg1dSP).contador = kSP;
     if (arq.saidaTela == 1) {
-        cout << kSP << "  " << (*vg1dSP).lixo5 << " " << dt;
+        cout << kSP << "  " << (*vg1dSP).lixo5 << " " << dt<< " "<<titVerifica;
         for (int i = 0; i < arq.ntela; i++) {
             int posic = arq.tela[i].posic;
             if (arq.tela[i].col == 1) {
@@ -14778,7 +15691,7 @@ double SProd::marchaProdPerm1(double pchute) {
         betini = 0.;
     }
     if (celula[0].acsr.tipo == 15) {
-        celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+        celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
     } else if (celula[0].acsr.tipo == 16) {
         celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -15228,7 +16141,7 @@ double SProd::marchaProdPerm1Rev(double pchute) {
     }
 
     if (celula[0].acsr.tipo == 15) {
-        celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+        celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
     } else if (celula[0].acsr.tipo == 16) {
         celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -15634,7 +16547,7 @@ double SProd::marchaProdPerm2(double pchute) {
     }
 
     if (celula[0].acsr.tipo == 15) {
-        celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+        celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
     } else if (celula[0].acsr.tipo == 16) {
         celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -19458,6 +20371,12 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
                 if (pchute < 0.99 * celula[i - 1].acsr.ipr.Pres)
                     pchute = 0.99 * celula[i - 1].acsr.ipr.Pres;
             }
+            else if (celula[i].acsr.tipo == 15 && ((celula[i].acsr.radialPoro.pRes[0] - pchute) > 0.0) && i == ncel - 1) {
+
+                pchute = -(10 / celula[i - 1].acsr.radialPoro.ip) + celula[i - 1].acsr.radialPoro.pRes[0];
+                if (pchute < 0.99 * celula[i - 1].acsr.radialPoro.pRes[0])
+                    pchute = 0.99 * celula[i - 1].acsr.radialPoro.pRes[0];
+            }
             double adVaz = 0.;
             if (celula[i].acsr.tipo == 3)
                 adVaz = -(celula[i].acsr.ipr.Pres - pchute) * celula[i].acsr.ipr.ip;
@@ -19470,6 +20389,8 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
             } else if (celula[i].acsr.tipo == 9 && celula[0].acsr.tipo == 2) {
                 adVaz = 1000.;
             }
+            if (celula[i].acsr.tipo == 15)
+                adVaz = -(celula[i].acsr.radialPoro.pRes[0] - pchute) * celula[i].acsr.radialPoro.ip;
 
             vazTot += adVaz;
             if (vazTot < 0)
@@ -21425,7 +22346,8 @@ void SProd::RenovaMassPerm(int i) {
             rholisF = celula[i - 1].acsr.radialPoro.flup.MasEspLiq(celula[i - 1].pres, celula[i - 1].temp);
             boipr = celula[i - 1].acsr.radialPoro.flup.BOFunc(celula[i - 1].pres, celula[i - 1].temp);
             baipr = celula[i - 1].acsr.radialPoro.flup.BAFunc(celula[i - 1].pres, celula[i - 1].temp);
-            fwipr = celula[i - 1].acsr.radialPoro.BSW * baipr / (boipr + baipr * celula[i - 1].acsr.radialPoro.BSW - celula[i - 1].acsr.radialPoro.BSW * boipr);
+            fwipr = celula[i - 1].acsr.radialPoro.flup.BSW * baipr /
+            		(boipr + baipr * celula[i - 1].acsr.radialPoro.flup.BSW - celula[i - 1].acsr.radialPoro.flup.BSW * boipr);
         } else {
             rholisF = rholis;
             boipr = bo;
@@ -21506,14 +22428,15 @@ void SProd::RenovaMassPerm(int i) {
             else
                 qw1 = celula[i - 1].Mliqini * celula[i - 1].FW * (1. - celula[i - 1].bet) / (1000. * celula[i - 1].flui.Denag);
             double qw2;
-            if ((1. - celula[i - 1].acsr.radialPoro.BSW) > 0)
-                qw2 = qostd2 * celula[i - 1].acsr.radialPoro.BSW / (1. - celula[i - 1].acsr.radialPoro.BSW);
+            if ((1. - celula[i - 1].acsr.radialPoro.flup.BSW) > 0)
+                qw2 = qostd2 * celula[i - 1].acsr.radialPoro.flup.BSW / (1. - celula[i - 1].acsr.radialPoro.flup.BSW);
             else
                 qw2 = celula[i - 1].fontemassLR * fwipr / (1000. * celula[i - 1].acsr.radialPoro.flup.Denag);
 
             if (fabs(qw1 + qw2 + qostd1 + qostd2) > 1e-15 &&
                 fabs(celula[i - 1].fontemassLR) > 1e-15)
-                celula[i].flui.BSW = ((qw1 + qostd1) * celula[i - 1].flui.BSW + (qw2 + qostd2) * celula[i - 1].acsr.radialPoro.BSW) / (qw1 + qw2 + qostd1 + qostd2);
+                celula[i].flui.BSW = ((qw1 + qostd1) * celula[i - 1].flui.BSW +
+                		(qw2 + qostd2) * celula[i - 1].acsr.radialPoro.flup.BSW) / (qw1 + qw2 + qostd1 + qostd2);
             else
                 celula[i].flui.BSW = celula[i - 1].flui.BSW;
             if ((qw1 + qw2) > 1e-15 && (celula[i - 1].fontemassLR) > 1e-15)
@@ -22099,7 +23022,7 @@ void SProd::RenovaMassPermRev(int i) {
     }
     if (i == 0) {
         if (celula[0].acsr.tipo == 15)
-            celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+            celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
         else if (celula[0].acsr.tipo == 16)
             celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -22519,7 +23442,7 @@ void SProd::RenovaMassPermComp(int i) {
     celula[i].MC = celula[i - 1].MC + celula[i - 1].fontemassLR + celula[i - 1].fontemassCR + celula[i - 1].fontemassGR;
     if (i == 0) {
         if (celula[0].acsr.tipo == 15)
-            celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+            celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
         else if (celula[0].acsr.tipo == 16)
             celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -23225,7 +24148,7 @@ void SProd::RenovaMassPermCompRev(int i) {
     }
     if (i == 0) {
         if (celula[0].acsr.tipo == 15)
-            celula[0].flui.BSW = celula[0].acsr.radialPoro.BSW;
+            celula[0].flui.BSW = celula[0].acsr.radialPoro.flup.BSW;
         else if (celula[0].acsr.tipo == 16)
             celula[0].flui.BSW = celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -24115,7 +25038,8 @@ void SProd::RenovaTempPerm(int i, int RK) {
 
         fontemassG = celula[i - 1].fontemassGR / dx;
         if (fontemassG > 0.)
-            fontemassG *= (cpgF / razcpF) * (tfonte - celula[i - 1].temp);
+            //fontemassG *= (cpgF / razcpF) * (tfonte - celula[i - 1].temp);
+        	fontemassG *= (cpgF) * (tfonte - celula[i - 1].temp);
         else
             fontemassG = 0;
 
@@ -25916,7 +26840,7 @@ double SProd::buscaInjPfundoPerm3(double chute) {
                 double rhol = celula[i].flui.MasEspGas(celula[i].pres, taux);
                 double dxmed = 0.5 * (celula[i].dx + celula[i - 1].dx);
                 celula[i - 1].pres = celula[i].pres + rhol * 9.81 * sin(celula[i].duto.teta) * dxmed / 98066.5;
-                if (celula[i - 1].acsr.tipo == 3 && (celula[i - 1].acsr.ipr.Pres - celula[i + 1].pres) > -(*vg1dSP).localtiny) {
+                if (celula[i - 1].acsr.tipo == 3 && (celula[i - 1].acsr.ipr.Pres - celula[i - 1].pres) > -(*vg1dSP).localtiny) {
                     if ((*vg1dSP).chaverede == 0 && arq.AP == 0)
                         NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                     else {
@@ -25972,7 +26896,7 @@ double SProd::buscaInjPfundoPerm3(double chute) {
                 mchute = -(celula[ncel].acsr.ipr.ij * celula[ncel].fluicol.MasEspFlu(celula[ncel].pres, celula[ncel].temp) / celula[ncel].fluicol.MasEspFlu(1.01, 15.)) * (celula[ncel].acsr.ipr.Pres - celula[ncel].pres);
             for (int i = ncel; i > 0; i--) {
                 celula[i - 1].pres = celula[i].pres + delpInjPerm(i);
-                if (celula[i - 1].acsr.tipo == 3 && (celula[i - 1].acsr.ipr.Pres - celula[i + 1].pres) > -(*vg1dSP).localtiny) {
+                if (celula[i - 1].acsr.tipo == 3 && (celula[i - 1].acsr.ipr.Pres - celula[i - 1].pres) > -(*vg1dSP).localtiny) {
                     if ((*vg1dSP).chaverede == 0 && arq.AP == 0)
                         NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                     else {
@@ -25996,7 +26920,7 @@ double SProd::buscaInjPfundoPerm3(double chute) {
                 mchute = -(celula[ncel].acsr.ipr.ij * celula[ncel].flui.MasEspGas(celula[ncel].pres, celula[ncel].temp) / (celula[0].flui.Deng * 1.225)) * (celula[ncel].acsr.ipr.Pres - celula[ncel].pres);
             for (int i = ncel; i > 0; i--) {
                 celula[i - 1].pres = celula[i].pres + delpInjPerm(i);
-                if (celula[i - 1].acsr.tipo == 3 && (celula[i - 1].acsr.ipr.Pres - celula[i + 1].pres) > -(*vg1dSP).localtiny) {
+                if (celula[i - 1].acsr.tipo == 3 && (celula[i - 1].acsr.ipr.Pres - celula[i - 1].pres) > -(*vg1dSP).localtiny) {
                     if ((*vg1dSP).chaverede == 0 && arq.AP == 0)
                         NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                     else {
@@ -26621,6 +27545,7 @@ double SProd::zriddr(double x1, double x2, int prod, int tipoCC) {
             if (s == 0.0) {
                 fmin = multMarcha(xmin, prod, tipoCC);
                 if(j>minit)return xmin;
+                continue;
             }
             double xnew = xm + (xm - xl) * ((fl >= fh ? 1.0 : -1.0) * fm / s);
             if (fabs(xnew - ans) <= xacc) {
