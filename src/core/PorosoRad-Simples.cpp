@@ -16,6 +16,25 @@
 
 using namespace std;
 
+// FunÃ§Ã£o auxiliar para ler uma linha "lÃ³gica" com continuaÃ§Ãµes com barra invertida (\)
+std::string PorosRadSimp::ler_linha_continua(std::ifstream& in) {
+	std::string linha, temp;
+	while (std::getline(in, temp)) {
+		// Remove espaÃ§os e caracteres de fim de linha (como \r)
+		temp.erase(std::find_if(temp.rbegin(), temp.rend(),
+			[](unsigned char ch) { return !std::isspace(ch); }).base(), temp.end());
+
+		if (!temp.empty() && temp.back() == '\\') {
+			temp.pop_back(); // Remove o '\'
+			linha += temp;
+		} else {
+			linha += temp;
+			break;
+		}
+	}
+	return linha;
+}
+
 PorosRadSimp::PorosRadSimp() {
     iniciaVariaveis();
 }
@@ -77,7 +96,7 @@ PorosRadSimp::PorosRadSimp(string nomeArquivoEntrada, varGlob1D *Vvg1dSP) {
 
         for (int i = 0; i < dutosMRT.ncamadas; i++) {
             for (int j = 0; j <= vncamada[i]; j++)
-                vsO[i][j] = satLRes[0];
+                vsO[i][j] = satFRes[0];
         }
         vsW = new double *[dutosMRT.ncamadas];
         for (int i = 0; i < dutosMRT.ncamadas; i++) {
@@ -116,9 +135,9 @@ PorosRadSimp::PorosRadSimp(string nomeArquivoEntrada, varGlob1D *Vvg1dSP) {
     dh = espessuraRes;
     dtL = 0.;
 
-    sLRes = satLRes[0];
+    sFRes = satFRes[0];
     sWRes = satARes[0];
-    sWPoc = satAPoc[0];
+    sWPoc = AguaLivreFracPoc[0];
 
     satConata = satAconat;
     ip = ippoco;
@@ -148,7 +167,7 @@ PorosRadSimp::PorosRadSimp(string nomeArquivoEntrada, varGlob1D *Vvg1dSP) {
         presRes2 = pRes2;
         dt = temp.dtmax[0];
 
-        geraCel(vPcamada, vsO, vsW, satLRes[0], satARes[0]);
+        geraCel(vPcamada, vsO, vsW, satFRes[0], satARes[0]);
     }
     if (corte.ncam > 0) {
         delete[] vkx;
@@ -225,7 +244,7 @@ PorosRadSimp::PorosRadSimp(const PorosRadSimp &vPorosRadSimp) {
 
         for (int i = 0; i < dutosMRT.ncamadas; i++) {
             for (int j = 0; j <= vncamada[i]; j++)
-                vsO[i][j] = satLRes[0];
+                vsO[i][j] = satFRes[0];
         }
         vsW = new double *[dutosMRT.ncamadas];
         for (int i = 0; i < dutosMRT.ncamadas; i++) {
@@ -265,9 +284,9 @@ PorosRadSimp::PorosRadSimp(const PorosRadSimp &vPorosRadSimp) {
     dh = espessuraRes;
     dtL = 0.;
 
-    sLRes = satLRes[0];
+    sFRes = satFRes[0];
     sWRes = satARes[0];
-    sWPoc = satAPoc[0];
+    sWPoc = AguaLivreFracPoc[0];
 
     satConata = satAconat;
     ip = ippoco;
@@ -296,7 +315,7 @@ PorosRadSimp::PorosRadSimp(const PorosRadSimp &vPorosRadSimp) {
         presRes2 = pRes2;
         dt = temp.dtmax[0];
 
-        geraCel(vPcamada, vsO, vsW, satLRes[0], satARes[0]);
+        geraCel(vPcamada, vsO, vsW, satFRes[0], satARes[0]);
     }
     if (corte.ncam > 0) {
         delete[] vkx;
@@ -403,13 +422,13 @@ PorosRadSimp &PorosRadSimp::operator=(const PorosRadSimp &vPorosRadSimp) {
             delete[] satARes;
             delete[] tempoSatARes;
         }
-        if (nsatLRes > 0) {
-            delete[] satLRes;
-            delete[] tempoSatLRes;
+        if (nsatFRes > 0) {
+            delete[] satFRes;
+            delete[] tempoSatFRes;
         }
-        if (nsatAPoc > 0) {
-            delete[] satAPoc;
-            delete[] tempoSatAPoc;
+        if (nAguaLivreFracPoc > 0) {
+            delete[] AguaLivreFracPoc;
+            delete[] tempoAguaLivreFracPoc;
         }
         if (nPRes > 0) {
             delete[] pRes;
@@ -480,7 +499,7 @@ PorosRadSimp &PorosRadSimp::operator=(const PorosRadSimp &vPorosRadSimp) {
 
             for (int i = 0; i < dutosMRT.ncamadas; i++) {
                 for (int j = 0; j <= vncamada[i]; j++)
-                    vsO[i][j] = satLRes[0];
+                    vsO[i][j] = satFRes[0];
             }
             vsW = new double *[dutosMRT.ncamadas];
             for (int i = 0; i < dutosMRT.ncamadas; i++) {
@@ -519,14 +538,14 @@ PorosRadSimp &PorosRadSimp::operator=(const PorosRadSimp &vPorosRadSimp) {
         dh = espessuraRes;
         dtL = 0.;
 
-        sLRes = satLRes[0];
+        sFRes = satFRes[0];
         sWRes = satARes[0];
-        sWPoc = satAPoc[0];
+        sWPoc = AguaLivreFracPoc[0];
 
         satConata = satAconat;
         ip = ippoco;
 
-        BSW = 0;
+        AguaLivreFrac = 0;
 
         if (lenth > 0) {
             ncamada = new int[lenth];
@@ -552,7 +571,7 @@ PorosRadSimp &PorosRadSimp::operator=(const PorosRadSimp &vPorosRadSimp) {
             presRes2 = pRes2;
             dt = temp.dtmax[0];
 
-            geraCel(vPcamada, vsO, vsW, satLRes[0], satARes[0]);
+            geraCel(vPcamada, vsO, vsW, satFRes[0], satARes[0]);
         }
         if (corte.ncam > 0) {
             delete[] vkx;
@@ -577,6 +596,8 @@ PorosRadSimp &PorosRadSimp::operator=(const PorosRadSimp &vPorosRadSimp) {
 void PorosRadSimp::iniciaVariaveis() {
     satConata = 0;
     ip = 0;
+    ipInj=0.;
+    ipProd=0.;
     condiTparede = 0;
     condLoc = 0;
     tabp = 0;
@@ -597,7 +618,7 @@ void PorosRadSimp::iniciaVariaveis() {
     zD1 = 0;
     qTotal = 0;
     satAconat = 0;
-    sLRes = 0;
+    sFRes = 0;
     dh = 0;
 
     lenth = 0;
@@ -635,15 +656,15 @@ void PorosRadSimp::iniciaVariaveis() {
     corrDeng = 0;
 
     satARes = 0;
-    satLRes = 0;
-    satAPoc = 0;
+    satFRes = 0;
+    AguaLivreFracPoc = 0;
     tempoSatARes = 0;
-    tempoSatLRes = 0;
-    tempoSatAPoc = 0;
+    tempoSatFRes = 0;
+    tempoAguaLivreFracPoc = 0;
 
     nsatARes = 0;
-    nsatLRes = 0;
-    nsatAPoc = 0;
+    nsatFRes = 0;
+    nAguaLivreFracPoc = 0;
 
     reinicia = 0;
     erroPermanente = 1000.;
@@ -673,10 +694,10 @@ void PorosRadSimp::iniciaVariaveis() {
     pW = detDiriPoroso();
     temp = detTempoPoroso();
 
-    kRelOA = tabelaPemRelOA();
-    kRelOG = tabelaPemRelOG();
-    pcOA = tabelaPresCapOA();
-    pcGO = tabelaPresCapGO();
+    kRelFA = tabelaPemRelOA();
+    kRelFG = tabelaPemRelOG();
+    pcFA = tabelaPresCapOA();
+    pcGF = tabelaPresCapGO();
 
     ntabDin = 0;
     tipoTabelaDinamica = 0;
@@ -715,7 +736,7 @@ void PorosRadSimp::iniciaVariaveis() {
     temp.parserieImp = 0;
     corte.ncam = 0;
 
-    BSW = 0;
+    AguaLivreFrac = 0;
     pBolha = 1000.;
     tipoModelOleo = 1;
     compOleo = 1e-5;
@@ -726,8 +747,11 @@ void PorosRadSimp::iniciaVariaveis() {
 
 void PorosRadSimp::lerDados(string nomeArquivoEntrada) {
 
-    entrada = nomeArquivoEntrada;
-    FILE *fp = fopen(nomeArquivoEntrada.c_str(), "r");
+    entrada = resolveArquivoEntrada(nomeArquivoEntrada);
+    FILE *fp = fopen(entrada.c_str(), "r");
+    if (!fp)
+        logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                                       "Arquivo nao encontrado", entrada, "leitura de json");
     char readBuffer[125536];
     FileReadStream is(fp, readBuffer, sizeof(readBuffer));
     Document elementoRaiz;
@@ -744,9 +768,9 @@ void PorosRadSimp::lerDados(string nomeArquivoEntrada) {
 
     parse_materiais(elementoRaiz["material"]);
 
-    parse_kRelOA(elementoRaiz["kRelOA"]);
-    parse_kRelOG(elementoRaiz["kRelOG"]);
-    parse_pcOA(elementoRaiz["pcOA"]);
+    parse_kRelFA(elementoRaiz["kRelFA"]);
+    parse_kRelFG(elementoRaiz["kRelFG"]);
+    parse_pcFGA(elementoRaiz["pCapi"]);
 
     if (elementoRaiz.HasMember("fluidoComplementar"))
         parse_fluido_complementar(elementoRaiz["fluidoComplementar"]);
@@ -899,18 +923,18 @@ void PorosRadSimp::parse_tempo(Value &tempo_json) {
     compOleo = 1e-5;
     rhoRef = 900;
 
-    if (tempo_json.HasMember("modeloOleo"))
+    if (tempo_json.HasMember("modeloFluido"))
         tipoModelOleo =
-            tempo_json["modeloOleo"].GetInt();
+            tempo_json["modeloFluido"].GetInt();
 
     if (tempo_json.HasMember("modeloFluidoTabelaFlash"))
         flashCompleto =
-            tempo_json["modeloFluidoTabelaFlash"].GetInt();
+            tempo_json["modeloFluidoTabelaFlash"].GetBool();
     // caso simulacao com tabela flash - modeloFluidoTabelaFlash: true
     if (flashCompleto == 0) {
         int verifComp = 0;
         if (tempo_json.HasMember("modeloFluidoComposicional"))
-            verifComp = tempo_json["modeloFluidoComposicional"].GetInt();
+            verifComp = tempo_json["modeloFluidoComposicional"].GetBool();
         flashCompleto += 2 * verifComp;
     }
     if (flashCompleto == 0) {
@@ -946,6 +970,8 @@ void PorosRadSimp::parse_tempo(Value &tempo_json) {
 
     satAconat = tempo_json["aguaConata"].GetDouble();
     ippoco = tempo_json["ipLocal"].GetDouble();
+    ipProd=ippoco;
+    ipInj=0.;
     tRes = tempo_json["temperaturaReservatorio"].GetDouble();
     espessuraRes = tempo_json["espessuraReservatorio"].GetDouble();
 
@@ -1018,40 +1044,47 @@ void PorosRadSimp::parse_tempo(Value &tempo_json) {
         tempoSatARes[i] = tempo_json["tempoSatARes"][i].GetDouble();
     }
 
-    nsatLRes = 1.;
-    satLRes = new double[nsatLRes];
-    tempoSatLRes = new double[nsatLRes];
-    for (int i = 0; i < nsatLRes; i++) {
-        satLRes[i] = 1.;
-        tempoSatLRes[i] = 0;
+    nsatFRes = 1.;
+    satFRes = new double[nsatFRes];
+    tempoSatFRes = new double[nsatFRes];
+    for (int i = 0; i < nsatFRes; i++) {
+        satFRes[i] = 1.;
+        tempoSatFRes[i] = 0;
     }
 
-    if (tempo_json.HasMember("tempoSatAPoc"))
-        nsatAPoc =
-            tempo_json["tempoSatAPoc"].Size();
+    nAguaLivreFracPoc=1;
+    AguaLivreFracPoc = new double[nAguaLivreFracPoc];
+    tempoAguaLivreFracPoc = new double[nAguaLivreFracPoc];
+    for (int i = 0; i < nAguaLivreFracPoc; i++) {
+        AguaLivreFracPoc[i] = satAconat;
+        tempoAguaLivreFracPoc[i] = 0.;
+    }
+    /*if (tempo_json.HasMember("tempoAguaLivreFracPoc"))
+        nAguaLivreFracPoc =
+            tempo_json["tempoAguaLivreFracPoc"].Size();
     else
-        nsatAPoc = 1;
-    if (tempo_json.HasMember("tempoSatAPoc")) {
-        if (tempo_json["tempoSatAPoc"].Size() != tempo_json["satAPoc"].Size()) {
+        nAguaLivreFracPoc = 1;
+    if (tempo_json.HasMember("tempoAguaLivreFracPoc")) {
+        if (tempo_json["tempoAguaLivreFracPoc"].Size() != tempo_json["AguaLivreFracPoc"].Size()) {
             logger.log(LOGGER_FALHA,
                        LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                       "Chaves 'tempoSatAPoc', 'satAPoc' com dimensoes diferentes",
+                       "Chaves 'tempoAguaLivreFracPoc', 'AguaLivreFracPoc' com dimensoes diferentes",
                        chaveJson, "Condicoes de tempo");
         }
-        satAPoc = new double[nsatAPoc];
-        tempoSatAPoc = new double[nsatAPoc];
-        for (int i = 0; i < nsatAPoc; i++) {
-            satAPoc[i] = tempo_json["satAPoc"][i].GetDouble();
-            tempoSatAPoc[i] = tempo_json["tempoSatAPoc"][i].GetDouble();
+        AguaLivreFracPoc = new double[nAguaLivreFracPoc];
+        tempoAguaLivreFracPoc = new double[nAguaLivreFracPoc];
+        for (int i = 0; i < nAguaLivreFracPoc; i++) {
+            AguaLivreFracPoc[i] = tempo_json["AguaLivreFracPoc"][i].GetDouble();
+            tempoAguaLivreFracPoc[i] = tempo_json["tempoAguaLivreFracPoc"][i].GetDouble();
         }
     } else {
-        satAPoc = new double[nsatAPoc];
-        tempoSatAPoc = new double[nsatAPoc];
-        for (int i = 0; i < nsatAPoc; i++) {
-            satAPoc[i] = satAconat;
-            tempoSatAPoc[i] = 0.;
+        AguaLivreFracPoc = new double[nAguaLivreFracPoc];
+        tempoAguaLivreFracPoc = new double[nAguaLivreFracPoc];
+        for (int i = 0; i < nAguaLivreFracPoc; i++) {
+            AguaLivreFracPoc[i] = satAconat;
+            tempoAguaLivreFracPoc[i] = 0.;
         }
-    }
+    }*/
 
     if (tempo_json.HasMember("pressaoReservatorio"))
         nPRes =
@@ -1072,8 +1105,8 @@ void PorosRadSimp::parse_tempo(Value &tempo_json) {
             tempoPRes[i] = tempo_json["tempoPReservatorio"][i].GetDouble();
         }
     } else {
-        pRes = new double[nsatAPoc];
-        tempoPRes = new double[nsatAPoc];
+        pRes = new double[nAguaLivreFracPoc];
+        tempoPRes = new double[nAguaLivreFracPoc];
         for (int i = 0; i < nPRes; i++) {
             pRes[i] = pRes2;
             tempoPRes[i] = 0.;
@@ -1143,47 +1176,108 @@ void PorosRadSimp::parse_materiais(Value &materialPoroso_json) {
     }
 }
 
-void PorosRadSimp::parse_kRelOA(Value &kRelOA_json) {
-    kRelOA.npont = kRelOA_json["satA"].Size();
-    kRelOA.permRelOW = new double[kRelOA.npont];
-    kRelOA.permRelW = new double[kRelOA.npont];
-    kRelOA.satW = new double[kRelOA.npont];
-    for (int i = 0; i < kRelOA.npont; i++) {
-        kRelOA.satW[i] = kRelOA_json["satA"][i].GetDouble();
-        kRelOA.permRelW[i] = kRelOA_json["kRelA"][i].GetDouble();
-        kRelOA.permRelOW[i] = kRelOA_json["kRelOA"][i].GetDouble();
-    }
+void PorosRadSimp::parse_kRelFA(Value &kRelFA_json) {
+	if(tipoModelOleo!=2){
+		kRelFA.npont = kRelFA_json["satA"].Size();
+		kRelFA.permRelOW = new double[kRelFA.npont];
+		kRelFA.permRelW = new double[kRelFA.npont];
+		kRelFA.satW = new double[kRelFA.npont];
+		for (int i = 0; i < kRelFA.npont; i++) {
+			kRelFA.satW[i] = kRelFA_json["satA"][i].GetDouble();
+			kRelFA.permRelW[i] = kRelFA_json["kRelA"][i].GetDouble();
+			kRelFA.permRelOW[i] = kRelFA_json["kRelFA"][i].GetDouble();
+		}
+	}
+	else{
+		kRelFA.npont = kRelFA_json["satA"].Size();
+		kRelFA.permRelOW = new double[kRelFA.npont];
+		kRelFA.permRelW = new double[kRelFA.npont];
+		kRelFA.satW = new double[kRelFA.npont];
+		for (int i = 0; i < kRelFA.npont; i++) {
+			kRelFA.satW[i] = kRelFA_json["satA"][i].GetDouble();
+			kRelFA.permRelW[i] = kRelFA_json["kRelA"][i].GetDouble();
+			kRelFA.permRelOW[i] = 0.;
+		}
+	}
 }
 
-void PorosRadSimp::parse_kRelOG(Value &kRelOG_json) {
-    kRelOG.npont = kRelOG_json["satG"].Size();
-    kRelOG.permRelG = new double[kRelOG.npont];
-    kRelOG.permRelOG = new double[kRelOG.npont];
-    kRelOG.satG = new double[kRelOG.npont];
-    for (int i = 0; i < kRelOG.npont; i++) {
-        kRelOG.satG[i] = kRelOG_json["satG"][i].GetDouble();
-        kRelOG.permRelG[i] = kRelOG_json["kRelG"][i].GetDouble();
-        kRelOG.permRelOG[i] = kRelOG_json["kRelOG"][i].GetDouble();
-    }
+void PorosRadSimp::parse_kRelFG(Value &kRelFG_json) {
+	if(tipoModelOleo!=2){
+		kRelFG.npont = kRelFG_json["satG"].Size();
+		kRelFG.permRelG = new double[kRelFG.npont];
+		kRelFG.permRelOG = new double[kRelFG.npont];
+		kRelFG.satG = new double[kRelFG.npont];
+		for (int i = 0; i < kRelFG.npont; i++) {
+			kRelFG.satG[i] = kRelFG_json["satG"][i].GetDouble();
+			kRelFG.permRelG[i] = kRelFG_json["kRelG"][i].GetDouble();
+    	    kRelFG.permRelOG[i] = kRelFG_json["kRelFG"][i].GetDouble();
+		}
+	}
+	else{
+		kRelFG.npont = kRelFG_json["satG"].Size();
+		kRelFG.permRelG = new double[kRelFG.npont];
+		kRelFG.permRelOG = new double[kRelFG.npont];
+		kRelFG.satG = new double[kRelFG.npont];
+		for (int i = 0; i < kRelFG.npont; i++) {
+			kRelFG.satG[i] = kRelFG_json["satG"][i].GetDouble();
+			kRelFG.permRelG[i] = kRelFG_json["kRelG"][i].GetDouble();
+    	    kRelFG.permRelOG[i] = 0.;
+		}
+	}
 }
 
-void PorosRadSimp::parse_pcOA(Value &pcOA_json) {
+void PorosRadSimp::parse_pcFGA(Value &pCapi_json) {
     // psi
-    pcOA.npont = pcOA_json["satA"].Size();
-    pcOA.satW = new double[pcOA.npont];
-    pcOA.presCapOW = new double[pcOA.npont];
-    for (int i = 0; i < pcOA.npont; i++) {
-        pcOA.satW[i] = pcOA_json["satA"][i].GetDouble();
-        pcOA.presCapOW[i] = pcOA_json["pcOA"][i].GetDouble() / (14.69595 * 0.9678411);
-    }
+	//if(tipoModelOleo!=2){
+		pcFA.npont = pCapi_json["satA"].Size();
+		pcFA.satW = new double[pcFA.npont];
+		pcFA.presCapOW = new double[pcFA.npont];
+		for (int i = 0; i < pcFA.npont; i++) {
+			pcFA.satW[i] = pCapi_json["satA"][i].GetDouble();
+			pcFA.presCapOW[i] = pCapi_json["pcFA"][i].GetDouble() / (14.69595 * 0.9678411);
+		}
 
-    pcGO.npont = 1;
-    pcGO.satG = new double[pcGO.npont];
-    pcGO.presCapGO = new double[pcGO.npont];
-    for (int i = 0; i < pcGO.npont; i++) {
-        pcGO.satG[i] = 0.;
-        pcGO.presCapGO[i] = 0.;
-    }
+		pcGF.npont = 1;
+		pcGF.satG = new double[pcGF.npont];
+		pcGF.presCapGO = new double[pcGF.npont];
+		for (int i = 0; i < pcGF.npont; i++) {
+			pcGF.satG[i] = 0.;
+			pcGF.presCapGO[i] = 0.;
+		}
+
+		pcGA.npont = 1;
+		pcGA.satW = new double[pcGA.npont];
+		pcGA.presCapGW = new double[pcGA.npont];
+		for (int i = 0; i < pcGA.npont; i++) {
+			pcGA.satW[i] = 0.;
+			pcGA.presCapGW[i] = 0.;
+		}
+	/*}
+	else{
+		pcGA.npont = pCapi_json["satA"].Size();
+		pcGA.satW = new double[pcGA.npont];
+		pcGA.presCapGW = new double[pcGA.npont];
+		for (int i = 0; i < pcFA.npont; i++) {
+			pcGA.satW[i] = pCapi_json["satA"][i].GetDouble();
+			pcGA.presCapGW[i] = pCapi_json["pcGA"][i].GetDouble() / (14.69595 * 0.9678411);
+		}
+
+		pcGF.npont = 1;
+		pcGF.satG = new double[pcGF.npont];
+		pcGF.presCapGO = new double[pcGF.npont];
+		for (int i = 0; i < pcGF.npont; i++) {
+			pcGF.satG[i] = 0.;
+			pcGF.presCapGO[i] = 0.;
+		}
+
+		pcFA.npont = 1;
+		pcFA.satW = new double[pcFA.npont];
+		pcFA.presCapOW = new double[pcFA.npont];
+		for (int i = 0; i < pcFA.npont; i++) {
+			pcFA.satW[i] = 0.;
+			pcFA.presCapOW[i] = 0.;
+		}
+	}*/
 }
 
 void PorosRadSimp::geraTabFlash(int var) {
@@ -1513,6 +1607,15 @@ void PorosRadSimp::parse_fluido_producao(
         rgo = fluidos_producao_json["rgo"].GetDouble();
         deng =
             fluidos_producao_json["densidadeGas"].GetDouble();
+        if (fluidos_producao_json.HasMember("bsw")){
+        	bsw = fluidos_producao_json["bsw"].GetDouble();
+        	if(bsw>1){
+        		logger.log(LOGGER_FALHA,
+        				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						"BSW > 1", chaveJson,
+						"BSW>1");
+        	}
+        }
         denag = 1;
         if (fluidos_producao_json.HasMember("densidadeAgua"))
             denag =
@@ -1560,7 +1663,7 @@ void PorosRadSimp::parse_fluido_producao(
                         BSWVec = new double[nvecEmul];
                         emulVec = new double[nvecEmul];
                         for (int i = 0; i < nvecEmul; i++) {
-                            BSWVec[i] = fluidos_producao_json["BSWVec"][i].GetDouble();
+                            BSWVec[i] = fluidos_producao_json["AguaLivreFracVec"][i].GetDouble();
                             emulVec[i] = fluidos_producao_json["emulVec"][i].GetDouble();
                         }
                     }
@@ -1662,7 +1765,7 @@ void PorosRadSimp::parse_fluido_producao(
         flup.tempTab = tabVisc.temp;
     } else if (flashCompleto == 1) {
 
-        if (fluidos_producao_json.HasMember("pvtsimArq"))
+        /*if (fluidos_producao_json.HasMember("pvtsimArq"))
             pvtsimarq = pathArqExtEntrada + string(fluidos_producao_json["pvtsimArq"].GetString());
 
         string dadosMRPre;
@@ -1688,14 +1791,135 @@ void PorosRadSimp::parse_fluido_producao(
         }
         lendoPVTSimPre.close();
         tabent.npont = ntab;
-        flash.arquivo = pvtsimarq;
+        flash.arquivo = pvtsimarq;*/
+
+		string dadosMRPre;
+        dadosMRPre = pvtsimarq;
+		ifstream lendoPVTSimPre(dadosMRPre.c_str(), ios_base::in);
+		string chave;
+		char* tenta;
+		double testatok;
+		char line[50000];
+
+		// LÃª linha com possÃ­vel quebra
+
+		lendoPVTSimPre >> chave;
+		while (chave != "PRESSURE") {
+			lendoPVTSimPre >> chave;
+			if(lendoPVTSimPre.eof( )){
+				logger.log_write_logs_and_exit(LOGGER_FALHA,
+				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						"Arquivo PVTSIM com problemas", chaveJson,
+						"pvtsimArq");
+				break;
+			}
+		}
+
+
+		// LÃª novamente linha com quebra e monta linha unificada
+		std::string linha_completa = ler_linha_continua(lendoPVTSimPre);
+		strcpy(line, linha_completa.c_str());
+
+		int ntab=0;
+		tenta = strtok(line, " ,()=");
+		chave=std::string(tenta);
+		while(tenta != nullptr && (chave!="Pa" && chave!="PA")){
+			ntab++;
+			tenta = strtok(NULL, " ,)/");
+			chave=std::string(tenta);
+
+			if(lendoPVTSimPre.eof( )){
+				logger.log_write_logs_and_exit(LOGGER_FALHA,
+				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						"Arquivo PVTSIM com problemas", chaveJson,
+						"pvtsimArq");
+			}
+
+			if(chave=="\r"){
+				tenta = strtok(NULL, " ,)/");
+				if(lendoPVTSimPre.eof( )){
+					logger.log_write_logs_and_exit(LOGGER_FALHA,
+					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+							"Arquivo PVTSIM com problemas", chaveJson,
+							"pvtsimArq");
+				}
+				tenta = strtok(NULL, " ,)/");
+				if(lendoPVTSimPre.eof( )){
+					logger.log_write_logs_and_exit(LOGGER_FALHA,
+					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+							"Arquivo PVTSIM com problemas", chaveJson,
+							"pvtsimArq");
+				}
+			}
+		}
+		tabent.npont=ntab;
+
+		tenta = strtok(NULL, " ,()=");
+		chave=std::string(tenta);
+		ntab=0;
+		while(tenta != nullptr && chave!="BUBBLEPRESSURES"){
+			tenta = strtok(NULL, " ,)/");
+			chave=std::string(tenta);
+			if(lendoPVTSimPre.eof( )){
+				logger.log_write_logs_and_exit(LOGGER_FALHA,
+				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						"Arquivo PVTSIM com problemas", chaveJson,
+						"pvtsimArq");
+				break;
+			}
+		}
+
+
+		tenta = strtok(NULL, " ,()/=");
+		chave=std::string(tenta);
+		while(tenta != nullptr && (chave!="Pa" && chave!="PA")){
+			ntab++;
+			tenta = strtok(NULL, " ,()/=");
+			chave=std::string(tenta);
+
+			if(lendoPVTSimPre.eof( )){
+				logger.log_write_logs_and_exit(LOGGER_FALHA,
+				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						"Arquivo PVTSIM com problemas", chaveJson,
+						"pvtsimArq");
+			}
+
+			if(chave=="\r"){
+				tenta = strtok(NULL, " ,)/");
+				if(lendoPVTSimPre.eof( )){
+					logger.log_write_logs_and_exit(LOGGER_FALHA,
+					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+							"Arquivo PVTSIM com problemas", chaveJson,
+							"pvtsimArq");
+				}
+				tenta = strtok(NULL, " ,)/");
+				if(lendoPVTSimPre.eof( )){
+					logger.log_write_logs_and_exit(LOGGER_FALHA,
+					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+							"Arquivo PVTSIM com problemas", chaveJson,
+							"pvtsimArq");
+				}
+			}
+		}
+		//tabent.npontB=ntab;
+
+		lendoPVTSimPre.close();
 
         denag = 1;
         if (fluidos_producao_json.HasMember("densidadeAgua"))
-            denag =
-                fluidos_producao_json["densidadeAgua"].GetDouble();
+        	denag = fluidos_producao_json["densidadeAgua"].GetDouble();
         if (denag < 1.0)
-            denag = 1.0;
+        	denag = 1.0;
+
+        if (fluidos_producao_json.HasMember("bsw")){
+        	bsw = fluidos_producao_json["bsw"].GetDouble();
+        	if(bsw>1){
+        		logger.log(LOGGER_FALHA,
+        				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						"BSW > 1", chaveJson,
+						"BSW>1");
+        	}
+        }
 
         int modelagua = 1;
         if (fluidos_producao_json.HasMember("modeloAguaBlackOil"))
@@ -1776,18 +2000,18 @@ void PorosRadSimp::parse_fluido_producao(
             PHI100 = fluidos_producao_json["PHI100"].GetDouble();
         else if (tipoemul == 6 && nvecBSW == 0) {
             nvecBSW = 1;
-            if (!fluidos_producao_json.HasMember("BSWVec") ||
+            if (!fluidos_producao_json.HasMember("AguaLivreFracVec") ||
                 !fluidos_producao_json.HasMember("emulVec")) {
                 logger.log(LOGGER_FALHA,
                            LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                           "Chaves 'BSWVec', 'emulVec' requeridas",
+                           "Chaves 'AguaLivreFracVec', 'emulVec' requeridas",
                            chaveJson, "tipoEmul=6");
             } else {
-                nvecEmul = fluidos_producao_json["BSWVec"].Size();
+                nvecEmul = fluidos_producao_json["AguaLivreFracVec"].Size();
                 if (nvecEmul != fluidos_producao_json["emulVec"].Size()) {
                     logger.log(LOGGER_FALHA,
                                LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                               "Chaves 'BSWVec', 'emulVec' com dimensoes diferentes",
+                               "Chaves 'AguaLivreFracVec', 'emulVec' com dimensoes diferentes",
                                chaveJson, "tipoEmul=6");
                 } else {
                     BSWVec = new double[nvecEmul];
@@ -2194,6 +2418,16 @@ void PorosRadSimp::parse_fluido_producao(
         if (denag < 1.0)
             denag = 1.0;
 
+        if (fluidos_producao_json.HasMember("bsw")){
+        	bsw = fluidos_producao_json["bsw"].GetDouble();
+        	if(bsw>1){
+        		logger.log(LOGGER_FALHA,
+        				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						"BSW > 1", chaveJson,
+						"BSW>1");
+        	}
+        }
+
         yco2 =
             fluidos_producao_json["fracCO2"].GetDouble();
         corrC =
@@ -2322,6 +2556,9 @@ void PorosRadSimp::parse_fluido_producao(
             flup.Pmol += flup.fracMol[j] * flup.masMol[j];
         flup.atualizaPropCompStandard();
 
+        flup.nvecEmul = nvecEmul;
+        flup.BSWVec = BSWVec;
+        flup.emulVec = emulVec;
         flup.parserie = tabVisc.parserie;
         flup.viscTab = tabVisc.visc;
         flup.tempTab = tabVisc.temp;
@@ -2364,7 +2601,11 @@ void PorosRadSimp::parse_PW(Value &pW_json) {
     pW.val = 0;
     pW.valSat = 0;
 
-    if (pW_json.HasMember("tempo"))
+    pW.tempo = new double[pW.nserie];
+    pW.val = new double[pW.nserie];
+    pW.valSat = new double[pW.nserie];
+
+    /*if (pW_json.HasMember("tempo"))
         pW.nserie =
             pW_json["tempo"].Size();
     else
@@ -2378,7 +2619,7 @@ void PorosRadSimp::parse_PW(Value &pW_json) {
     for (int i = 0; i < pW.nserie; i++) {
         pW.tempo[i] = pW_json["tempo"][i].GetDouble();
         pW.val[i] = pW_json["valor"][i].GetDouble();
-    }
+    }*/
 }
 
 double PorosRadSimp::interpolaTabela(int nserie, double valx, double *x, double *y) {
@@ -2410,17 +2651,17 @@ double PorosRadSimp::interpolaTabela(int nserie, double valx, double *x, double 
 }
 
 double PorosRadSimp::fkO(double satW, double satG) {
-    double krw = interpolaTabela(kRelOA.npont, satW, kRelOA.satW, kRelOA.permRelW);
-    double krow = interpolaTabela(kRelOA.npont, satW, kRelOA.satW, kRelOA.permRelOW);
-    double krowC = interpolaTabela(kRelOA.npont, satConata, kRelOA.satW, kRelOA.permRelOW);
+    double krw = interpolaTabela(kRelFA.npont, satW, kRelFA.satW, kRelFA.permRelW);
+    double krow = interpolaTabela(kRelFA.npont, satW, kRelFA.satW, kRelFA.permRelOW);
+    double krowC = interpolaTabela(kRelFA.npont, satConata, kRelFA.satW, kRelFA.permRelOW);
 
     double val = krowC * (((krow / krowC) + krw) - (krw));
 
     return val;
 }
 
-void PorosRadSimp::geraCel(double **const vPcamada, double **const vsL, double **const vsW,
-                           const double vsLRes, const double vsWRes) {
+void PorosRadSimp::geraCel(double **const vPcamada, double **const vsF, double **const vsW,
+                           const double vsFRes, const double vsWRes) {
 
     double dzdr = (zD1 - zD0) / (geom.diamC[geom.ncamadas - 1] - geom.a);
     double r0;
@@ -2449,21 +2690,23 @@ void PorosRadSimp::geraCel(double **const vPcamada, double **const vsL, double *
     kxr = geom.kX[0];
     kyr = geom.kY[0];
     pcamada = vPcamada[0][0];
-    double sL = vsL[0][0];
+    double sF = vsF[0][0];
     double sW = vsW[0][0];
-    tabelaPemRelOA vkRelOA;
-    tabelaPemRelOG vkRelOG;
-    tabelaPresCapOA vpcOA;
-    tabelaPresCapGO vpcGO;
-    vkRelOA = kRelOA;
-    vkRelOG = kRelOG;
-    vpcOA = pcOA;
-    vpcGO = pcGO;
+    tabelaPemRelOA vkRelFA;
+    tabelaPemRelOG vkRelFG;
+    tabelaPresCapOA vpcFA;
+    tabelaPresCapGO vpcGF;
+    tabelaPresCapGA vpcGA;
+    vkRelFA = kRelFA;
+    vkRelFG = kRelFG;
+    vpcFA = pcFA;
+    vpcGF = pcGF;
+    vpcGA = pcGA;
     celula[konta] = celradSimp(vg1dSP, ncel, konta, r0, r2, r1, kxl, kxr,
                                kyl, kyr, geom.poro[0], geom.compRoc[0], pcamada, Pint,
                                presRes2, presRes, ql, qr, tRes, dt, zdKm, zdK, zdK2,
-                               dh, sL, sW, sLRes, sWPoc, sWRes,
-                               satConata, ip, vkRelOA, vkRelOG, vpcOA, vpcGO, fluc, flup);
+                               dh, sF, sW, sFRes, sWPoc, sWRes,
+                               satConata, ip, vkRelFA, vkRelFG, vpcFA, vpcGF,vpcGA, fluc, flup);
     celula[konta].pBolha = pBolha;
     celula[konta].tipoModelOleo = tipoModelOleo;
     celula[konta].compOleo = compOleo;
@@ -2511,17 +2754,18 @@ void PorosRadSimp::geraCel(double **const vPcamada, double **const vsL, double *
                 }
 
                 pcamada = vPcamada[icam][idisc];
-                sL = vsL[icam][idisc];
+                sF = vsF[icam][idisc];
                 sW = vsW[icam][idisc];
-                vkRelOA = kRelOA;
-                vkRelOG = kRelOG;
-                vpcOA = pcOA;
-                vpcGO = pcGO;
+                vkRelFA = kRelFA;
+                vkRelFG = kRelFG;
+                vpcFA = pcFA;
+                vpcGF = pcGF;
+                vpcGA = pcGA;
                 celula[konta] = celradSimp(vg1dSP, ncel, konta, r0, r2, r1, kxl, kxr,
                                            kyl, kyr, geom.poro[icam], geom.compRoc[icam], pcamada, Pint,
                                            presRes2, presRes, ql, qr, tRes, dt, zdKm, zdK, zdK2,
-                                           dh, sL, sW, sLRes, sWPoc, sWRes,
-                                           satConata, ip, vkRelOA, vkRelOG, vpcOA, vpcGO,
+                                           dh, sF, sW, sFRes, sWPoc, sWRes,
+                                           satConata, ip, vkRelFA, vkRelFG, vpcFA, vpcGF,vpcGA,
                                            fluc, flup /*,vcelL, vcelR*/);
                 celula[konta].pBolha = pBolha;
                 celula[konta].tipoModelOleo = tipoModelOleo;
@@ -2594,7 +2838,7 @@ void PorosRadSimp::renovaPres(int i, double mTot) {
 
     if (i == ncel - 1) {
         celula[i].Pcamada = celula[i].presRes;
-        celula[i].sL = celula[i].sLRes;
+        celula[i].sF = celula[i].sFRes;
         celula[i].sW = celula[i].sWRes;
     } else {
         double rhomed;
@@ -2608,27 +2852,27 @@ void PorosRadSimp::renovaPres(int i, double mTot) {
         double dA;
         double grav = 9.82 / 98066.22;
 
-        celula[i + 1].pcOGm = celula[i + 1].interpolaTabela(celula[i + 1].pcGOCel.npont, 1. - celula[i + 1].sL, celula[i + 1].pcGOCel.satG,
-                                                            celula[i + 1].pcGOCel.presCapGO);
-        celula[i].pcOGm = celula[i].interpolaTabela(celula[i].pcGOCel.npont, 1. - celula[i + 1].sL, celula[i].pcGOCel.satG, celula[i].pcGOCel.presCapGO);
-        celula[i + 1].pcAOm = celula[i + 1].interpolaTabela(celula[i + 1].pcOACel.npont, celula[i + 1].sW, celula[i + 1].pcOACel.satW,
-                                                            celula[i + 1].pcOACel.presCapOW);
-        celula[i].pcAOm = celula[i].interpolaTabela(celula[i].pcOACel.npont, celula[i + 1].sW, celula[i].pcOACel.satW, celula[i].pcOACel.presCapOW);
+        celula[i + 1].pcFGm = celula[i + 1].interpolaTabela(celula[i + 1].pcGFCel.npont, 1. - celula[i + 1].sF, celula[i + 1].pcGFCel.satG,
+                                                            celula[i + 1].pcGFCel.presCapGO);
+        celula[i].pcFGm = celula[i].interpolaTabela(celula[i].pcGFCel.npont, 1. - celula[i + 1].sF, celula[i].pcGFCel.satG, celula[i].pcGFCel.presCapGO);
+        celula[i + 1].pcAFm = celula[i + 1].interpolaTabela(celula[i + 1].pcFACel.npont, celula[i + 1].sW, celula[i + 1].pcFACel.satW,
+                                                            celula[i + 1].pcFACel.presCapOW);
+        celula[i].pcAFm = celula[i].interpolaTabela(celula[i].pcFACel.npont, celula[i + 1].sW, celula[i].pcFACel.satW, celula[i].pcFACel.presCapOW);
 
         rhomed = celula[i + 1].rhoP = celula[i + 1].flup.MasEspoleo(celula[i + 1].Pcamada, tRes);
         rhogmed = celula[i + 1].rhogP = celula[i + 1].flup.MasEspGas(celula[i + 1].Pcamada, tRes);
         rhoamed = celula[i + 1].rhoPa = celula[i + 1].flup.MasEspAgua(celula[i + 1].Pcamada, tRes);
 
-        miomed = celula[i + 1].mio0 = celula[i + 1].flup.ViscOleo(celula[i + 1].Pcamada, tRes) / 1000.;
+        miomed = celula[i + 1].mif0 = celula[i + 1].flup.ViscOleo(celula[i + 1].Pcamada, tRes) / 1000.;
         migmed = celula[i + 1].mig0 = celula[i + 1].flup.ViscGas(celula[i + 1].Pcamada, tRes) / 1000.;
         miamed = celula[i + 1].mia0 = celula[i + 1].flup.VisAgua(tRes) / 1000.;
 
         double erro = 10000.;
-        celula[i].sL = celula[i + 1].sL;
+        celula[i].sF = celula[i + 1].sF;
         celula[i].sW = celula[i + 1].sW;
 
         while (erro > 1e-5) {
-            dO = celula[i + 1].darcyO0 = celula[i + 1].kmed0 * celula[i + 1].kabsol0 * 98066.22 / miomed;
+            dO = celula[i + 1].darcyF0 = celula[i + 1].kmed0 * celula[i + 1].kabsol0 * 98066.22 / miomed;
             dG = celula[i + 1].darcyG0 = celula[i + 1].kmedG0 * celula[i + 1].kabsol0 * 98066.22 / migmed;
             dA = celula[i + 1].darcyA0 = celula[i + 1].kmedA0 * celula[i + 1].kabsol0 * 98066.22 / miamed;
 
@@ -2637,8 +2881,8 @@ void PorosRadSimp::renovaPres(int i, double mTot) {
             double termoGrav = rhomed * dO * (celula[i + 1].zD * rhomed * grav - celula[i + 1].zD0 * rhomed * grav) +
                                rhoamed * dA * (celula[i + 1].zD * rhoamed * grav - celula[i + 1].zD0 * rhoamed * grav) +
                                rhogmed * dG * (celula[i + 1].zD * rhogmed * grav - celula[i + 1].zD0 * rhogmed * grav);
-            double termoPresCap = rhogmed * dG * (-celula[i + 1].pcOGm + celula[i].pcOGm) +
-                                  rhoamed * dA * (celula[i + 1].pcAOm - celula[i].pcAOm);
+            double termoPresCap = rhogmed * dG * (-celula[i + 1].pcFGm + celula[i].pcFGm) +
+                                  rhoamed * dA * (celula[i + 1].pcAFm - celula[i].pcAFm);
 
             celula[i].Pcamada = celula[i + 1].Pcamada - mTotGeom / termoPR - 1. * termoGrav / termoPR - 1. * termoPresCap / termoPR;
             celula[i + 1].pmed0 = celula[i].pmed1 = 0.5 * (celula[i].Pcamada + celula[i + 1].Pcamada);
@@ -2656,8 +2900,8 @@ void PorosRadSimp::renovaPres(int i, double mTot) {
 
             double vazoleo = dO * (celula[i].rQcamadaR / celula[i].drP1) * (celula[i + 1].Pcamada - celula[i].Pcamada - 1 * rhomed * (celula[i + 1].zD * grav - celula[i + 1].zD0 * grav));
             double vazoleoSTD = vazoleo / celula[i + 1].flup.BOFunc(celula[i].pmed1, tRes);
-            double vazgas = dG * (celula[i].rQcamadaR / celula[i].drP1) * (celula[i + 1].Pcamada - celula[i].Pcamada - 1 * rhogmed * (celula[i + 1].zD * grav - celula[i + 1].zD0 * grav - celula[i + 1].pcOGm + celula[i].pcOGm));
-            double vazagua = dA * (celula[i].rQcamadaR / celula[i].drP1) * (celula[i + 1].Pcamada - celula[i].Pcamada - 1 * rhoamed * (celula[i + 1].zD * grav - celula[i + 1].zD0 * grav + celula[i + 1].pcAOm - celula[i].pcAOm));
+            double vazgas = dG * (celula[i].rQcamadaR / celula[i].drP1) * (celula[i + 1].Pcamada - celula[i].Pcamada - 1 * rhogmed * (celula[i + 1].zD * grav - celula[i + 1].zD0 * grav - celula[i + 1].pcFGm + celula[i].pcFGm));
+            double vazagua = dA * (celula[i].rQcamadaR / celula[i].drP1) * (celula[i + 1].Pcamada - celula[i].Pcamada - 1 * rhoamed * (celula[i + 1].zD * grav - celula[i + 1].zD0 * grav + celula[i + 1].pcAFm - celula[i].pcAFm));
             double rs1 = celula[i].flup.RS(celula[i].pmed1, tRes) * 6.29 / 35.31467;
             double rs0 = celula[i].flup.RS(celula[i].Pcamada, tRes) * 6.29 / 35.31467;
             double maslib = vazoleoSTD * (rs1 - rs0) * celula[i + 1].rhogstd;
@@ -2665,26 +2909,26 @@ void PorosRadSimp::renovaPres(int i, double mTot) {
             vazgas = (vazgas * rhomed + maslib) / celula[i].rhogP;
             vazagua = vazagua * rhoamed / celula[i].rhoPa;
 
-            double sLiter = celula[i].sL;
+            double sFiter = celula[i].sF;
             double sWiter = celula[i].sW;
-            celula[i].sL = 1. - vazgas * (1 - celula[i].satConata) / (vazgas + vazoleo + vazagua);
-            if (celula[i].sL > 1. - 1e-15) {
-                celula[i].sL = 1.;
+            celula[i].sF = 1. - vazgas * (1 - celula[i].satConata) / (vazgas + vazoleo + vazagua);
+            if (celula[i].sF > 1. - 1e-15) {
+                celula[i].sF = 1.;
                 if (vazgas < 0)
                     vazgas = 0.;
-            } else if (celula[i].sL < 1e-15)
-                celula[i].sL = 0.;
+            } else if (celula[i].sF < 1e-15)
+                celula[i].sF = 0.;
             celula[i].sW = (vazagua + celula[i].satConata * (vazgas + vazoleo)) / (vazgas + vazoleo + vazagua);
-            if (celula[i].sW > celula[i].sL - 1e-15)
-                celula[i].sW = celula[i].sL;
+            if (celula[i].sW > celula[i].sF - 1e-15)
+                celula[i].sW = celula[i].sF;
             else if (celula[i].sW < celula[i].satConata - 1e-15)
                 celula[i].sW = celula[i].satConata;
 
-            erro = (fabs(celula[i].sL - sLiter) + fabs(celula[i].sW - sWiter));
+            erro = (fabs(celula[i].sF - sFiter) + fabs(celula[i].sW - sWiter));
 
-            celula[i].pcOGm = celula[i].interpolaTabela(celula[i].pcGOCel.npont, 1. - celula[i].sL, celula[i].pcGOCel.satG,
-                                                        celula[i].pcGOCel.presCapGO);
-            celula[i].pcAOm = celula[i].interpolaTabela(celula[i].pcOACel.npont, celula[i].sW, celula[i].pcOACel.satW, celula[i].pcOACel.presCapOW);
+            celula[i].pcFGm = celula[i].interpolaTabela(celula[i].pcGFCel.npont, 1. - celula[i].sF, celula[i].pcGFCel.satG,
+                                                        celula[i].pcGFCel.presCapGO);
+            celula[i].pcAFm = celula[i].interpolaTabela(celula[i].pcFACel.npont, celula[i].sW, celula[i].pcFACel.satW, celula[i].pcFACel.presCapOW);
         }
     }
 }
@@ -3311,6 +3555,275 @@ void PorosRadSimp::geraMiniTabFlu() {
     }
 }
 
+void PorosRadSimp::trackingRGO() {
+
+    Vcr<double> rgo(ncel);
+    Vcr<double> dg(ncel);
+    Vcr<double> yco2(ncel);
+    Vcr<double> API(ncel);
+    Vcr<double> BSW(ncel);
+    Vcr<double> denag(ncel);
+
+    for (int i = 1; i < ncel-1; i++) {
+        double MultOe;
+        double MultOd;
+        double poro1B=celula[i].poro*(1-celula[i].compresPoro*(celula[i].Pcamada-celula[i].presRes2));
+        double at = M_PI*(celula[i].rQcamadaR*celula[i].rQcamadaR-celula[i].rQcamadaL*celula[i].rQcamadaL)*poro1B;
+        double dx = celula[i].drQ;
+        dx=1;
+
+        double rgo0;
+        double betI0;
+        double bo0;
+        double ba0;
+        double bsw0;
+        double rs0;
+        double dg0O;
+        double yco20O;
+        double API0;
+        double BSW0;
+        double denag0;
+        double viscL0;
+        double viscH0;
+        double razdgd0;
+        double razdgl0;
+
+        if (i > 0 && celula[i].QcamadaL <= 0.){
+        	//betI0 = celula[i-1].AguaLivreFrac;
+        	betI0 = celula[i-1].sW-celula[i].satConata;
+            rgo0 = celula[i-1].flup.RGO;
+            rs0 = celula[i-1].flup.RS(celula[i].PcamadaL, tRes);
+            bo0 = celula[i-1].flup.BOFunc(celula[i].PcamadaL,tRes, rs0);
+            if (bo0 < 1e-15)  bo0 = 1e-15;
+            ba0 = celula[i-1].flup.BAFunc(celula[i].PcamadaL, tRes);
+            bsw0 = celula[i-1].flup.BSW * ba0 / (bo0 + ba0 * celula[i-1].flup.BSW - celula[i-1].flup.BSW * bo0);
+            rs0 = rs0 * 6.29 / 35.31467;
+            dg0O = celula[i-1].flup.Deng;
+            razdgd0 = 1.;
+            razdgl0 = 1.;
+            yco20O = celula[i-1].flup.yco2;
+            API0 = celula[i-1].flup.API;
+            BSW0 = celula[i-1].flup.BSW;
+            denag0 = celula[i-1].flup.Denag;
+        }
+        else{
+            //betI0 = celula[i].AguaLivreFrac;
+        	betI0 = celula[i].sW-celula[i].satConata;
+            rgo0 = celula[i].flup.RGO;
+            rs0 = celula[i].flup.RS(celula[i].Pcamada, tRes);
+            bo0 = celula[i].flup.BOFunc(celula[i].Pcamada,tRes, rs0);
+            if (bo0 < 1e-15)  bo0 = 1e-15;
+            ba0 = celula[i].flup.BAFunc(celula[i].Pcamada, tRes);
+            bsw0 = celula[i].flup.BSW * ba0 / (bo0 + ba0 * celula[i].flup.BSW - celula[i].flup.BSW * bo0);
+            rs0 = rs0 * 6.29 / 35.31467;
+            dg0O = celula[i].flup.Deng;
+            razdgd0 = 1.;
+            razdgl0 = 1.;
+            yco20O = celula[i].flup.yco2;
+            API0 = celula[i].flup.API;
+            BSW0 = celula[i].flup.BSW;
+            denag0 = celula[i].flup.Denag;
+        }
+        double rgo1;
+        double betI1;
+        double rs1;
+        double bo1;
+        double ba1;
+        double bsw1;
+        double dg1O;
+        double yco21O;
+        double API1;
+        double BSW1;
+        double denag1;
+        double razdgd1;
+        double razdgl1;
+        if (celula[i].QcamadaR <= 0.){
+        	rgo1 = celula[i].flup.RGO;
+        	//betI1 = celula[i].AguaLivreFrac;
+        	betI1 = celula[i].sW-celula[i].satConata;
+        	rs1 = celula[i].flup.RS(celula[i].Pcamada, tRes);
+        	bo1 = celula[i].flup.BOFunc(celula[i].Pcamada, tRes, rs1);
+        	ba1 = celula[i].flup.BAFunc(celula[i].Pcamada, tRes);
+        	bsw1 = celula[i].flup.BSW * ba1 / (bo1 + ba1 * celula[i].flup.BSW - celula[i].flup.BSW * bo1);
+        	rs1 = rs1 * 6.29 / 35.31467;
+        	dg1O = celula[i].flup.Deng;
+        	yco21O = celula[i].flup.yco2;
+        	API1 = celula[i].flup.API;
+        	BSW1 = celula[i].flup.BSW;
+        	denag1 = celula[i].flup.Denag;
+        	razdgd1 = 1.;
+        	razdgl1 = 1.;
+        }
+        else{
+            //betI1 = celula[i + 1].AguaLivreFrac; // testeBeta
+        	betI1 = celula[i + 1].sW-celula[i].satConata;
+            rgo1 = celula[i + 1].flup.RGO;
+            rs1 = celula[i + 1].flup.RS(celula[i+1].Pcamada, tRes);
+            bo1 = celula[i + 1].flup.BOFunc(celula[i+1].Pcamada, tRes, rs1);
+            if (bo1 < 1e-15) bo1 = 1e-15;
+            ba1 = celula[i + 1].flup.BAFunc(celula[i+1].Pcamada, tRes);
+            bsw1 = celula[i + 1].flup.BSW * ba1 / (bo1 + ba1 * celula[i + 1].flup.BSW - celula[i + 1].flup.BSW * bo1);
+            rs1 = rs1 * 6.29 / 35.31467;
+            dg1O = celula[i + 1].flup.Deng;
+            razdgd1 = 1.;
+            razdgl1 = 1.;
+            yco21O = celula[i + 1].flup.yco2;
+            API1 = celula[i + 1].flup.API;
+            BSW1 = celula[i + 1].flup.BSW;
+            denag1 = celula[i + 1].flup.Denag;
+        }
+
+        double rhog0;
+        double rhogST0;
+        double dg0G;
+        double yco20G;
+
+        rhog0 = celula[i].rhogP;
+        rhogST0 = celula[i].flup.Deng * 1.225;
+        dg0G = celula[i].flup.Deng;
+        yco20G = celula[i].flup.yco2;
+
+        double rhog1 = celula[i].rhogP;
+        double rhogST1 = celula[i].flup.Deng * 1.225;
+        double dg1G = celula[i].flup.Deng;
+        double yco21G = celula[i].flup.yco2;
+        if (celula[i].QcamadaR > 0.) {
+            rhog1 = celula[i+1].rhogP1;
+            rhogST1 = celula[i + 1].flup.Deng * 1.225;
+            dg1G = celula[i + 1].flup.Deng;
+            yco21G = celula[i + 1].flup.yco2;
+        }
+
+        double hol = 1. - celula[i].alf;
+        //double bet = celula[i].AguaLivreFrac;
+        double bet = celula[i].sW-celula[i].satConata;
+        double rholST = (1 - celula[i].flup.BSW) *
+        		(1000 * 141.5 / (131.5 + celula[i].flup.API)) + celula[i].flup.BSW * 1000 * celula[i].flup.Denag;
+        double rhog = celula[i].rhogP;
+        double rhogST = celula[i].flup.Deng * 1.225;
+        double rs = celula[i].flup.RS(celula[i].Pcamada, tRes);
+        double razdgd = 1.;
+        double razdgl = 1.;
+        double bo = celula[i].flup.BOFunc(celula[i].Pcamada, tRes, rs);
+        double ba = celula[i].flup.BAFunc(celula[i].Pcamada, tRes);
+        double bsw = celula[i].flup.BSW * ba / (bo + ba * celula[i].flup.BSW - celula[i].flup.BSW * bo);
+        rs = rs * 6.29 / 35.31467;
+
+        double dgini = celula[i].flup.Deng;
+        double yco2ini = celula[i].flup.yco2;
+        double rgoini = celula[i].flup.RGO;
+        double APIini = celula[i].flup.API;
+        double BSWini = celula[i].flup.BSW;
+        double denagini = celula[i].flup.Denag;
+
+        MultOe = 0.;
+        if (celula[i].flup.dStockTankVaporMassFraction < 1. - 1e-15)
+        	MultOe = -(celula[i].QfcamadaL*(1.-celula[i].alf0)) * (1 - bsw0)  * rs0 / bo0;
+        MultOd = 0.;
+        if (celula[i + 1].flup.dStockTankVaporMassFraction < 1. - 1e-15)
+        	MultOd = -(celula[i].QfcamadaR*(1.-celula[i].alf1))* (1 - bsw1) * rs1 / bo1;
+        double MultGe = -(celula[i].QfcamadaR*(celula[i].alf1)) * razdgl0 / (rhogST0);
+        double MultGd = -(celula[i].QfcamadaR*(celula[i].alf1)) * razdgl1 / (rhogST1);
+        double volleveFim = (((1 - hol) * rhog * razdgl / (rhogST)) + hol * (1 - bet) * (1. - bsw) * rs * razdgd / (bo));
+        if (volleveFim < 1e-15)
+            volleveFim = 0.;
+        double residuo = (volleveFim - celula[i].VolLeveST) * at / dt + (MultOd - MultOe) / dx + (MultGd - MultGe) / dx;
+        double volpesFim = hol * (1 - bet) * (1 - bsw) / bo;
+        double volaguaFim = hol * (1 - bet) * bsw; // nao deveria ser dividido por Bo???????????
+        double MultPe = 0.;
+        double MultPd = 0.;
+        double residuoP = 0.;
+        double MultAe = 0.;
+        double MultAd = 0.;
+        double residuoA;
+        MultPe = 0.;
+        if (celula[i].flup.dStockTankVaporMassFraction < 1. - 1e-15)
+            MultPe = -(celula[i].QfcamadaL*(1.-celula[i].alf0)) * (1 - bsw0) / bo0;
+        MultPd = 0.;
+        if (celula[i + 1].flup.dStockTankVaporMassFraction < 1. - 1e-15)
+            MultPd = -(celula[i].QfcamadaR*(1.-celula[i].alf1)) * (1 - bsw1) / bo1;
+        residuoP = (volpesFim - celula[i].VolPesaST) * at / dt + (MultPd - MultPe) / dx;
+        MultAe = 0.;
+        if (celula[i].flup.dStockTankVaporMassFraction < 1. - 1e-15)
+            MultAe = -(celula[i].QfcamadaL*(1.-celula[i].alf0)) * bsw0 / bo0;
+        MultAd = 0.;
+        if (celula[i + 1].flup.dStockTankVaporMassFraction < 1. - 1e-15)
+            MultAd = -(celula[i].QfcamadaR*(1.-celula[i].alf1)) * bsw1 / bo1;
+        residuoA = (volaguaFim - celula[i].VolAguaST) * at / dt + (MultAd - MultAe) / dx;
+        rgo[i] = (*vg1dSP).RGOMax;
+        if (hol > (*vg1dSP).localtiny && bet < (1. - (*vg1dSP).localtiny) && bsw < (1. - (*vg1dSP).localtiny)) {
+            rgo[i] = (volleveFim - residuo * dt / at) * bo / (hol * (1 - bet) * (1 - bsw));
+            if (rgo[i] > (*vg1dSP).RGOMax)
+                rgo[i] = (*vg1dSP).RGOMax;
+        } else if (bet >= (1. - (*vg1dSP).localtiny) || bsw >= (1. - (*vg1dSP).localtiny))
+            rgo[i] = 0.;
+        else
+            rgo[i] = (*vg1dSP).RGOMax;
+
+        if (volleveFim > 1e-5 && celula[i].flup.flashCompleto == 0 && (((MultGd < 0 || MultGe > 0) || (MultOd < 0 || MultOe > 0)))) {
+            dg[i] = (dt * (1. * dgini * residuo - (dg1O * MultOd - dg0O * MultOe) / dx - (dg1G * MultGd - dg0G * MultGe) / dx) + dgini * celula[i].VolLeveST * at) /
+                    (volleveFim * at - 0. * residuo * dt);
+            yco2[i] = (dt * (1. * yco2ini * residuo - (yco21O * MultOd - yco20O * MultOe) / dx - (yco21G * MultGd - yco20G * MultGe) / dx) + yco2ini * celula[i].VolLeveST * at) /
+                      (volleveFim * at - 0. * residuo * dt);
+            if (yco2[i] < 0.)
+                yco2[i] = 0.;
+            else if (yco2[i] > 1.)
+                yco2[i] = 1.;
+        } else {
+            dg[i] = dgini;
+            yco2[i] = yco2ini;
+        }
+        if ((celula[i].flup.flashCompleto == 0)) {
+            if (volpesFim > 1e-3 && ((-MultPd < 0 || -MultPe > 0))) {
+                double denmixSTDini = 141.5 / (131.5 + APIini);
+                double denmixSTD1 = 141.5 / (131.5 + API1);
+                double denmixSTD0 = 141.5 / (131.5 + API0);
+                API[i] = (dt * (denmixSTDini * residuoP - (denmixSTD1 * MultPd - denmixSTD0 * MultPe) / dx) +
+                		denmixSTDini * celula[i].VolPesaST * at) / (volpesFim * at - 0. * residuoP * dt);
+                API[i] = 141.5 / API[i] - 131.5;
+            } else {
+                API[i] = APIini;
+            }
+        }
+        if ((volaguaFim + volpesFim) > 1e-3 && ((-MultPd < 0 || -MultPe > 0) || (-MultAd < 0 || -MultAe > 0))) {
+                BSW[i] = (dt * (1. * BSWini * (residuoA + residuoP) - (BSW1 * (MultAd + MultPd) -
+                		BSW0 * (MultAe + MultPe)) / dx) + BSWini * (celula[i].VolAguaST + celula[i].VolPesaST) * at) /
+                         ((volaguaFim + volpesFim) * at);
+                if((volaguaFim) > 1e-3)
+                denag[i] = (dt * (denagini * (residuoA) - (denag1 * (MultAd)-denag0 * (MultAe)) / dx) +
+                			denagini * (celula[i].VolAguaST) * at) /((volaguaFim)*at);
+                else denag[i] = celula[i].flup.Denag;
+                if (BSW[i] < 0.)
+                    BSW[i] = 0.;
+                else if (BSW[i] > 1.)
+                    BSW[i] = 1.;
+                if (denag[i] < 1.)
+                    denag[i] = 1.;
+            } else
+                BSW[i] = BSWini;
+            denag[i] = denagini;
+        celula[i].VolLeveST = volleveFim;
+        celula[i].VolPesaST = volpesFim;
+        celula[i].VolAguaST = volaguaFim;
+    }
+    for (int i = 1; i < ncel - 1; i++) {
+    	celula[i].flup.RGO = rgo[i];
+        if (celula[i].flup.flashCompleto == 0) {
+            celula[i].flup.Deng = dg[i];
+            if ((celula[i].flup.Deng > 5 || celula[i].flup.Deng < 0))
+                celula[i].flup.Deng = celula[i - 1].flup.Deng;
+            celula[i].flup.yco2 = yco2[i];
+        }
+        celula[i].flup.BSW = BSW[i];
+        celula[i].flup.Denag = denag[i];
+        if (celula[i].flup.flashCompleto == 0) {
+                celula[i].flup.API = API[i];
+        }
+        if (celula[i].flup.flashCompleto == 0)
+            celula[i].flup.RenovaFluido();
+    }
+}
+
 void PorosRadSimp::defineDT(int perm) {
     int ind = 0;
     double raz;
@@ -3327,7 +3840,7 @@ void PorosRadSimp::defineDT(int perm) {
 
         dt = delt;
     } else {
-        dt = 2. * temp.dtmax[0];
+        dt = 1. * temp.dtmax[0];
     }
 
     for (int i = 0; i < ncel; i++) {
@@ -3338,8 +3851,136 @@ void PorosRadSimp::defineDT(int perm) {
 
     for (int i = 0; i < ncel; i++) {
         celula[i].dt = dt;
-        celula[i].dtSL = dt;
+        celula[i].dtSF = dt;
         celula[i].dtSW = dt;
+    }
+}
+
+void PorosRadSimp::armazenaP() {
+    int idisc = 0;
+
+    celula[idisc].PcamadaRsP=celula[idisc].PcamadaR;
+    celula[idisc].PcamadasP=celula[idisc].Pcamada;
+    celula[idisc].PcamadaLsP=celula[idisc].PcamadaL;
+    celula[idisc].QcamadaRsP=celula[idisc].QcamadaR;
+    celula[idisc].QcamadaLsP=celula[idisc].QcamadaL;
+
+    celula[idisc].QwcamadaRsP=celula[idisc].QwcamadaR;
+    celula[idisc].QwcamadaLsP=celula[idisc].QwcamadaL;
+    celula[idisc].QfcamadaRsP=celula[idisc].QfcamadaR;
+    celula[idisc].QfcamadaLsP=celula[idisc].QfcamadaL;
+    celula[idisc].QgcamadaRsP=celula[idisc].QgcamadaR;
+    celula[idisc].QgcamadaLsP=celula[idisc].QgcamadaL;
+
+    for (int i = 1; i < ncel; i++) {
+        celula[idisc].PcamadaRsP=celula[idisc].PcamadaR;
+        celula[idisc].PcamadasP=celula[idisc].Pcamada;
+        celula[idisc].PcamadaLsP=celula[idisc].PcamadaL;
+        celula[idisc].QcamadaRsP=celula[idisc].QcamadaR;
+        celula[idisc].QcamadaLsP=celula[idisc].QcamadaL;
+
+        celula[idisc].QwcamadaRsP=celula[idisc].QwcamadaR;
+        celula[idisc].QwcamadaLsP=celula[idisc].QwcamadaL;
+        celula[idisc].QfcamadaRsP=celula[idisc].QfcamadaR;
+        celula[idisc].QfcamadaLsP=celula[idisc].QfcamadaL;
+        celula[idisc].QgcamadaRsP=celula[idisc].QgcamadaR;
+        celula[idisc].QgcamadaLsP=celula[idisc].QgcamadaL;
+    }
+}
+
+void PorosRadSimp::armazenaF() {
+    int idisc = 0;
+
+    celula[idisc].PcamadaRsF=celula[idisc].PcamadaR;
+    celula[idisc].PcamadasF=celula[idisc].Pcamada;
+    celula[idisc].PcamadaLsF=celula[idisc].PcamadaL;
+    celula[idisc].QcamadaRsF=celula[idisc].QcamadaR;
+    celula[idisc].QcamadaLsF=celula[idisc].QcamadaL;
+
+    celula[idisc].QwcamadaRsF=celula[idisc].QwcamadaR;
+    celula[idisc].QwcamadaLsF=celula[idisc].QwcamadaL;
+    celula[idisc].QfcamadaRsF=celula[idisc].QfcamadaR;
+    celula[idisc].QfcamadaLsF=celula[idisc].QfcamadaL;
+    celula[idisc].QgcamadaRsF=celula[idisc].QgcamadaR;
+    celula[idisc].QgcamadaLsF=celula[idisc].QgcamadaL;
+
+    for (int i = 1; i < ncel; i++) {
+        celula[idisc].PcamadaRsF=celula[idisc].PcamadaR;
+        celula[idisc].PcamadasF=celula[idisc].Pcamada;
+        celula[idisc].PcamadaLsF=celula[idisc].PcamadaL;
+        celula[idisc].QcamadaRsF=celula[idisc].QcamadaR;
+        celula[idisc].QcamadaLsF=celula[idisc].QcamadaL;
+
+        celula[idisc].QwcamadaRsF=celula[idisc].QwcamadaR;
+        celula[idisc].QwcamadaLsF=celula[idisc].QwcamadaL;
+        celula[idisc].QfcamadaRsF=celula[idisc].QfcamadaR;
+        celula[idisc].QfcamadaLsF=celula[idisc].QfcamadaL;
+        celula[idisc].QgcamadaRsF=celula[idisc].QgcamadaR;
+        celula[idisc].QgcamadaLsF=celula[idisc].QgcamadaL;
+    }
+}
+
+void PorosRadSimp::feiticoDoTempo() {
+    int idisc = 0;
+
+    celula[idisc].PcamadaR=celula[idisc].PcamadaRsP;
+    celula[idisc].Pcamada=celula[idisc].PcamadasP;
+    celula[idisc].PcamadaL=celula[idisc].PcamadaLsP;
+    celula[idisc].QcamadaR=celula[idisc].QcamadaRsP;
+    celula[idisc].QcamadaL=celula[idisc].QcamadaLsP;
+
+    celula[idisc].QwcamadaR=celula[idisc].QwcamadaRsP;
+    celula[idisc].QwcamadaL=celula[idisc].QwcamadaLsP;
+    celula[idisc].QfcamadaR=celula[idisc].QfcamadaRsP;
+    celula[idisc].QfcamadaL=celula[idisc].QfcamadaLsP;
+    celula[idisc].QgcamadaR=celula[idisc].QgcamadaRsP;
+    celula[idisc].QgcamadaL=celula[idisc].QgcamadaLsP;
+
+    for (int i = 1; i < ncel; i++) {
+        celula[idisc].PcamadaR=celula[idisc].PcamadaRsP;
+        celula[idisc].Pcamada=celula[idisc].PcamadasP;
+        celula[idisc].PcamadaL=celula[idisc].PcamadaLsP;
+        celula[idisc].QcamadaR=celula[idisc].QcamadaRsP;
+        celula[idisc].QcamadaL=celula[idisc].QcamadaLsP;
+
+        celula[idisc].QwcamadaR=celula[idisc].QwcamadaRsP;
+        celula[idisc].QwcamadaL=celula[idisc].QwcamadaLsP;
+        celula[idisc].QfcamadaR=celula[idisc].QfcamadaRsP;
+        celula[idisc].QfcamadaL=celula[idisc].QfcamadaLsP;
+        celula[idisc].QgcamadaR=celula[idisc].QgcamadaRsP;
+        celula[idisc].QgcamadaL=celula[idisc].QgcamadaLsP;
+    }
+}
+
+void PorosRadSimp::deVoltaParaOFuturo() {
+    int idisc = 0;
+
+    celula[idisc].PcamadaR=celula[idisc].PcamadaRsF;
+    celula[idisc].Pcamada=celula[idisc].PcamadasF;
+    celula[idisc].PcamadaL=celula[idisc].PcamadaLsF;
+    celula[idisc].QcamadaR=celula[idisc].QcamadaRsF;
+    celula[idisc].QcamadaL=celula[idisc].QcamadaLsF;
+
+    celula[idisc].QwcamadaR=celula[idisc].QwcamadaRsF;
+    celula[idisc].QwcamadaL=celula[idisc].QwcamadaLsF;
+    celula[idisc].QfcamadaR=celula[idisc].QfcamadaRsF;
+    celula[idisc].QfcamadaL=celula[idisc].QfcamadaLsF;
+    celula[idisc].QgcamadaR=celula[idisc].QgcamadaRsF;
+    celula[idisc].QgcamadaL=celula[idisc].QgcamadaLsF;
+
+    for (int i = 1; i < ncel; i++) {
+        celula[idisc].PcamadaR=celula[idisc].PcamadaRsF;
+        celula[idisc].Pcamada=celula[idisc].PcamadasF;
+        celula[idisc].PcamadaL=celula[idisc].PcamadaLsF;
+        celula[idisc].QcamadaR=celula[idisc].QcamadaRsF;
+        celula[idisc].QcamadaL=celula[idisc].QcamadaLsF;
+
+        celula[idisc].QwcamadaR=celula[idisc].QwcamadaRsF;
+        celula[idisc].QwcamadaL=celula[idisc].QwcamadaLsF;
+        celula[idisc].QfcamadaR=celula[idisc].QfcamadaRsF;
+        celula[idisc].QfcamadaL=celula[idisc].QfcamadaLsF;
+        celula[idisc].QgcamadaR=celula[idisc].QgcamadaRsF;
+        celula[idisc].QgcamadaL=celula[idisc].QgcamadaLsF;
     }
 }
 
@@ -3347,12 +3988,12 @@ void PorosRadSimp::atualizaIni() {
     int idisc = 0;
     celula[idisc].Pini = celula[idisc].Pcamada;
     celula[idisc].QiniR = celula[idisc].QcamadaR;
-    celula[idisc].Qoini = celula[idisc].QocamadaR;
+    celula[idisc].Qfini = celula[idisc].QfcamadaR;
     celula[idisc].Qgini = celula[idisc].QgcamadaR;
     celula[idisc].Qwini = celula[idisc].QwcamadaR;
     celula[idisc].QiniL = celula[idisc].QcamadaL;
     celula[idisc].sWini = celula[idisc].sW;
-    celula[idisc].sLini = celula[idisc].sL;
+    celula[idisc].sFini = celula[idisc].sF;
     celula[idisc].vboIni = celula[idisc].vbo;
     celula[idisc].rhoPIni = celula[idisc].rhoP;
     celula[idisc].rhogPIni = celula[idisc].rhogP;
@@ -3360,12 +4001,12 @@ void PorosRadSimp::atualizaIni() {
     for (int i = 1; i < ncel; i++) {
         celula[i].Pini = celula[i].Pcamada;
         celula[i].QiniR = celula[i].QcamadaR;
-        celula[i].Qoini = celula[i].QocamadaR;
+        celula[i].Qfini = celula[i].QfcamadaR;
         celula[i].Qgini = celula[i].QgcamadaR;
         celula[i].Qwini = celula[i].QwcamadaR;
         celula[i].QiniL = celula[i].QcamadaL;
         celula[i].sWini = celula[i].sW;
-        celula[i].sLini = celula[i].sL;
+        celula[i].sFini = celula[i].sF;
         celula[idisc].vboIni = celula[idisc].vbo;
         celula[idisc].rhoPIni = celula[idisc].rhoP;
         celula[idisc].rhogPIni = celula[idisc].rhogP;
@@ -3422,13 +4063,13 @@ double PorosRadSimp::transtrans(int perm) {
         erro += fabs(vetliv[0] - celula[idisc].Pcamada);
         celula[idisc].Pcamada = vetliv[0];
         celula[idisc].PcamadaL = vetliv[0];
-        celula[idisc].QocamadaR = 2. * M_PI * vetliv[1];
-        celula[idisc].QocamadaL = celula[idisc].QocamadaR;
+        celula[idisc].QfcamadaR = 2. * M_PI * vetliv[1];
+        celula[idisc].QfcamadaL = celula[idisc].QfcamadaR;
         celula[idisc].QgcamadaR = 2. * M_PI * vetliv[2];
         celula[idisc].QgcamadaL = celula[idisc].QgcamadaR;
         celula[idisc].QwcamadaR = 2. * M_PI * vetliv[3];
         celula[idisc].QwcamadaL = celula[idisc].QwcamadaR;
-        celula[idisc].QcamadaR = celula[idisc].QocamadaR + celula[idisc].QgcamadaR + celula[idisc].QwcamadaR;
+        celula[idisc].QcamadaR = celula[idisc].QfcamadaR + celula[idisc].QgcamadaR + celula[idisc].QwcamadaR;
         celula[idisc].QcamadaL = celula[idisc].QcamadaR;
         konta = 4;
         for (int i = 1; i < ncel; i++) {
@@ -3437,63 +4078,91 @@ double PorosRadSimp::transtrans(int perm) {
             celula[i - 1].PcamadaR = vetliv[konta];
             celula[i].PcamadaL = celula[i - 1].Pcamada;
 
-            celula[i].QocamadaR = 2. * M_PI * vetliv[konta + 1];
-            celula[i].QocamadaL = celula[i - 1].QocamadaR;
+            celula[i].QfcamadaR = 2. * M_PI * vetliv[konta + 1];
+            celula[i].QfcamadaL = celula[i - 1].QfcamadaR;
             celula[i].QgcamadaR = 2. * M_PI * vetliv[konta + 2];
             celula[i].QgcamadaL = celula[i - 1].QgcamadaR;
             celula[i].QwcamadaR = 2. * M_PI * vetliv[konta + 3];
             celula[i].QwcamadaL = celula[i - 1].QwcamadaR;
-            celula[i].QcamadaR = celula[i].QocamadaR + celula[i].QgcamadaR + celula[i].QwcamadaR;
+            celula[i].QcamadaR = celula[i].QfcamadaR + celula[i].QgcamadaR + celula[i].QwcamadaR;
             celula[i].QcamadaL = celula[i - 1].QcamadaR;
             konta += 4;
         }
-        celula[ncel - 1].PcamadaR = celula[ncel - 1].Pcamada;
+        //celula[ncel - 1].PcamadaR = celula[ncel - 1].Pcamada;
+        celula[ncel - 1].PcamadaR = presRes;
         erro /= ncel;
         iterPres++;
     }
 
     double tit = flup.FracMassHidra(Pint, tRes);
     double rhogP = flup.MasEspGas(Pint, tRes);
-    double rhoP = flup.MasEspoleo(Pint, tRes);
-    double alf = 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
-    double qaSTD = vetliv[3] * celula[0].flup.MasEspAgua(Pint, tRes) / (flup.Denag * 1000.);
-    double qoSTD;
-    qoSTD = vetliv[1] * (1 - alf) / flup.BOFunc(Pint, tRes);
-    if ((fabs(qaSTD) + fabs(qoSTD)) > 1e-15)
-        celula[0].BSW = BSW = fabs(qaSTD) / (fabs(qaSTD) + fabs(qoSTD));
+    double rhoP;
+    if(tipoModelOleo!=2)rhoP= flup.MasEspLiq(Pint, tRes);
+    else rhoP=0.;
+    double alf;
+    if(tipoModelOleo!=2)alf= 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
+    else alf=1.;
+    double qaIS = vetliv[3];// * celula[0].flup.MasEspAgua(Pint, tRes) / (flup.Denag * 1000.);
+    double qfIS;
+    if(tipoModelOleo!=2)qfIS = vetliv[1] * (1 - alf);// / flup.BOFunc(Pint, tRes);
+    else qfIS = vetliv[1];///flup.MasEspGas(1.0, 20.);
+    if (tipoModelOleo!=2 && (fabs(qaIS) + fabs(qfIS)) > 1e-15)
+        celula[0].AguaLivreFrac = AguaLivreFrac = fabs(qaIS) / (fabs(qaIS) + fabs(qfIS));
+    else if(tipoModelOleo==2)celula[0].AguaLivreFrac = AguaLivreFrac =1.;
 
     double pAux;
-    double qaSTD2;
-    double qoSTD2;
+    double qaIS2;
+    double qfIS2;
     for (int i = 1; i < ncel; i++) {
         pAux = celula[i].Pcamada;
-        double tit = flup.FracMassHidra(pAux, tRes);
+        double tit;
+        if(tipoModelOleo!=2)tit= flup.FracMassHidra(pAux, tRes);
+        else tit=1.;
         double rhogP = flup.MasEspGas(pAux, tRes);
-        double rhoP = flup.MasEspoleo(pAux, tRes);
-        double alf = 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
-        qaSTD2 = celula[i].QwcamadaR * celula[i].flup.MasEspAgua(pAux, tRes) / (flup.Denag * 1000.);
-        qoSTD2 = celula[i].QocamadaR * (1 - alf) / celula[i].flup.BOFunc(pAux, tRes);
-        if ((fabs(qaSTD2) + fabs(qoSTD2)) > 1e-15) {
-            celula[i].BSW = fabs(qaSTD2) / (fabs(qaSTD2) + fabs(qoSTD2));
+        double rhoP;
+        if(tipoModelOleo!=2)rhoP= flup.MasEspoleo(pAux, tRes);
+        else rhoP=0.;
+        double alf;
+        if(tipoModelOleo!=2)alf= 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
+        else alf=1.;
+        qaIS2 = celula[i].QwcamadaR;// * celula[i].flup.MasEspAgua(pAux, tRes) / (flup.Denag * 1000.);
+        qfIS2 = celula[i].QfcamadaR * (1 - 0.*alf);// / celula[i].flup.BOFunc(pAux, tRes);
+        if (tipoModelOleo!=2 && (fabs(qaIS2) + fabs(qfIS2)) > 1e-15) {
+            celula[i].AguaLivreFrac = fabs(qaIS2) / (fabs(qaIS2) + fabs(qfIS2));
         }
+        else if(tipoModelOleo==2)celula[i].AguaLivreFrac = fabs(qaIS2) / (fabs(qaIS2) + fabs(qfIS2));//celula[i].AguaLivreFrac =1.;
     }
-    BSW = celula[2].BSW;
+    AguaLivreFrac = celula[2].AguaLivreFrac;
 
-    tit = flup.FracMassHidra(Pint, tRes);
-    rhogP = flup.MasEspGas(Pint, tRes);
-    rhoP = flup.MasEspoleo(Pint, tRes);
-    alf = 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
-    fluxIni = 2. * M_PI * vetliv[1] * (1 - alf) * espessuraRes * rhoP;
-    fluxIniG = 2. * M_PI * vetliv[1] * alf * espessuraRes * rhogP;
-    fluxIniA = 2. * M_PI * vetliv[3] * espessuraRes * celula[0].flup.MasEspAgua(Pint, tRes);
+    if(tipoModelOleo!=2){
+    	tit = flup.FracMassHidra(celula[0].Pcamada, tRes);
+    	rhoP = flup.MasEspoleo(celula[0].Pcamada, tRes);
+    	alf = 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
+    }
+    else{
+    	tit=1.;
+    	rhoP=0.;
+    	alf=1.;
+    }
+    rhogP = flup.MasEspGas(celula[0].Pcamada, tRes);
+    fluxIni = 2. * M_PI * 0.5*(vetliv[1]+vetliv[5]) * (1 - alf) * espessuraRes * rhoP;
+    fluxIniG = 2. * M_PI * 0.5*(vetliv[1]+vetliv[5]) * alf * espessuraRes * rhogP;
+    fluxIniA = 2. * M_PI * 0.5*(vetliv[3]+vetliv[7]) * espessuraRes * celula[0].flup.MasEspAgua(celula[0].Pcamada, tRes);
     konta -= 4;
-    tit = flup.FracMassHidra(celula[ncel - 1].Pcamada, tRes);
+    if(tipoModelOleo!=2){
+    	tit = flup.FracMassHidra(celula[ncel - 1].Pcamada, tRes);
+    	rhoP = flup.MasEspoleo(celula[ncel - 1].Pcamada, tRes);
+    	alf = 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
+    }
+    else{
+    	tit=1.;
+    	rhoP=0.;
+    	alf=1.;
+    }
     rhogP = flup.MasEspGas(celula[ncel - 1].Pcamada, tRes);
-    rhoP = flup.MasEspoleo(celula[ncel - 1].Pcamada, tRes);
-    alf = 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
-    fluxFim = 2. * M_PI * vetliv[konta + 1] * (1 - alf) * espessuraRes * rhoP;
-    fluxFimG = 2. * M_PI * vetliv[konta + 1] * alf * espessuraRes * rhogP;
-    fluxFimA = 2. * M_PI * vetliv[konta + 3] * espessuraRes *
+    fluxFim = 2. * M_PI * 0.5*(vetliv[konta + 1-4]+vetliv[konta + 1]) * (1 - alf) * espessuraRes * rhoP;
+    fluxFimG = 2. * M_PI * 0.5*(vetliv[konta + 1-4]+vetliv[konta + 1]) * alf * espessuraRes * rhogP;
+    fluxFimA = 2. * M_PI * 0.5*(vetliv[konta + 3-4]+vetliv[konta + 3]) * espessuraRes *
                celula[0].flup.MasEspAgua(celula[ncel - 1].Pcamada, tRes);
 
     if (perm == 0 && acessorio == 0) {
@@ -3508,11 +4177,11 @@ void PorosRadSimp::pseudoTrans(int partida) {
 
     Pint = pW.val[0];
 
-    sLRes = satLRes[0];
+    sFRes = satFRes[0];
 
     sWRes = satARes[0];
 
-    sWPoc = satAPoc[0];
+    sWPoc = AguaLivreFracPoc[0];
 
     presRes = pRes[0];
 
@@ -3520,14 +4189,15 @@ void PorosRadSimp::pseudoTrans(int partida) {
         for (int i = 0; i < ncel; i++) {
             celula[i].Pint = Pint;
             celula[i].presRes = presRes;
-            celula[i].sLRes = sLRes;
+            celula[i].sFRes = sFRes;
             celula[i].sWRes = sWRes;
             celula[i].sWPoc = sWPoc;
         }
     }
-    double dpr=(presRes-Pint)/(raioFim-celula[0].r0);
-    for (int i = 0; i < ncel; i++) {
-    	celula[i].Pcamada=Pint+dpr*(celula[i].r0-celula[0].r0);
+    double dpr=(presRes-Pint)/log(raioFim/celula[0].r0);
+    celula[0].Pcamada=Pint+dpr*log(celula[1].r0/celula[0].r0);
+    for (int i = 1; i < ncel; i++) {
+    	celula[i].Pcamada=celula[i-1].Pcamada+dpr*log(celula[i].r0/celula[i-1].r0);
     	if(i==0)celula[i].PcamadaL=celula[i].Pcamada;
     	else celula[i].PcamadaL=celula[i-1].Pcamada;
     	if(i>0)celula[i-1].PcamadaR=celula[i].Pcamada;
@@ -3535,8 +4205,9 @@ void PorosRadSimp::pseudoTrans(int partida) {
     }
     celula[ncel-1].PcamadaR=celula[ncel-1].Pcamada;
     erroPermanente = 1000.;
+    erroPermanenteSw = 1000.;
     int kontaItera = 0;
-    while ((erroPermanente > Pint / 10000.) || kontaItera < 3) {
+    while (((erroPermanente > Pint / 100000.)|| kontaItera < 3)&&kontaItera<100) {
 
         int ciclo = 0;
         reinicia = 0;
@@ -3544,33 +4215,42 @@ void PorosRadSimp::pseudoTrans(int partida) {
         for (int i = 0; i < ncel; i++) {
             celula[i].dPdT = 0.;
         }
-        while (ciclo < 3) {
+        while (ciclo < 1) {
             for (int i = 0; i < ncel; i++) {
-                if (i >= ncel - 1 && celula[ncel - 2].QcamadaL >= 0.) {
-                    celula[i].sL = sLRes;
-                    celula[i - 1].sLR = sLRes;
+                if (i >= ncel - 1 && celula[ncel - 1].QcamadaR >= 0.) {
+                    celula[i].sF = sFRes;
+                    celula[i - 1].sFR = sFRes;
                     celula[i].sW = sWRes;
                     celula[i - 1].sWR = sWRes;
-                    celula[i].sLR = sLRes;
+                    celula[i].sFR = sFRes;
                     celula[i].sWR = sWRes;
                     celula[i].reiniciaSL = 0;
                     celula[i].reiniciaSW = 0;
-                } else if (i == 0 && celula[1].QcamadaR < 0.) {
-                    celula[i].sL = sLRes;
+                }
+                else if (i == ncel - 1 && celula[ncel-1].QcamadaR < 0.) {
+                    celula[i].sF = celula[i-1].sF;
+                    celula[i].sW = celula[i-1].sW;
+                    celula[i].sFR = celula[i-1].sFR;
+                    celula[i].sWR = celula[i-1].sWR;
+                    celula[i].reiniciaSL = 0;
+                    celula[i].reiniciaSW = 0;
+                }
+                else if (i == 0 && celula[1].QcamadaR < 0.) {
+                    celula[i].sF = sFRes;
                     celula[i].sW = sWPoc;
-                    celula[i].sLR = sLRes;
+                    celula[i].sFR = sFRes;
                     celula[i].sWR = sWPoc;
                     celula[i].reiniciaSL = 0;
                     celula[i].reiniciaSW = 0;
                 } else {
                     celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
                     if (i > 0) {
-                        celula[i - 1].sLR = celula[i].sL;
+                        celula[i - 1].sFR = celula[i].sF;
                         celula[i - 1].sWR = celula[i].sW;
-                        celula[i].sLL = celula[i - 1].sL;
+                        celula[i].sFL = celula[i - 1].sF;
                         celula[i].sWL = celula[i - 1].sW;
                     } else {
-                        celula[i].sLL = celula[i].sL;
+                        celula[i].sFL = celula[i].sF;
                         celula[i].sWL = celula[i].sW;
                     }
                 }
@@ -3588,28 +4268,37 @@ void PorosRadSimp::pseudoTrans(int partida) {
                 }
                 for (int i = 0; i < ncel; i++) {
                     celula[i].dt = dt;
-                    celula[i].dtSL = dt;
+                    celula[i].dtSF = dt;
                     celula[i].dtSW = dt;
                 }
                 for (int i = 0; i < ncel; i++) {
-                    if (i == ncel - 1) {
-                        celula[i].sL = sLRes;
-                        celula[i - 1].sLL = sLRes;
+                    if (i == ncel - 1 && celula[ncel - 1].QcamadaR >= 0) {
+                        celula[i].sF = sFRes;
+                        celula[i - 1].sFL = sFRes;
                         celula[i].sW = sWRes;
                         celula[i - 1].sWL = sWRes;
-                        celula[i].sLR = celula[i].sL;
+                        celula[i].sFR = celula[i].sF;
                         celula[i].sWR = celula[i].sW;
                         celula[i].reiniciaSL = 0;
                         celula[i].reiniciaSW = 0;
-                    } else {
+                    }
+                    else if (i == ncel - 1 && celula[ncel-1].QcamadaR < 0.) {
+                        celula[i].sF = celula[i-1].sF;
+                        celula[i].sW = celula[i-1].sW;
+                        celula[i].sFR = celula[i-1].sFR;
+                        celula[i].sWR = celula[i-1].sWR;
+                        celula[i].reiniciaSL = 0;
+                        celula[i].reiniciaSW = 0;
+                    }
+                    else {
                         celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
                         if (i > 0) {
-                            celula[i - 1].sLR = celula[i].sL;
+                            celula[i - 1].sFR = celula[i].sF;
                             celula[i - 1].sWR = celula[i].sW;
-                            celula[i].sLL = celula[i - 1].sL;
+                            celula[i].sFL = celula[i - 1].sF;
                             celula[i].sWL = celula[i - 1].sW;
                         } else {
-                            celula[i].sLL = celula[i].sL;
+                            celula[i].sFL = celula[i].sF;
                             celula[i].sWL = celula[i].sW;
                         }
                     }
@@ -3617,7 +4306,7 @@ void PorosRadSimp::pseudoTrans(int partida) {
                 reinicia = 0;
             }
             transtrans(1);
-            BSW = celula[2].BSW;
+            AguaLivreFrac = celula[0].AguaLivreFrac;
             dVazdPw();
             if (flashCompleto == 2) {
                 for (int i = 0; i < ncel; i++) {
@@ -3629,28 +4318,67 @@ void PorosRadSimp::pseudoTrans(int partida) {
                                                         celula[i].flup.oCalculatedVapComposition, 0);
                 }
             }
-            for (int i = 0; i < ncel; i++)celula[i].dPdT = (celula[i].Pcamada-celula[i].Pini)/dt;
+            //for (int i = 0; i < ncel; i++)celula[i].dPdT = (celula[i].Pcamada-celula[i].Pini)/dt;
             ciclo++;
         }
         erroPermanente = 0.;
+        erroPermanenteSw = 0.;
         for (int i = 0; i < ncel; i++) {
             erroPermanente += fabs(celula[i].Pcamada - celula[i].Pini);
+            erroPermanenteSw += fabs(celula[i].sW - celula[i].sWini);
         }
         erroPermanente /= ncel;
+        erroPermanenteSw /= ncel;
         atualizaIni();
         kontaItera++;
     }
+
+    for(int i=0;i<ncel;i++){
+        double hol = 1 - celula[i].alf;
+        //double bet = celula[i].AguaLivreFrac;
+        double bet = celula[i].sW-celula[i].satConata;
+        double bsw = celula[i].flup.FracAguaInSitu(celula[i].Pcamada, tRes);
+        double rhog = celula[i].flup.MasEspGas(celula[i].Pcamada, tRes);
+        double rhogST = celula[i].flup.Deng * 1.225;
+        double rs = celula[i].flup.RS(celula[i].Pcamada, tRes);
+        double bo = celula[i].flup.BOFunc(celula[i].Pcamada, tRes, rs);
+        rs*= (6.29 / 35.31467);
+        // o valor de volume de leve sera atualizado neste ponto,
+        // seguindo o equacionamento mostrado em relatorio, nao e relevante para o permanente, mas
+        // deve ser calculado, pois sera utilizado como entrada no transiente
+        celula[i].VolLeveST = (((1 - hol) * rhog / rhogST) + hol * (1 - bet) * (1. - bsw) * rs / bo);
+        if (celula[i].VolLeveST < 1e-15)
+            celula[i].VolLeveST = 0.;
+
+        celula[i].VolPesaST = (1. -  celula[i].alf) * (1 - celula[i].AguaLivreFrac) * (1. - celula[i].flup.BSW) /
+        		celula[i].flup.BOFunc(celula[i].Pcamada, tRes);
+        celula[i].VolAguaST = (1. - celula[i].alf) * (1 - celula[i].AguaLivreFrac) * celula[i].flup.BSW;
+    }
+
+    FullMtx<double> matrizsaida(nglobal, 11);
+    matrizsaida = perfil();
+    ostringstream saida;
+   // saida << pathPrefixoArqSaida << "PerfisPocoRadial" << "-" << kontaTempoImp
+    saida << pathPrefixoArqSaida << "PerfisPocoRadial" << "-" << (*vg1dSP).tempo
+              << "-" << posicMarlim << ".dat";
+    string tmp = saida.str();
+    ofstream escreveIni(tmp.c_str(), ios_base::out);
+    escreveIni << "tempo = " << (*vg1dSP).tempo << endl;
+    escreveIni << " raio (m) ;" << " raio (pol.) ;" << " pressao (kgf/cm2) ;" << " vazao total (m3/d) ;" << " vazao de fluido principal (m3/d) ;" << " vazao de gas (sm3/d) ;" << " vazao de agua (m3/d) ;" << "saturacao de liquido (-) ;" << " saturacao de agua (-) ;" << " fracao volumetrica de gas homogeneo (-) ;"
+                   << " AguaLivreFrac (-) ;" << endl;
+    escreveIni << matrizsaida;
+    escreveIni.close();
 }
 
 void PorosRadSimp::pseudoTrans2(int partida) {
 
     Pint = pW.val[0];
 
-    sLRes = satLRes[0];
+    sFRes = satFRes[0];
 
     sWRes = satARes[0];
 
-    sWPoc = satAPoc[0];
+    sWPoc = AguaLivreFracPoc[0];
 
     presRes = pRes[0];
 
@@ -3658,7 +4386,7 @@ void PorosRadSimp::pseudoTrans2(int partida) {
         for (int i = 0; i < ncel; i++) {
             celula[i].Pint = Pint;
             celula[i].presRes = presRes;
-            celula[i].sLRes = sLRes;
+            celula[i].sFRes = sFRes;
             celula[i].sWRes = sWRes;
             celula[i].sWPoc = sWPoc;
         }
@@ -3677,30 +4405,30 @@ void PorosRadSimp::pseudoTrans2(int partida) {
         while (ciclo < 1) {
             for (int i = 0; i < ncel; i++) {
                 if (i >= ncel - 1 && celula[ncel - 2].QcamadaL > 0.) {
-                    celula[i].sL = sLRes;
-                    celula[i - 1].sLR = sLRes;
+                    celula[i].sF = sFRes;
+                    celula[i - 1].sFR = sFRes;
                     celula[i].sW = sWRes;
                     celula[i - 1].sWR = sWRes;
-                    celula[i].sLR = sLRes;
+                    celula[i].sFR = sFRes;
                     celula[i].sWR = sWRes;
                     celula[i].reiniciaSL = 0;
                     celula[i].reiniciaSW = 0;
                 } else if (i == 0 && celula[1].QcamadaR < 0.) {
-                    celula[i].sL = sLRes;
+                    celula[i].sF = sFRes;
                     celula[i].sW = sWPoc;
-                    celula[i].sLR = sLRes;
+                    celula[i].sFR = sFRes;
                     celula[i].sWR = sWPoc;
                     celula[i].reiniciaSL = 0;
                     celula[i].reiniciaSW = 0;
                 } else {
                     celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
                     if (i > 0) {
-                        celula[i - 1].sLR = celula[i].sL;
+                        celula[i - 1].sFR = celula[i].sF;
                         celula[i - 1].sWR = celula[i].sW;
-                        celula[i].sLL = celula[i - 1].sL;
+                        celula[i].sFL = celula[i - 1].sF;
                         celula[i].sWL = celula[i - 1].sW;
                     } else {
-                        celula[i].sLL = celula[i].sL;
+                        celula[i].sFL = celula[i].sF;
                         celula[i].sWL = celula[i].sW;
                     }
                 }
@@ -3718,28 +4446,28 @@ void PorosRadSimp::pseudoTrans2(int partida) {
                 }
                 for (int i = 0; i < ncel; i++) {
                     celula[i].dt = dt;
-                    celula[i].dtSL = dt;
+                    celula[i].dtSF = dt;
                     celula[i].dtSW = dt;
                 }
                 for (int i = 0; i < ncel; i++) {
                     if (i == ncel - 1) {
-                        celula[i].sL = sLRes;
-                        celula[i - 1].sLL = sLRes;
+                        celula[i].sF = sFRes;
+                        celula[i - 1].sFL = sFRes;
                         celula[i].sW = sWRes;
                         celula[i - 1].sWL = sWRes;
-                        celula[i].sLR = celula[i].sL;
+                        celula[i].sFR = celula[i].sF;
                         celula[i].sWR = celula[i].sW;
                         celula[i].reiniciaSL = 0;
                         celula[i].reiniciaSW = 0;
                     } else {
                         celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
                         if (i > 0) {
-                            celula[i - 1].sLR = celula[i].sL;
+                            celula[i - 1].sFR = celula[i].sF;
                             celula[i - 1].sWR = celula[i].sW;
-                            celula[i].sLL = celula[i - 1].sL;
+                            celula[i].sFL = celula[i - 1].sF;
                             celula[i].sWL = celula[i - 1].sW;
                         } else {
-                            celula[i].sLL = celula[i].sL;
+                            celula[i].sFL = celula[i].sF;
                             celula[i].sWL = celula[i].sW;
                         }
                     }
@@ -3747,7 +4475,7 @@ void PorosRadSimp::pseudoTrans2(int partida) {
                 reinicia = 0;
             }
             transtrans(1);
-            BSW = celula[0].BSW;
+            AguaLivreFrac = celula[0].AguaLivreFrac;
             dVazdPw();
             if (flashCompleto == 2) {
                 for (int i = 0; i < ncel; i++) {
@@ -3768,7 +4496,7 @@ void PorosRadSimp::pseudoTrans2(int partida) {
             erroPermanente += fabs(celula[i].Pcamada - celula[i].Pini);
         }
         for (int i = 2; i < ncel - 1; i++) {
-            erroTemp = fabs(celula[i].BSW - celula[ncel - 2].BSW);
+            erroTemp = fabs(celula[i].AguaLivreFrac - celula[ncel - 2].AguaLivreFrac);
             if (erroTemp > erroPermanenteSW)
                 erroPermanenteSW = erroTemp;
         }
@@ -3847,18 +4575,14 @@ void PorosRadSimp::solveTrans() {
         Pint = (inf * raz + (1 - raz) * sup);
     } else
         Pint = pW.val[ind];
-    if (Pint < 338) {
-    }
-    if ((*vg1dSP).tempo >= 43400) {
-    }
 
-    indraz(ind, raz, tempoSatLRes, nsatLRes);
-    inf = satLRes[ind];
-    if (ind < nsatLRes - 1) {
-        sup = satLRes[ind + 1];
-        sLRes = (inf * raz + (1 - raz) * sup);
+    indraz(ind, raz, tempoSatFRes, nsatFRes);
+    inf = satFRes[ind];
+    if (ind < nsatFRes - 1) {
+        sup = satFRes[ind + 1];
+        sFRes = (inf * raz + (1 - raz) * sup);
     } else
-        sLRes = satLRes[ind];
+        sFRes = satFRes[ind];
 
     indraz(ind, raz, tempoSatARes, nsatARes);
     inf = satARes[ind];
@@ -3868,13 +4592,13 @@ void PorosRadSimp::solveTrans() {
     } else
         sWRes = satARes[ind];
 
-    indraz(ind, raz, tempoSatAPoc, nsatAPoc);
-    inf = satAPoc[ind];
-    if (ind < nsatAPoc - 1) {
-        sup = satAPoc[ind + 1];
+    indraz(ind, raz, tempoAguaLivreFracPoc, nAguaLivreFracPoc);
+    inf = AguaLivreFracPoc[ind];
+    if (ind < nAguaLivreFracPoc - 1) {
+        sup = AguaLivreFracPoc[ind + 1];
         sWPoc = (inf * raz + (1 - raz) * sup);
     } else
-        sWPoc = satAPoc[ind];
+        sWPoc = AguaLivreFracPoc[ind];
 
     indraz(ind, raz, tempoPRes, nPRes);
     inf = pRes[ind];
@@ -3887,7 +4611,7 @@ void PorosRadSimp::solveTrans() {
     for (int i = 0; i < ncel; i++) {
         celula[i].Pint = Pint;
         celula[i].presRes = presRes;
-        celula[i].sLRes = sLRes;
+        celula[i].sFRes = sFRes;
         celula[i].sWRes = sWRes;
         celula[i].sWPoc = sWPoc;
     }
@@ -3899,31 +4623,41 @@ void PorosRadSimp::solveTrans() {
     }
     while (ciclo < 1) {
         for (int i = 0; i < ncel; i++) {
-            if (i >= ncel - 1 && celula[ncel - 2].QcamadaL > 0.) {
-                celula[i].sL = sLRes;
-                celula[i - 1].sLR = sLRes;
+            if (i >= ncel - 1 && celula[ncel - 1].QcamadaR >= 0.) {
+                celula[i].sF = sFRes;
+                celula[i - 1].sFR = sFRes;
                 celula[i].sW = sWRes;
                 celula[i - 1].sWR = sWRes;
-                celula[i].sLR = sLRes;
+                celula[i].sFR = sFRes;
                 celula[i].sWR = sWRes;
                 celula[i].reiniciaSL = 0;
                 celula[i].reiniciaSW = 0;
-            } else if (i == 0 && celula[1].QcamadaR < 0.) {
-                celula[i].sL = sLRes;
+            }
+            else if (i == ncel - 1 && celula[ncel-1].QcamadaR < 0.) {
+                celula[i].sF = celula[i-1].sF;
+                celula[i].sW = celula[i-1].sW;
+                celula[i].sFR = celula[i-1].sFR;
+                celula[i].sWR = celula[i-1].sWR;
+                celula[i].reiniciaSL = 0;
+                celula[i].reiniciaSW = 0;
+            }
+            else if (i == 0 && celula[1].QcamadaR < 0.) {
+                celula[i].sF = sFRes;
                 celula[i].sW = sWPoc;
-                celula[i].sLR = sLRes;
+                celula[i].sFR = sFRes;
                 celula[i].sWR = sWPoc;
                 celula[i].reiniciaSL = 0;
                 celula[i].reiniciaSW = 0;
-            } else {
+            }
+            else {
                 celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
                 if (i > 0) {
-                    celula[i - 1].sLR = celula[i].sL;
+                    celula[i - 1].sFR = celula[i].sF;
                     celula[i - 1].sWR = celula[i].sW;
-                    celula[i].sLL = celula[i - 1].sL;
+                    celula[i].sFL = celula[i - 1].sF;
                     celula[i].sWL = celula[i - 1].sW;
                 } else {
-                    celula[i].sLL = celula[i].sL;
+                    celula[i].sFL = celula[i].sF;
                     celula[i].sWL = celula[i].sW;
                 }
             }
@@ -3941,28 +4675,37 @@ void PorosRadSimp::solveTrans() {
             }
             for (int i = 0; i < ncel; i++) {
                 celula[i].dt = dt;
-                celula[i].dtSL = dt;
+                celula[i].dtSF = dt;
                 celula[i].dtSW = dt;
             }
             for (int i = 0; i < ncel; i++) {
-                if (i == ncel - 1) {
-                    celula[i].sL = sLRes;
-                    celula[i - 1].sLL = sLRes;
+                if (i == ncel - 1 && celula[ncel - 1].QcamadaR >= 0) {
+                    celula[i].sF = sFRes;
+                    celula[i - 1].sFL = sFRes;
                     celula[i].sW = sWRes;
                     celula[i - 1].sWL = sWRes;
-                    celula[i].sLR = celula[i].sL;
+                    celula[i].sFR = celula[i].sF;
                     celula[i].sWR = celula[i].sW;
                     celula[i].reiniciaSL = 0;
                     celula[i].reiniciaSW = 0;
-                } else {
+                }
+                else if (i == ncel - 1 && celula[ncel-1].QcamadaR < 0.) {
+                    celula[i].sF = celula[i-1].sF;
+                    celula[i].sW = celula[i-1].sW;
+                    celula[i].sFR = celula[i-1].sFR;
+                    celula[i].sWR = celula[i-1].sWR;
+                    celula[i].reiniciaSL = 0;
+                    celula[i].reiniciaSW = 0;
+                }
+                else {
                     celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
                     if (i > 0) {
-                        celula[i - 1].sLR = celula[i].sL;
+                        celula[i - 1].sFR = celula[i].sF;
                         celula[i - 1].sWR = celula[i].sW;
-                        celula[i].sLL = celula[i - 1].sL;
+                        celula[i].sFL = celula[i - 1].sF;
                         celula[i].sWL = celula[i - 1].sW;
                     } else {
-                        celula[i].sLL = celula[i].sL;
+                        celula[i].sFL = celula[i].sF;
                         celula[i].sWL = celula[i].sW;
                     }
                 }
@@ -3984,6 +4727,47 @@ void PorosRadSimp::solveTrans() {
         ciclo++;
     }
     atualizaIni();
+
+    if(tipoModelOleo!=2){
+    	double rhoP0 = flup.MasEspoleo(Pint, tRes);
+    	double rhoP1 = flup.MasEspoleo(celula[ncel - 1].Pcamada, tRes);
+    	double bo0=flup.BOFunc(Pint, tRes);
+
+    	cout << "Tempo= " << (*vg1dSP).tempo<< "  vazao= " <<  fluxIni*86400./(rhoP0)<<";"<<
+			  "  vazao2= " <<  fluxFim*86400./rhoP1<<";";
+    	cout << endl;
+    	cout << "  pW= "<<Pint<< "  IP= "<<  ip<<";";
+    	cout << endl;
+    }
+    else{
+    	double rhogP0 = flup.MasEspGas(Pint, tRes);
+    	double rhogP1 = flup.MasEspGas(celula[ncel - 1].Pcamada, tRes);
+
+    	cout << "Tempo= " << (*vg1dSP).tempo<< "  vazao= " <<  fluxIni*86400./(rhogP0)<<";"<<
+			  "  vazao2= " <<  fluxFimG*86400./rhogP1<<";";
+    	cout << endl;
+    	cout << "  pW= "<<Pint<< "  IP= "<<  ip<<";";
+    	cout << endl;
+    }
+
+    if (temp.tempoImp[kontaTempoImp] >= (*vg1dSP).tempo - dt && temp.tempoImp[kontaTempoImp] <= (*vg1dSP).tempo) {
+        FullMtx<double> matrizsaida(nglobal, 11);
+        matrizsaida = perfil();
+        ostringstream saida;
+        // saida << pathPrefixoArqSaida << "PerfisPocoRadial" << "-" << kontaTempoImp
+        saida << pathPrefixoArqSaida << "PerfisPocoRadial" << "-" << (*vg1dSP).tempo
+              << "-" << posicMarlim << ".dat";
+        string tmp = saida.str();
+        ofstream escreveIni(tmp.c_str(), ios_base::out);
+        escreveIni << "tempo = " << (*vg1dSP).tempo << endl;
+        escreveIni << " raio (m) ;" << " raio (pol.) ;" << " pressao (kgf/cm2) ;" << " vazao total (m3/d) ;" << " vazao de fluido principal (m3/d) ;" << " vazao de gas (m3/d) ;" << " vazao de agua (m3/d) ;" << "saturacao de liquido (-) ;" << " saturacao de agua (-) ;" << " fracao volumetrica de gas homogeneo (-) ;"
+                   << " AguaLivreFrac (-) ;" <<" Massa específica Líquido (kg/m3) ;"<<" Massa específica Gás (kg/m3) ;"
+				   <<" Vazão Mássica Líquido (kg/d) ;"<<" Vazão Mássica Gás (m3/d) ;"<< " Vazão Mássica Água (kg/d) ;"<< endl;
+        escreveIni << matrizsaida;
+        escreveIni.close();
+        kontaTempoImp++;
+    }
+
     (*vg1dSP).tempo += dt;
 }
 
@@ -3992,7 +4776,7 @@ void PorosRadSimp::avancoSW(double Ndt) {
     dt = Ndt;
     for (int i = 0; i < ncel; i++) {
         celula[i].dt = dt;
-        celula[i].dtSL = dt;
+        celula[i].dtSF = dt;
         celula[i].dtSW = dt;
     }
     int ind = 0.;
@@ -4001,13 +4785,13 @@ void PorosRadSimp::avancoSW(double Ndt) {
     double sup;
 
     //if()
-    indraz(ind, raz, tempoSatLRes, nsatLRes);
-    inf = satLRes[ind];
-    if (ind < nsatLRes - 1) {
-        sup = satLRes[ind + 1];
-        sLRes = (inf * raz + (1 - raz) * sup);
+    indraz(ind, raz, tempoSatFRes, nsatFRes);
+    inf = satFRes[ind];
+    if (ind < nsatFRes - 1) {
+        sup = satFRes[ind + 1];
+        sFRes = (inf * raz + (1 - raz) * sup);
     } else
-        sLRes = satLRes[ind];
+        sFRes = satFRes[ind];
 
     indraz(ind, raz, tempoSatARes, nsatARes);
     inf = satARes[ind];
@@ -4028,7 +4812,7 @@ void PorosRadSimp::avancoSW(double Ndt) {
     for (int i = 0; i < ncel; i++) {
         celula[i].Pint = Pint;
         celula[i].presRes = presRes;
-        celula[i].sLRes = sLRes;
+        celula[i].sFRes = sFRes;
         celula[i].sWRes = sWRes;
         celula[i].sWPoc = sWPoc;
     }
@@ -4037,33 +4821,72 @@ void PorosRadSimp::avancoSW(double Ndt) {
     reinicia = 0;
     for (int i = 0; i < ncel; i++) {
         celula[i].dPdT = 0.;
+        celula[i].dPdT = (celula[i].Pcamada-celula[i].Pini)/dt;
     }
     for (int i = 0; i < ncel; i++) {
-        if (i >= ncel - 1 && celula[ncel - 2].QcamadaL > 0.) {
-            celula[i].sL = sLRes;
-            celula[i - 1].sLR = sLRes;
+        /*if (i >= ncel - 1 && celula[ncel - 2].QcamadaL > 0.) {
+            celula[i].sF = sFRes;
+            celula[i - 1].sFR = sFRes;
             celula[i].sW = sWRes;
             celula[i - 1].sWR = sWRes;
-            celula[i].sLR = sLRes;
+            celula[i].sFR = sFRes;
             celula[i].sWR = sWRes;
             celula[i].reiniciaSL = 0;
             celula[i].reiniciaSW = 0;
         } else if (i == 0 && celula[1].QcamadaR < 0.) {
-            celula[i].sL = sLRes;
+            celula[i].sF = sFRes;
             celula[i].sW = sWPoc;
-            celula[i].sLR = sLRes;
+            celula[i].sFR = sFRes;
             celula[i].sWR = sWPoc;
             celula[i].reiniciaSL = 0;
             celula[i].reiniciaSW = 0;
         } else {
             celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
             if (i > 0) {
-                celula[i - 1].sLR = celula[i].sL;
+                celula[i - 1].sFR = celula[i].sF;
                 celula[i - 1].sWR = celula[i].sW;
-                celula[i].sLL = celula[i - 1].sL;
+                celula[i].sFL = celula[i - 1].sF;
                 celula[i].sWL = celula[i - 1].sW;
             } else {
-                celula[i].sLL = celula[i].sL;
+                celula[i].sFL = celula[i].sF;
+                celula[i].sWL = celula[i].sW;
+            }
+        }*/
+        if (i >= ncel - 1 && celula[ncel - 1].QcamadaR >= 0.) {
+            celula[i].sF = sFRes;
+            celula[i - 1].sFR = sFRes;
+            celula[i].sW = sWRes;
+            celula[i - 1].sWR = sWRes;
+            celula[i].sFR = sFRes;
+            celula[i].sWR = sWRes;
+            celula[i].reiniciaSL = 0;
+            celula[i].reiniciaSW = 0;
+        }
+        else if (i == ncel - 1 && celula[ncel-1].QcamadaR < 0.) {
+            celula[i].sF = celula[i-1].sF;
+            celula[i].sW = celula[i-1].sW;
+            celula[i].sFR = celula[i-1].sFR;
+            celula[i].sWR = celula[i-1].sWR;
+            celula[i].reiniciaSL = 0;
+            celula[i].reiniciaSW = 0;
+        }
+        else if (i == 0 && celula[1].QcamadaR < 0.) {
+            celula[i].sF = sFRes;
+            celula[i].sW = sWPoc;
+            celula[i].sFR = sFRes;
+            celula[i].sWR = sWPoc;
+            celula[i].reiniciaSL = 0;
+            celula[i].reiniciaSW = 0;
+        }
+        else {
+            celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
+            if (i > 0) {
+                celula[i - 1].sFR = celula[i].sF;
+                celula[i - 1].sWR = celula[i].sW;
+                celula[i].sFL = celula[i - 1].sF;
+                celula[i].sWL = celula[i - 1].sW;
+            } else {
+                celula[i].sFL = celula[i].sF;
                 celula[i].sWL = celula[i].sW;
             }
         }
@@ -4090,7 +4913,7 @@ void PorosRadSimp::reiniciaEvoluiSW(double Ndt) {
     dt = Ndt;
     for (int i = 0; i < ncel; i++) {
         celula[i].dt = dt;
-        celula[i].dtSL = dt;
+        celula[i].dtSF = dt;
         celula[i].dtSW = dt;
     }
 }
@@ -4100,23 +4923,23 @@ void PorosRadSimp::avancoSWcorrec() {
     for (int i = 0; i < ncel; i++) {
 
         if (i == ncel - 1) {
-            celula[i].sL = sLRes;
-            celula[i - 1].sLL = sLRes;
+            celula[i].sF = sFRes;
+            celula[i - 1].sFL = sFRes;
             celula[i].sW = sWRes;
             celula[i - 1].sWL = sWRes;
-            celula[i].sLR = celula[i].sL;
+            celula[i].sFR = celula[i].sF;
             celula[i].sWR = celula[i].sW;
             celula[i].reiniciaSL = 0;
             celula[i].reiniciaSW = 0;
         } else {
             celula[i].evoluiSW(reinicia, ciclo, celula[i].dPdT);
             if (i > 0) {
-                celula[i - 1].sLR = celula[i].sL;
+                celula[i - 1].sFR = celula[i].sF;
                 celula[i - 1].sWR = celula[i].sW;
-                celula[i].sLL = celula[i - 1].sL;
+                celula[i].sFL = celula[i - 1].sF;
                 celula[i].sWL = celula[i - 1].sW;
             } else {
-                celula[i].sLL = celula[i].sL;
+                celula[i].sFL = celula[i].sF;
                 celula[i].sWL = celula[i].sW;
             }
         }
@@ -4125,9 +4948,13 @@ void PorosRadSimp::avancoSWcorrec() {
 }
 
 void PorosRadSimp::avancoPressao() {
+	armazenaP();
     transtrans();
-    BSW = celula[2].BSW;
+    armazenaF();
+    AguaLivreFrac = celula[2].AguaLivreFrac;
+    feiticoDoTempo();
     dVazdPw();
+    deVoltaParaOFuturo();
     if (flashCompleto == 2) {
         for (int i = 0; i < ncel; i++) {
             if (celula[i].flup.dCalculatedBeta < 0. || celula[i].flup.dCalculatedBeta > 1.)
@@ -4141,8 +4968,8 @@ void PorosRadSimp::avancoPressao() {
     atualizaIni();
     (*vg1dSP).tempo = (*vg1dSP).lixo5;
 
-    if (temp.tempoImp[kontaTempoImp] >= (*vg1dSP).tempo - dt && temp.tempoImp[kontaTempoImp] <= (*vg1dSP).tempo) {
-        FullMtx<double> matrizsaida(nglobal, 11);
+    if (temp.tempoImp[kontaTempoImp] >= (*vg1dSP).tempo - dt && temp.tempoImp[kontaTempoImp] <= (*vg1dSP).tempo+dt) {
+        FullMtx<double> matrizsaida(nglobal, 17);
         matrizsaida = perfil();
         ostringstream saida;
         // saida << pathPrefixoArqSaida << "PerfisPocoRadial" << "-" << kontaTempoImp
@@ -4151,8 +4978,8 @@ void PorosRadSimp::avancoPressao() {
         string tmp = saida.str();
         ofstream escreveIni(tmp.c_str(), ios_base::out);
         escreveIni << "tempo = " << (*vg1dSP).tempo << endl;
-        escreveIni << " raio (m) ;" << " raio (pol.) ;" << " pressao (kgf/cm2) ;" << " vazao total (sm3/d) ;" << " vazao de oleo (sm3/d) ;" << " vazao de gas (sm3/d) ;" << " vazao de agua (sm3/d) ;" << "saturacao de liquido (-) ;" << " saturacao de agua (-) ;" << " fracao volumetrica de gas homogeneo (-) ;"
-                   << " BSW (-) ;" << endl;
+        escreveIni << " raio (m) ;" << " raio (pol.) ;" << " pressao (kgf/cm2) ;" << " vazao total (m3/d) ;" << " vazao de oleo (m3/d) ;" << " vazao de gas (m3/d) ;" << " vazao de agua (m3/d) ;" << "saturacao de liquido (-) ;" << " saturacao de agua (-) ;" << " fracao volumetrica de gas homogeneo (-) ;"
+                   << " AguaLivreFrac (-) ;" << endl;
         escreveIni << matrizsaida;
         escreveIni.close();
         kontaTempoImp++;
@@ -4163,24 +4990,24 @@ void PorosRadSimp::FeiticoDoTempo() {
     for (int i = 0; i < ncel; i++)
         celula[i].FeiticoDoTempo();
     celula[0].PcamadaL = celula[0].Pcamada;
-    celula[0].sLL = celula[0].sL;
+    celula[0].sFL = celula[0].sF;
     celula[0].sWL = celula[0].sW;
     celula[0].QwcamadaL = celula[0].QwcamadaR;
-    celula[0].QocamadaL = celula[0].QocamadaR;
+    celula[0].QfcamadaL = celula[0].QfcamadaR;
     celula[0].QgcamadaL = celula[0].QgcamadaR;
     for (int i = 1; i < ncel; i++) {
         celula[i].PcamadaL = celula[i - 1].Pcamada;
         celula[i - 1].PcamadaR = celula[i].Pcamada;
-        celula[i].sLL = celula[i - 1].sL;
+        celula[i].sFL = celula[i - 1].sF;
         celula[i].sWL = celula[i - 1].sW;
-        celula[i - 1].sLR = celula[i].sL;
+        celula[i - 1].sFR = celula[i].sF;
         celula[i - 1].sWR = celula[i].sW;
         celula[i].QwcamadaL = celula[i - 1].QwcamadaR;
-        celula[i].QocamadaL = celula[i - 1].QocamadaR;
+        celula[i].QfcamadaL = celula[i - 1].QfcamadaR;
         celula[i].QgcamadaL = celula[i - 1].QgcamadaR;
     }
     celula[ncel - 1].PcamadaR = celula[ncel - 1].Pcamada;
-    celula[ncel - 1].sLR = celula[ncel - 1].sL;
+    celula[ncel - 1].sFR = celula[ncel - 1].sF;
     celula[ncel - 1].sWR = celula[ncel - 1].sW;
 }
 
@@ -4189,13 +5016,13 @@ void PorosRadSimp::FeiticoDoTempoPQ() {
         celula[i].FeiticoDoTempoPQ();
     celula[0].PcamadaL = celula[0].Pcamada;
     celula[0].QwcamadaL = celula[0].QwcamadaR;
-    celula[0].QocamadaL = celula[0].QocamadaR;
+    celula[0].QfcamadaL = celula[0].QfcamadaR;
     celula[0].QgcamadaL = celula[0].QgcamadaR;
     for (int i = 1; i < ncel; i++) {
         celula[i].PcamadaL = celula[i - 1].Pcamada;
         celula[i - 1].PcamadaR = celula[i].Pcamada;
         celula[i].QwcamadaL = celula[i - 1].QwcamadaR;
-        celula[i].QocamadaL = celula[i - 1].QocamadaR;
+        celula[i].QfcamadaL = celula[i - 1].QfcamadaR;
         celula[i].QgcamadaL = celula[i - 1].QgcamadaR;
     }
     celula[ncel - 1].PcamadaR = celula[ncel - 1].Pcamada;
@@ -4215,20 +5042,41 @@ void PorosRadSimp::FeiticoDoTempoSW() {
 }
 
 FullMtx<double> PorosRadSimp::perfil() {
-    FullMtx<double> matrizsaida(nglobal, 11);
+    FullMtx<double> matrizsaida(nglobal, 17);
     int konta = 1;
     matrizsaida[0][0] = geom.a / 2.;
     matrizsaida[0][1] = matrizsaida[0][0] * 100. / 2.54;
     int idisc = 0;
-    matrizsaida[0][2] = celula[idisc].Pcamada;
-    matrizsaida[0][3] = celula[idisc].QcamadaR * 86400 * espessuraRes;
-    matrizsaida[0][4] = celula[idisc].QocamadaR * (1 - celula[idisc].alf) * 86400 * espessuraRes;
-    matrizsaida[0][5] = celula[idisc].QocamadaR * celula[idisc].alf * 86400 * espessuraRes;
-    matrizsaida[0][6] = celula[idisc].QwcamadaR * 86400 * espessuraRes;
-    matrizsaida[0][7] = celula[idisc].sL;
+
+    double rhogP = flup.MasEspGas(celula[idisc].Pcamada, tRes);
+    double rhoP;
+    double tit;
+    double alf;
+    if(tipoModelOleo!=2){
+    	rhoP = flup.MasEspoleo(celula[idisc].Pcamada, tRes);
+    	tit = flup.FracMassHidra(celula[idisc].Pcamada, tRes);
+    	alf = 0 * tit + 1 * (tit / rhogP) / ((tit / rhogP) + ((1. - tit) / rhoP));
+    }
+    else{
+    	rhoP = 0.;
+    	tit = 1.;
+    	alf = 1.;
+    }
+    //matrizsaida[0][2] = celula[idisc].Pcamada;
+    matrizsaida[0][2] = celula[idisc].Pint;
+    matrizsaida[0][3] = 0.5*(celula[idisc].QcamadaL+celula[idisc].QcamadaR) * 86400 * espessuraRes;
+    matrizsaida[0][4] = 0.5*(celula[idisc].QfcamadaL+celula[idisc].QfcamadaR) * (1 - alf) * 86400 * espessuraRes;
+    matrizsaida[0][5] = 0.5*(celula[idisc].QfcamadaL+celula[idisc].QfcamadaR) * alf * 86400 * espessuraRes;
+    matrizsaida[0][6] = 0.5*(celula[idisc].QwcamadaR+celula[idisc].QwcamadaL) * 86400 * espessuraRes;
+    matrizsaida[0][7] = celula[idisc].sF;
     matrizsaida[0][8] = celula[idisc].sW;
-    matrizsaida[0][9] = celula[idisc].alf;
-    matrizsaida[0][10] = celula[idisc].BSW;
+    matrizsaida[0][9] = alf;
+    matrizsaida[0][10] = celula[idisc].AguaLivreFrac;
+    matrizsaida[0][11] = rhoP;
+    matrizsaida[0][12] = rhogP;
+    matrizsaida[0][13] = rhoP*matrizsaida[0][4];
+    matrizsaida[0][14] = rhogP*matrizsaida[0][5];
+    matrizsaida[0][15] = fluc.MasEspFlu(Pint, tRes)*matrizsaida[0][6];
     for (int i = 0; i < geom.ncamadas; i++) {
         for (int j = 1; j <= ncamada[i]; j++) {
             idisc++;
@@ -4238,11 +5086,11 @@ FullMtx<double> PorosRadSimp::perfil() {
                 matrizsaida[konta][0] = geom.a / 2. + (j)*drcamada[i];
             matrizsaida[konta][1] = matrizsaida[konta][0] * 100. / 2.54;
             matrizsaida[konta][2] = celula[idisc].Pcamada;
-            matrizsaida[konta][3] = celula[idisc].QcamadaR * 86400 * espessuraRes;
-            matrizsaida[konta][4] = celula[idisc].QocamadaR * (1 - celula[idisc].alf) * 86400 * espessuraRes;
-            matrizsaida[konta][5] = celula[idisc].QocamadaR * celula[idisc].alf * 86400 * espessuraRes;
-            matrizsaida[konta][6] = celula[idisc].QwcamadaR * 86400 * espessuraRes;
-            matrizsaida[konta][7] = celula[idisc].sL;
+            matrizsaida[konta][3] = 0.5*(celula[idisc].QcamadaL+celula[idisc].QcamadaR) * 86400 * espessuraRes;
+            matrizsaida[konta][4] = 0.5*(celula[idisc].QfcamadaL+celula[idisc].QfcamadaR) * (1 - celula[idisc].alf) * 86400 * espessuraRes;
+            matrizsaida[konta][5] = 0.5*(celula[idisc].QfcamadaL+celula[idisc].QfcamadaR) * celula[idisc].alf * 86400 * espessuraRes;
+            matrizsaida[konta][6] = 0.5*(celula[idisc].QwcamadaR+celula[idisc].QwcamadaL) * 86400 * espessuraRes;
+            matrizsaida[konta][7] = celula[idisc].sF;
             if (idisc > 0 && idisc < ncel - 1)
                 matrizsaida[konta][8] = celula[idisc].sW;
             else if (idisc == 0) {
@@ -4257,7 +5105,19 @@ FullMtx<double> PorosRadSimp::perfil() {
                     matrizsaida[konta][8] = celula[idisc].sW;
             }
             matrizsaida[konta][9] = celula[idisc].alf;
-            matrizsaida[konta][10] = celula[idisc].BSW;
+            matrizsaida[konta][10] = celula[idisc].AguaLivreFrac;
+            rhogP = flup.MasEspGas(celula[idisc].Pcamada, tRes);
+            if(tipoModelOleo!=2){
+            	rhoP = flup.MasEspoleo(celula[idisc].Pcamada, tRes);
+            }
+            else{
+            	rhoP = 0.;
+            }
+            matrizsaida[konta][11] = rhoP;
+            matrizsaida[konta][12] = rhogP;
+            matrizsaida[konta][13] = rhoP*matrizsaida[konta][4];
+            matrizsaida[konta][14] = rhogP*matrizsaida[konta][5];
+            matrizsaida[konta][15] = fluc.MasEspFlu(Pint, tRes)*matrizsaida[konta][6];
             konta += 1;
         }
     }

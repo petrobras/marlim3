@@ -23,7 +23,7 @@ TransCal::TransCal(varGlob1D *Vvg1dSP, const DadosGeo vgeom, const int vpermanen
                    const double vrhoint, const double vviscint, const double vkextern1,
                    const double vcpextern1, const double vrhoextern1, const double vviscextern1,
                    const int vformac, const int vambext, const double vtempprod, const double vcondform,
-                   const double vcpform, const double vrhoform,
+                   const double vcpform, const double vrhoform, const double venterramento,const double condEnterra,
                    const double pres, const double vdx, const double vkextern2,
                    const double vcpextern2, const double vrhoextern2,
                    const double vviscextern2, const int vcoluna, const double vcolunaDia) : localvet(2),
@@ -41,6 +41,9 @@ TransCal::TransCal(varGlob1D *Vvg1dSP, const DadosGeo vgeom, const int vpermanen
     condform = vcondform;
     cpform = vcpform;
     rhoform = vrhoform;
+
+    enterramento=venterramento;
+    condEnterramento=condEnterra;
 
     ccon = 0.;
     ncon = 0.;
@@ -117,6 +120,8 @@ TransCal::TransCal(varGlob1D *Vvg1dSP, const DadosGeo vgeom, const int vpermanen
 
         if (formacPoc == 1)
             resFim = ResForm();
+        else if(enterramento>0)
+        	resFim=ResEnterra();
 
         Tint = vTint;
         Tint2 = Tint;
@@ -193,6 +198,9 @@ TransCal::TransCal(const TransCal &vTransCal) : localvet(2),
     condform = vTransCal.condform;
     cpform = vTransCal.cpform;
     rhoform = vTransCal.rhoform;
+
+    enterramento=vTransCal.enterramento;
+    condEnterramento=vTransCal.condEnterramento;
 
     condiTparede = vTransCal.condiTparede;
     novoHi = vTransCal.novoHi;
@@ -352,6 +360,9 @@ TransCal &TransCal::operator=(const TransCal &vTransCal) {
             cpform = vTransCal.cpform;
             rhoform = vTransCal.rhoform;
 
+            enterramento=vTransCal.enterramento;
+            condEnterramento=vTransCal.condEnterramento;
+
             reyi = vTransCal.reyi;
             reye = vTransCal.reye;
             grashi = vTransCal.grashi;
@@ -376,7 +387,7 @@ TransCal &TransCal::operator=(const TransCal &vTransCal) {
             dimExt = vTransCal.dimExt;
 
             if (lenth != vTransCal.lenth)
-                cout << "dimensoes de vetores diferem em número de camadas, imposs�vel igualar na TransCal";
+                cout << "dimensoes de vetores diferem em número de camadas, impossível igualar na TransCal";
             for (int i = 0; i < lenth; i++)
                 drcamada[i] = vTransCal.drcamada[i];
             for (int i = 0; i < lenth; i++) {
@@ -428,6 +439,8 @@ TransCal &TransCal::operator=(const TransCal &vTransCal) {
             coluna = vTransCal.coluna;
             colunaDia = vTransCal.colunaDia;
             formacPoc = vTransCal.formacPoc;
+            enterramento=vTransCal.enterramento;
+            condEnterramento=vTransCal.condEnterramento;
             ambext = vTransCal.ambext;
             resFim = vTransCal.resFim;
             tempprod = vTransCal.tempprod;
@@ -921,6 +934,16 @@ double TransCal::ResForm() {
     return temperadim / (2. * M_PI * condform);
 }
 
+double TransCal::ResEnterra() {
+
+    double dExtern=geom.diamC[geom.ncamadas - 1];
+    double fatForm;
+    if(enterramento<1.5*dExtern)fatForm=2*M_PI*enterramento/(std::acosh(2.*enterramento/dExtern));
+    else fatForm=2*M_PI*enterramento/(log(4.*enterramento/dExtern));
+
+    return 1. / (fatForm * condEnterramento);
+}
+
 double TransCal::MasEspLiq(double temp) const {
 
     double tfarAmb = Faren(20.);
@@ -1009,7 +1032,7 @@ double TransCal::hExt(double resanul, double diaRef) {
         betext = beta(tmed, 3);
     }
 
-    if (formacPoc == 0) {
+    if (formacPoc == 0 && enterramento<=0.) {
         double dE;
 
         if (dimExt < 0 && diaRef <= 0)
@@ -1539,7 +1562,7 @@ double TransCal::transperm(double resanul) {
             hi = h1;
         } else
             hi = h1 = 10000000. * kint / geom.a;
-        if (formacPoc == 0) {
+        if (formacPoc == 0 && enterramento<=0.) {
             reyE = ReyIn(Vextern1, rhoextern1 * viscextern1 / rhoextern1, rhoextern1, geom.diamC[geom.ncamadas - 1]);
             prE = prT[nflui - 1];
             if (dirconvExt == 0)
@@ -1828,7 +1851,7 @@ void TransCal::transcel(int icam, int idisc,int newman, double qcal) {
     }
 
     if (icam == lastLayer && idisc == layerDiscCount) {
-        if (formacPoc == 0) {
+        if (formacPoc == 0 && enterramento<=0.) {
             definePet(Tcamada[lastLayer][lastDisc - 1], Textern1);
             double prT = Pr(viscextern1 / rhoextern1, kextern1 / (rhoextern1 * cpextern1));
             double reyE;
@@ -2389,7 +2412,7 @@ void TransCal::transtransAxiSim(double cal) {
         if (ncamada[i] > 1) {
             for (int j = 1; j < ncamada[i]; j++) {
                 Tini[i][j] = Tcamada[i][j];
-                Tcamada[i][j] = Tcamada[i][0] + (j / ncamada[i]) * (Tcamada[i][ncamada[i]] - Tcamada[i][0]);
+                Tcamada[i][j] = Tcamada[i][0] + (1.*j / ncamada[i]) * (Tcamada[i][ncamada[i]] - Tcamada[i][0]);
             }
         }
     }

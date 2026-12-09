@@ -26,6 +26,7 @@ extern Logger logger;
 
 // Path to the simulation input file
 extern string pathArqEntrada;
+string resolveArquivoEntrada(const string &nome);
 
 // Path to the PVTSIM and snapshot input files
 extern string pathArqExtEntrada;
@@ -46,6 +47,7 @@ class PorosRadSimp {
     int permanente;
     int acessorio;
     double erroPermanente;
+    double erroPermanenteSw;
     int *ncamada;
     int nglobal;
     int ncel;
@@ -75,7 +77,7 @@ class PorosRadSimp {
     double dh;
 
     int condiTparede;
-    double sLRes;
+    double sFRes;
     double sWRes;
     double sWPoc;
 
@@ -84,13 +86,18 @@ class PorosRadSimp {
     double rhoRef;
     double pBolha;
 
-    tabelaPemRelOA kRelOA;
-    tabelaPemRelOG kRelOG;
-    tabelaPresCapOA pcOA;
-    tabelaPresCapGO pcGO;
+    tabelaPemRelOA kRelFA;
+    tabelaPemRelOG kRelFG;
+    tabelaPemRelOA kRelA;
+    tabelaPemRelOG kRelG;
+    tabelaPresCapOA pcFA;
+    tabelaPresCapGO pcGF;
+    tabelaPresCapGA pcGA;
 
     double satConata;
     double ip;
+    double ipInj;
+    double ipProd;
 
     detTempoPoroso temp;
     materialPoroso *mat; // Array containing the materials defined in the JSON file
@@ -139,15 +146,15 @@ class PorosRadSimp {
     int corrDeng;
 
     double *satARes;
-    double *satLRes;
-    double *satAPoc;
+    double *satFRes;
+    double *AguaLivreFracPoc;
     double *tempoSatARes;
-    double *tempoSatLRes;
-    double *tempoSatAPoc;
+    double *tempoSatFRes;
+    double *tempoAguaLivreFracPoc;
 
     int nsatARes;
-    int nsatLRes;
-    int nsatAPoc;
+    int nsatFRes;
+    int nAguaLivreFracPoc;
 
     int reinicia;
     string entrada;
@@ -162,7 +169,7 @@ class PorosRadSimp {
     vector<tabelaDinamica> tabDin;
     int ntabDin;
 
-    double BSW;
+    double AguaLivreFrac;
     varGlob1D *vg1dSP;
 
     double raioFim;
@@ -254,13 +261,13 @@ class PorosRadSimp {
             delete[] satARes;
             delete[] tempoSatARes;
         }
-        if (nsatLRes > 0) {
-            delete[] satLRes;
-            delete[] tempoSatLRes;
+        if (nsatFRes > 0) {
+            delete[] satFRes;
+            delete[] tempoSatFRes;
         }
-        if (nsatAPoc > 0) {
-            delete[] satAPoc;
-            delete[] tempoSatAPoc;
+        if (nAguaLivreFracPoc > 0) {
+            delete[] AguaLivreFracPoc;
+            delete[] tempoAguaLivreFracPoc;
         }
         if (nPRes > 0) {
             delete[] pRes;
@@ -277,13 +284,17 @@ class PorosRadSimp {
 
     } // Destructor
 
+    std::string ler_linha_continua(std::ifstream &in);
+
     void parse_tempo(Value &tempo_json);
     void parse_tabela(Value &tabela_json);
     void parse_corte(Value &corte_json);
     void parse_materiais(Value &materialPoroso_json);
-    void parse_kRelOA(Value &kRelOA_json);
-    void parse_kRelOG(Value &kRelOG_json);
-    void parse_pcOA(Value &pcOA_json);
+    void parse_kRelFA(Value &kRelFA_json);
+    void parse_kRelFG(Value &kRelFG_json);
+    void parse_kRelA(Value &kRelA_json);
+    void parse_kRelG(Value &kRelG_json);
+    void parse_pcFGA(Value &pcOA_json);
     void geraTabFlash(int var);
     void parse_fluido_producao(Value &fluidos_producao_json);
     void parse_fluido_complementar(Value &fluido_json);
@@ -294,7 +305,7 @@ class PorosRadSimp {
     void preparaTabDin();
     void auxMiniTab(ProFlu &flu);
     void geraMiniTabFlu();
-    void geraCel(double **const vPcamada = 0, double **const vsL = 0, double **const vsW = 0, const double vsLRes = 0, const double vsWRes = 0);
+    void geraCel(double **const vPcamada = 0, double **const vsL = 0, double **const vsW = 0, const double vsFRes = 0, const double vsWRes = 0);
     double interpolaTabela(int nserie, double valx, double *x, double *y);
     double fkO(double satW, double satG);
     double marchaperm(double mastot);
@@ -305,8 +316,13 @@ class PorosRadSimp {
     void indrazT(int &ind, double &raz);
     void indrazPW(int &ind, double &raz);
     void indraz(int &ind, double &raz, double *serieTempo, int nserie);
+    void trackingRGO();
     void defineDT(int perm = 0);
     void atualizaIni();
+    void armazenaP();
+    void armazenaF();
+    void feiticoDoTempo();
+    void deVoltaParaOFuturo();
     double transtrans(int perm = 0);
     void pseudoTrans(int partida = 1);
     void pseudoTrans2(int partida = 1);

@@ -626,6 +626,8 @@ class JSON_entrada_fluidoComplementar : public JSONObject {
 #define JSON_entrada_valvula_Item_ambiente JSONInteger
 #define JSON_entrada_valvula_Item_velAmbiente JSONNumber
 #define JSON_entrada_valvula_Item_tempAmbiente JSONNumber
+#define JSON_entrada_valvula_Item_enterramento JSONNumber
+#define JSON_entrada_valvula_Item_materialEnterramento JSONInteger
 #define JSON_entrada_valvula_Item_indFluido JSONInteger
 #define JSON_entrada_valvula_Item_aberturaMon_Item JSONNumber
 #define JSON_entrada_valvula_Item_aberturaMon JSONArray<JSON_entrada_valvula_Item_aberturaMon_Item>
@@ -644,6 +646,7 @@ class JSON_entrada_fluidoComplementar : public JSONObject {
 #define JSON_entrada_valvula_Item_massLiqC JSONArray<JSON_entrada_valvula_Item_massLiqC_Item>
 #define JSON_entrada_valvula_Item_tempoFonte_Item JSONNumber
 #define JSON_entrada_valvula_Item_tempoFonte JSONArray<JSON_entrada_valvula_Item_tempoFonte_Item>
+#define JSON_entrada_valvula_Item_modoTitulo JSONInteger
 
 /*!
  * Store one valve definition and its opening or Cv curves.
@@ -672,6 +675,8 @@ class JSON_entrada_valvula_Item : public JSONObject {
     JSON_entrada_valvula_Item_ambiente &ambiente();
     JSON_entrada_valvula_Item_velAmbiente &velAmbiente();
     JSON_entrada_valvula_Item_tempAmbiente &tempAmbiente();
+    JSON_entrada_valvula_Item_enterramento &enterramento();
+    JSON_entrada_valvula_Item_materialEnterramento &materialEnterramento();
     JSON_entrada_valvula_Item_indFluido &indFluido();
     JSON_entrada_valvula_Item_aberturaMon &aberturaMon();
     JSON_entrada_valvula_Item_tempoAberturaMon &tempoAberturaMon();
@@ -682,6 +687,7 @@ class JSON_entrada_valvula_Item : public JSONObject {
     JSON_entrada_valvula_Item_massGas &massGas();
     JSON_entrada_valvula_Item_massLiqC &massLiqC();
     JSON_entrada_valvula_Item_tempoFonte &tempoFonte();
+    JSON_entrada_valvula_Item_modoTitulo &modoTitulo();
 };
 
 #define JSON_entrada_valvula JSONArray<JSON_entrada_valvula_Item>
@@ -995,6 +1001,8 @@ class JSON_entrada_tempo : public JSONObject {
 #define JSON_entrada_dutosProducao_Item_id JSONInteger
 #define JSON_entrada_dutosProducao_Item_correlacaoMR2 JSONInteger
 #define JSON_entrada_dutosProducao_Item_angulo JSONNumber
+#define JSON_entrada_dutosProducao_Item_enterramento JSONNumber
+#define JSON_entrada_dutosProducao_Item_materialEnterramento JSONInteger
 #define JSON_entrada_dutosProducao_Item_idCorte JSONInteger
 #define JSON_entrada_dutosProducao_Item_idFormacao JSONInteger
 #define JSON_entrada_dutosProducao_Item_ambienteExterno JSONInteger
@@ -1149,6 +1157,8 @@ class JSON_entrada_dutosProducao_Item : public JSONObject {
     JSON_entrada_dutosProducao_Item_id &id();
     JSON_entrada_dutosProducao_Item_correlacaoMR2 &correlacaoMR2();
     JSON_entrada_dutosProducao_Item_angulo &angulo();
+    JSON_entrada_dutosProducao_Item_enterramento &enterramento();
+    JSON_entrada_dutosProducao_Item_materialEnterramento &materialEnterramento();
     JSON_entrada_dutosProducao_Item_idCorte &idCorte();
     JSON_entrada_dutosProducao_Item_idFormacao &idFormacao();
     JSON_entrada_dutosProducao_Item_ambienteExterno &ambienteExterno();
@@ -1181,6 +1191,8 @@ class JSON_entrada_dutosProducao_Item : public JSONObject {
 #define JSON_entrada_dutosServico_Item_ativo JSONBoolean
 #define JSON_entrada_dutosServico_Item_id JSONInteger
 #define JSON_entrada_dutosServico_Item_angulo JSONNumber
+#define JSON_entrada_dutosServico_Item_enterramento JSONNumber
+#define JSON_entrada_dutosServico_Item_materialEnterramento JSONInteger
 #define JSON_entrada_dutosServico_Item_idCorte JSONInteger
 #define JSON_entrada_dutosServico_Item_idFormacao JSONInteger
 #define JSON_entrada_dutosServico_Item_ambienteExterno JSONInteger
@@ -1308,6 +1320,8 @@ class JSON_entrada_dutosServico_Item : public JSONObject {
     JSON_entrada_dutosServico_Item_ativo &ativo();
     JSON_entrada_dutosServico_Item_id &id();
     JSON_entrada_dutosServico_Item_angulo &angulo();
+    JSON_entrada_dutosServico_Item_enterramento &enterramento();
+    JSON_entrada_dutosServico_Item_materialEnterramento &materialEnterramento();
     JSON_entrada_dutosServico_Item_idCorte &idCorte();
     JSON_entrada_dutosServico_Item_idFormacao &idFormacao();
     JSON_entrada_dutosServico_Item_ambienteExterno &ambienteExterno();
@@ -1462,6 +1476,13 @@ class JSON_entrada_hidrato : public JSONObject {
 #define JSON_entrada_ipr_Item_tempoii JSONArray<JSON_entrada_ipr_Item_tempoii_Item>
 #define JSON_entrada_ipr_Item_indFluidoPro JSONInteger
 #define JSON_entrada_ipr_Item_indiFluidoPro JSONInteger
+#define JSON_entrada_ipr_Item_modoTituloInj JSONInteger
+#define JSON_entrada_ipr_Item_aForchheimer_Item JSONNumber
+#define JSON_entrada_ipr_Item_aForchheimer JSONArray<JSON_entrada_ipr_Item_aForchheimer_Item>
+#define JSON_entrada_ipr_Item_bForchheimer_Item JSONNumber
+#define JSON_entrada_ipr_Item_bForchheimer JSONArray<JSON_entrada_ipr_Item_bForchheimer_Item>
+#define JSON_entrada_ipr_Item_tempoForchheimer_Item JSONNumber
+#define JSON_entrada_ipr_Item_tempoForchheimer JSONArray<JSON_entrada_ipr_Item_tempoForchheimer_Item>
 //////////////////////////////////////////////////////////////////////
 #define JSON_entrada_ipr_Item_ICV JSONBoolean
 #define JSON_entrada_ipr_Item_curvaCV JSONInteger
@@ -1500,6 +1521,10 @@ class JSON_entrada_ipr_Item : public JSONObject {
     JSON_entrada_ipr_Item_tempoii &tempoii();
     JSON_entrada_ipr_Item_indFluidoPro &indFluidoPro();
     JSON_entrada_ipr_Item_indiFluidoPro &indiFluidoPro();
+    JSON_entrada_ipr_Item_modoTituloInj &modoTituloInj();
+    JSON_entrada_ipr_Item_aForchheimer &aForchheimer();
+    JSON_entrada_ipr_Item_bForchheimer &bForchheimer();
+    JSON_entrada_ipr_Item_tempoForchheimer &tempoForchheimer();
     /////////////////////////////////////////////////////////////////
 	JSON_entrada_ipr_Item_ICV& ICV();
     JSON_entrada_ipr_Item_curvaCV &curvaCV();
@@ -1760,6 +1785,8 @@ class JSON_entrada_fonteCalor_Item : public JSONObject {
 #define JSON_entrada_master1_ambiente JSONInteger
 #define JSON_entrada_master1_velAmbiente JSONNumber
 #define JSON_entrada_master1_tempAmbiente JSONNumber
+#define JSON_entrada_master1_enterramento JSONNumber
+#define JSON_entrada_master1_materialEnterramento JSONNumber
 #define JSON_entrada_master1_indFluido JSONInteger
 #define JSON_entrada_master1_aberturaMon_Item JSONNumber
 #define JSON_entrada_master1_aberturaMon JSONArray<JSON_entrada_master1_aberturaMon_Item>
@@ -1778,6 +1805,7 @@ class JSON_entrada_fonteCalor_Item : public JSONObject {
 #define JSON_entrada_master1_massLiqC JSONArray<JSON_entrada_master1_massLiqC_Item>
 #define JSON_entrada_master1_tempoFonte_Item JSONNumber
 #define JSON_entrada_master1_tempoFonte JSONArray<JSON_entrada_master1_tempoFonte_Item>
+#define JSON_entrada_master1_modoTitulo JSONInteger
 
 /*!
  * Store the Master 1 valve operating schedule and Cv curve.
@@ -1805,6 +1833,8 @@ class JSON_entrada_master1 : public JSONObject {
     JSON_entrada_master1_ambiente &ambiente();
     JSON_entrada_master1_velAmbiente &velAmbiente();
     JSON_entrada_master1_tempAmbiente &tempAmbiente();
+    JSON_entrada_master1_enterramento &enterramento();
+    JSON_entrada_master1_materialEnterramento &materialEnterramento();
     JSON_entrada_master1_indFluido &indFluido();
     JSON_entrada_master1_aberturaMon &aberturaMon();
     JSON_entrada_master1_tempoAberturaMon &tempoAberturaMon();
@@ -1815,6 +1845,7 @@ class JSON_entrada_master1 : public JSONObject {
     JSON_entrada_master1_massGas &massGas();
     JSON_entrada_master1_massLiqC &massLiqC();
     JSON_entrada_master1_tempoFonte &tempoFonte();
+    JSON_entrada_master1_modoTitulo &modoTitulo();
 };
 
 #define JSON_entrada_master2_ativo JSONBoolean
@@ -1831,6 +1862,8 @@ class JSON_entrada_master1 : public JSONObject {
 #define JSON_entrada_master2_ambiente JSONInteger
 #define JSON_entrada_master2_velAmbiente JSONNumber
 #define JSON_entrada_master2_tempAmbiente JSONNumber
+#define JSON_entrada_master2_enterramento JSONNumber
+#define JSON_entrada_master2_materialEnterramento JSONNumber
 #define JSON_entrada_master2_indFluido JSONInteger
 #define JSON_entrada_master2_aberturaMon_Item JSONNumber
 #define JSON_entrada_master2_aberturaMon JSONArray<JSON_entrada_master2_aberturaMon_Item>
@@ -1862,6 +1895,8 @@ class JSON_entrada_master2 : public JSONObject {
     JSON_entrada_master2_ambiente &ambiente();
     JSON_entrada_master2_velAmbiente &velAmbiente();
     JSON_entrada_master2_tempAmbiente &tempAmbiente();
+    JSON_entrada_master2_enterramento &enterramento();
+    JSON_entrada_master2_materialEnterramento &materialEnterramento();
     JSON_entrada_master2_indFluido &indFluido();
     JSON_entrada_master2_aberturaMon &aberturaMon();
     JSON_entrada_master2_tempoAberturaMon &tempoAberturaMon();
@@ -1920,6 +1955,7 @@ class JSON_entrada_pig_Item : public JSONObject {
 #define JSON_entrada_fontePressao_Item_check JSONArray<JSON_entrada_fontePressao_Item_check_Item>
 #define JSON_entrada_fontePressao_Item_tempoChk_Item JSONNumber
 #define JSON_entrada_fontePressao_Item_tempoChk JSONArray<JSON_entrada_fontePressao_Item_tempoChk_Item>
+#define JSON_entrada_fontePressao_Item_modoTitulo JSONInteger
 
 /*!
  * Store one pressure-source boundary condition.
@@ -1948,6 +1984,7 @@ class JSON_entrada_fontePressao_Item : public JSONObject {
     JSON_entrada_fontePressao_Item_ambGas &ambGas();
     JSON_entrada_fontePressao_Item_check &check();
     JSON_entrada_fontePressao_Item_tempoChk &tempoChk();
+    JSON_entrada_fontePressao_Item_modoTitulo &modoTitulo();
 };
 
 #define JSON_entrada_fontePressao JSONArray<JSON_entrada_fontePressao_Item>
@@ -2648,6 +2685,7 @@ class JSON_entrada_correcao : public JSONObject {
 #define JSON_entrada_chokeSup_abertura JSONArray<JSON_entrada_chokeSup_abertura_Item>
 #define JSON_entrada_chokeSup_coeficienteDescarga JSONNumber
 #define JSON_entrada_chokeSup_modelo JSONInteger
+#define JSON_entrada_chokeSup_modoTitulo JSONInteger
 #define JSON_entrada_chokeSup_x1_Item JSONNumber
 #define JSON_entrada_chokeSup_x1 JSONArray<JSON_entrada_chokeSup_x1_Item>
 #define JSON_entrada_chokeSup_cv1_Item JSONNumber
@@ -2669,6 +2707,7 @@ class JSON_entrada_chokeSup : public JSONObject {
     JSON_entrada_chokeSup_abertura &abertura();
     JSON_entrada_chokeSup_coeficienteDescarga &coeficienteDescarga();
     JSON_entrada_chokeSup_modelo &modelo();
+    JSON_entrada_chokeSup_modoTitulo &modoTitulo();
     JSON_entrada_chokeSup_x1 &x1();
     JSON_entrada_chokeSup_cv1 &cv1();
 };

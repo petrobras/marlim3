@@ -1,0 +1,35 @@
+# Sections of the release notes that GitHub generates from the merged pull requests
+# (build-test-release.yml publishes the release with generate_release_notes: true).
+# A pull request goes to the first category whose labels it has; "*" takes the rest.
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - wontfix
+      - dev-to-main merge
+  categories:
+    - title: Breaking changes
+      labels:
+        - Release-Major
+    - title: Bug fixes
+      labels:
+        - bug
+    - title: New features and improvements
+      labels:
+        - enhancement
+        - src
+        - gui
+    - title: Verification and demos
+      labels:
+        - verification
+        - demos
+    - title: Documentation
+      labels:
+        - doc
+    - title: Build, CI and maintenance
+      labels:
+        - build/workflow
+        - refactoring
+    - title: Other changes
+      labels:
+        - "*"
