@@ -51,6 +51,14 @@ string pathArqEntrada;
 string pathArqExtEntrada;
 string pathPrefixoArqSaida;
 
+// The engine's readers resolve auxiliary file names with the entry point's resolver; the checks read none of them.
+string resolveArquivoEntrada(const string &nome) {
+    const bool absoluto = !nome.empty() && (nome[0] == '/' || nome[0] == '\\' || (nome.size() > 1 && nome[1] == ':'));
+    if (absoluto || pathArqEntrada.empty() || nome.compare(0, pathArqEntrada.size(), pathArqEntrada) == 0)
+        return nome;
+    return pathArqEntrada + nome;
+}
+
 namespace {
 
 constexpr int kPass = 0;
