@@ -13550,26 +13550,13 @@ void Ler::lerArq() {
 		}
 
 		// iniFluidoP e condicaoPressao/indFluido sao ids de fluidosProducao; geracelp, fontem e o permanente
-		// usam a posicao em flup. Converter uma unica vez, depois de ler os fluidos (o injetor nao le as chaves).
-		// Como no #153: um valor que nao e id, mas e posicao valida, e aceito com AVISO quando ha permanente.
+		// usam a posicao em flup. Converter uma unica vez, depois de ler os fluidos, como IPR e fontes.
+		// O injetor nao le essas chaves; indFluido -1 (ausente) e o fluido da primeira celula.
 		if (pocinjec == 0) {
-			auto posicaoFluido = [&](int valor, const string& chave, bool aceitaPosicao) {
-				for (int iflu = 0; iflu < nfluP; iflu++)
-					if (flup[iflu].id == valor)
-						return iflu;
-				if (aceitaPosicao && valor >= 0 && valor < nfluP)
-					logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
-							chave + " nao corresponde a um id de fluido; usado como posicao na lista de fluidos",
-							chave, to_string(valor));
-				else
-					logger.log(LOGGER_FALHA, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, chave, chave,
-							"Chaves #/indice de fluido de producao inexistente: " + to_string(valor));
-				return valor;
-			};
 			if (flashCompleto == 0 && jsonDoc.configuracaoInicial().iniFluidoP().exists())
-				indfluPIni = posicaoFluido(indfluPIni, "#/configuracaoInicial/iniFluidoP", perm != 0);
+				indfluPIni = identificarFluidoProducao(indfluPIni);
 			if (ConContEntrada == 1 && CCPres.indFluido != -1)
-				CCPres.indFluido = posicaoFluido(CCPres.indFluido, "#/configuracaoInicial/condicaoPressao/indFluido", true);
+				CCPres.indFluido = identificarFluidoProducao(CCPres.indFluido);
 		}
 
 

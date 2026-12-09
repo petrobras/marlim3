@@ -99,6 +99,24 @@ def test_pressure_condition_fluid_id_is_an_id(engine, tmp_path):
     assert heavy_first == heavy
 
 
+@pytest.mark.parametrize("key", ["initialFluidId", "fluidId"])
+def test_fluid_position_that_is_not_an_id_is_refused(engine, tmp_path, key):
+    """With ids 1 and 2, the value 0 is a valid position but not an id: the run stops in the reader."""
+    model = pressure_condition_model(1, reverse=False)
+    if key == "initialFluidId":
+        model["initialConfig"]["initialFluidId"] = 0
+    else:
+        model["initialConfig"]["pressureCondition"]["fluidId"] = 0
+    (tmp_path / "model.mr3").write_text(json.dumps(model), encoding="utf-8")
+    subprocess.run(
+        [str(engine), "--input", "model.mr3", "--dir", str(tmp_path)], cwd=tmp_path,
+        capture_output=True, text=True, errors="replace", timeout=300,
+    )
+    result = json.loads((tmp_path / "simulacao.log").read_text(encoding="utf-8"))["resultadoSimulacao"]
+    assert result["status"] == "falha"
+    assert any("identificarFluidoProducao" in log.get("descricao", "") for log in result["logs"]), result["logs"]
+
+
 def injector_model():
     """smoothPipeFriction as a well that injects the user liquid, which leaves production fluids unread."""
     model = json.loads((SMOOTH / "smoothPipeFriction.mr3").read_text(encoding="utf-8"))
