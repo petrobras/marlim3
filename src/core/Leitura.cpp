@@ -10117,7 +10117,7 @@ void Ler::parse_master1(JSON_entrada_master1& master1_json) {
 		master1.razareaativ = 0.4;
 		if (master1_json.razaoAreaAtiva().exists())
 			master1.razareaativ = master1_json.razaoAreaAtiva();
-		master1.razareaativ = 0;
+		master1.modoTitulo = 0;
 		if (master1_json.modoTitulo().exists())
 			master1.modoTitulo = master1_json.modoTitulo();
 		master1.comp = master1_json.comprimentoMedido();
