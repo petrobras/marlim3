@@ -8252,6 +8252,27 @@ void registraSequenciaDescartada(int iSeq) {
                    to_string(iSeq));
 }
 
+// Guess of sequence k of the parallel sweep: true when k was solved, with its bottom-hole pressure, or its inlet gas or
+// liquid flow when the inlet boundary is a flow, in valor. A sequence publishes its state and its result in the same
+// critical section.
+static bool chuteDaSequenciaAP(int k, const int *indfalha, const double *presFundo, const double *QGFundo,
+                               const double *QLFundo, int conContEntrada, int tipoEntrada, double &valor) {
+    bool resolvida;
+#pragma omp critical(marlim_ap_chute)
+    {
+        resolvida = indfalha[k] == 1;
+        if (resolvida) {
+            if (conContEntrada == 0)
+                valor = presFundo[k];
+            else if (tipoEntrada == 1)
+                valor = QGFundo[k];
+            else if (tipoEntrada == 2)
+                valor = QLFundo[k];
+        }
+    }
+    return resolvida;
+}
+
 void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidacaoJson_t validacaoJson, SProd &sistem1) {
     // metodo em que e feita a sequencia de simulacoes de analise parametrica, observando que a analise parametrica e
     // feita apenas para tramos simples.
@@ -8463,55 +8484,34 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		if(fabs(falha)>(0.9e10) && chute!=-1){
 				falha=SolveTramoSolteiroAP(sistem2);
 		}
+		const int conContEntrada=sistem2.arq.ConContEntrada;
+		const int tipoEntrada=sistem2.celula[0].acsr.tipo;
 		if(iSeq>0 && fabs(falha)>(0.9e10)){
-			if(indfalha[iSeq-1]==1){
-	    		if(sistem2.arq.ConContEntrada==0)chuteSeq1=presFundo[iSeq-1];
-	    		else{
-	    			if(sistem2.celula[0].acsr.tipo==1)
-	    				chuteSeq1=QGFundo[iSeq-1];
-	    			else if(sistem2.celula[0].acsr.tipo==2)
-	    				chuteSeq1=QLFundo[iSeq-1];
-	    		}
-	    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1);
-			}
+			if(chuteDaSequenciaAP(iSeq-1, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq1))
+				falha=SolveTramoSolteiroAP(sistem2,chuteSeq1);
 		}
 		if(iSeq<analisePara.nVariaveis-1 && fabs(falha)>(0.9e10)){
-			if(indfalha[iSeq+1]==1){
-		    	if(sistem2.arq.ConContEntrada==0)chuteSeq2=presFundo[iSeq+1];
-		    	else{
-		    		if(sistem2.celula[0].acsr.tipo==1)
-		    			chuteSeq2=QGFundo[iSeq+1];
-		    		else if(sistem2.celula[0].acsr.tipo==2)
-		    			chuteSeq2=QLFundo[iSeq+1];
-		    	}
-		    	if(chuteSeq2!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq2);
-			}
+			if(chuteDaSequenciaAP(iSeq+1, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq2) &&
+					chuteSeq2!=-1)
+				falha=SolveTramoSolteiroAP(sistem2,chuteSeq2);
 		}
 		if(fabs(falha)>(0.9e10) && iSeq>1){
-			if(indfalha[iSeq-2]==1){
-		    		if(sistem2.arq.ConContEntrada==0)chuteSeq1b=presFundo[iSeq-2];
-		    		else{
-		    			if(sistem2.celula[0].acsr.tipo==1)
-		    				chuteSeq1b=QGFundo[iSeq-2];
-		    			else if(sistem2.celula[0].acsr.tipo==2)
-		    				chuteSeq1b=QLFundo[iSeq-2];
-		    		}
-		    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1b);
-				}
+			if(chuteDaSequenciaAP(iSeq-2, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq1b))
+				falha=SolveTramoSolteiroAP(sistem2,chuteSeq1b);
 		}
 		if(fabs(falha)>(0.9e10)){
-			int testaI=0;
-			while((indfalha[testaI]!=1 || testaI!=iSeq-1 || testaI!=iSeq+1 || testaI!=iSeq-2) &&
-					testaI<analisePara.nVariaveis)testaI++;
-			if(indfalha[testaI]==1){
-		    	if(sistem2.arq.ConContEntrada==0)chuteSeq3=presFundo[testaI];
-		    	else{
-		    		if(sistem2.celula[0].acsr.tipo==1)
-		    			chuteSeq3=QGFundo[testaI];
-		    		else if(sistem2.celula[0].acsr.tipo==2)
-		    			chuteSeq3=QLFundo[testaI];
-		    	}
-		    	if(chuteSeq3!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
+			// the first solved sequence with a usable guess, other than the neighbours already tried: a guess is usable
+			// when it is positive, since -1 marks no guess and the steady solver ignores a flow guess that is not positive
+			for(int testaI=0;testaI<analisePara.nVariaveis;testaI++){
+				if(testaI==iSeq-1 || testaI==iSeq+1 || testaI==iSeq-2)
+					continue;
+				double chuteBusca=-1;
+				if(chuteDaSequenciaAP(testaI, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteBusca) &&
+						chuteBusca>0){
+					chuteSeq3=chuteBusca;
+					falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
+					break;
+				}
 			}
 		}
 		if(fabs(falha)>1e9){
@@ -8524,14 +8524,22 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         if (fabs(falha) < 1e9){
 			double presSeq=sistem2.celula[0].pres;
 			double tempSeq=sistem2.celula[0].temp;
-            indfalha[iSeq] = 1;
-            resolvido[iSeq]=1;
+			const double qgSeq=sistem2.celula[0].QG*86400*sistem1.celula[0].flui.MasEspGas(presSeq, tempSeq)/(sistem2.celula[0].flui.Deng*1.229);
+			const double qlSeq=sistem2.celula[0].QL*86400*sistem1.celula[0].flui.MasEspLiq(presSeq, tempSeq)/(sistem2.celula[0].flui.MasEspLiq(1.0, 20));
+			// the result is published with the state, so another sequence never reads a guess that is not complete
+			#pragma omp critical(marlim_ap_chute)
+			{
             presFundo[iSeq]=presSeq;
-            QGFundo[iSeq]=sistem2.celula[0].QG*86400*sistem1.celula[0].flui.MasEspGas(presSeq, tempSeq)/(sistem2.celula[0].flui.Deng*1.229);
-            QLFundo[iSeq]=sistem2.celula[0].QL*86400*sistem1.celula[0].flui.MasEspLiq(presSeq, tempSeq)/(sistem2.celula[0].flui.MasEspLiq(1.0, 20));
+            QGFundo[iSeq]=qgSeq;
+            QLFundo[iSeq]=qlSeq;
+            resolvido[iSeq]=1;
+            indfalha[iSeq] = 1;
+			}
         }
-        else
+        else{
+			#pragma omp critical(marlim_ap_chute)
             indfalha[iSeq] = -1;
+        }
 
         varSaida tempSaida;
         tempSaida.presIni = sistem2.celula[0].pres;
