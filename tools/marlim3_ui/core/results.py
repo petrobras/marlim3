@@ -1,0 +1,258 @@
+"""Result folders: destination rule, DAT discovery and status.
+
+Partial results are never mistaken for success: without a manifest that
+confirms completion, DAT files only mean "results exist, completion not
+confirmed". Failure evidence in logs wins over a "completed" manifest.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .dat import read_header
+
+MANIFEST_FILE = ".marlim3-manifest.json"
+LOG_FILES = ("simulacao.log", "stdout.log", "stderr.log")
+EVENT_LOGS = ("LogEvento.dat", "EventosExternos.dat")  # the engine's event logs, offered with the .log files
+EVENT_LOG = "LogEvento.dat"
+_DURATION = re.compile(r"DURACAO\s+([-+]?\d+(?:[.,]\d*)?(?:[eE][-+]?\d+)?)\s*segundos", re.IGNORECASE)
+LOG_TAIL_BYTES = 256 * 1024
+
+
+def event_duration(folder: Path | str) -> float | None:
+    """The run's duration in seconds as the engine wrote it in ``LogEvento.dat`` (``DURACAO  12 segundos``)."""
+    try:
+        with open(Path(folder) / EVENT_LOG, "rb") as f:
+            head = f.read(8192).decode("latin-1")
+    except OSError:
+        return None
+    m = _DURATION.search(head)
+    if m is None:
+        return None
+    try:
+        return float(m.group(1).replace(",", "."))
+    except ValueError:
+        return None
+
+
+_MAX_SCAN_ENTRIES = 20_000
+
+JOB_STATES = ("queued", "preparing", "running", "stopping", "completed", "failed", "cancelled")
+TERMINAL = ("completed", "failed", "cancelled")
+
+DAT_RE = re.compile(r"^(TENDP|TENDG|PERFISP|PERFISG|resumoPermanente)(?:-.*)?\.dat$", re.IGNORECASE)
+
+FAILURE_RES = (
+    re.compile(r"\bFALHA\b", re.IGNORECASE),
+    re.compile(r"\bFATAL\b", re.IGNORECASE),
+    re.compile(r"[\"']?\b(?:status|state)\b[\"']?\s*[:=]\s*[\"']?\s*(?:failed|failure|falha)\b", re.IGNORECASE),
+    re.compile(r"[\"']?\bsuccess\b[\"']?\s*[:=]\s*[\"']?\s*false\b", re.IGNORECASE),
+)
+
+#: state → (icon, colour role, i18n key). Colour is never the only signal: the icon (a semantic
+#: name of ``ui/icons.py``) and the text always go with it.
+DISPLAY: dict[str, tuple[str, str, str]] = {
+    "queued": ("queued", "warning", "status.queued"),
+    "preparing": ("preparing", "info", "status.preparing"),
+    "running": ("running", "info", "status.running"),
+    "stopping": ("stopping", "warning", "status.stopping"),
+    "failed": ("failed", "error", "status.failed"),
+    "completed": ("completed", "success", "status.completed"),
+    "cancelled": ("cancelled", "warning", "status.cancelled"),
+    "absent": ("absent", "neutral", "status.absent"),
+    "empty": ("empty", "neutral", "status.empty"),
+    "results": ("results-only", "warning", "status.results"),
+    "pending": ("pending", "neutral", "status.pending"),
+    "unreconciled": ("unreconciled", "warning", "status.unreconciled"),
+}
+
+
+def is_terminal(state: str) -> bool:
+    return state in TERMINAL
+
+
+def is_active(state: str) -> bool:
+    return state in JOB_STATES and state not in TERMINAL
+
+
+def classify_dat(name: str) -> tuple[str, str] | None:
+    """``(kind, line)`` for a recognised DAT file name, else ``None``."""
+    m = DAT_RE.match(name)
+    if not m:
+        return None
+    prefix = m.group(1).upper()
+    if prefix.startswith("TEND"):
+        return "trend", "production" if prefix.endswith("P") else "service"
+    if prefix.startswith("PERFIS"):
+        return "profile", "production" if prefix.endswith("P") else "service"
+    return "summary", "unknown"
+
+
+def failure_evidence(text: str | None) -> bool:
+    return bool(text) and any(r.search(text) for r in FAILURE_RES if text)
+
+
+def output_base(input_file: Path, setting: str | None) -> Path:
+    """Configured absolute path, path relative to the input folder, or sibling ``<case>`` folder."""
+    input_file = Path(input_file).resolve()
+    folder = input_file.parent
+    value = (setting or "").strip()
+    if value:
+        p = Path(value).expanduser()
+        return (p if p.is_absolute() else folder / p).resolve()
+    return folder / input_file.stem
+
+
+def read_tail(path: Path, limit: int = LOG_TAIL_BYTES) -> str:
+    with open(path, "rb") as fh:
+        try:
+            fh.seek(-limit, os.SEEK_END)
+        except OSError:
+            fh.seek(0)
+        data = fh.read()
+    return data.decode("utf-8", errors="replace")
+
+
+@dataclass
+class FolderInspection:
+    folder: Path
+    exists: bool = False
+    dat_files: list[Path] = field(default_factory=list)
+    manifest: dict[str, Any] | None = None
+    log_failure: bool = False
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def dat_folders(self) -> list[Path]:
+        """Real folders that hold recognised DAT files (each one is a case)."""
+        seen: dict[Path, None] = {}
+        for f in self.dat_files:
+            seen.setdefault(f.parent, None)
+        return list(seen)
+
+
+def find_dat_files(root: Path) -> tuple[list[Path], list[str]]:
+    """Recursive discovery through real directories (links are not followed)."""
+    found: list[Path] = []
+    errors: list[str] = []
+    stack = [root]
+    budget = _MAX_SCAN_ENTRIES
+    while stack and budget > 0:
+        d = stack.pop()
+        try:
+            with os.scandir(d) as it:
+                entries = sorted(it, key=lambda e: e.name)
+        except OSError as e:
+            errors.append(f"{d}: {e.strerror or e}")
+            continue
+        subdirs = []
+        for entry in entries:
+            budget -= 1
+            try:
+                if entry.is_symlink():
+                    continue
+                if entry.is_dir():
+                    subdirs.append(Path(entry.path))
+                elif entry.is_file() and classify_dat(entry.name):
+                    found.append(Path(entry.path))
+            except OSError:
+                continue
+        stack.extend(reversed(subdirs))
+    return found, errors
+
+
+def inspect_folder(folder: Path) -> FolderInspection:
+    result = FolderInspection(Path(folder))
+    try:
+        if not result.folder.is_dir():
+            return result
+    except OSError as e:
+        result.errors.append(str(e))
+        return result
+    result.exists = True
+    result.dat_files, result.errors = find_dat_files(result.folder)
+    manifest_path = result.folder / MANIFEST_FILE
+    if manifest_path.is_file():
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            result.manifest = data if isinstance(data, dict) else None
+            if result.manifest is None:
+                result.errors.append(f"{manifest_path}: not an object")
+        except (OSError, ValueError) as e:
+            result.errors.append(f"{manifest_path}: {e}")
+            result.manifest = {"state": "failed", "error": "unreadable manifest"}
+    for name in LOG_FILES:
+        p = result.folder / name
+        try:
+            if p.is_file() and failure_evidence(read_tail(p)):
+                result.log_failure = True
+                break
+        except OSError:
+            continue
+    return result
+
+
+def derive_status(inspection: FolderInspection, active_state: str | None = None) -> str:
+    """Status of a case/engine destination. An active job wins over history."""
+    if active_state and is_active(active_state):
+        return active_state
+    if not inspection.exists:
+        return "absent"
+    m = inspection.manifest
+    if m is not None:
+        state = m.get("state")
+        if state == "cancelled":
+            return "cancelled"
+        exit_code = m.get("exitCode")
+        nonzero = isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0
+        if state in ("failed", "failure") or nonzero or m.get("signal"):
+            return "failed"
+        if inspection.log_failure:
+            return "failed"
+        if state == "completed":
+            return "completed"
+    elif inspection.log_failure:
+        return "failed"
+    return "results" if inspection.dat_files else "empty"
+
+
+def manifest_template(job: dict[str, Any]) -> dict[str, Any]:
+    keys = ("version", "jobId", "input", "inputHash", "engine", "args", "cwd", "dependencies",
+            "pathRewrites", "schemaWarnings", "startedAt", "finishedAt", "state", "exitCode",
+            "signal", "error", "outputs")
+    lists = {"args", "dependencies", "pathRewrites", "schemaWarnings", "outputs"}
+    out: dict[str, Any] = {"format": 1}
+    for k in keys:
+        v = job.get(k)
+        if k in lists:
+            out[k] = list(v) if isinstance(v, (list, tuple)) else []
+        else:
+            out[k] = v
+    return out
+
+
+def input_model(folder: Path) -> Path | None:
+    """The model (.mr3/.json) whose run wrote ``folder``: the run's manifest, else ``<folder>.mr3`` beside
+    it, else the input file named in a DAT header. None when none of them exists."""
+    folder = Path(folder)
+    try:
+        manifest = json.loads((folder / MANIFEST_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        manifest = None
+    source = manifest.get("input") if isinstance(manifest, dict) else None
+    if isinstance(source, str) and Path(source).is_file():
+        return Path(source)
+    for suffix in (".mr3", ".json"):
+        beside = folder.parent / (folder.name + suffix)
+        if beside.is_file():
+            return beside
+    for f in sorted(folder.glob("*.dat"))[:20]:
+        named = read_header(f).metadata.input_path if classify_dat(f.name) else None
+        if named and Path(named).is_file():
+            return Path(named)
+    return None

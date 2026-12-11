@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 120 120"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="configuracoes.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:document-units="px"
+     inkscape:zoom="15.125"
+     inkscape:cx="59.966942"
+     inkscape:cy="60"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="2293"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g2" />
+  <defs
+     id="defs1">
+    <clipPath
+       id="clip0">
+      <rect
+         x="521"
+         y="58"
+         width="94"
+         height="24"
+         id="rect1" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       transform="translate(-757,-150)"
+       id="g2">
+      <g
+         transform="translate(379.08365,-116.5)"
+         id="g6">
+        <path
+           d="M 0,0 62.8333,1.04987e-4"
+           stroke="#323334"
+           stroke-width="5.33333"
+           stroke-linecap="round"
+           stroke-miterlimit="8"
+           fill="none"
+           fill-rule="evenodd"
+           transform="matrix(-1,0,0,1,469.333,305.5)"
+           id="path1" />
+        <path
+           d="M 0,0 62.8333,1.04987e-4"
+           stroke="#323334"
+           stroke-width="5.33333"
+           stroke-linecap="round"
+           stroke-miterlimit="8"
+           fill="none"
+           fill-rule="evenodd"
+           transform="matrix(-1,0,0,1,469.333,326.5)"
+           id="path2" />
+        <path
+           d="M 0,0 62.8333,1.04987e-4"
+           stroke="#323334"
+           stroke-width="5.33333"
+           stroke-linecap="round"
+           stroke-miterlimit="8"
+           fill="none"
+           fill-rule="evenodd"
+           transform="matrix(-1,0,0,1,469.333,347.5)"
+           id="path3" />
+        <path
+           d="m 417,300.333 c 0,-1.288 1.045,-2.333 2.333,-2.333 h 9.334 c 1.288,0 2.333,1.045 2.333,2.333 v 9.334 c 0,1.288 -1.045,2.333 -2.333,2.333 h -9.334 C 418.045,312 417,310.955 417,309.667 Z"
+           stroke="#323334"
+           stroke-width="4"
+           stroke-miterlimit="8"
+           fill="#323334"
+           fill-rule="evenodd"
+           id="path4" />
+        <path
+           d="m 448,321.333 c 0,-1.288 1.045,-2.333 2.333,-2.333 h 9.334 c 1.288,0 2.333,1.045 2.333,2.333 v 9.334 c 0,1.288 -1.045,2.333 -2.333,2.333 h -9.334 C 449.045,333 448,331.955 448,330.667 Z"
+           stroke="#323334"
+           stroke-width="4"
+           stroke-miterlimit="8"
+           fill="#323334"
+           fill-rule="evenodd"
+           id="path5" />
+        <path
+           d="m 432,342.333 c 0,-1.288 1.045,-2.333 2.333,-2.333 h 9.334 c 1.288,0 2.333,1.045 2.333,2.333 v 10.334 c 0,1.288 -1.045,2.333 -2.333,2.333 h -9.334 C 433.045,355 432,353.955 432,352.667 Z"
+           stroke="#323334"
+           stroke-width="4"
+           stroke-miterlimit="8"
+           fill="#323334"
+           fill-rule="evenodd"
+           id="path6" />
+      </g>
+    </g>
+  </g>
+</svg>

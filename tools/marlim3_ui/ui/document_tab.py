@@ -1,0 +1,391 @@
+"""One open model: its controller, its run state and its views.
+
+Layout (Tramo)::
+
+    timeline (every change over simulated time on one line, and the run's progress)
+    banner (parse errors, run messages; only while there is one)
+    ┌XY (controls + plot)──┐┌Árvore──┐┌Edição───┐
+    │                      ││        ││         │
+    ├Ambiente──────────────┤├────────┴┴─────────┤
+    │                      ││ Ajuda Contextual  │
+    └──────────────────────┘└───────────────────┘
+
+The view switcher (Tramo · Permanente · Tabela · Resumo · Texto · Seções, ▥ and ⋯) is ``view_bar``: the
+window's tab strip shows the current tab's bar beside the tabs (``DocumentTabWidget``), so it
+takes no row of its own, and it moves with the tab to another window. Running, the run state
+and the results live in the window's command bar.
+
+The right block (Árvore | Edição over Ajuda Contextual) is one widget, the
+*workbench*. Tabela shows the same workbench at full size: it moves between
+the two views, so tree expansion, cell drafts and splitter sizes carry over.
+Every pane collapses from its header (see ``PaneSplitter``); the ▥ button
+lists the panes of the current view to show or hide them. Texto has its own
+Árvore for navigation.
+
+A ``DocumentTab`` owns everything that belongs to one file, so it can move
+between windows (detach) without losing undo history, drafts or run state.
+Widgets inside it use the tab, never the window, for saving and as the
+parent of their dialogs.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QSettings, Qt, Signal
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMessageBox, QSplitter, QStackedWidget, QVBoxLayout, QWidget
+
+from .live import Retranslatable, Themed
+from ..app.preferences import Preferences
+from ..core.i18n import tr
+from .controller import DocumentController
+from .document_parts import (  # noqa: F401 - VIEW_KEYS, DEFAULT_SIZES and reveal_in_folder are imported from here
+    DEFAULT_SIZES, PANEL_KEYS, VIEW_KEYS, VIEW_PANES, VIEWS, FileActions, LayoutMemory, TabMessages, ViewBar,
+    reveal_in_folder,
+)
+from .edit.text_view import TextView
+from .edit.fluids_view import FluidsView
+from .edit.timeline import TimelineBar, with_timeline
+from .edit.output_view import OutputView
+from .edit.steady_view import SteadyView
+from .edit.transients_view import TransientsView
+from .edit.views import SectionsView, SummaryView
+from .edit.xy_full import FullXYView
+from .inspector import InspectorPanel
+from .overview.table_view import TablePanel
+from .overview.tree_view import TreePanel
+from .run_controller import RunController
+from .tree_actions import build_menu
+from .components.segmented import SegmentedControl
+from .overview.responsive import TramoLayout
+from .widgets import Banner, BannerSlot, PaneSplitter
+
+DEFAULT_VIEW = "overview"
+WORKBENCH_VIEWS = ("overview", "table")  # views that show Árvore, Edição and Ajuda Contextual
+
+
+class OverviewView(Retranslatable, QWidget):
+    """Tramo: XY + Ambiente on the left and the workbench slot on the right."""
+
+    def __init__(self, docs, runs, tab: QWidget, parent: QWidget | None = None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+        self.full = FullXYView(docs)
+        self.xy = self.full.xy
+        self.slot = _Slot()
+        self.split = QSplitter(Qt.Orientation.Horizontal)
+        self.split.setHandleWidth(6)
+        self.split.addWidget(self.full)
+        self.split.addWidget(self.slot)
+        self.split.setCollapsible(1, False)  # the XY column can be dragged closed; the workbench cannot
+        self.split.setStretchFactor(0, 1)
+        self.split.setStretchFactor(1, 1)
+        # narrow windows: the two columns as tabs
+        self.columns = SegmentedControl((("plot", tr("tramo.plot")), ("model", tr("tramo.model"))), "plot",
+                                        accessible=tr("tramo.columns"))
+        self.columns.hide()
+        lay.addWidget(self.columns, 0, Qt.AlignmentFlag.AlignLeft)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        row.addWidget(self.split, 1)
+        lay.addLayout(row, 1)
+
+    def retranslate(self) -> None:
+        self.full.split.refresh_labels()
+        self.columns.set_text("plot", tr("tramo.plot"))
+        self.columns.set_text("model", tr("tramo.model"))
+        self.columns.setAccessibleName(tr("tramo.columns"))
+
+
+class _Slot(QWidget):
+    """Holds the workbench while its view is shown."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+
+
+def place_xy(tab, name: str) -> None:
+    """Tramo's XY and Ambiente go with the view: beside the form in Permanente, else in Tramo."""
+    split = tab.overview.split
+    if name == "steady" and tab.xy.parent() is split:
+        tab.overview_sizes = split.sizes()
+        tab.steady.slot_layout.addWidget(tab.xy)
+        tab.xy.show()
+    elif name != "steady" and tab.xy.parent() is not split:
+        split.insertWidget(0, tab.xy)
+        if len(tab.overview_sizes) == split.count() and sum(tab.overview_sizes) > 0:
+            split.setSizes(tab.overview_sizes)
+
+
+def _tree(tab) -> TreePanel:
+    """An Árvore of ``tab`` (the workbench and Texto each have one)."""
+    tree = TreePanel(tab.docs)
+    tree.setMinimumWidth(200)
+    tree.menu_provider = lambda ptr: build_menu(tab, tab.docs, ptr, overview=False, goto_text=tab.goto_text)
+    return tree
+
+
+class DocumentTab(Retranslatable, Themed, QWidget):
+    titleChanged = Signal()  # name, unsaved marker or path changed
+    remember = Signal(object)  # Path to add to the recent files
+    panelToggled = Signal(str, bool)  # "explorer" | "inspector", visible
+    viewChanged = Signal(str)  # the view now shown
+
+    def __init__(self, prefs: Preferences | QSettings | None = None, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.prefs = Preferences.of(prefs) if prefs is not None else None
+        self.docs = DocumentController(self)
+        self.runs = RunController(self.docs, self)
+        self.files = FileActions(self)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.view_bar = ViewBar(self)  # shown in the window's tab strip while this tab is current
+        self.view_bar.hide()
+        self.view_buttons, self.view_group = self.view_bar.buttons, self.view_bar.group
+        self.panels_btn, self.panels_menu = self.view_bar.panels_btn, self.view_bar.panels_menu
+        self.more_btn, self.more_menu = self.view_bar.more_btn, self.view_bar.more_menu
+
+        # the timeline: a pane the whole width of the tab, above every view (and the banner)
+        self.timeline = TimelineBar(self.docs, self.runs)
+        rest = QWidget()
+        rl = QVBoxLayout(rest)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.setSpacing(0)
+        self.banner = Banner()
+        rl.addWidget(BannerSlot(self.banner, (0, 8, 0, 0)))
+
+        # Workbench: Árvore | Edição over Ajuda Contextual (Visão Geral and Tabela)
+        self.tree = _tree(self)
+        # Revealing from Tramo/Tabela opens a collapsed Árvore there; from Texto, the Texto tree opens.
+        self.tree.revealing.connect(
+            lambda: self.current_view() in WORKBENCH_VIEWS and self.set_panel_visible("explorer", True))
+        self.table = TablePanel(self.docs, compact_help=False)
+        self.table.goto_text = self.goto_text
+        self.table.show_help = lambda: self.set_panel_visible("inspector", True)
+        self.inspector = InspectorPanel(self.docs)
+        self.work_top = PaneSplitter(Qt.Orientation.Horizontal)
+        self.work_top.add_pane("tree", self.tree, 0)
+        self.work_top.add_pane("table", self.table, 1)
+        self.table.setMinimumWidth(280)
+        self.work = PaneSplitter(Qt.Orientation.Vertical)
+        self.work.addWidget(self.work_top)
+        self.work.setStretchFactor(0, 1)
+        self.work.add_pane("help", self.inspector, 0)
+        self.workbench = self.work
+
+        # Views
+        self.overview = OverviewView(self.docs, self.runs, self)
+        self.xy = self.overview.full
+        # double click: edit beside the plot (in Permanente, which has no Edição: in Tabela)
+        self.overview.xy.open_table = lambda p: (self.focus_edit(p) if self.current_view() == "overview"
+                                                 else self.open_table(p))
+        self.overview.xy.menu_open_table = self.open_table
+        self.overview.xy.menu_goto_text = self.goto_text
+        self.table_view = _Slot()
+        self.steady = SteadyView(self.docs)  # Tramo's XY moves into it while it is shown
+        self.overview_sizes: list[int] = []
+        self.output = OutputView(self.docs)  # Saída: profiles and trends
+        self.transients = TransientsView(self.docs, self.open_table)  # Transientes: inputs over time
+        self.output_split, self.transients_split = self.output.split, self.transients.split
+        self.summary = SummaryView(self.docs, self.open_table)
+        self.text = TextView(self.docs)
+        self.sections = SectionsView(self.docs, self.open_table)
+        self.fluids = FluidsView(self.docs, self.open_table)
+        self.fluids_main, self.fluids_split = self.fluids.main, self.fluids.split
+        self.text.reveal_in_tree = lambda ptr: self.docs.select(ptr, reveal=True)
+        # Texto: an Árvore of its own beside the text, for navigation
+        self.text_tree = _tree(self)
+        self.text_tree.revealing.connect(lambda: self.text_split.set_collapsed("tree", False))
+        self.text_split = PaneSplitter(Qt.Orientation.Horizontal)
+        self.text_split.add_pane("tree", self.text_tree, 0)
+        self.text_split.addWidget(self.text)
+        self.text_split.setStretchFactor(1, 1)
+        self.views = QStackedWidget()
+        for name in VIEWS:
+            self.views.addWidget(self.view(name))
+        self.overview.slot.layout().addWidget(self.workbench)
+
+        rl.addWidget(self.views, 1)
+        self.top = with_timeline(self.timeline, rest)
+        body = QWidget()
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(12, 0, 12, 12)
+        bl.addWidget(self.top)
+        lay.addWidget(body, 1)
+
+        self.xy_split = self.xy.split
+        self.memory = LayoutMemory(self, {"top": self.top, "overview": self.overview.split, "xy": self.xy.split,
+                                          "work": self.work, "work_top": self.work_top, "text": self.text_split,
+                                          "steady": self.steady.split, "output": self.output_split,
+                                          "transients": self.transients_split,
+                                          "fluids_main": self.fluids_main, "fluids_split": self.fluids_split})
+        self.memory.restore()
+        self.overview.retranslate()
+        self.tramo = TramoLayout(self)
+        self.view_group.idClicked.connect(self.show_view_index)
+        self.show_view(DEFAULT_VIEW)
+
+        self.messages = TabMessages(self)
+        self.docs.pathChanged.connect(self.titleChanged)
+        self.docs.selectionChanged.connect(self._selection)
+        self.retranslate()
+
+    # ---- identity
+
+    @property
+    def path(self) -> Path | None:
+        doc = self.docs.doc
+        return doc.path if doc else None
+
+    @property
+    def dirty(self) -> bool:
+        self.docs.flush()
+        return bool(self.docs.doc and self.docs.doc.dirty)
+
+    def title(self) -> str:
+        doc = self.docs.doc
+        return doc.path.name if doc and doc.path else "—"
+
+    def is_dirty_now(self) -> bool:
+        """Unsaved state without flushing drafts (for repaints)."""
+        return bool(self.docs.doc and self.docs.doc.dirty)
+
+    # ---- views and panels
+
+    def view(self, name: str) -> QWidget:
+        return {"table": self.table_view, "text": self.text_split}.get(name) or getattr(self, name)
+
+    def show_view(self, name: str) -> None:
+        self.show_view_index(VIEWS.index(name))
+
+    def show_view_index(self, index: int) -> None:
+        self.docs.flush()  # drafts of the view being left are consolidated first
+        name = VIEWS[index]
+        if name in WORKBENCH_VIEWS:
+            slot = self.overview.slot if name == "overview" else self.table_view
+            if self.workbench.parent() is not slot:
+                slot.layout().addWidget(self.workbench)
+                self.workbench.show()
+        place_xy(self, name)
+        self.views.setCurrentIndex(index)
+        self.view_buttons[name].setChecked(True)
+        self.view_bar.refit()
+        if name == "text":
+            self.text.reveal(self.docs.selection)
+        if hasattr(self, "tramo"):
+            self.tramo.update()
+        self.viewChanged.emit(name)
+
+    def current_view(self) -> str:
+        return VIEWS[self.views.currentIndex()]
+
+    def panel_visible(self, name: str) -> bool:
+        splitter, key = PANEL_KEYS[name]
+        return not getattr(self, splitter).is_collapsed(key)
+
+    def set_panel_visible(self, name: str, visible: bool) -> None:
+        """Expand or collapse Árvore ("explorer") or Ajuda Contextual ("inspector")."""
+        splitter, key = PANEL_KEYS[name]
+        if not visible:
+            self.docs.flush()  # apply drafts before hiding
+        getattr(self, splitter).set_collapsed(key, not visible)
+
+    def showEvent(self, e) -> None:  # noqa: N802 - Qt API
+        super().showEvent(e)
+        self.memory.apply_sizes()
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt API
+        super().resizeEvent(e)
+        if hasattr(self, "tramo"):
+            self.tramo.update()
+
+    # ---- navigation
+
+    def open_table(self, pointer: str) -> None:
+        self.docs.select(pointer)
+        self.show_view("table")
+
+    def focus_edit(self, pointer: str) -> None:
+        """Select ``pointer`` and put the focus on Edição without leaving the current view."""
+        self.docs.select(pointer)
+        self.work_top.set_collapsed("table", False)
+        self.table.view.setFocus()
+
+    def goto_text(self, pointer: str) -> None:
+        self.docs.select(pointer, reveal=False)
+        self.show_view("text")
+        self.text.reveal(pointer)
+
+    def goto_issue(self, pointer: str, offset: int | None) -> None:
+        self.show_view("text")
+        if offset is not None:
+            self.text.reveal_offset(offset)
+        else:
+            self.text.reveal(pointer)
+
+    def _selection(self, pointer: str, _reveal: bool) -> None:
+        if self.current_view() == "text" and not self.text.has_pending:
+            self.text.reveal(pointer)
+
+    # ---- file commands (also used by the views inside the tab)
+
+    def open(self, path: str | Path) -> bool:
+        ok = self.docs.open(path)
+        if ok:
+            self.remember.emit(self.docs.doc.path)
+        return ok
+
+    def save(self) -> bool:
+        if self.docs.doc and self.docs.doc.path is None:
+            return self.save_as()
+        return self.docs.save()
+
+    def save_as(self) -> bool:
+        if not self.docs.doc:
+            return False
+        start = str(self.docs.doc.path or Path.home())
+        path, _ = QFileDialog.getSaveFileName(self, tr("dialog.saveAs.title"), start, tr("dialog.open.filter"))
+        if not path:
+            return False
+        ok = self.docs.save(path)
+        if ok:
+            self.remember.emit(self.docs.doc.path)
+        return ok
+
+    def maybe_close(self) -> bool:
+        """True when the tab may close: saved, discarded, or nothing to lose."""
+        if not self.dirty:
+            return True
+        answer = QMessageBox.question(
+            self, tr("dialog.unsaved.title"), tr("dialog.unsaved.text", name=self.title()),
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save)
+        if answer == QMessageBox.StandardButton.Save:
+            return self.save()
+        return answer == QMessageBox.StandardButton.Discard
+
+    def shutdown(self) -> None:
+        self.runs.shutdown()
+
+    # ---- theme and language
+
+    def apply_theme(self) -> None:
+        self.tree.view.viewport().update()  # domain icons follow the theme
+        self.text_tree.view.viewport().update()
+        self.table.refresh(keep_page=True)
+        self.sections.refresh()  # icons and drawing follow the theme
+
+    def retranslate(self) -> None:
+        self.view_bar.set_texts()
+        self.table.set_title(tr("table.title"))
+        for sp in (self.top, self.work, self.work_top, self.text_split, self.xy.split, self.fluids_main,
+                   self.fluids_split):
+            sp.refresh_labels()
+        self.summary.refresh()

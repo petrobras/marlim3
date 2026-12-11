@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 120 120"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="backlog.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:document-units="px"
+     inkscape:zoom="15.125"
+     inkscape:cx="59.966942"
+     inkscape:cy="60"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="2293"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g1-1" />
+  <defs
+     id="defs1">
+    <clipPath
+       id="clip0">
+      <rect
+         x="521"
+         y="58"
+         width="94"
+         height="24"
+         id="rect1" />
+    </clipPath>
+    <clipPath
+       id="clip0-6">
+      <rect
+         x="781"
+         y="288"
+         width="94"
+         height="82"
+         id="rect1-8" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       transform="translate(-757,-150)"
+       id="g2">
+      <g
+         transform="translate(-7.8016529,-246.03306)"
+         id="g1">
+        <g
+           transform="translate(-1.6983471,-0.46694)"
+           id="g1-1">
+          <g
+             transform="translate(-129.5,-129)"
+             id="g6">
+            <path
+               d="m 915,555.5 c 0,-1.381 1.119,-2.5 2.5,-2.5 h 10 c 1.381,0 2.5,1.119 2.5,2.5 v 11 c 0,1.381 -1.119,2.5 -2.5,2.5 h -10 c -1.381,0 -2.5,-1.119 -2.5,-2.5 z"
+               stroke="#323334"
+               stroke-width="4"
+               stroke-miterlimit="8"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path1" />
+            <path
+               d="m 915,580.5 c 0,-1.381 1.119,-2.5 2.5,-2.5 h 10 c 1.381,0 2.5,1.119 2.5,2.5 v 10 c 0,1.381 -1.119,2.5 -2.5,2.5 h -10 c -1.381,0 -2.5,-1.119 -2.5,-2.5 z"
+               stroke="#323334"
+               stroke-width="4"
+               stroke-miterlimit="8"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path2" />
+            <path
+               d="m 915,605.5 c 0,-1.381 1.119,-2.5 2.5,-2.5 h 10 c 1.381,0 2.5,1.119 2.5,2.5 v 10 c 0,1.381 -1.119,2.5 -2.5,2.5 h -10 c -1.381,0 -2.5,-1.119 -2.5,-2.5 z"
+               stroke="#323334"
+               stroke-width="4"
+               stroke-miterlimit="8"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path3" />
+            <path
+               d="m 939,557.667 c 0,-0.921 0.746,-1.667 1.667,-1.667 h 54.666 c 0.921,0 1.667,0.746 1.667,1.667 v 6.666 c 0,0.921 -0.746,1.667 -1.667,1.667 H 940.667 C 939.746,566 939,565.254 939,564.333 Z"
+               stroke="#323334"
+               stroke-width="4"
+               stroke-miterlimit="8"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path4" />
+            <path
+               d="m 939,581.833 c 0,-1.012 0.821,-1.833 1.833,-1.833 h 54.334 c 1.012,0 1.833,0.821 1.833,1.833 v 7.334 c 0,1.012 -0.821,1.833 -1.833,1.833 H 940.833 C 939.821,591 939,590.179 939,589.167 Z"
+               stroke="#323334"
+               stroke-width="4"
+               stroke-miterlimit="8"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path5" />
+            <path
+               d="m 939,605.833 c 0,-1.012 0.821,-1.833 1.833,-1.833 h 54.334 c 1.012,0 1.833,0.821 1.833,1.833 v 7.334 c 0,1.012 -0.821,1.833 -1.833,1.833 H 940.833 C 939.821,615 939,614.179 939,613.167 Z"
+               stroke="#323334"
+               stroke-width="4"
+               stroke-miterlimit="8"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path6" />
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
