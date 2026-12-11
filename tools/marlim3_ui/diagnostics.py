@@ -1,0 +1,207 @@
+"""Logging, hooks for unhandled errors and diagnostic information (no Qt).
+
+* ``setup_logging(folder)`` writes ``marlim3-ui.log`` in ``folder``: a rotating
+  file (the current one plus ``BACKUPS`` older ones, ``MAX_BYTES`` each). The
+  level comes from ``MARLIM3_UI_LOG`` (``DEBUG``, ``INFO``, ``WARNING``…;
+  ``INFO`` by default). Warnings and errors are echoed to a real console.
+  Logging never stops the app: a folder that cannot be written is replaced by
+  ``fallback_folder()`` (in the temporary folder), and if that fails too the
+  package logs to the console only.
+* ``install_hooks(report)`` logs every unhandled exception, on the main thread
+  or any other, and passes ``(summary, details)`` to ``report`` (the UI shows
+  them in a dialog). Unraisable exceptions (raised in ``__del__`` or by the
+  garbage collector) are only logged.
+
+Modules log through ``logging.getLogger(__name__)``: every logger of the
+package is a child of ``marlim3_ui``, the one configured here.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+import logging.handlers
+import os
+import platform
+import sys
+import tempfile
+import threading
+import traceback
+from pathlib import Path
+from collections.abc import Callable
+
+LOGGER_NAME = "marlim3_ui"
+LOG_FILE = "marlim3-ui.log"
+LOG_ENV = "MARLIM3_UI_LOG"
+FALLBACK_FOLDER = "marlim3-ui-logs"  # in the temporary folder
+MAX_BYTES = 2 * 1024 * 1024
+BACKUPS = 4
+FORMAT = "%(asctime)s %(levelname)-8s [%(threadName)s] %(name)s: %(message)s"
+
+Report = Callable[[str, str], None]  # (summary, details)
+
+log = logging.getLogger(LOGGER_NAME)
+
+
+def log_level(value: str | None) -> int:
+    """The level named by ``value`` (any case); ``INFO`` when empty or unknown."""
+    level = logging.getLevelName((value or "").strip().upper())
+    return level if isinstance(level, int) else logging.INFO
+
+
+def _real_console(stream) -> bool:
+    """False for the placeholder a windowed build puts in place of a missing console."""
+    return stream is not None and not isinstance(stream, io.StringIO)
+
+
+def fallback_folder() -> Path:
+    """Where the log goes when the folder given to ``setup_logging`` cannot be written."""
+    return Path(tempfile.gettempdir()) / FALLBACK_FOLDER
+
+
+def _file_handler(folder: Path) -> logging.Handler:
+    folder.mkdir(parents=True, exist_ok=True)
+    return logging.handlers.RotatingFileHandler(folder / LOG_FILE, maxBytes=MAX_BYTES, backupCount=BACKUPS,
+                                                encoding="utf-8")
+
+
+def setup_logging(folder: Path, level: str | None = None, console: bool = True) -> Path | None:
+    """Log the package to ``folder/marlim3-ui.log``. Calling it again replaces the previous set-up.
+
+    Returns the log file: in ``fallback_folder()`` when ``folder`` cannot be written, and ``None``
+    when neither can (the console only).
+    """
+    logger = logging.getLogger(LOGGER_NAME)
+    stop_logging()
+    handlers: list[logging.Handler] = []
+    path: Path | None = None
+    failed: list[tuple[Path, OSError]] = []
+    for candidate in (Path(folder), fallback_folder()):
+        try:
+            handlers.append(_file_handler(candidate))
+        except OSError as e:
+            failed.append((candidate, e))
+            continue
+        path = candidate / LOG_FILE
+        break
+    if console and _real_console(sys.stderr):
+        echo = logging.StreamHandler(sys.stderr)
+        echo.setLevel(logging.WARNING)
+        handlers.append(echo)
+    formatter = logging.Formatter(FORMAT)
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        handler._marlim3_ui = True  # type: ignore[attr-defined]  # marks the handlers this function owns
+        logger.addHandler(handler)
+    logger.setLevel(log_level(level if level is not None else os.environ.get(LOG_ENV)))
+    for candidate, error in failed:
+        log.warning("could not write the log in %s (%s); logging to %s", candidate, error, path or "the console only")
+    return path
+
+
+def stop_logging() -> None:
+    """Detach and close the handlers ``setup_logging`` added (the file is flushed and released)."""
+    logger = logging.getLogger(LOGGER_NAME)
+    for handler in [h for h in logger.handlers if getattr(h, "_marlim3_ui", False)]:
+        logger.removeHandler(handler)
+        handler.close()
+
+
+def log_file() -> Path | None:
+    """The file the package logs to, or ``None`` before ``setup_logging``."""
+    for handler in logging.getLogger(LOGGER_NAME).handlers:
+        if getattr(handler, "_marlim3_ui", False) and isinstance(handler, logging.FileHandler):
+            return Path(handler.baseFilename)
+    return None
+
+
+def describe(exc_type, exc, tb) -> tuple[str, str]:
+    """One-line summary and the full traceback of an exception."""
+    try:
+        text = str(exc).strip()
+    except Exception:  # noqa: BLE001 - the hooks must describe any exception, even one that cannot print itself
+        text = "<exception str() failed>"
+    first = text.splitlines()[0] if text else ""
+    summary = f"{exc_type.__name__}: {first}" if first else exc_type.__name__
+    return summary, "".join(traceback.format_exception(exc_type, exc, tb))
+
+
+class _Hooks:
+    """Installed hooks and the ones they replaced (restored by ``uninstall_hooks``)."""
+
+    def __init__(self, report: Report | None):
+        self.report = report
+        self.previous = (sys.excepthook, threading.excepthook, sys.unraisablehook)
+        self.reporting = threading.local()
+
+    def handle(self, where: str, exc_type, exc, tb) -> None:
+        summary, details = describe(exc_type, exc, tb)
+        log.error("%s: %s", where, summary, exc_info=(exc_type, exc, tb))
+        if self.report is None or getattr(self.reporting, "busy", False):
+            return  # a report that fails itself is only logged, never reported again
+        self.reporting.busy = True
+        try:
+            self.report(summary, details)
+        except Exception:  # noqa: BLE001 - the hook must never raise
+            log.exception("could not report the error")
+        finally:
+            self.reporting.busy = False
+
+    def on_main(self, exc_type, exc, tb) -> None:
+        if issubclass(exc_type, KeyboardInterrupt):
+            self.previous[0](exc_type, exc, tb)
+            return
+        self.handle("unhandled exception", exc_type, exc, tb)
+
+    def on_thread(self, args) -> None:
+        if args.exc_type is SystemExit:
+            return
+        name = args.thread.name if args.thread is not None else "?"
+        self.handle(f"unhandled exception in thread {name}", args.exc_type, args.exc_value, args.exc_traceback)
+
+    def on_unraisable(self, args) -> None:
+        if args.exc_type is None:
+            return
+        where = args.err_msg or "unraisable exception"
+        log.warning("%s: %r", where, args.object,
+                    exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+
+
+_hooks: _Hooks | None = None
+
+
+def install_hooks(report: Report | None = None) -> None:
+    """Log unhandled exceptions and pass them to ``report`` (replaces a previous install)."""
+    global _hooks
+    uninstall_hooks()
+    _hooks = _Hooks(report)
+    sys.excepthook = _hooks.on_main
+    threading.excepthook = _hooks.on_thread
+    sys.unraisablehook = _hooks.on_unraisable
+
+
+def uninstall_hooks() -> None:
+    """Restore the hooks that were in place before ``install_hooks``."""
+    global _hooks
+    if _hooks is None:
+        return
+    sys.excepthook, threading.excepthook, sys.unraisablehook = _hooks.previous
+    _hooks = None
+
+
+def diagnostic_info(extra: dict[str, str] | None = None) -> str:
+    """Versions and platform, one ``name: value`` per line, for bug reports."""
+    from . import __version__
+    from .resources import marlim3_version
+
+    rows = {
+        "Marlim 3 UI": __version__,
+        "Marlim 3 tools": marlim3_version(),  # the engine repository's version, also the converter's
+        "Python": f"{platform.python_version()} ({platform.python_implementation()})",
+        "OS": platform.platform(),
+        "Frozen build": "yes" if getattr(sys, "frozen", False) else "no",
+    }
+    rows.update(extra or {})
+    path = log_file()
+    rows["Log file"] = str(path) if path else "-"
+    return "\n".join(f"{k}: {v}" for k, v in rows.items())

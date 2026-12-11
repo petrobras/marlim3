@@ -148,6 +148,27 @@ def test_convert_groups_tend_files_by_time_array(tmp_path):
     assert len(detailed) == 1
 
 
+def test_convert_reads_windows_1252_outputs(tmp_path):
+    """The Windows engine writes ANSI: 'ó' is the byte 0xf3, which strict UTF-8 refused."""
+    _write_tend(tmp_path / "TENDP-0.dat", [0, 60], label="Poço Produtor")
+    raw = (tmp_path / "TENDP-0.dat").read_text(encoding="utf-8")
+    (tmp_path / "TENDP-0.dat").write_bytes(raw.encode("cp1252"))
+    _write_perfis_pt(tmp_path / "PERFISP-0.dat", [0, 60])
+    raw = (tmp_path / "PERFISP-0.dat").read_text(encoding="utf-8").replace("PERFISP\n", "PERFISP Simulação\n")
+    (tmp_path / "PERFISP-0.dat").write_bytes(raw.encode("cp1252"))
+
+    conversor.convert_to_ppl_tpl(str(tmp_path), str(tmp_path))
+
+    assert (tmp_path / f"{tmp_path.name}.ppl").exists()
+    assert "Poço Produtor" in (tmp_path / f"{tmp_path.name}.tpl").read_text(encoding="utf-8")
+
+
+def test_utf8_outputs_are_still_read_as_utf8():
+    assert conversor._decode_dat("Poço".encode("utf-8")) == "Poço"
+    assert conversor._decode_dat("\ufeffPoço".encode("utf-8")) == "Poço"
+    assert conversor._decode_dat("Poço".encode("cp1252")) == "Poço"
+
+
 def test_convert_uses_olga_names_by_default(tmp_path):
     _write_tend(tmp_path / "TENDP-0.dat", [0, 60])
 

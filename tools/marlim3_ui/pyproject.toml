@@ -1,0 +1,99 @@
+# The Marlim 3 desktop interface: its own uv project, lock, checks and version, apart from the engine's
+# (the repository root's pyproject.toml is left as upstream has it). What it reads from the engine tree is
+# listed in resources.py (ENGINE_FILES, ENGINE_DIRS). Run everything from this folder:
+#
+#     uv sync --group dev
+#     QT_QPA_PLATFORM=offscreen uv run pytest
+#     uv run --group build pyinstaller packaging/marlim3-ui.spec --noconfirm
+
+[project]
+name = "marlim3-ui"
+version = "26.1.0"  # released as ui-v<version> tags; raise it for each release
+description = "Interface gráfica do simulador de escoamento multifásico Marlim 3."
+requires-python = ">=3.12"
+dependencies = [
+    "pyside6>=6.8",
+    "pyqtgraph>=0.13.7",
+    "jsonschema>=4.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-qt>=4.4",
+]
+build = [
+    "pyinstaller>=6.0",
+]
+
+[tool.uv]
+required-version = "==0.13.1"
+package = false  # run from source (python -m marlim3_ui, with the parent folder on the path)
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+
+[tool.ruff]
+# The line length matches the repository's .flake8.
+line-length = 127
+target-version = "py312"
+src = [".."]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "B", "UP", "BLE"]  # import order and formatting are left for a later decision
+ignore = [
+    "B905",  # zip() without strict=: adding it changes behaviour, decided case by case
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/test_ui_*.py" = ["F811"]  # pytest fixtures imported and then used as arguments
+"core/i18n*.py" = ["E501"]  # one translated sentence per line
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["PySide6.QtCore.QModelIndex"]  # the invalid index, the usual Qt default argument
+
+[tool.mypy]
+# core/ and app/ are checked with --strict; ui/ in the default mode, with a ratchet on its remaining errors
+# (devtools/mypy_ratchet.py). The tests are not type-checked.
+python_version = "3.12"
+mypy_path = ".."
+explicit_package_bases = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["marlim3_ui.tests", "marlim3_ui.tests.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["pyqtgraph", "pyqtgraph.*", "jsonschema", "jsonschema.*", "tplppl", "tplppl.*", "marlim3", "marlim3.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# PySide6 sets Qt properties from keyword arguments (QLabel(text, objectName="muted")), which its stubs do
+# not declare.
+module = ["marlim3_ui.ui.*", "marlim3_ui.gallery", "marlim3_ui.devtools.*"]
+disable_error_code = ["call-overload", "call-arg"]
+
+[tool.importlinter]
+# The layers of the interface (MODERNIZATION_PLAN §3.1). That app/ has no QtWidgets import is a test
+# (tests/test_ui_app_state.py): import-linter cannot name a module inside an external package.
+root_package = "marlim3_ui"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core is pure Python: no Qt, no app, no ui"
+type = "forbidden"
+source_modules = ["marlim3_ui.core"]
+forbidden_modules = ["PySide6", "pyqtgraph", "marlim3_ui.app", "marlim3_ui.ui"]
+
+[[tool.importlinter.contracts]]
+name = "app does not import ui or pyqtgraph"
+type = "forbidden"
+source_modules = ["marlim3_ui.app"]
+forbidden_modules = ["pyqtgraph", "marlim3_ui.ui"]
+
+[[tool.importlinter.contracts]]
+name = "layers: ui above app above core"
+type = "layers"
+layers = ["marlim3_ui.ui", "marlim3_ui.app", "marlim3_ui.core"]

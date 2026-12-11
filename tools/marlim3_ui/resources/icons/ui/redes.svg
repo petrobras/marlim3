@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 120 120"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="redes.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:document-units="px"
+     inkscape:zoom="15.125"
+     inkscape:cx="59.966942"
+     inkscape:cy="60"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="2293"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g2" />
+  <defs
+     id="defs1">
+    <clipPath
+       id="clip0">
+      <rect
+         x="521"
+         y="58"
+         width="94"
+         height="24"
+         id="rect1" />
+    </clipPath>
+    <clipPath
+       id="clip0-6">
+      <rect
+         x="781"
+         y="288"
+         width="94"
+         height="82"
+         id="rect1-8" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       transform="translate(-757,-150)"
+       id="g2">
+      <g
+         clip-path="url(#clip0-6)"
+         transform="translate(-10.5665,-118.70806)"
+         id="g3">
+        <path
+           d="m 795.876,297.22 27.463,28.416 -5.753,5.56 -27.462,-28.416 z m -11.505,11.119 c -4.605,-4.765 -4.476,-12.362 0.29,-16.968 4.765,-4.605 12.362,-4.476 16.968,0.29 4.605,4.765 4.476,12.362 -0.29,16.968 -4.765,4.605 -12.362,4.476 -16.968,-0.29 z m 44.72,11.738 c 4.606,4.765 4.476,12.362 -0.289,16.968 -4.766,4.606 -12.363,4.476 -16.969,-0.29 -4.605,-4.765 -4.475,-12.362 0.29,-16.968 4.766,-4.605 12.363,-4.476 16.968,0.29 z"
+           fill="#323334"
+           id="path1" />
+        <path
+           d="M 2.87628,-2.77975 30.3386,25.6363 24.5861,31.1958 -2.87628,2.77975 Z M -8.62885,8.33924 C -13.2345,3.57366 -13.1048,-4.02321 -8.33924,-8.62885 -3.57366,-13.2345 4.02321,-13.1048 8.62885,-8.33924 13.2345,-3.57366 13.1048,4.02321 8.33924,8.62885 3.57366,13.2345 -4.02321,13.1048 -8.62885,8.33924 Z M 36.0912,20.0768 c 4.6056,4.7656 4.476,12.3625 -0.2896,16.9681 -4.7656,4.6056 -12.3624,4.476 -16.9681,-0.2896 -4.6056,-4.7656 -4.476,-12.3624 0.2896,-16.9681 4.7656,-4.6056 12.3625,-4.476 16.9681,0.2896 z"
+           fill="#323334"
+           transform="matrix(1,0,0,-1,793,357.416)"
+           id="path2" />
+        <path
+           d="M 9.96711e-6,-4 42.1333,-3.99989 V 4.0001 L -9.96711e-6,4 Z M -2.99013e-5,12 C -6.62745,12 -12,6.62739 -12,-2.99013e-5 -12,-6.62745 -6.62739,-12 2.99013e-5,-12 6.62745,-12 12,-6.62739 12,2.99013e-5 12,6.62745 6.62739,12 -2.99013e-5,12 Z M 42.1334,-11.9999 c 6.6274,0 11.9999,5.37262 11.9999,12.000034888 0,6.627415112 -5.3726,11.999965112 -12,11.999965112 -6.6274,0 -12,-5.37261 -12,-12.0000249145 C 30.1333,-6.62734 35.5059,-11.9999 42.1334,-11.9999 Z"
+           fill="#323334"
+           transform="matrix(-1,0,0,1,862.133,329)"
+           id="path3" />
+      </g>
+    </g>
+  </g>
+</svg>

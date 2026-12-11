@@ -1,0 +1,229 @@
+name: Desktop UI portable
+
+# Portable builds of the desktop interface, Windows and Linux: the PyInstaller folder, a smoke start, and an
+# archive of the folder to unpack and run (no installer): a zip on Windows, a tar.gz on Linux (built on
+# Ubuntu 22.04, so its glibc 2.35 or newer runs it). The executable is signed when a code-signing certificate is
+# configured (repository secrets WINDOWS_CERT_PFX, base64 of a .pfx, and WINDOWS_CERT_PASSWORD); without
+# them it is unsigned (Windows SmartScreen asks once: More info, Run anyway) and the run says so.
+# The interface is its own uv project (tools/marlim3_ui/pyproject.toml, which holds its version) and is
+# released under ui-v<version> tags; the engine files it ships are listed in tools/marlim3_ui/resources.py,
+# and a change to one of them also builds it.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "tools/marlim3_ui/packaging/**"
+      - "tools/marlim3_ui/pyproject.toml"
+      - "tools/marlim3_ui/uv.lock"
+      - "tools/marlim3_ui/resources.py"
+      - "docs/schemas/**"
+      - "_version.py"
+      - "tools/marlim3/_output_headers.py"
+      - "tools/marlim3/_conversores/_conversor_marlim3_tplppl.py"
+      - "tools/marlim3/translations.json"
+      - ".github/workflows/ui-installer.yml"
+  push:  # any branch that changes the packaging; every ui-v* tag (GitHub does not path-filter tags)
+    branches:
+      - "**"
+    tags:
+      - "ui-v*"
+    paths:
+      - "tools/marlim3_ui/packaging/**"
+      - "tools/marlim3_ui/pyproject.toml"
+      - "tools/marlim3_ui/uv.lock"
+      - "tools/marlim3_ui/resources.py"
+      - "docs/schemas/**"
+      - "_version.py"
+      - "tools/marlim3/_output_headers.py"
+      - "tools/marlim3/_conversores/_conversor_marlim3_tplppl.py"
+      - "tools/marlim3/translations.json"
+      - ".github/workflows/ui-installer.yml"
+  schedule:
+    - cron: "41 4 * * 1"  # weekly
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Platforms to build"
+        type: choice
+        options: [both, windows, linux]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_LOCKED: "1"
+  UV_DEFAULT_INDEX: "https://pypi.org/simple"
+
+jobs:
+  portable:
+    name: Windows portable
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'linux'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      HAS_CERT: ${{ secrets.WINDOWS_CERT_PFX != '' }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: tools/marlim3_ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7.0.0
+        with:
+          version: "0.13.1"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --group build
+
+      - name: Version
+        id: version
+        run: |
+          $v = uv run --no-sync python -c "import sys; sys.path.insert(0, '..'); from marlim3_ui.resources import ui_version; print(ui_version())"
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "ui-v$v") { throw "Tag ${{ github.ref_name }} does not match the interface version $v (tools/marlim3_ui/pyproject.toml)" }
+          "value=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Marlim 3 UI $v"
+
+      - name: PyInstaller bundle
+        run: uv run --no-sync pyinstaller packaging/marlim3-ui.spec --noconfirm
+
+      - name: Smoke start
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $p = Start-Process -FilePath dist\Marlim3-UI\Marlim3-UI.exe -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The bundled app exited with code $($p.ExitCode)" }
+
+      - name: Prepare signing
+        if: env.HAS_CERT == 'true'
+        env:
+          CERT: ${{ secrets.WINDOWS_CERT_PFX }}
+        run: |
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\cert.pfx", [Convert]::FromBase64String($env:CERT))
+          $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          "SIGNTOOL=$($tool.FullName)" >> $env:GITHUB_ENV
+
+      - name: Sign the executable
+        if: env.HAS_CERT == 'true'
+        env:
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: >
+          & $env:SIGNTOOL sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:CERT_PASSWORD /fd SHA256
+          /tr http://timestamp.digicert.com /td SHA256 dist\Marlim3-UI\Marlim3-UI.exe
+
+      - name: Portable zip
+        run: |
+          $zip = "dist\Marlim3-UI-${{ steps.version.outputs.value }}-windows-portable.zip"
+          Compress-Archive -Path dist\Marlim3-UI -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host "$zip $([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB"
+
+      - name: Unsigned build notice
+        if: env.HAS_CERT != 'true'
+        run: Write-Host "::warning::No code-signing certificate configured (WINDOWS_CERT_PFX); the portable executable is unsigned."
+
+      - name: Remove the certificate
+        if: always()
+        run: Remove-Item -ErrorAction SilentlyContinue "$env:RUNNER_TEMP\cert.pfx"
+
+      - name: Upload portable zip
+        uses: actions/upload-artifact@v6
+        with:
+          name: Marlim3-UI-windows-portable
+          path: tools/marlim3_ui/dist/Marlim3-UI-*-windows-portable.zip
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0  # already a zip
+
+  linux:
+    name: Linux portable
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'windows'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: tools/marlim3_ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7.0.0
+        with:
+          version: "0.13.1"
+          enable-cache: true
+
+      - name: Install the libraries Qt needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 fonts-dejavu-core
+
+      - name: Install dependencies
+        run: uv sync --locked --group build
+
+      - name: Version
+        id: version
+        run: |
+          v=$(uv run --no-sync python -c "import sys; sys.path.insert(0, '..'); from marlim3_ui.resources import ui_version; print(ui_version())")
+          if [ "${{ github.ref_type }}" = tag ] && [ "${{ github.ref_name }}" != "ui-v$v" ]; then
+            echo "::error::Tag ${{ github.ref_name }} does not match the interface version $v (tools/marlim3_ui/pyproject.toml)"; exit 1
+          fi
+          echo "value=$v" >> "$GITHUB_OUTPUT"
+          echo "Marlim 3 UI $v"
+
+      - name: PyInstaller bundle
+        run: uv run --no-sync pyinstaller packaging/marlim3-ui.spec --noconfirm
+
+      - name: Smoke start
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: timeout 120 dist/Marlim3-UI/Marlim3-UI --smoke-test
+
+      - name: Notes for Linux
+        run: |
+          cat > dist/Marlim3-UI/LEIA-ME-linux.txt <<'NOTE'
+          Marlim 3 (interface) - Linux portable
+
+          Run:  ./Marlim3-UI
+          Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, RHEL 9 or newer).
+          If it does not start, install the X11/Qt libraries of your system, for example on Ubuntu/Debian:
+            sudo apt install libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
+          The simulation engine is not included: configure it in Preferencias > Motores.
+          NOTE
+          sed -i 's/^          //' dist/Marlim3-UI/LEIA-ME-linux.txt
+
+      - name: Portable archive
+        run: |
+          archive="dist/Marlim3-UI-${{ steps.version.outputs.value }}-linux-x86_64-portable.tar.gz"
+          tar -C dist -czf "$archive" Marlim3-UI
+          du -h "$archive"
+
+      - name: Upload portable archive
+        uses: actions/upload-artifact@v6
+        with:
+          name: Marlim3-UI-linux-portable
+          path: tools/marlim3_ui/dist/Marlim3-UI-*-linux-x86_64-portable.tar.gz
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0  # already compressed

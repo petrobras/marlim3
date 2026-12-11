@@ -1,0 +1,339 @@
+"""Edição › Texto: JSON editor with highlighting, validation, schema hover, go-to-object.
+
+Typing is consolidated into the document about 350 ms after the last key and
+immediately before any explicit operation (``flush``). External changes
+never replace pending typing silently: the user chooses.
+"""
+
+from __future__ import annotations
+
+import json
+
+from PySide6.QtCore import QRegularExpression, QTimer
+from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat, QTextCursor, QTextFormat
+from PySide6.QtWidgets import (
+    QHBoxLayout, QMenu, QPlainTextEdit, QPushButton, QTextEdit, QToolTip, QVBoxLayout, QWidget,
+)
+
+from ..live import Themed
+from ...core import jsonpointer as jp
+from ...core.i18n import tr
+from ...core.jsondoc import Node, parse
+from ..theme import mono_font, tokens
+from ..components.icon_label import IconLabel
+from ..widgets import context_menu, help_tooltip
+from .code_editor import CodeEditor, FindBar
+
+CONSOLIDATE_MS = 350
+
+
+class JsonHighlighter(QSyntaxHighlighter):
+    def __init__(self, document):
+        super().__init__(document)
+        self._rules: list[tuple[QRegularExpression, QTextCharFormat]] = []
+        self.apply_theme()
+
+    def apply_theme(self) -> None:
+        t = tokens()
+
+        def fmt(color: str, bold: bool = False) -> QTextCharFormat:
+            f = QTextCharFormat()
+            f.setForeground(QColor(color))
+            if bold:
+                f.setFontWeight(QFont.Weight.DemiBold)
+            return f
+
+        self._rules = [
+            (QRegularExpression(r'"(?:[^"\\]|\\.)*"(?=\s*:)'), fmt(t.accent)),          # keys
+            (QRegularExpression(r':\s*\K"(?:[^"\\]|\\.)*"'), fmt(t.success)),           # string values
+            (QRegularExpression(r'(?<=[\[,\s])"(?:[^"\\]|\\.)*"(?=\s*[,\]])'), fmt(t.success)),
+            (QRegularExpression(r"-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b"), fmt(t.warning)),
+            (QRegularExpression(r"\b(?:true|false|null)\b"), fmt(t.service, True)),
+        ]
+        self.rehighlight()
+
+    def highlightBlock(self, text: str) -> None:
+        for rx, f in self._rules:
+            it = rx.globalMatch(text)
+            while it.hasNext():
+                m = it.next()
+                self.setFormat(m.capturedStart(), m.capturedLength(), f)
+
+
+class _Editor(CodeEditor):
+    def __init__(self, view: TextView):
+        super().__init__()
+        self.view = view
+        self.setMouseTracking(True)
+
+    def event(self, e):
+        if e.type() == e.Type.ToolTip:
+            self.view.hover(e.pos(), e.globalPos())
+            return True
+        return super().event(e)
+
+
+def node_at(root: Node | None, offset: int) -> Node | None:
+    """Innermost node (or member key) spanning ``offset``."""
+    if root is None or not root.start <= offset <= root.end:
+        return None
+    node = root
+    while True:
+        nxt = None
+        for m in node.members or []:
+            if m.key_start <= offset < m.key_end:
+                return m.value
+            if m.value.start <= offset <= m.value.end:
+                nxt = m.value
+                break
+        if nxt is None:
+            for item in node.items or []:
+                if item.start <= offset <= item.end:
+                    nxt = item
+                    break
+        if nxt is None:
+            return node
+        node = nxt
+
+
+class TextView(Themed, QWidget):
+    def __init__(self, controller, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.controller = controller
+        self._pending = False
+        self._loading = False
+        self._base_revision = -1
+        self._conflict = False
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(4)
+        self.bar = QWidget()
+        bar = QHBoxLayout(self.bar)
+        bar.setContentsMargins(8, 4, 8, 0)
+        self.status = IconLabel(objectName="muted", wrap=True)
+        bar.addWidget(self.status, 1)
+        self.take_btn = QPushButton(tr("text.conflict.take"))
+        self.keep_btn = QPushButton(tr("text.conflict.keep"))
+        self.take_btn.clicked.connect(self._take_external)
+        self.keep_btn.clicked.connect(self._keep_mine)
+        for b in (self.take_btn, self.keep_btn):
+            b.hide()
+            bar.addWidget(b)
+        lay.addWidget(self.bar)
+
+        self.edit = _Editor(self)
+        self.edit.setFont(mono_font())
+        self.edit.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.edit.setTabChangesFocus(False)
+        self.edit.setAccessibleName(tr("edit.tab.text"))
+        self.highlighter = JsonHighlighter(self.edit.document())
+        self.find_bar = FindBar(self.edit, self)  # Ctrl+F, Ctrl+H, Ctrl+G
+        lay.addWidget(self.find_bar)
+        lay.addWidget(self.edit, 1)
+        self.reveal_in_tree = None  # callable(pointer), set by the document tab
+        context_menu(self.edit, self.build_context_menu)
+
+        self._timer = QTimer(self, singleShot=True, interval=CONSOLIDATE_MS)
+        self._timer.timeout.connect(self.flush)
+        self.edit.textChanged.connect(self._typed)
+        controller.register_flusher(self.flush)
+        controller.changed.connect(self._doc_changed)
+        controller.pathChanged.connect(self._load)
+        self._load()
+
+    # ---- context menu
+
+    def pointer_at(self, pos) -> str | None:
+        """Pointer of the innermost JSON node under the viewport position ``pos``."""
+        doc = self.controller.doc
+        if doc is None or not doc.parsed.ok or self.has_pending:
+            return None
+        node = node_at(doc.parsed.root, self.edit.cursorForPosition(pos).position())
+        return node.pointer if node is not None else None
+
+    def build_context_menu(self, pos) -> QMenu:
+        menu = self.edit.createStandardContextMenu(pos)
+        menu.addSeparator()
+        doc = self.controller.doc
+        menu.addAction(tr("text.format"), self.format_json).setEnabled(bool(doc and doc.visual_ok))
+        pointer = self.pointer_at(pos)
+        if self.reveal_in_tree is not None:
+            menu.addAction(tr("text.reveal"), lambda: self.reveal_in_tree(pointer)).setEnabled(pointer is not None)
+        return menu
+
+    def format_json(self) -> bool:
+        """Re-indent the whole document (2 spaces). An explicit, undoable edit."""
+        self.flush()
+        doc = self.controller.doc
+        if doc is None or not doc.visual_ok:
+            return False
+        text = json.dumps(doc.value, indent=2, ensure_ascii=False) + "\n"
+        return self.controller.set_document_text(text)
+
+    def apply_theme(self) -> None:
+        self.highlighter.apply_theme()
+        self._mark_issues()
+
+    # ---- document -> editor
+
+    def _load(self) -> None:
+        doc = self.controller.doc
+        self._loading = True
+        try:
+            self.edit.setPlainText(doc.text if doc else "")
+        finally:
+            self._loading = False
+        self._pending = False
+        self._conflict = False
+        self._base_revision = doc.revision if doc else -1
+        self._show_conflict(False)
+        self._mark_issues()
+
+    def _doc_changed(self) -> None:
+        doc = self.controller.doc
+        if doc is None or doc.text == self.edit.toPlainText():
+            self._base_revision = doc.revision if doc else -1
+            self._mark_issues()
+            return
+        if self._pending:
+            self._conflict = True  # never replace pending typing silently
+            self._show_conflict(True)
+            return
+        cursor = self.edit.textCursor()
+        pos, scroll = cursor.position(), self.edit.verticalScrollBar().value()
+        self._loading = True
+        try:
+            self.edit.setPlainText(doc.text)
+        finally:
+            self._loading = False
+        cursor = self.edit.textCursor()
+        cursor.setPosition(min(pos, len(doc.text)))
+        self.edit.setTextCursor(cursor)
+        self.edit.verticalScrollBar().setValue(scroll)
+        self._base_revision = doc.revision
+        self._mark_issues()
+
+    def _show_conflict(self, on: bool) -> None:
+        self.take_btn.setVisible(on)
+        self.keep_btn.setVisible(on)
+        if on:
+            self.status.set_message("warning", tr("text.conflict"))
+        else:
+            self._mark_issues()
+
+    def _take_external(self) -> None:
+        self._timer.stop()
+        self._load()
+
+    def _keep_mine(self) -> None:
+        """Apply my text on top of the current revision (explicit choice)."""
+        self._conflict = False
+        self._show_conflict(False)
+        self._base_revision = self.controller.doc.revision
+        self.flush()
+
+    # ---- editor -> document
+
+    def _typed(self) -> None:
+        if self._loading:
+            return
+        self._pending = True
+        self._timer.start()
+
+    def flush(self) -> None:
+        self._timer.stop()
+        if not self._pending or self._conflict or self.controller.doc is None:
+            return
+        text = self.edit.toPlainText()
+        self._pending = False
+        if not self.controller.set_document_text(text, self._base_revision):
+            self._pending = True
+            self._conflict = True
+            self._show_conflict(True)
+            return
+        self._base_revision = self.controller.doc.revision
+
+    @property
+    def has_pending(self) -> bool:
+        return self._pending
+
+    # ---- validation marks
+
+    def _mark_issues(self) -> None:
+        doc = self.controller.doc
+        selections = []
+        if doc is None:
+            self.status.setText("")
+            self.edit.set_layer("issues", [])
+            return
+        parsed = doc.parsed if doc.text == self.edit.toPlainText() else parse(self.edit.toPlainText())
+        issues = [i for i in parsed.issues if i.offset is not None]
+        t = tokens()
+        for issue in issues[:200]:
+            sel = QTextEdit.ExtraSelection()
+            sel.format.setUnderlineStyle(QTextCharFormat.UnderlineStyle.WaveUnderline)
+            sel.format.setUnderlineColor(QColor(t.error))
+            sel.format.setProperty(QTextFormat.Property.FullWidthSelection, False)
+            c = self.edit.textCursor()
+            c.setPosition(issue.offset)
+            c.setPosition(min(len(self.edit.toPlainText()), issue.offset + max(1, issue.length or 1)),
+                          QTextCursor.MoveMode.KeepAnchor)
+            sel.cursor = c
+            selections.append(sel)
+        self.edit.set_layer("issues", selections)
+        if self._conflict:
+            return
+        if not parsed.ok or not parsed.visual_ok:
+            first = parsed.issues[0]
+            text = self.edit.toPlainText()
+            where = ""
+            if first.offset is not None:
+                line = text.count("\n", 0, first.offset) + 1
+                col = first.offset - (text.rfind("\n", 0, first.offset) + 1) + 1
+                where = f" ({line}:{col})"
+            self.status.set_message("error", f"{first.message}{where} — {tr('text.visualSuspended')}")
+        else:
+            self.status.set_message("success", tr("text.valid"))
+
+    # ---- hover help and navigation
+
+    def hover(self, pos, global_pos) -> None:
+        doc = self.controller.doc
+        if doc is None or doc.text != self.edit.toPlainText() or not doc.parsed.ok:
+            QToolTip.hideText()
+            return
+        offset = self.edit.cursorForPosition(pos).position()
+        node = node_at(doc.parsed.root, offset)
+        if node is None or node.pointer == "":
+            QToolTip.hideText()
+            return
+        QToolTip.showText(global_pos, help_tooltip(self.controller.help_for(node.pointer), node.pointer), self.edit)
+
+    def reveal(self, pointer: str) -> None:
+        """Move the cursor to the node at ``pointer`` (its key when it is an object member)."""
+        self.flush()
+        doc = self.controller.doc
+        node = doc.node(pointer) if doc and doc.parsed.ok else None
+        if node is None:
+            return
+        start = node.start
+        parent = doc.node(jp.parent(pointer)) if pointer else None
+        if parent is not None and parent.kind == "object":
+            for m in parent.members or []:
+                if m.value is node:
+                    start = m.key_start
+        c = self.edit.textCursor()
+        c.setPosition(start)
+        c.setPosition(min(node.end, start + 400) if node.kind not in ("object", "array") else start + 1,
+                      QTextCursor.MoveMode.KeepAnchor)
+        self.edit.setTextCursor(c)
+        self.edit.centerCursor()
+        self.edit.setFocus()
+
+    def reveal_offset(self, offset: int) -> None:
+        c = self.edit.textCursor()
+        c.setPosition(max(0, min(offset, len(self.edit.toPlainText()))))
+        self.edit.setTextCursor(c)
+        self.edit.centerCursor()
+        self.edit.setFocus()
