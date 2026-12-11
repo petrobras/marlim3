@@ -25568,7 +25568,7 @@ void SProd::atualizaPeriPmonProd(int i) {
         celula[i - 1].acsr.multibcs.fluicol = celula[i - 1].fluicol;
         celula[i - 1].acsr.multibcs.marchaMultiBcs(celula[i - 1].QG, celula[i - 1].QL, celula[i].presaux, tmed, alf0, bet0);
         celula[i - 1].acsr.dpB = celula[i - 1].acsr.multibcs.dpB * 98066.52;
-        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potBT;
+        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potB;
         celula[i - 1].acsr.potBT = celula[i - 1].acsr.multibcs.potBT;
         celula[i - 1].acsr.potTermo = celula[i - 1].acsr.multibcs.potTermo;
         celula[i - 1].acsr.potTermo += celula[i - 1].acsr.potBT * (1. - celula[i - 1].acsr.multibcs.eficM / 100.) * celula[i - 1].acsr.multibcs.fracTermMotorEfic;
