@@ -12783,14 +12783,14 @@ void SProd::calcCCpres(double titRev, double alfRev, double betRev) {
     	else if (masentrada < 0) {
     		tit2 = 1.;
     	} else if (fabs(masentrada) < 1e-15)
-    		tit2 = alfSup * celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp) / romix;
+    		tit2 = alfSup * celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp) / romix2;
     	else
     		tit2 = fabs(massgas / masentrada);
 
     	if (tit2 == 0 && alfSup > 0.05)
     		tit2 = alfSup * celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp) / romix2;
     }
-    if(chokeSup.modoTitulo==1)
+    else if(chokeSup.modoTitulo==1)
     	tit2 = alfSup * celula[ncel].flui.MasEspGas(pmon, celula[ncel].temp) / romix2;
     else{
     	if(alfSup>1.-1e-9)tit2=1.;
