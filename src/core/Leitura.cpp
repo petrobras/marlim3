@@ -5597,7 +5597,10 @@ void Ler::parse_unidades_producao(
 				for (int j = 0; j < unidadeP[ind].ncel; j++)
 					unidadeP[ind].comp += unidadeP[ind].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
 									"'comprimento total da discretização diferente dos limites X e Y indicados"
@@ -6247,7 +6250,10 @@ void Ler::parse_unidades_producaoAmb(
 				for (int j = 0; j < unidadeP[ind].ncel; j++)
 					unidadeP[ind].comp += unidadeP[ind].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
 									"'comprimento total da discretização diferente dos limites X e Y indicados"
@@ -6814,7 +6820,10 @@ void Ler::parse_unidades_servico(
 				for (int j = 0; j < unidadeG[i].ncel; j++)
 					unidadeG[i].comp += unidadeG[i].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
 									"'comprimento total da discretização diferente dos limites X e Y indicados"
@@ -7310,7 +7319,10 @@ void Ler::parse_unidades_servicoAmb(
 				for (int j = 0; j < unidadeG[i].ncel; j++)
 					unidadeG[i].comp += unidadeG[i].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
 									"'comprimento total da discretização diferente dos limites X e Y indicados"

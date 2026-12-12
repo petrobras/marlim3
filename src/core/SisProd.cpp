@@ -1404,9 +1404,17 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
         }
         if ((arq.perm == 1 || (*vg1dSP).chaverede > 0) && celula[0].acsr.tipo == 0) {
             if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede == 0)) {
-                NumError("O simulador pede calculo de permanente com condicao de vazao na entrada, mas sem nenhuma fonte na entrada");
+                //NumError("O simulador pede calculo de permanente com condicao de vazao na entrada, mas sem nenhuma fonte na entrada");
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                //adicao de uma fonte de massa "dummy" apenas para permitir a solucao permanente com 
+				//fontes distantes do início da tubulacao
+            	celula[0].acsr.tipo = 10;
+                InjMult injmassMRT(0, 0, 0, arq.celp[0].textern, celula[0].flui, celula[0].fluicol);
+                celula[0].acsr.injm.condTermo = 1;
+                celula[0].acsr.injm = injmassMRT;
+
             }
-            if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede > 0) || arq.CCPres.tit[0] < (1 - (*vg1dSP).localtiny)) {
+            else if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede > 0) || arq.CCPres.tit[0] < (1 - (*vg1dSP).localtiny)) {
                 if (arq.tipoFluido == 1)
                     celula[0].acsr.tipo = 1;
                 else if (arq.tipoFluido == 0)
@@ -11476,6 +11484,17 @@ void SProd::renovaterm(int aflu, int vexpl) {
                             bif[i] = 1;
                     }
                 }
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///correcao feita em >10/12/2026
+                ///para evitar a situação em que liquido, em processos de segregacao lenta
+                ///fica trapeado em trechos inclinados devido ao fato do gas ter atingido velocidade zero
+                if((ugs)<=(*vg1dSP).localtiny * 1e-5  &&
+                		celula[i-1].alfPigD >= (1. - (*vg1dSP).localtiny) &&
+                		celula[i].alfPigE<(1. - (*vg1dSP).localtiny) &&  celula[i].duto.teta>0.)bif[i] = 1;
+                if((ugs)>=-(*vg1dSP).localtiny * 1e-5  &&
+                   celula[i-1].alfPigD < (1.-(*vg1dSP).localtiny) &&
+                		celula[i].alfPigE >=(1.-(*vg1dSP).localtiny) &&  celula[i-1].duto.teta<0.)bif[i] = 1;
+                //////////////////////////////////////////////////////////////////////////////////////////////////////////
 
                 if (bif[i] == 1) {
 
@@ -15679,7 +15698,14 @@ double SProd::marchaProdPerm1(double pchute) {
                           celula[0].acsr.injm.FluidoPro.MasEspLiq(pchute, celula[0].temp) +
                       celula[0].acsr.injm.MassC /
                           celula[0].acsr.injm.fluidocol.MasEspFlu(pchute, celula[0].temp);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///teste para quando se tem uma fonte de massa dummy para casos em que nao ha fonte no inicio da tubulacao
+        if(fabs(qliq + qgas)>1e-15)
         alfini = qgas / (qliq + qgas);
+        else{
+        	if(celula[0].duto.teta<0.)alfini=1.;
+        	else alfini=0.;
+        }
         betini = 0.;
     } else { // se nenhuma das opcoes, fracao de vazio=1
         celula[0].temp = arq.celp[0].textern;
@@ -16096,7 +16122,15 @@ double SProd::marchaProdPerm1Rev(double pchute) {
                           celula[0].acsr.injm.FluidoPro.MasEspLiq(pchute, celula[0].temp) +
                       celula[0].acsr.injm.MassC /
                           celula[0].acsr.injm.fluidocol.MasEspFlu(pchute, celula[0].temp);
+        //alfini = qgas / (qliq + qgas);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///teste para fonte de massa dummy, quando nao ha fonte no inicio da tubulacao
+        if(fabs(qliq + qgas)>1e-15)
         alfini = qgas / (qliq + qgas);
+        else{
+        	if(celula[0].duto.teta<0.)alfini=1.;
+        	else alfini=0.;
+        }
         betini = 0.;
     } else if (celula[0].acsr.tipo == 15) { // IPR no inicio da tubulacao
         // da mesma maneira que no caso de fonte de liquido, fracao de vazio= sem escorregamento
@@ -16534,7 +16568,15 @@ double SProd::marchaProdPerm2(double pchute) {
                           celula[0].acsr.injm.FluidoPro.MasEspLiq(pchute, celula[0].temp) +
                       celula[0].acsr.injm.MassC /
                           celula[0].acsr.injm.fluidocol.MasEspFlu(pchute, celula[0].temp);
+        //alfini = qgas / (qliq + qgas);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///teste para fonte de massa dummy, quando nao ha fonte no inicio da tubulacao
+        if(fabs(qliq + qgas)>1e-15)
         alfini = qgas / (qliq + qgas);
+        else{
+        	if(celula[0].duto.teta<0.)alfini=1.;
+        	else alfini=0.;
+        }
         betini = 0.;
     } else { // se nenhuma das opcoes, fracao de vazio=1
         celula[0].temp = arq.celp[0].textern;
@@ -17113,6 +17155,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
     if ((val < -0.9e10 || val > 0.9e10) && kontaiter < 50) {
         double valtemp;
         valtemp = marchaProdPerm1(pchuteAux); // marcha com pchuteAux
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+        if(fabs(valtemp)<1e-15)return pchuteAux;
         if (fabs(valtemp) > 1.01e10) {
             cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if (kontaTenta < 0)
@@ -17127,6 +17172,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
         while (valtemp > 0.9e10 && val > 0.9e10) { // estimativa de pressao de fundo ainda alta
             pchuteAux *= 0.99;                     // reduzindo a estimativa
             valtemp = marchaProdPerm1(pchuteAux);
+            ////////////////////////////////////////////////////////////////////////////////////////////////
+            ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+            if(fabs(valtemp)<1e-15)return pchuteAux;
             if (fabs(valtemp) > 1.01e10) {
                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if (kontaTenta < 0)
@@ -17163,6 +17211,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             if (arq.usaTabela == 1 && (arq.tabent.pmax - pchuteAux) < (*vg1dSP).localtiny)
                 pchuteAux = 0.9 * arq.tabent.pmax;
             valtemp = marchaProdPerm1(pchuteAux); // nova tentativa
+            ////////////////////////////////////////////////////////////////////////////////////////////////
+            ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+            if(fabs(valtemp)<1e-15)return pchuteAux;
             if (fabs(valtemp) > 1.01e10) {
                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if (kontaTenta < 0)
@@ -17181,6 +17232,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     // maximo de 10 iteracoes
                     pchuteAux *= 1.001;
                     valtemp = marchaProdPerm1(pchuteAux);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(valtemp)<1e-15)return pchuteAux;
                     if (fabs(valtemp) > 1.01e10) {
                         cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                         if (kontaTenta < 0)
@@ -17283,6 +17337,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             pchuteAux = pchute;
         }
         val = marchaProdPerm1(pchute);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+        if(fabs(val)<1e-15)return pchute;
         if (fabs(val) > 1.01e10) {
             if (kontaTenta < 0)
                 logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
@@ -17351,6 +17408,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                 //(pressao abaixo de 0.5 no meio da marcha), neste caso, chutelim se torna este valor de
                 // pchute2, pois, com isto, ja se sabe que nao se pode ir abaixo de chutelim
                 val = marchaProdPerm1(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return pchute2;
                 if (fabs(val) > 1.01e10) {
                     if (kontaTenta < 0)
                         logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
@@ -17412,6 +17472,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     pchute2 = 0.5 * (pchute2 + pchuteAux); // valor intermediario entre a menor pressao
                     // que leva a val<0 e a pressao baixa demais
                     val = marchaProdPerm1(pchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return pchute2;
                     if (fabs(val) > 1.01e10) {
                         if (kontaTenta < 0)
                             logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
@@ -17482,6 +17545,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     limpres = 1;
                 }
                 val = marchaProdPerm1(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return pchute2;
                 if (fabs(val) > 1.01e10) {
                     if (kontaTenta < 0)
                         logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
@@ -17567,6 +17633,9 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     pchute2 = 0.5 * (pchute2 + pchuteAux); // valor intermediario entre a maior pressao
                     // que leva a val>0 e a pressao alta demais
                     val = marchaProdPerm1(pchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return pchute2;
                     if (fabs(val) > 1.01e10) {
                         if (kontaTenta < 0)
                             logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
@@ -18448,6 +18517,9 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
         }
 
         val = marchaProdPerm2(pchute);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+        if(fabs(val)<1e-15)return pchute;
         if (fabs(val) > 1.01e10) {
             cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*vg1dSP).iterRede > 0)
@@ -18519,6 +18591,9 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                         pchute2 = 0.999 * celula[0].acsr.ipr.Pres;
                 }
                 val = marchaProdPerm2(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return pchute2;
                 if (fabs(val) > 1.01e10) {
                     cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                     if ((*vg1dSP).iterRede > 0)
@@ -18563,6 +18638,9 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                             pchute2 = 0.999 * celula[0].acsr.ipr.Pres;
                     }
                     val = marchaProdPerm2(pchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return pchute2;
                     if (fabs(val) > 1.01e10) {
                         cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                         if ((*vg1dSP).iterRede > 0)
@@ -18628,6 +18706,9 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                     limpres = 1;
                 }
                 val = marchaProdPerm2(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return pchute2;
                 if (fabs(val) > 1.01e10) {
                     cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                     if ((*vg1dSP).iterRede > 0)
@@ -18640,6 +18721,9 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                     while (val > 0 && iterpres < 10) {
                         pchute2 *= 1.001;
                         val = marchaProdPerm2(pchute2);
+                        ////////////////////////////////////////////////////////////////////////////////////////////////
+                        ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                        if(fabs(val)<1e-15)return pchute2;
                         if (fabs(val) > 1.01e10) {
                             cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                             if ((*vg1dSP).iterRede > 0)
@@ -18702,6 +18786,9 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                             pchute2 = 0.999 * celula[0].acsr.ipr.Pres;
                     }
                     val = marchaProdPerm2(pchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return pchute2;
                     if (fabs(val) > 1.01e10) {
                         cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                         if ((*vg1dSP).iterRede > 0)
@@ -20048,6 +20135,9 @@ double SProd::buscaProdPresPresPerm2(double chute, double maxvaz) {
                 mchuteAux = mchute2;
                 mchute2 *= (1. - arq.buscaFC);
                 val = marchaProdPresPres2(mchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return mchute2;
                 if (val < 0 && val > -0.9e10)
                     chuteNeg = mchute2;
                 kontaiter++;
@@ -20090,6 +20180,9 @@ double SProd::buscaProdPresPresPerm2(double chute, double maxvaz) {
                     chutelim = mchute2;
                     mchute2 = 0.5 * (mchute2 + mchuteAux);
                     val = marchaProdPresPres2(mchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return mchute2;
                     if (val < 0 && val > -0.9e10)
                         chuteNeg = mchute2;
                     kontaiter++;
@@ -20113,6 +20206,9 @@ double SProd::buscaProdPresPresPerm2(double chute, double maxvaz) {
                 mchuteAux = mchute2;
                 mchute2 *= (1. + arq.buscaFC);
                 val = marchaProdPresPres2(mchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return mchute2;
                 if ((*vg1dSP).chaverede != 0 && mchute2 > maxvaz) {
                     testaEscoa = 0;
                     val = -1.;
@@ -20135,6 +20231,9 @@ double SProd::buscaProdPresPresPerm2(double chute, double maxvaz) {
                     chutelim = mchute2;
                     mchute2 = 0.5 * (mchute2 + mchuteAux);
                     val = marchaProdPresPres2(mchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return mchute2;
                     if (val > 0 && val > -0.9e10)
                         chutePos = mchute2;
                     kontaiter++;
@@ -20410,6 +20509,9 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
         while (val < -0.9e10 && kontaiter < 400) {
             mchute *= (1. - arq.buscaFC);
             val = marchaProdPresPres2(mchute);
+            ////////////////////////////////////////////////////////////////////////////////////////////////
+            ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+            if(fabs(val)<1e-15)return mchute;
             if (mchute < 1e-5) {
                 if ((*vg1dSP).chaverede == 0 && arq.AP == 0)
                     NumError(
@@ -20422,6 +20524,9 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
                 }
             }
             val = marchaProdPresPres2(mchute);
+            ////////////////////////////////////////////////////////////////////////////////////////////////
+            ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+            if(fabs(val)<1e-15)return mchute;
             kontaiter++;
         }
     }
@@ -20443,6 +20548,9 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
                 mchuteAux = mchute2;
                 mchute2 *= (1. - arq.buscaFC);
                 val = marchaProdPresPres2(mchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return mchute2;
                 if (val < 0 && val > -0.9e10)
                     chuteNeg = mchute2;
                 kontaiter++;
@@ -20485,6 +20593,9 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
                     chutelim = mchute2;
                     mchute2 = 0.5 * (mchute2 + mchuteAux);
                     val = marchaProdPresPres2(mchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return mchute2;
                     if (val < 0 && val > -0.9e10)
                         chuteNeg = mchute2;
                     kontaiter++;
@@ -20508,6 +20619,9 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
                 mchuteAux = mchute2;
                 mchute2 *= (1. + arq.buscaFC);
                 val = marchaProdPresPres2(mchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(val)<1e-15)return mchute2;
                 if ((*vg1dSP).chaverede != 0 && mchute2 > maxvaz && maxvaz > 0) {
                     testaEscoa = 0;
                     val = -1.;
@@ -20530,6 +20644,9 @@ double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
                     chutelim = mchute2;
                     mchute2 = 0.5 * (mchute2 + mchuteAux);
                     val = marchaProdPresPres2(mchute2);
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                    if(fabs(val)<1e-15)return mchute2;
                     if (val > 0 && val < 0.9e10)
                         chutePos = mchute2;
                     kontaiter++;
@@ -20694,6 +20811,9 @@ double SProd::buscaGasPresPerm2() {
             while (delmas < 0 && kontaiter < 800) {
                 pchute2 *= 1.1;
                 delmas = marchaGasPerm2(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(delmas)<1e-15)return pchute2;
                 if (delmas < 0 && delmas > -0.9e10)
                     chuteNeg = pchute2;
                 kontaiter++;
@@ -20715,6 +20835,9 @@ double SProd::buscaGasPresPerm2() {
             while (delmas > 0 && kontaiter < 800) {
                 pchute2 *= 0.9;
                 delmas = marchaGasPerm2(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(delmas)<1e-15)return pchute2;
                 if (delmas > 0 && delmas < 0.9e10)
                     chutePos = pchute2;
                 kontaiter++;
@@ -20763,6 +20886,9 @@ double SProd::buscaGasPresPerm3() {
                 if (pchute > chokeInj.presEstag)
                     pchute = chokeInj.presEstag;
                 delmas = marchaGasPerm3(pchute);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(delmas)<1e-15)return pchute;
                 if (delmas < 0 && delmas > -0.9e10)
                     chuteNeg = pchute;
                 kontaiter++;
@@ -20774,6 +20900,9 @@ double SProd::buscaGasPresPerm3() {
             while (delmas > 0 && kontaiter < 800) {
                 pchute *= 0.9;
                 delmas = marchaGasPerm3(pchute);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(delmas)<1e-15)return pchute;
                 if (delmas > 0 && delmas < 0.9e10)
                     chutePos = pchute;
                 kontaiter++;
@@ -20787,6 +20916,9 @@ double SProd::buscaGasPresPerm3() {
             while (delmas2 > 0 && kontaiter < 800) {
                 pchute2 *= 0.9;
                 delmas2 = marchaGasPerm3(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(delmas2)<1e-15)return pchute2;
                 if (delmas2 > 0 && delmas2 < 0.9e10)
                     chutePos = pchute2;
                 kontaiter++;
@@ -20810,6 +20942,9 @@ double SProd::buscaGasPresPerm3() {
                 if (pchute2 > chokeInj.presEstag)
                     pchute2 = chokeInj.presEstag;
                 delmas2 = marchaGasPerm3(pchute2);
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
+                if(fabs(delmas2)<1e-15)return pchute2;
                 if (delmas2 < 0 && delmas2 > -0.9e10)
                     chuteNeg = pchute2;
                 kontaiter++;
@@ -22721,11 +22856,14 @@ void SProd::RenovaMassPerm(int i) {
     }
     // Definicao das fracoes volumetricas:
     if (fabs(celula[i].QG + celula[i].QL) < (*vg1dSP).localtiny) {
-        if (arq.tipoFluido == 1) {
-            celula[i].alf = 0.;
-        } else {
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///quando nao se tem vazao de gas e liquido para o avanco da fracao de vazio
+        /*if (arq.tipoFluido == 1) {
             celula[i].alf = 1.;
-        }
+        } else {
+            celula[i].alf = 0.;
+        }*/
+    	celula[i].alf =celula[i-1].alf;
         celula[i].alfini = celula[i].alf;
         celula[i - 1].alfR = celula[i].alf;
         celula[i - 1].alfRini = celula[i].alf;
@@ -23854,11 +23992,14 @@ void SProd::RenovaMassPermComp(int i) {
     celula[i].QG = (celula[i].MC - celula[i].Mliqini) / rhog;
     // Definicao das fracoes volumetricas:
     if (fabs(celula[i].QG + celula[i].QL) < (*vg1dSP).localtiny * 1e-5) {
-        if (arq.tipoFluido == 1) {
+        /*if (arq.tipoFluido == 1) {
             celula[i].alf = 0.;
         } else {
             celula[i].alf = 1.;
-        }
+        }*/
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///quando nao se tem vazao de gas e liquido para o avanco da fracao de vazio
+        celula[i].alf = celula[i-1].alf;
         celula[i].alfini = celula[i].alf;
         celula[i - 1].alfR = celula[i].alf;
         celula[i - 1].alfRini = celula[i].alf;
@@ -25568,7 +25709,9 @@ void SProd::atualizaPeriPmonProd(int i) {
         celula[i - 1].acsr.multibcs.fluicol = celula[i - 1].fluicol;
         celula[i - 1].acsr.multibcs.marchaMultiBcs(celula[i - 1].QG, celula[i - 1].QL, celula[i].presaux, tmed, alf0, bet0);
         celula[i - 1].acsr.dpB = celula[i - 1].acsr.multibcs.dpB * 98066.52;
-        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potBT;
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///seguindo issue do Rigon
+        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potB;
         celula[i - 1].acsr.potBT = celula[i - 1].acsr.multibcs.potBT;
         celula[i - 1].acsr.potTermo = celula[i - 1].acsr.multibcs.potTermo;
         celula[i - 1].acsr.potTermo += celula[i - 1].acsr.potBT * (1. - celula[i - 1].acsr.multibcs.eficM / 100.) * celula[i - 1].acsr.multibcs.fracTermMotorEfic;
