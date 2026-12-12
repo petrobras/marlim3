@@ -1404,9 +1404,17 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
         }
         if ((arq.perm == 1 || (*vg1dSP).chaverede > 0) && celula[0].acsr.tipo == 0) {
             if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede == 0)) {
-                NumError("O simulador pede calculo de permanente com condicao de vazao na entrada, mas sem nenhuma fonte na entrada");
+                //NumError("O simulador pede calculo de permanente com condicao de vazao na entrada, mas sem nenhuma fonte na entrada");
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                //adicao de uma fonte de massa "dummy" apenas para permitir a solucao permanente com 
+				//fontes distantes do início da tubulacao
+            	celula[0].acsr.tipo = 10;
+                InjMult injmassMRT(0, 0, 0, arq.celp[0].textern, celula[0].flui, celula[0].fluicol);
+                celula[0].acsr.injm.condTermo = 1;
+                celula[0].acsr.injm = injmassMRT;
+
             }
-            if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede > 0) || arq.CCPres.tit[0] < (1 - (*vg1dSP).localtiny)) {
+            else if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede > 0) || arq.CCPres.tit[0] < (1 - (*vg1dSP).localtiny)) {
                 if (arq.tipoFluido == 1)
                     celula[0].acsr.tipo = 1;
                 else if (arq.tipoFluido == 0)
@@ -15690,7 +15698,14 @@ double SProd::marchaProdPerm1(double pchute) {
                           celula[0].acsr.injm.FluidoPro.MasEspLiq(pchute, celula[0].temp) +
                       celula[0].acsr.injm.MassC /
                           celula[0].acsr.injm.fluidocol.MasEspFlu(pchute, celula[0].temp);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///teste para quando se tem uma fonte de massa dummy para casos em que nao ha fonte no inicio da tubulacao
+        if(fabs(qliq + qgas)>1e-15)
         alfini = qgas / (qliq + qgas);
+        else{
+        	if(celula[0].duto.teta<0.)alfini=1.;
+        	else alfini=0.;
+        }
         betini = 0.;
     } else { // se nenhuma das opcoes, fracao de vazio=1
         celula[0].temp = arq.celp[0].textern;
@@ -16107,7 +16122,15 @@ double SProd::marchaProdPerm1Rev(double pchute) {
                           celula[0].acsr.injm.FluidoPro.MasEspLiq(pchute, celula[0].temp) +
                       celula[0].acsr.injm.MassC /
                           celula[0].acsr.injm.fluidocol.MasEspFlu(pchute, celula[0].temp);
+        //alfini = qgas / (qliq + qgas);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///teste para fonte de massa dummy, quando nao ha fonte no inicio da tubulacao
+        if(fabs(qliq + qgas)>1e-15)
         alfini = qgas / (qliq + qgas);
+        else{
+        	if(celula[0].duto.teta<0.)alfini=1.;
+        	else alfini=0.;
+        }
         betini = 0.;
     } else if (celula[0].acsr.tipo == 15) { // IPR no inicio da tubulacao
         // da mesma maneira que no caso de fonte de liquido, fracao de vazio= sem escorregamento
@@ -16545,7 +16568,15 @@ double SProd::marchaProdPerm2(double pchute) {
                           celula[0].acsr.injm.FluidoPro.MasEspLiq(pchute, celula[0].temp) +
                       celula[0].acsr.injm.MassC /
                           celula[0].acsr.injm.fluidocol.MasEspFlu(pchute, celula[0].temp);
+        //alfini = qgas / (qliq + qgas);
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///teste para fonte de massa dummy, quando nao ha fonte no inicio da tubulacao
+        if(fabs(qliq + qgas)>1e-15)
         alfini = qgas / (qliq + qgas);
+        else{
+        	if(celula[0].duto.teta<0.)alfini=1.;
+        	else alfini=0.;
+        }
         betini = 0.;
     } else { // se nenhuma das opcoes, fracao de vazio=1
         celula[0].temp = arq.celp[0].textern;
@@ -22732,11 +22763,14 @@ void SProd::RenovaMassPerm(int i) {
     }
     // Definicao das fracoes volumetricas:
     if (fabs(celula[i].QG + celula[i].QL) < (*vg1dSP).localtiny) {
-        if (arq.tipoFluido == 1) {
-            celula[i].alf = 0.;
-        } else {
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///quando nao se tem vazao de gas e liquido para o avanco da fracao de vazio
+        /*if (arq.tipoFluido == 1) {
             celula[i].alf = 1.;
-        }
+        } else {
+            celula[i].alf = 0.;
+        }*/
+    	celula[i].alf =celula[i-1].alf;
         celula[i].alfini = celula[i].alf;
         celula[i - 1].alfR = celula[i].alf;
         celula[i - 1].alfRini = celula[i].alf;
@@ -23865,11 +23899,14 @@ void SProd::RenovaMassPermComp(int i) {
     celula[i].QG = (celula[i].MC - celula[i].Mliqini) / rhog;
     // Definicao das fracoes volumetricas:
     if (fabs(celula[i].QG + celula[i].QL) < (*vg1dSP).localtiny * 1e-5) {
-        if (arq.tipoFluido == 1) {
+        /*if (arq.tipoFluido == 1) {
             celula[i].alf = 0.;
         } else {
             celula[i].alf = 1.;
-        }
+        }*/
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///quando nao se tem vazao de gas e liquido para o avanco da fracao de vazio
+        celula[i].alf = celula[i-1].alf;
         celula[i].alfini = celula[i].alf;
         celula[i - 1].alfR = celula[i].alf;
         celula[i - 1].alfRini = celula[i].alf;
@@ -25579,7 +25616,9 @@ void SProd::atualizaPeriPmonProd(int i) {
         celula[i - 1].acsr.multibcs.fluicol = celula[i - 1].fluicol;
         celula[i - 1].acsr.multibcs.marchaMultiBcs(celula[i - 1].QG, celula[i - 1].QL, celula[i].presaux, tmed, alf0, bet0);
         celula[i - 1].acsr.dpB = celula[i - 1].acsr.multibcs.dpB * 98066.52;
-        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potBT;
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///seguindo issue do Rigon
+        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potB;
         celula[i - 1].acsr.potBT = celula[i - 1].acsr.multibcs.potBT;
         celula[i - 1].acsr.potTermo = celula[i - 1].acsr.multibcs.potTermo;
         celula[i - 1].acsr.potTermo += celula[i - 1].acsr.potBT * (1. - celula[i - 1].acsr.multibcs.eficM / 100.) * celula[i - 1].acsr.multibcs.fracTermMotorEfic;
