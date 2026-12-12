@@ -11476,6 +11476,17 @@ void SProd::renovaterm(int aflu, int vexpl) {
                             bif[i] = 1;
                     }
                 }
+                ////////////////////////////////////////////////////////////////////////////////////////////////
+                ///correcao feita em >10/12/2026
+                ///para evitar a situação em que liquido, em processos de segregacao lenta
+                ///fica trapeado em trechos inclinados devido ao fato do gas ter atingido velocidade zero
+                if((ugs)<=(*vg1dSP).localtiny * 1e-5  &&
+                		celula[i-1].alfPigD >= (1. - (*vg1dSP).localtiny) &&
+                		celula[i].alfPigE<(1. - (*vg1dSP).localtiny) &&  celula[i].duto.teta>0.)bif[i] = 1;
+                if((ugs)>=-(*vg1dSP).localtiny * 1e-5  &&
+                   celula[i-1].alfPigD < (1.-(*vg1dSP).localtiny) &&
+                		celula[i].alfPigE >=(1.-(*vg1dSP).localtiny) &&  celula[i-1].duto.teta<0.)bif[i] = 1;
+                //////////////////////////////////////////////////////////////////////////////////////////////////////////
 
                 if (bif[i] == 1) {
 
