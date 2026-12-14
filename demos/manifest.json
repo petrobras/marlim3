@@ -4,6 +4,7 @@
   {"model": "injec-Liq-ResidenceTime/injec-Liq-TempoResidencia.mr3", "languages": ["pt", "en"]},
   {"model": "extended-shutdown-combined-ESP-CGL-PIG-complete/parada-longo-Combinado-BCS-GLC-PIG-completo.mr3", "languages": ["pt", "en"], "aux": ["PVTSIM-MARLIM.tab"]},
   {"model": "simplifiedProduction/producaoSimplificado.mr3", "languages": ["pt", "en"]},
+  {"model": "simplifiedProduction-rathole/producaoSimplificado-rathole.mr3", "languages": ["pt", "en"]},
   {"model": "smoothPipeFriction/atritoTuboLiso.mr3", "languages": ["pt", "en"]},
   {"model": "2zones-2GLVs-2-Check-PA/2zonas-2VGLs-2-Check-AP.mr3", "languages": ["pt", "en"], "aux": ["PVTSIM-MARLIM.tab", "leituraAP.json"]},
   {"model": "MultiESP/MultiBCS.mr3", "languages": ["pt", "en"], "aux": ["PVTSIM-MARLIM.tab"]}
