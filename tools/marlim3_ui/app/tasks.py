@@ -201,7 +201,7 @@ class TaskManager(QObject):
         _do_not_wait_at_exit(self._pool)
 
 
-def _do_not_wait_at_exit(pool) -> None:
+def _do_not_wait_at_exit(pool: ThreadPoolExecutor) -> None:
     """Python joins every pool thread at exit, so the process lingered (8-14 s) until a large read or a
     stuck update check ended. Their results are no longer wanted: the exit does not wait for them."""
     try:

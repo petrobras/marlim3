@@ -4,6 +4,7 @@ physically implausible (warnings only: they never block a run)."""
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from typing import Any
 
 from . import jsonpointer as jp
@@ -18,7 +19,7 @@ def _number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def _walk(value: Any, pointer: str = ""):
+def _walk(value: Any, pointer: str = "") -> Iterator[tuple[str, Any]]:
     yield pointer, value
     if isinstance(value, dict):
         for k, v in value.items():
