@@ -37,7 +37,8 @@ def engine():
 def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
            pressures=(10, 20), table=True, choke=None, threads=2,
            inlet_condition=0, series_length=1, analysis_override=None,
-           expected_error=None, model_override=None, expected_returncode=0):
+           expected_error=None, model_override=None, expected_returncode=0,
+           inlet_quality=0.0, gas_oil_ratio=0):
     directory.mkdir(parents=True, exist_ok=True)
     model = json.loads((ROOT / "demos/smoothPipeFriction/atritoTuboLiso.mr3").read_text(encoding="utf-8"))
     model["configuracaoInicial"].update({
@@ -46,6 +47,7 @@ def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
         "arquivoAP": "leituraAP.json",
     })
     model["fonteLiquido"][0]["temperatura"] = [80.0]
+    model["fluidosProducao"][0]["rgo"] = gas_oil_ratio
     if inlet_condition:
         boundary = {
             "ativo": True,
@@ -55,7 +57,7 @@ def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
             "razaoBeta": [0.0] * series_length,
         }
         if inlet_condition == 1:
-            boundary["titulo"] = [0.0] * series_length
+            boundary["titulo"] = [inlet_quality] * series_length
             boundary["indFluido"] = 0
             model["configuracaoInicial"]["condicaoPressao"] = boundary
         else:
@@ -73,7 +75,7 @@ def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
         "nthread": threads,
         "imprimePerfil": choke is not None and not table,
         "psep": {"pressao": list(pressures)},
-        "RGO-fluido0": {"RGO": [0]},
+        "RGO-fluido0": {"RGO": [gas_oil_ratio]},
         "BSW-fluido0": {"BSW": [0]},
         "FonteLiquido": [{"indiceFL": 0, "vazLiq": list(rates)}],
     }
@@ -247,3 +249,27 @@ def test_parallel_inlet_boundary_series_preserves_serial_results(
         for row in table_rows(parallel / TABLE_FILES[3][0], 2)
         for value in row[-3:]
     )
+
+
+@pytest.mark.parametrize("threads", [1, 2, 4])
+def test_parallel_gas_inlet_with_active_choke_preserves_serial_results(engine, tmp_path, threads):
+    # gas pressure inlet behind an active surface choke: the parallel sweep, whose flow guesses come from the inlet gas
+    # source, solves every sequence as the serial sweep does
+    options = {
+        "mode": 3,
+        "rates": (1000,),
+        "pressures": (10, 15, 20),
+        "choke": 0.1,
+        "inlet_condition": 1,
+        "inlet_quality": 1.0,
+        "gas_oil_ratio": 100,
+    }
+    serial = run_ap(engine, tmp_path / "serial", **options)
+    parallel = run_ap(engine, tmp_path / "parallel", parallel=True, threads=threads, **options)
+    for filename in TABLE_FILES[3]:
+        serial_rows = table_rows(serial / filename, 3)
+        parallel_rows = table_rows(parallel / filename, 3)
+        for serial_row, parallel_row in zip(serial_rows, parallel_rows, strict=True):
+            assert all(math.isfinite(value) for value in parallel_row)
+            assert parallel_row == pytest.approx(serial_row, rel=1e-4)
+    assert all(row[-1] == 30 for row in table_rows(parallel / TABLE_FILES[3][0], 3))
