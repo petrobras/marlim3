@@ -18100,6 +18100,22 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 		}
 	}
 
+	if (nmultibcs > 0) {
+		double freqinf;
+		double freqsup;
+		for (int i = 0; i < nmultibcs; i++) {
+			celpos = multiBcs[i].posicP;
+			indraz(ind, raz, tempo, multiBcs[i].parserie, multiBcs[i].tempo);
+			freqinf = multiBcs[i].freq[ind];
+			if (ind < multiBcs[i].parserie - 1)
+				freqsup = multiBcs[i].freq[ind + 1];
+			else
+				freqsup = multiBcs[i].freq[ind];
+			celula[celpos].acsr.multibcs.freqnova = freqinf * raz
+					+ (1 - raz) * freqsup;
+		}
+	}
+
 	if (nbvol > 0) {
 		double freqinf;
 		double freqsup;

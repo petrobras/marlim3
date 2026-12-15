@@ -410,8 +410,18 @@ int solverP3D::permanentePoisson() {
             indsra += dimNoZero;
             termolivre[i] = malha.mlh3d[i].TL[0];
         }
-        for (int i = 0; i < malha.nele; i++)
+
+		double eps=0.0000001;
+		int iter=malha.nele;
+        int retorna;
+        for (int i = 0; i < malha.nele; i++) {
             malha.vecSolv[i] = malha.mlh3d[i].cel3D.tempC;
+        }
+        int nbaseK=40;
+        if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+		retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,4,nbaseK);
+		//retorna=matglob.CG(malha.vecSolv,termolivre,eps,iter,1);
+		if(retorna==1)break;
 
         norma = 0.;
         for (int i = 0; i < malha.nele; i++) {
@@ -556,11 +566,18 @@ capturaOmp.relanca();
             indsra += dimNoZero;
             termolivre[i] = malha.mlh3d[i].TL[0];
         }
+		double eps=0.0000001;
+		int iter=malha.nele;
+        int retorna;
         for (int i = 0; i < malha.nele; i++) {
-            if (i == 16220) {
-            }
             malha.vecSolv[i] = malha.mlh3d[i].cel3D.tempC;
         }
+        int nbaseK=40;
+        if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+		retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,4,nbaseK);
+		//retorna=matglob.CG(malha.vecSolv,termolivre,eps,iter,1);
+		if(retorna==1)break;
+
         norma = 0.;
 //#pragma omp parallel for num_threads((*DGP3D).ntrd3DP)
         for (int i = 0; i < malha.nele; i++) {
@@ -696,8 +713,16 @@ capturaOmp.relanca();
             indsra += dimNoZero;
             termolivre[i] = malha.mlh3d[i].TL[0];
         }
-        for (int i = 0; i < malha.nele; i++)
-            malha.vecSolv[i] = malha.mlh3d[i].cel3D.tempC;
+
+		double eps=0.0000001;
+		int iter=malha.nele;
+		int retorna;
+		for(int i=0;i<malha.nele;i++)malha.vecSolv[i]=malha.mlh3d[i].cel3D.tempC;
+        int nbaseK=40;
+        if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+		retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,4,nbaseK);
+		if(retorna==1)break;
+		norma=0.;
         norma = 0.;
         for (int i = 0; i < malha.nele; i++) {
             malha.mlh3d[i].cel3D.tempCI = malha.mlh3d[i].cel3D.tempC;

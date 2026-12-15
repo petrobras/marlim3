@@ -2463,6 +2463,9 @@ void solv2D::resolve() {
         }
     }
 
+    int nbaseK=40;
+    if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+
     double velmax;
     int kontaTempoProf = 0;
     int contaCicloSeg = -1;
@@ -2788,9 +2791,9 @@ void solv2D::resolve() {
                     malha.vecSolv[i] = malha.mlh2d[i].cel2D.uCEx;
                 }
                 if (solverMat == 0)
-                    retorna = matglobU.GMRES(malha.vecSolv, termolivreU, eps, iterU, precn, 40 + 0 * malha.nele - 1);
+                    retorna = matglobU.GMRES(malha.vecSolv, termolivreU, eps, iterU, precn, nbaseK);
                 else if (solverMat == 1)
-                    retorna = matglobU.FGMRES(malha.vecSolv, termolivreU, eps, iterU, precn, 40 + 0 * malha.nele - 1);
+                    retorna = matglobU.FGMRES(malha.vecSolv, termolivreU, eps, iterU, precn, nbaseK);
                 else
                     retorna = matglobU.BiCGStab(malha.vecSolv, termolivreU, eps, iterU, precn);
                 if (retorna == 1) {
@@ -2828,9 +2831,9 @@ void solv2D::resolve() {
                     malha.vecSolv[i] = malha.mlh2d[i].cel2D.vCEx;
                 }
                 if (solverMat == 0)
-                    retorna = matglobV.GMRES(malha.vecSolv, termolivreV, eps, iterV, precn, 40 + 0 * malha.nele - 1);
+                    retorna = matglobV.GMRES(malha.vecSolv, termolivreV, eps, iterV, precn, nbaseK);
                 else if (solverMat == 1)
-                    retorna = matglobV.FGMRES(malha.vecSolv, termolivreV, eps, iterV, precn, 40 + 0 * malha.nele - 1);
+                    retorna = matglobV.FGMRES(malha.vecSolv, termolivreV, eps, iterV, precn, nbaseK);
                 else
                     retorna = matglobV.BiCGStab(malha.vecSolv, termolivreV, eps, iterV, precn);
                 if (retorna == 1) {
@@ -2889,9 +2892,9 @@ void solv2D::resolve() {
                     malha.vecSolv[i] = (malha.mlh2d[i].cel2D.presC) * 10000. / 100000.;
             }
             if (solverMat == 0)
-                retorna = matglobP.GMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, 40 + 0 * malha.nele - 1);
+                retorna = matglobP.GMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, nbaseK);
             else if (solverMat == 1)
-                retorna = matglobP.FGMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, 40 + 0 * malha.nele - 1);
+                retorna = matglobP.FGMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, nbaseK);
             else
                 retorna = matglobP.BiCGStab(malha.vecSolv, termolivrePCor, eps, iter, precn);
             if (retorna == 1) {
@@ -3013,9 +3016,9 @@ void solv2D::resolve() {
                                 malha.vecSolv[i] = malha.mlh2d[i].cel2D.presC * 10000. / 100000.;
                         }
                         if (solverMat == 0)
-                            retorna = matglobP.GMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, 40 + 0 * malha.nele - 1);
+                            retorna = matglobP.GMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, nbaseK);
                         else if (solverMat == 1)
-                            retorna = matglobP.FGMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, 40 + 0 * malha.nele - 1);
+                            retorna = matglobP.FGMRES(malha.vecSolv, termolivrePCor, eps, iter, precn, nbaseK);
                         else
                             retorna = matglobP.BiCGStab(malha.vecSolv, termolivrePCor, eps, iter, precn);
                         if (retorna == 1) {
@@ -3207,9 +3210,9 @@ void solv2D::resolve() {
                 for (int i = 0; i < malha.nele; i++)
                     malha.vecSolv[i] = malha.mlh2d[i].cel2D.tempC;
                 if (solverMat == 0)
-                    retorna = matglobT.GMRES(malha.vecSolv, termolivreTemp, eps, iter, precn, 40 + 0 * malha.nele - 1);
+                    retorna = matglobT.GMRES(malha.vecSolv, termolivreTemp, eps, iter, precn, nbaseK);
                 else if (solverMat == 1)
-                    retorna = matglobT.FGMRES(malha.vecSolv, termolivreTemp, eps, iter, precn, 40 + 0 * malha.nele - 1);
+                    retorna = matglobT.FGMRES(malha.vecSolv, termolivreTemp, eps, iter, precn, nbaseK);
                 else
                     retorna = matglobT.BiCGStab(malha.vecSolv, termolivreTemp, eps, iter, precn);
 
