@@ -17,6 +17,8 @@ extern int contaExit;
 
 // Simulation output data report stream
 extern ofstream arqRelatorioPerfis;
+// Writes an output file name to arqRelatorioPerfis, from one thread at a time
+void registraArquivoRelatorio(const string &nome);
 
 // Output-file path and filename prefix for POCO_INJETOR
 extern string pathPrefixoArqSaida;

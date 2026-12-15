@@ -244,6 +244,15 @@ struct convergeNoPerm {
 // criar relatorio dos arquivos de dados de saida da simulacao
 ofstream arqRelatorioPerfis;
 
+// The parallel parametric analysis writes output file names from several threads: one at a time.
+void registraArquivoRelatorio(const string &nome) {
+#pragma omp critical(relatorioPerfis)
+    {
+        arqRelatorioPerfis << nome.c_str() << endl;
+        arqRelatorioPerfis.flush();
+    }
+}
+
 // criar objeto de logger
 Logger logger("");
 
@@ -2592,7 +2601,7 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
 
             if ((*arqRede.vg1dSP).lixo5 < 1e-15) {
                 for (int j = 0; j < malha[i].arq.ntendp; j++) {
-                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], (*arqRede.vg1dSP).lixo5, i, malha[i].ntrend[j]);
+                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], (*arqRede.vg1dSP).lixo5, j, malha[i].ntrend[j]);
                 }
                 malha[i].renovaTemp();
             }
@@ -11242,7 +11251,7 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
 
             if ((*arqRede.vg1dSP).lixo5 < 1e-15) {
                 for (int j = 0; j < malha[i].arq.ntendp; j++) {
-                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], (*arqRede.vg1dSP).lixo5, i, malha[i].ntrend[j]);
+                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], (*arqRede.vg1dSP).lixo5, j, malha[i].ntrend[j]);
                 }
                 malha[i].renovaTemp();
             }
@@ -11590,7 +11599,7 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
             massLiqC = 0.;
         } else if (malha[iS].celula[0].acsr.tipo == 2) {
             massGas = 0.;
-            double beta = malha[iS].celula[0].acsr.injg.QGas * malha[iS].celula[0].acsr.injl.bet;
+            double beta = malha[iS].celula[0].acsr.injl.bet;
             double rhoP = 141.5 / (131.5 + malha[iS].celula[0].acsr.injl.FluidoPro.API);
             double rhoC = malha[iS].celula[0].acsr.injl.fluidocol.rholStd;
             massLiqP = (1. - beta) * malha[iS].celula[0].acsr.injl.QLiq * rhoP / 86400;
