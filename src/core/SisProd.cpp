@@ -125,6 +125,9 @@ SProd::SProd(string nomeArquivoEntrada, string nomeArquivoLog, tipoValidacaoJson
     mudaModoChk = 0;
     mudaModoChkini = 0;
 
+    aberto = 0;
+    abertoini = 0;
+
     momentoDesesp = 0;
 
     modeloCompleto = 1;
