@@ -23,6 +23,11 @@ PROFILE_CACHE_SIZE = 8
 PROFILE_INDEX_WORKERS = 4
 
 
+def _parametric(ident: dat.Identity) -> bool:
+    """``PERFISP-seqAP-N-T.dat`` and ``TENDP-AP-…``: one file per case of a parametric run (its own tabs)."""
+    return ident.kind in ("trend", "profile") and ident.suffix.lower().startswith(("seqap", "ap-"))
+
+
 def _key(p: Path) -> str:
     s = os.path.normcase(os.path.realpath(p))
     return s
@@ -44,7 +49,7 @@ class CaseFolder:
         out = []
         for f in self.files:
             ident = dat.classify(f.name)
-            if ident and ident.kind == kind and (line is None or ident.line == line):
+            if ident and ident.kind == kind and (line is None or ident.line == line) and not _parametric(ident):
                 out.append(f)
         return out
 
@@ -183,30 +188,59 @@ class TrendPosition:
     case: CaseFolder
 
     @property
-    def match_key(self) -> tuple[Any, ...]:
-        """Positions are compared by measured length when available, else by label."""
-        if self.length is not None:
-            return ("length", round(self.length, 6))
-        return ("label", dat.fold(self.label))
+    def name_key(self) -> str:
+        return dat.fold(self.file.name)
+
+
+LENGTH_TOLERANCE = 0.5  # m: the same point after a mesh change may move by a fraction of a cell
 
 
 def trend_positions(case: CaseFolder, line: str) -> list[TrendPosition]:
     out = []
     for f in case.of("trend", line):
+        if dat.is_split_data(f):
+            continue  # read together with its header file (``dat.read_trend``)
         head = dat.read_header(f)
         out.append(TrendPosition(f, head.metadata.label or f.stem, head.metadata.length, case))
     return out
 
 
+def _same_position(positions: list[TrendPosition], chosen: TrendPosition) -> TrendPosition | None:
+    hit = next((p for p in positions if p.name_key == chosen.name_key), None)
+    if hit is not None:  # TENDP-<n>: the engine names the file after the point, whatever the mesh
+        return hit
+    label = dat.fold(chosen.label)
+    hit = next((p for p in positions if dat.fold(p.label) == label), None)
+    if hit is not None or chosen.length is None:
+        return hit
+    near = [p for p in positions if p.length is not None and abs(p.length - chosen.length) <= LENGTH_TOLERANCE]
+    return min(near, key=lambda p: abs(p.length - chosen.length)) if near else None  # type: ignore[operator]
+
+
 def match_positions(per_case: list[list[TrendPosition]], chosen: TrendPosition) -> list[TrendPosition]:
-    """The same position in each case (length, else label); never arbitrary pairing."""
-    key = chosen.match_key
+    """The same position in each case: by file name, then label, then length (within half a metre).
+
+    Never arbitrary pairing: a case with no match is left out (``unmatched`` names it)."""
     out = []
     for positions in per_case:
-        hit = next((p for p in positions if p.match_key == key), None)
+        hit = _same_position(positions, chosen)
         if hit is not None:
             out.append(hit)
     return out
+
+
+def unmatched(per_case: list[list[TrendPosition]], chosen: TrendPosition) -> list[CaseFolder]:
+    """The cases with trend files where no position matches ``chosen``."""
+    return [ps[0].case for ps in per_case if ps and _same_position(ps, chosen) is None]
+
+
+def file_stamp(path: Path) -> tuple[int, int]:
+    """Modification time and size: a key that changes when the file does (-1, -1 when unreadable)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return (-1, -1)
+    return (st.st_mtime_ns, st.st_size)
 
 
 # ---------------------------------------------------------------- profiles
@@ -235,11 +269,7 @@ class ProfileCache:
         self._lock = threading.Lock()
 
     def get(self, path: Path, time: float) -> dat.Dataset:
-        try:
-            mtime = os.stat(path).st_mtime_ns
-        except OSError:
-            mtime = -1
-        key = (_key(path), mtime, time)
+        key = (_key(path), file_stamp(path), time)
         with self._lock:
             if key in self._data:
                 self._data.move_to_end(key)
@@ -279,11 +309,10 @@ class ProfileRanges:
         self._lock = threading.Lock()
 
     def get(self, path: Path) -> dict[str, tuple[float, float]]:
-        try:
-            mtime = os.stat(path).st_mtime_ns
-        except OSError:
+        stamp = file_stamp(path)
+        if stamp[0] < 0:
             return {}
-        key = (_key(path), mtime)
+        key = (_key(path), stamp)
         with self._lock:
             if key in self._data:
                 return self._data[key]

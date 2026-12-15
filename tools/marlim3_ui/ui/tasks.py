@@ -27,3 +27,19 @@ def run(fn: Callable[[], Any], on_done: Callable[[Any], None] | None = None,
     """``fn()`` on a worker thread; ``on_done(result)`` or ``on_error(exception)`` on the GUI thread.
     With ``owner``, nothing is delivered once that widget is gone."""
     return context().tasks.run(fn, on_done, on_error, owner=owner, **options)
+
+
+def pending(root: QObject) -> bool:
+    """A task owned by ``root`` or by one of its children is still running (refresh waits for it)."""
+    for handle in list(context().tasks.active):
+        if handle.done or handle.orphaned or handle.owner is None:
+            continue
+        obj: QObject | None = handle.owner
+        try:
+            while obj is not None and obj is not root:
+                obj = obj.parent()
+        except RuntimeError:  # deleted meanwhile
+            continue
+        if obj is root:
+            return True
+    return False

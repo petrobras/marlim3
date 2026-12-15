@@ -1,10 +1,12 @@
 name: Desktop UI
 
-# Lint, type and layer checks and Qt tests of the desktop interface (tools/marlim3_ui), off-screen, on
-# every pull request that touches it; reference screenshots of the main screens are uploaded for review.
-# Windows runs nightly. The interface is its own uv project (tools/marlim3_ui/pyproject.toml, with its lock and
-# the ruff, mypy and import-linter configuration); a change to an engine file it reads (resources.py,
-# ENGINE_FILES) also runs it.
+# Lint, type and layer checks and Qt tests of the desktop interface (tools/marlim3_ui), off-screen, with
+# reference screenshots of the main screens uploaded for review. The interface is its own uv project
+# (tools/marlim3_ui/pyproject.toml, with its lock and the ruff, mypy and import-linter configuration) and is
+# released on its own (ui-v* tags), so this workflow stays out of the engine's way:
+# - pull requests that touch the interface, or an engine file it reads (resources.py, ENGINE_FILES): Linux only;
+# - ui-v* tags and manual runs: Linux and Windows.
+# No schedule, and nothing on engine releases (_version.py) or demo changes.
 
 on:
   pull_request:
@@ -13,26 +15,13 @@ on:
     paths:
       - "tools/marlim3_ui/**"
       - "docs/schemas/**"
-      - "demos/**"
-      - "_version.py"
       - "tools/marlim3/_output_headers.py"
       - "tools/marlim3/_conversores/_conversor_marlim3_tplppl.py"
       - "tools/marlim3/translations.json"
       - ".github/workflows/ui.yml"
   push:
-    branches:
-      - main
-    paths:
-      - "tools/marlim3_ui/**"
-      - "docs/schemas/**"
-      - "demos/**"
-      - "_version.py"
-      - "tools/marlim3/_output_headers.py"
-      - "tools/marlim3/_conversores/_conversor_marlim3_tplppl.py"
-      - "tools/marlim3/translations.json"
-      - ".github/workflows/ui.yml"
-  schedule:
-    - cron: "17 3 * * *"  # nightly, with Windows
+    tags:
+      - "ui-v*"
   workflow_dispatch:
 
 permissions:
@@ -137,7 +126,7 @@ jobs:
         run: uv sync --locked --group dev
 
       - name: Tests
-        run: uv run --no-sync pytest tests/test_ui_*.py -q --tb=short --durations=15
+        run: uv run --no-sync pytest tests/ -q --tb=short --durations=15
 
       - name: Reference screenshots
         if: success() || failure()
@@ -156,7 +145,7 @@ jobs:
 
   test-windows:
     name: Qt tests (Windows, off-screen)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'  # ui-v* tags, manual runs
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -179,4 +168,4 @@ jobs:
 
       - name: Tests
         shell: bash
-        run: uv run --no-sync pytest tests/test_ui_*.py -q --tb=short --durations=15
+        run: uv run --no-sync pytest tests/ -q --tb=short --durations=15

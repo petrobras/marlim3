@@ -87,7 +87,15 @@ class WindowRules(Window):
             self.workspace.quitting = False
 
     def _confirm_unsaved(self) -> bool:
-        """One prompt for every unsaved tab of this window. ``True`` when closing may go on."""
+        """One prompt for every unsaved tab of this window, and one for the AP / VFP file being edited.
+        ``True`` when closing may go on."""
+        if not self._confirm_unsaved_tabs():
+            return False
+        generator = getattr(self, "generator", None)
+        ap_page = getattr(generator, "ap", None)
+        return ap_page is None or ap_page.maybe_close()
+
+    def _confirm_unsaved_tabs(self) -> bool:
         tabs = self.documents.all_tabs()
         for t in tabs:
             t.docs.flush()

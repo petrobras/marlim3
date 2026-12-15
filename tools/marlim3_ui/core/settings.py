@@ -54,7 +54,7 @@ class Settings:
     python: str = "python"
     mr2Executable: str = ""
     hidePanelOnFocus: bool = True
-    confirmReplace: bool = False  # ask before replacing existing results (they always go to a backup)
+    confirmReplace: bool = True  # ask before a run removes the previous run's results from its folder
 
     def default_engine(self) -> Engine | None:
         enabled = [e for e in self.engines if e.enabled]
@@ -231,6 +231,8 @@ def load(path: Path) -> Settings:
         text = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
         return Settings()
+    except (OSError, UnicodeDecodeError) as e:  # unreadable, not UTF-8, a folder: defaults and a banner
+        raise SettingsError(f"{path}: {e}") from None
     try:
         data = json.loads(text)
     except ValueError as e:

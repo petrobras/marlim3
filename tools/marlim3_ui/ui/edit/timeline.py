@@ -37,7 +37,7 @@ from ..components.icon_label import IconLabel
 from ..overview.xy_view import TIP_MS, _renderer  # the XY's symbol cache: the same drawings
 from ..theme import tokens
 from ..services import services
-from ..widgets import LazyRefresh, PaneSplitter, Panel, alive, icon_button
+from ..widgets import LazyRefresh, PaneSplitter, Panel, alive, connect_while, icon_button
 
 HEIGHT = 36  # the whole strip: tick labels above, the line and its symbols below
 TICKS_H = 12
@@ -579,8 +579,9 @@ class TimelineBar(Retranslatable, Themed, LazyRefresh, QFrame):
         controller.changed.connect(self.request_refresh)
         if hasattr(controller, "activeChanged"):  # the window's active document: another tab
             controller.activeChanged.connect(self.request_refresh)
+        self._run_final: dict[str, float | None] = {}  # job id -> its model's tempoFinal on disk
         svc = services()
-        svc.jobsChanged.connect(lambda _job: self.update_run())
+        connect_while(self, svc.jobsChanged, lambda _job: self.update_run())
         svc.jobOutput.connect(self._output)
         if hasattr(runs, "statusChanged"):
             runs.statusChanged.connect(self.update_run)
@@ -627,7 +628,9 @@ class TimelineBar(Retranslatable, Themed, LazyRefresh, QFrame):
         self._job_id = job.id
         tail = services().jobs.tail(job.id, "stdout")
         # not in memory (a run of an earlier session): the end of its stdout.log
-        final = self.canvas.timeline.final_time
+        if job.id not in self._run_final:  # the tempoFinal that runs, not the one being edited
+            self._run_final = {job.id: _final_time_of(Path(job.input), self.canvas.timeline.final_time)}
+        final = self._run_final[job.id]
         reached = (tl.last_time(tail, final) if tail
                    else tl.last_time_in_file(Path(job.output) / STDOUT_LOG, final))
         # a completed run: how long it took, as the engine wrote it (LogEvento.dat, DURACAO)
@@ -635,16 +638,16 @@ class TimelineBar(Retranslatable, Themed, LazyRefresh, QFrame):
         if not results_mod.is_active(job.state) and reached is None and duration is None:
             self._show_run(None)
             return
-        self._show_run(RunMark(reached, job.state), duration)
+        self._show_run(RunMark(reached, job.state), duration, final)
 
-    def _show_run(self, run: RunMark | None, duration: float | None = None) -> None:
+    def _show_run(self, run: RunMark | None, duration: float | None = None, final: float | None = None) -> None:
         self.canvas.set_run(run)
         if run is None:
             self.progress.setText("")
             self.progress.setToolTip("")
             self.progress.hide()
             return
-        share = tl.fraction(run.time, self.canvas.timeline.final_time)
+        share = tl.fraction(run.time, final if final is not None else self.canvas.timeline.final_time)
         at = _seconds(run.time) if run.time is not None else "—"
         percent = f" · {share * 100:.0f}%" if share is not None else ""
         kind = {"failed": "error", "completed": "success", "cancelled": "warning"}.get(run.state, "info")
@@ -688,3 +691,14 @@ def with_timeline(bar: TimelineBar, rest: QWidget) -> PaneSplitter:
     sp.setStretchFactor(1, 1)
     sp.setHandleWidth(4)
     return sp
+
+
+def _final_time_of(model: Path, fallback: float | None) -> float | None:
+    """``tempoFinal`` of the model file a run reads (``fallback`` when it cannot be read)."""
+    try:
+        doc = json.loads(model.read_text(encoding="utf-8-sig"))
+        times = doc.get(tl.TIME_KEY) if isinstance(doc, dict) else None
+        final = times.get(tl.FINAL_TIME) if isinstance(times, dict) else None
+    except (OSError, ValueError):
+        return fallback
+    return float(final) if isinstance(final, (int, float)) and not isinstance(final, bool) else fallback

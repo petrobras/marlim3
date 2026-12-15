@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 from collections.abc import Callable
+from typing import Any
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QPainter, QPalette
@@ -14,15 +15,55 @@ from PySide6.QtWidgets import (
 
 from .live import Retranslatable
 from ..core import jsonpointer as jp
+from ..core import unit_system as us
+from ..core import units as un
 from ..core.i18n import tr
+from ..core.presentation import format_cell
 from ..core.schema import PropertyHelp
+
+
+def unit_text(unit: str, pointer: str) -> str:
+    """The engine's unit of a field, and the unit the interface shows it in when they differ."""
+    shown = us.current().shown(unit, pointer.rsplit("/", 1)[-1])
+    if shown == un.label(unit) or shown == unit:
+        return unit
+    return f"{unit} ({tr('help.shownIn', unit=shown)})"
+
+
+def engine_unit(docs, pointer: str) -> str | None:
+    """The engine's unit of the value at ``pointer``; a list's unit is on its items in the schema."""
+    for p in (pointer, pointer.rstrip("/") + "/0"):
+        info = docs.help_for(p)
+        if info is not None and info.unit:
+            return info.unit
+    return None
+
+
+def shown_value(docs, pointer: str, value: Any) -> str:
+    """``value`` (stored at ``pointer``) as a cell shows it, in the unit chosen in Preferências › Unidades."""
+    unit = engine_unit(docs, pointer)
+    return us.display_text(value, unit, us.key_of(pointer)) if unit else format_cell(value)
+
+
+def typed_value(docs, pointer: str, text: str) -> str | None:
+    """``text`` typed for ``pointer`` as the engine's text; ``None``, with the reason told, for a unit of
+    another quantity."""
+    unit = engine_unit(docs, pointer)
+    doc = getattr(docs, "doc", None)
+    node = doc.node(pointer) if doc is not None and doc.visual_ok else None
+    try:
+        return us.engine_text(text, unit, us.key_of(pointer), previous=node.to_python() if node is not None else None)
+    except us.UnitError as e:
+        shown = us.current().shown(unit, us.key_of(pointer)) if unit else "—"
+        docs.error.emit(tr("units.err.typed", unit=str(e), expected=shown))
+        return None
 
 
 def help_tooltip(help: PropertyHelp | None, pointer: str) -> str:
     """Rich tooltip with the same metadata as the help card."""
     rows = [(tr("help.path"), jp.display(pointer))]
     if help is not None and help.known:
-        rows.append((tr("help.unit"), help.unit or tr("help.notInformed")))
+        rows.append((tr("help.unit"), unit_text(help.unit, pointer) if help.unit else tr("help.notInformed")))
         rows.append((tr("help.default"), help.default_text if help.has_default else tr("help.notInformed")))
         desc = help.description or tr("help.noDescription")
     else:
@@ -282,6 +323,20 @@ def alive(obj) -> bool:
     return obj is not None and isValid(obj)
 
 
+def connect_while(owner: QObject, signal, fn) -> None:
+    """``signal.connect(fn)`` until ``owner`` is destroyed: an app-wide signal (``services()``) must not
+    call a lambda that holds a closed window (Qt drops bound methods by itself, not lambdas)."""
+    signal.connect(fn)
+
+    def gone(*_a) -> None:  # holds the signal and fn only, never owner
+        try:
+            signal.disconnect(fn)
+        except (RuntimeError, TypeError):
+            pass
+
+    owner.destroyed.connect(gone)
+
+
 def context_menu(widget: QWidget, builder) -> None:
     """Right-click on ``widget`` shows ``builder(pos)`` (a QMenu, or None for nothing).
 
@@ -453,7 +508,7 @@ class HelpCard(Retranslatable, QFrame):
     def show_help(self, pointer: str, help: PropertyHelp | None) -> None:
         self.values["path"].setText(jp.display(pointer))
         known = help is not None and help.known
-        self.values["unit"].setText(help.unit if known and help.unit else "-")
+        self.values["unit"].setText(unit_text(help.unit, pointer) if known and help.unit else "-")
         self.values["default"].setText(help.default_text if known and help.has_default else "-")
         desc = help.description if known and help.description else tr("help.noDescription")
         extras = []

@@ -154,8 +154,8 @@ def test_save_refuses_to_overwrite_external_change(tmp_path):
 
 
 @pytest.mark.parametrize("value, shown", [
-    (100, "100"), ([100], "100"), ([100, 200], "100,200"), ([], ""),
-    (["a", "b,c"], '"a","b,c"'), ([True, False, None], "true,false,null"), ([[1, 2], [3]], "[1,2],[3]"),
+    (100, "100"), ([100], "100"), ([100, 200], "100, 200"), ([], ""),
+    (["a", "b,c"], '"a", "b,c"'), ([True, False, None], "true, false, null"), ([[1, 2], [3]], "[1,2], [3]"),
     (0, "0"), (False, "false"), (1.5, "1.5"),
 ])
 def test_values_are_shown_without_outer_brackets(value, shown):
@@ -180,7 +180,8 @@ def test_string_list_with_inner_comma_roundtrips():  # A07
 
 
 def test_scalar_decimal_comma_and_empty_number():
-    assert parse_cell("1,5", 1.0) == 1.5
+    with pytest.raises(CellError):
+        parse_cell("1,5", 1.0)  # a point is the decimal separator; a comma separates values
     assert parse_cell("1e-3", 1.0) == 0.001
     assert parse_cell("2D3", 1.0) == 2000.0
     with pytest.raises(CellError):
@@ -261,6 +262,14 @@ def test_add_row_duplicates_first_item_and_template_after_last_removal():
     assert ed.can_add_row("/l")
     ed.add_row("/l", doc.revision)
     assert doc.value == {"l": [{"a": 1}]}
+
+
+def test_add_row_gives_a_new_id_never_a_copy():
+    """C6: a copied id would make the engine and the references see the first item, not the new one."""
+    doc = Document('{\n  "material": [\n    {"id": 0, "nome": "a"},\n    {"id": 3, "nome": "b"}\n  ]\n}')
+    Editor(doc, None).add_row("/material", doc.revision)
+    assert [m["id"] for m in doc.value["material"]] == [0, 3, 4]
+    assert doc.value["material"][2]["nome"] == "a"
 
 
 def test_remove_selected_row_not_last():
@@ -559,6 +568,11 @@ with open(opt["-o"], "w") as f:
         _ap = os.path.join(os.path.dirname(opt["-i"]), _cfg.get("arquivoAP", "leituraAP.json"))
         f.write("ap=" + ("found" if os.path.isfile(_ap) else "missing") + "\\n")
 print("injector" if "-s" in args else "producer")
+if mode == "stale":  # a first run's extra file, which the next run no longer writes
+    open(os.path.join(out, "TENDP-500.dat"), "w").write("# old point\\n")
+if mode == "cases":
+    print("falha no caso 3")
+    print("falha no caso 7")
 if mode == "falha":
     print("FALHA: nao convergiu")
 elif mode == "exit3":
@@ -668,8 +682,85 @@ def test_failure_evidence_beats_exit_zero_and_exit_code(fake_engine, case, tmp_p
         svc.start(plan, replace_confirmed=False)
     job = _wait(svc, svc.start(plan, replace_confirmed=True))
     assert job.state == "failed" and "3" in job.error
-    backup = tmp_path / "storage" / "jobs" / job.id / "previous-results"
-    assert (backup / "TENDP-1.dat").exists()  # previous results moved, not deleted
+    assert not (tmp_path / "storage" / "jobs" / job.id / "previous-results").exists()  # in place, no backup
+
+
+def test_a_rerun_writes_in_place_and_removes_only_the_previous_runs_files(
+        fake_engine, case, tmp_path, monkeypatch):
+    """H1, M2: no backup move (it failed across drives); the previous run's files go, the user's stay."""
+    discarded = []
+    svc = jobs.JobService(tmp_path / "storage", discard=lambda p: discarded.append(p.name) or False)
+    monkeypatch.setenv("FAKE_MODE", "stale")
+    first = _wait(svc, svc.start(svc.plan(case, fake_engine, ""), False))
+    out = Path(first.output)
+    assert (out / "TENDP-500.dat").exists()
+    manifest = json.loads((out / results.MANIFEST_FILE).read_text())
+    assert "TENDP-500.dat" in manifest["outputs"] and "TENDP-1.dat" in manifest["outputs"]
+    (out / "notas.txt").write_text("mine")
+    monkeypatch.setenv("FAKE_MODE", "ok")
+    plan = svc.plan(case, fake_engine, "")
+    second = _wait(svc, svc.start(plan, True))
+    assert second.state == "completed"
+    assert not (out / "TENDP-500.dat").exists() and "TENDP-500.dat" in discarded  # stale: removed
+    assert (out / "notas.txt").read_text() == "mine"  # not the run's: kept
+    assert not svc.leftover_backups()
+
+
+def test_failed_cases_complete_the_run_with_a_count(fake_engine, case, tmp_path, monkeypatch):
+    """H11: "falha no caso" fails that case, not the run."""
+    svc = jobs.JobService(tmp_path / "storage")
+    monkeypatch.setenv("FAKE_MODE", "cases")
+    job = _wait(svc, svc.start(svc.plan(case, fake_engine, ""), False))
+    assert job.state == "completed" and job.failedCases == 2 and job.shown_state == "partial"
+    from marlim3_ui.core import results as res
+    assert res.derive_status(res.inspect_folder(Path(job.output))) == "partial"
+
+
+def test_the_output_pump_drains_the_pipe_when_its_log_cannot_be_written(tmp_path):
+    """C8: a full disk must not leave the engine blocked on a pipe nobody reads."""
+    import io
+
+    class Full(io.BytesIO):
+        def write(self, b):
+            raise OSError(28, "No space left on device")
+
+    svc = jobs.JobService(tmp_path / "storage")
+    job = jobs.Job("j", "in", str(tmp_path), {})
+    svc._tails[job.id] = {"stdout": jobs._Tail(), "stderr": jobs._Tail()}
+    svc._pump(job, io.BytesIO(b"x" * 300_000 + b"fim"), "stdout", Full())
+    assert svc.tail(job.id, "stdout").endswith("fim") and "No space" in svc._sink_errors[job.id]
+
+
+def test_a_job_an_earlier_session_left_is_judged_by_its_process_and_folder(tmp_path):
+    """M1: a live engine (same pid and start) keeps its lock and can be stopped; a gone one ends."""
+    import subprocess as sp
+
+    from marlim3_ui.core.jobs import process
+
+    storage = tmp_path / "storage"
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "simulacao.log").write_text('{"resultadoSimulacao": {"status": "sucesso"}}')
+    proc = sp.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
+    try:
+        alive = jobs.Job("alive", "in", str(out), {}, state="running", pid=proc.pid,
+                         processStart=process.process_start(proc.pid))
+        gone = jobs.Job("gone", "in", str(out), {}, state="running", pid=proc.pid, processStart=1.0)
+        for j in (alive, gone):
+            (storage / "jobs" / j.id).mkdir(parents=True)
+            (storage / "jobs" / j.id / "job.json").write_text(json.dumps(j.to_json()))
+        svc = jobs.JobService(storage)
+        assert svc.jobs["alive"].unreconciled and svc.jobs["alive"].state == "running"
+        assert svc.jobs["gone"].state == "completed" and not svc.jobs["gone"].unreconciled  # a reused pid
+        svc.stop("alive")
+        t0 = time.time()
+        while svc.jobs["alive"].state != "cancelled":
+            assert time.time() - t0 < 15
+            time.sleep(0.1)
+        assert proc.wait(timeout=5) is not None and not svc.jobs["alive"].unreconciled
+    finally:
+        if proc.poll() is None:
+            proc.kill()
 
 
 def test_cancel_keeps_partials(fake_engine, case, tmp_path, monkeypatch):  # A27
@@ -704,14 +795,24 @@ def test_unreconciled_job_keeps_destination_locked(fake_engine, case, tmp_path):
     storage = tmp_path / "storage"
     svc = jobs.JobService(storage)
     plan = svc.plan(case, fake_engine, "")
-    stuck = jobs.Job(id="old", input=str(case), output=str(plan.output), engine={"id": "fake"}, state="running")
-    jobs.write_json_atomic(storage / "jobs" / "old" / "job.json", stuck.to_json())
-    svc2 = jobs.JobService(storage)  # "restart"
-    assert svc2.jobs["old"].unreconciled
-    assert not svc2.plan(case, fake_engine, "").ok
-    svc2.recover("old")
-    assert svc2.plan(case, fake_engine, "").ok
-    assert jobs.JobService(storage).jobs["old"].unreconciled is False
+    import subprocess as sp
+
+    from marlim3_ui.core.jobs import process
+
+    engine = sp.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    try:
+        stuck = jobs.Job(id="old", input=str(case), output=str(plan.output), engine={"id": "fake"}, state="running",
+                         pid=engine.pid, processStart=process.process_start(engine.pid))
+        jobs.write_json_atomic(storage / "jobs" / "old" / "job.json", stuck.to_json())
+        svc2 = jobs.JobService(storage)  # "restart": the engine still runs
+        assert svc2.jobs["old"].unreconciled
+        assert not svc2.plan(case, fake_engine, "").ok
+        svc2.recover("old")
+        assert svc2.plan(case, fake_engine, "").ok
+        assert jobs.JobService(storage).jobs["old"].unreconciled is False
+    finally:
+        engine.kill()
+        engine.wait()
 
 
 def test_rewrite_references_only_in_copy():
@@ -789,12 +890,13 @@ def test_every_engine_of_the_folder_newest_first(tmp_path):
     assert [p.name for p in engines_local.list_local_engines(tmp_path, windows=True)] == ["Marlim3-v3.10.3.exe"]
 
 
-def test_confirm_replace_is_off_by_default_and_round_trips():
+def test_confirm_replace_is_on_by_default_and_round_trips():
+    """M2: a run removes the previous run's files: asked first unless turned off."""
     from marlim3_ui.core import settings as settings_mod
 
-    assert settings_mod.Settings().confirmReplace is False
-    data = settings_mod.Settings(confirmReplace=True).to_json()
-    assert data["settings"]["confirmReplace"] is True
+    assert settings_mod.Settings().confirmReplace is True
+    data = settings_mod.Settings(confirmReplace=False).to_json()
+    assert data["settings"]["confirmReplace"] is False
 
 
 def test_references_show_the_label_of_the_item_they_point_to():
@@ -1007,3 +1109,68 @@ def test_the_build_smoke_test_converts_with_the_bundled_converter():
     from marlim3_ui.__main__ import _smoke_tplppl
 
     assert _smoke_tplppl()
+
+
+def test_a_text_view_edit_changes_only_what_was_typed():
+    """H3: a CRLF file with a byte-order mark, non-breaking spaces and line separators keeps them all."""
+    from marlim3_ui.core import text_tools as tt
+
+    original = '﻿{\r\n  "a": "x y z",\r\n  "b": 1\r\n}\r\n'
+    shown, where = tt.shown_text(original)
+    assert shown == '{\n  "a": "x y z",\n  "b": 1\n}\n' and len(where) == len(shown) + 1
+    after = shown.replace('"b": 1', '"b": 2')
+    out = tt.splice(original, shown, after)
+    assert out == original.replace('"b": 1', '"b": 2')
+    grown = shown.replace('"b": 1\n', '"b": 1,\n  "c": 3\n')
+    assert tt.splice(original, shown, grown) == original.replace('"b": 1\r\n', '"b": 1,\r\n  "c": 3\r\n')
+    assert tt.newline_of("a\nb\r\nc\r\n") == "\r\n" and tt.newline_of("a\nb\n") == "\n"
+
+
+def test_structural_edits_keep_a_files_crlf_line_ends():
+    """M10: rows added to a CRLF file come with CRLF, not bare LF."""
+    import re
+
+    doc = Document('{\r\n  "l": [\r\n    {\r\n      "a": 1\r\n    }\r\n  ]\r\n}\r\n')
+    Editor(doc, None).add_row("/l", doc.revision)
+    assert len(doc.value["l"]) == 2
+    assert not re.search(r"(?<!\r)\n", doc.text)
+
+
+def test_problems_list_repeated_ids_dangling_references_and_implausible_values():
+    """H8, C6, M9: what the schema cannot see goes into Problems."""
+    from marlim3_ui.core import model_checks, references
+
+    model = {"material": [{"id": 0}, {"id": 1}, {"id": 0}],
+             "fluidosProducao": [{"id": 0}],
+             "ipr": [{"indiFluidoPro": 3}, {"indiFluidoPro": 0}],
+             "secaoTransversal": [{"id": 0, "diametroInterno": -1, "rugosidade": 0.1}],
+             "dutosProducao": [{"diametro": 0.1, "rugosidade": 0.2}],
+             "configuracaoInicial": {"tempoFinal": -5}, "series": {"tempos": [0, 10, 5]}}
+    issues = model_checks.check(model)
+    by = {(i.pointer, i.severity) for i in issues}
+    assert ("/material/2/id", "error") in by and ("/ipr/0/indiFluidoPro", "error") in by
+    assert ("/secaoTransversal/0/diametroInterno", "warning") in by
+    assert ("/dutosProducao/0/rugosidade", "warning") in by
+    assert ("/configuracaoInicial/tempoFinal", "warning") in by and ("/series/tempos", "warning") in by
+    assert references.users(model, "/fluidosProducao/0") == ["/ipr/1/indiFluidoPro"]
+    assert references.users(model, "/ipr/0") == []
+
+
+def test_an_unreadable_settings_file_gives_a_settings_error(tmp_path):
+    """M3: not UTF-8, or a folder: defaults and a banner, never a crash at start-up."""
+    bad = tmp_path / "settings.json"
+    bad.write_bytes(b"\xff\xfe{")
+    with pytest.raises(settings.SettingsError):
+        settings.load(bad)
+    with pytest.raises(settings.SettingsError):
+        settings.load(tmp_path)
+
+
+def test_mesh_files_are_dependencies_and_absolute_paths_are_refused(tmp_path):
+    """L3: the engine reads malha/elemento… from the model's folder, and only relative to it."""
+    (tmp_path / "el.txt").write_text("1")
+    deps, errors = jobs.collect_dependencies({"malha": {"elemento": "el.txt", "no": "nos.txt"}}, tmp_path)
+    assert [d.value for d in deps] == ["el.txt"] and "nos.txt" in errors[0]
+    deps, errors = jobs.collect_dependencies({"configuracaoInicial": {"pvtsimArq": str(tmp_path / "el.txt")}},
+                                             tmp_path)
+    assert not deps and errors

@@ -24,6 +24,7 @@ from collections.abc import Iterator
 
 from . import jsonpointer as jp
 from .i18n import tr
+from .text_tools import newline_of
 
 _WS = re.compile(r"[ \t\n\r]*")
 _STRING = re.compile(r'"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"')
@@ -273,6 +274,9 @@ class StaleRevision(EditError):
     pass
 
 
+_LONE_LF = re.compile(r"(?<!\r)\n")
+
+
 def apply_edits(text: str, edits: list[TextEdit]) -> str:
     ordered = sorted(edits, key=lambda e: (e.start, e.end))
     for a, b in zip(ordered, ordered[1:]):
@@ -328,6 +332,27 @@ _UMASK = _read_umask()
 def default_mode() -> int:
     """Mode a new file gets from the umask (mkstemp would leave it 0600)."""
     return 0o666 & ~_UMASK
+
+
+def write_atomic(target: Path, data: bytes) -> None:
+    """``data`` into ``target`` all at once: a temporary file beside it, flushed to disk, then renamed over it
+    (a crash leaves the old file or the new one, never half of it)."""
+    target = Path(target)
+    fd, tmp = tempfile.mkstemp(prefix="." + target.name + ".", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        match_mode(tmp, target)
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.chmod(tmp, 0o600)  # a read-only copy of a read-only target cannot be removed on Windows
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def match_mode(tmp: str | Path, target: Path) -> None:
@@ -433,6 +458,7 @@ class Document:
     """
 
     MAX_HISTORY = 500
+    MAX_HISTORY_CHARS = 100_000_000  # undo copies of a 5 MB model stop at about 20, not 500 (2.5 GB)
 
     def __init__(self, text: str = "{}\n", path: Path | None = None):
         self.path: Path | None = Path(path) if path else None
@@ -471,20 +497,7 @@ class Document:
         if target == self.path and not force and self.disk_changed():
             raise EditError("disk-changed")
         data = self._text.encode("utf-8")
-        fd, tmp = tempfile.mkstemp(prefix="." + target.name + ".", suffix=".tmp", dir=target.parent)
-        try:
-            with os.fdopen(fd, "wb") as fh:
-                fh.write(data)
-                fh.flush()
-                os.fsync(fh.fileno())
-            match_mode(tmp, target)
-            os.replace(tmp, target)
-        except BaseException:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+        write_atomic(target, data)
         self.path = target
         self._saved_text = self._text
         self._disk_digest = _digest(data)
@@ -553,6 +566,9 @@ class Document:
         self._undo.append(self._text)
         if len(self._undo) > self.MAX_HISTORY:
             del self._undo[0]
+        size = sum(len(t) for t in self._undo)
+        while len(self._undo) > 1 and size > self.MAX_HISTORY_CHARS:
+            size -= len(self._undo.pop(0))
         self._redo.clear()
         self._set(new_text)
 
@@ -563,6 +579,8 @@ class Document:
 
     def apply(self, edits: list[TextEdit], expected_revision: int) -> int:
         self._check(expected_revision)
+        if "\r\n" in self._text and newline_of(self._text) == "\r\n":  # new lines take the file's line end
+            edits = [TextEdit(e.start, e.end, _LONE_LF.sub("\r\n", e.text)) for e in edits]
         self._push(apply_edits(self._text, edits))
         return self.revision
 
@@ -589,30 +607,45 @@ class Document:
         return _line_indent(self._text, node.start)
 
 
-MAX_NULL_PASSES = 100_000
-
-
-def _first_null_member(root: Node) -> tuple[Node, int] | None:
-    for node in root.walk():
-        for i, m in enumerate(node.members or []):
-            if m.value.kind == "null":
-                return node, i
-    return None
+def _null_runs(obj: Node) -> list[TextEdit]:
+    """Edits removing every member of ``obj`` whose value is ``null``, one per run of such members (a run
+    followed by a member goes up to that member's key; a run at the end takes the comma before it)."""
+    members = obj.members or []
+    gone = [m.value.kind == "null" for m in members]
+    if not any(gone):
+        return []
+    if all(gone):
+        return [TextEdit(obj.start + 1, obj.end - 1, "")]
+    edits: list[TextEdit] = []
+    i = 0
+    while i < len(members):
+        if not gone[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(members) and gone[j + 1]:
+            j += 1
+        if j + 1 < len(members):
+            edits.append(TextEdit(members[i].key_start, members[j + 1].key_start, ""))
+        else:
+            edits.append(TextEdit(members[i - 1].value.end, members[j].value.end, ""))
+        i = j + 1
+    return edits
 
 
 def strip_null_members(text: str) -> tuple[str, list[str]]:
     """``text`` without the object members whose value is ``null`` (``"CondicaoContPocInjec": null,``):
     each goes with its line and the comma that joined it. Returns the new text and the removed pointers.
-    Some tools write such keys; the engine and the schema expect them absent. Invalid JSON is left alone."""
+    Some tools write such keys; the engine and the schema expect them absent. Invalid JSON is left alone.
+    One parse and one pass, however many there are."""
+    parsed = parse(text)
+    if not parsed.ok or parsed.root is None:
+        return text, []
     removed: list[str] = []
-    for _ in range(MAX_NULL_PASSES):
-        parsed = parse(text)
-        if not parsed.ok or parsed.root is None:
-            break
-        found = _first_null_member(parsed.root)
-        if found is None:
-            break
-        obj, index = found
-        removed.append(jp.child(obj.pointer, (obj.members or [])[index].key))
-        text = apply_edits(text, [remove_member(text, obj, index)])
-    return text, removed
+    edits: list[TextEdit] = []
+    for node in parsed.root.walk():
+        if node.kind != "object":
+            continue
+        removed += [jp.child(node.pointer, m.key) for m in node.members or [] if m.value.kind == "null"]
+        edits += _null_runs(node)
+    return (apply_edits(text, edits), removed) if edits else (text, [])

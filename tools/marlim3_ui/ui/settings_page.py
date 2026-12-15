@@ -30,6 +30,7 @@ from ..app.services import services
 from ..app.viewmodels import preferences as prefs_vm
 from ..app.viewmodels.preferences import SECTION_ICONS, SECTIONS
 from .saved_data_card import SavedDataCard
+from .unit_prefs import UnitsCard
 from .widgets import FlowLayout, icon_button
 
 
@@ -369,6 +370,10 @@ class SettingsPage(Retranslatable, QWidget):
             setattr(self, attr + "_note", note)
             box.addWidget(note)
         self.python_note.setTextFormat(Qt.TextFormat.RichText)
+
+        _f, unit_box, self.cards["units"] = card(lay["units"])
+        self.units = UnitsCard(getattr(self.window_, "prefs", None))
+        unit_box.addWidget(self.units)
 
         _f, data, self.cards["data"] = card(lay["data"])
         self.saved_data = SavedDataCard()

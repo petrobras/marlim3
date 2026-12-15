@@ -74,8 +74,6 @@ def parse_number(text: str | float | int | None) -> float | None:
     t = str(text).strip()
     if not t:
         return None
-    if re.fullmatch(r"[+-]?\d+,\d+(?:[eE][+-]?\d+)?", t):
-        t = t.replace(",", ".")
     if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", t):
         raise StudyError(f"número inválido: {text}")
     return float(t)

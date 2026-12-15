@@ -18,7 +18,7 @@ pytest.importorskip("pytestqt")
 from PySide6.QtWidgets import QDialog, QWidget  # noqa: E402
 
 import marlim3_ui  # noqa: E402
-from marlim3_ui.ui.live import Retranslatable, Themed, broadcast_language, broadcast_theme  # noqa: E402
+from marlim3_ui.ui.live import Retranslatable, Themed, UnitAware, broadcast_language, broadcast_theme  # noqa: E402
 
 PACKAGE = Path(marlim3_ui.__file__).resolve().parent
 OWNED = {"self.highlighter", "self.commands"}  # non-widget objects a widget updates itself
@@ -76,6 +76,8 @@ def test_widgets_with_retranslate_or_apply_theme_listen_for_the_event():
             missing.append(f"{cls.__module__}.{cls.__name__}: Retranslatable")
         if "apply_theme" in vars(cls) and not issubclass(cls, Themed):
             missing.append(f"{cls.__module__}.{cls.__name__}: Themed")
+        if "apply_units" in vars(cls) and not issubclass(cls, UnitAware):
+            missing.append(f"{cls.__module__}.{cls.__name__}: UnitAware")
     assert not missing, "\n".join(missing)
 
 
@@ -83,13 +85,15 @@ def test_no_hand_written_chains():
     """``retranslate`` / ``apply_theme`` never call another widget's: each widget gets its own event."""
     found = []
     for path in sorted(PACKAGE.rglob("*.py")):
+        if ".venv" in path.relative_to(PACKAGE).parts:  # a uv environment made in the folder: not ours
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
-            if not isinstance(fn, ast.FunctionDef) or fn.name not in ("retranslate", "apply_theme"):
+            if not isinstance(fn, ast.FunctionDef) or fn.name not in ("retranslate", "apply_theme", "apply_units"):
                 continue
             for node in ast.walk(fn):
                 if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                        and node.func.attr in ("retranslate", "apply_theme")):
+                        and node.func.attr in ("retranslate", "apply_theme", "apply_units")):
                     target = ast.unparse(node.func.value)
                     if target not in ("self", "super()") and target not in OWNED:
                         found.append(f"{path.relative_to(PACKAGE)}:{node.lineno}: {target}.{node.func.attr}()")

@@ -15,12 +15,14 @@ Protections kept from the full specification:
   model is never modified;
 * schema warnings never block the run; invalid JSON, missing dependencies
   and path collisions do;
-* existing results are only moved (to a private backup) after explicit
-  confirmation, and only the inventoried files;
+* a run writes in place: before it, the files the previous run wrote there
+  (its manifest's list, else the result patterns) go to the Recycle Bin (or
+  are deleted where there is none), after confirmation; other files stay;
 * failure evidence in output wins over exit code zero; a confirmed
   cancellation is "cancelled" and partial results are kept;
-* non-terminal jobs found at start-up are "unreconciled" and keep their
-  destination locked until the user confirms the old process ended.
+* non-terminal jobs found at start-up whose engine still runs (its pid and
+  start time) keep their destination locked and can be stopped; the others
+  end with what their folder says.
 
 The package (``plan``, ``staging``, ``process``, ``history``, ``service``, ``common``) re-exports its
 public names here, so ``from marlim3_ui.core.jobs import Job`` keeps working.

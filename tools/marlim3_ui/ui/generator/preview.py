@@ -48,7 +48,7 @@ class PreviewPanel(Retranslatable, Panel):
 
     def show_plan(self, plan, cases) -> None:
         self.list.clear()
-        self.total_label.setText(tr("gen.total", total=f"{plan.total:,}".replace(",", ".")))
+        self.total_label.setText(tr("gen.total", total=f"{plan.total:,}".replace(",", "\u202f")))
         for case in cases:
             text, summary = self.vm.case_text(plan, case)
             item = QListWidgetItem(text)

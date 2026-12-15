@@ -28,6 +28,13 @@ class Job:
     args: list[str] = field(default_factory=list)
     hidden: bool = False  # "Limpar lista": hidden from the status table, history kept
     logDirectory: str | None = None
+    failedCases: int = 0  # completed, but this many parametric cases (or network solutions) failed
+    processStart: float | None = None  # when the engine process started (epoch s): a reused pid is not it
+
+    @property
+    def shown_state(self) -> str:
+        """The state as the interface shows it: ``partial`` for a run completed with failed cases."""
+        return "partial" if self.state == "completed" and self.failedCases else self.state
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)

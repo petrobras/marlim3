@@ -15,7 +15,6 @@ from typing import Any
 
 from .i18n import tr
 
-_DECIMAL_COMMA = re.compile(r"^[+-]?\d+,\d+(?:[eEdD][+-]?\d+)?$")
 _NUMBER = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eEdD][+-]?\d+)?$")
 
 
@@ -40,7 +39,7 @@ def format_number(value: int | float) -> str:
 def format_cell(value: Any) -> str:
     """Display text of a value in a table cell."""
     if isinstance(value, list):
-        return ",".join(_compact(v) for v in value)
+        return ", ".join(_compact(v) for v in value)  # "20, 25": a list, never a decimal comma
     if isinstance(value, dict):
         return _compact(value)
     if isinstance(value, bool):
@@ -56,8 +55,6 @@ def _parse_number(text: str, integer: bool) -> int | float:
     t = text.strip()
     if not t:
         raise CellError(tr("edit.emptyNumber"))
-    if _DECIMAL_COMMA.match(t):
-        t = t.replace(",", ".")
     if not _NUMBER.match(t):
         raise CellError(tr("edit.notNumber", text=text))
     t = t.replace("d", "e").replace("D", "e")
@@ -74,6 +71,12 @@ def _parse_number(text: str, integer: bool) -> int | float:
     if not math.isfinite(value):
         raise CellError(tr("edit.notNumber", text=text))
     return value
+
+
+def parse_number(text: str) -> int | float:
+    """A number as typed (decimal point, Fortran ``d`` exponents); ``CellError`` otherwise. A comma never
+    makes a decimal: ``1,500`` is refused (in a list cell it is two values)."""
+    return _parse_number(text, integer=False)
 
 
 def _json(text: str) -> Any:

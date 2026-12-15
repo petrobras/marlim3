@@ -76,6 +76,7 @@ class Services(QObject):
             self.storage,
             on_change=lambda job: self.tasks.call_soon(lambda: self.jobsChanged.emit(job)),
             on_output=lambda job, ch, text: self.tasks.call_soon(lambda: self.jobOutput.emit(job.id, ch, text)),
+            discard=to_trash,
         )
         self.jobs.parallelism = self.settings.parallelism
         self.clipboard = TreeClipboard()
@@ -99,7 +100,7 @@ class Services(QObject):
         settings_mod.save(s, self.settings_path)
         self.settings = s
         self.settings_error = None
-        self.jobs.parallelism = s.parallelism
+        self.jobs.set_parallelism(s.parallelism)  # raised: queued jobs start now
         self._draft_path.unlink(missing_ok=True)
         self.settingsChanged.emit()
         self.draftChanged.emit()
@@ -283,3 +284,14 @@ def set_services(s: Services | None) -> None:
 
 def job_label(job: Job) -> str:
     return f"{Path(job.input).name} · {job.engine.get('name', job.engine.get('id', ''))}"
+
+
+def to_trash(path: Path) -> bool:
+    """Send ``path`` to the Recycle Bin (the Trash); False where the drive has none (a network share): the
+    caller then deletes it."""
+    from PySide6.QtCore import QFile
+
+    try:
+        return bool(QFile.moveToTrash(str(path)))
+    except (RuntimeError, OSError):
+        return False

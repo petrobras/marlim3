@@ -1,6 +1,9 @@
-"""Before a run: the destination's inventory, the re-check of the inputs, the backup; reference rewriting."""
+"""Before a run: the destination's inventory, the re-check of the inputs, clearing the previous run's files; reference
+rewriting."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 import json
 import os
@@ -146,26 +149,45 @@ def revalidate(plan: RunPlan) -> None:
         raise RunError(tr("run.err.changed", path=plan.output))
 
 
-def backup(job_dir: Path, output: Path, names: list[str]) -> None:
-    """Move the inventoried results to ``job_dir/previous-results``; put them back if a move fails."""
-    backup = job_dir / "previous-results"
-    moved: list[tuple[Path, Path]] = []
-    try:
-        for name in names:
-            src, dst = output / name, backup / name
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(src, dst)
-            moved.append((src, dst))
-    except OSError as e:
-        failed = []
-        for src, dst in reversed(moved):
+def listing(folder: Path, limit: int = 50_000) -> dict[str, tuple[int, int]]:
+    """Every regular file under ``folder`` (``a/b.dat`` style names) with its size and mtime: a run's
+    outputs are what this changed between the start and the end."""
+    out: dict[str, tuple[int, int]] = {}
+    root = Path(folder)
+    stack = [root]
+    while stack and len(out) < limit:
+        d = stack.pop()
+        try:
+            with os.scandir(d) as it:
+                entries = list(it)
+        except OSError:
+            continue
+        for e in entries:
             try:
-                if src.exists():
-                    raise FileExistsError(src)
-                os.replace(dst, src)
+                if e.is_symlink():
+                    continue
+                if e.is_dir():
+                    stack.append(Path(e.path))
+                elif e.is_file():
+                    st = e.stat()
+                    out[Path(e.path).relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
             except OSError:
-                failed.append(str(src))
-        msg = tr("run.err.backup", error=e)
-        if failed:
-            msg += " " + tr("run.err.rollback", count=len(failed), path=backup)
-        raise RunError(msg) from None
+                continue
+    return out
+
+
+def clear_previous(output: Path, names: list[str], discard: Callable[[Path], bool] | None = None) -> None:
+    """Remove the files the previous run wrote (``names``, from its manifest or the result patterns) before
+    a new run writes in the same folder: the engine overwrites what it writes again but never deletes what
+    it no longer writes (profiles of instants removed, trends of points moved…). ``discard`` sends a file
+    to the Recycle Bin when it can (True), else it is deleted. Other files of the folder are not touched."""
+    root = os.path.realpath(output)
+    for name in names:
+        p = Path(output) / name
+        try:
+            if p.is_symlink() or not p.is_file() or not os.path.realpath(p).startswith(root + os.sep):
+                continue
+            if discard is None or not discard(p):
+                p.unlink()
+        except OSError as e:
+            raise RunError(tr("run.err.clear", path=p, error=e)) from None

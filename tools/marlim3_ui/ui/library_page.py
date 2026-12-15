@@ -10,6 +10,9 @@ One tab per kind of profile, **Temperatura** and **Velocidade** (ambient current
 * the actions: apply to the open model (ambient), to several model files, and, for the temperature,
   as the initial condition (``temp``). Each application to an open model is one undo step; a file
   that is not open is written in place.
+
+**Hidrato** keeps hydrate curves the same way (the library list, a name, the table temperature × pressure),
+with the envelope drawn on the right; Resultados › Perfis pT draws one over a run's profiles.
 """
 
 from __future__ import annotations
@@ -27,27 +30,22 @@ from PySide6.QtWidgets import (
 
 from ..app import preferences as pref
 from ..core import library as lib
+from ..core import unit_system as us
 from ..core.i18n import tr
 from ..core.presentation import format_cell
 from . import icons
 from .charts import MultiAxisPlot, series_color
-from .live import Retranslatable
+from .live import Retranslatable, Themed, UnitAware
+from .theme import tokens
 from .widgets import PaneSplitter, Panel, icon_button
 
 PATH_ROLE = Qt.ItemDataRole.UserRole
-TAB_ICONS = {"temperature": "thermometer", "velocity": "waves"}
+TAB_ICONS = {"temperature": "thermometer", "velocity": "waves", "hydrate": "snowflake"}
 
 
 def default_library() -> Path:
     docs = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation) or str(Path.home())
     return Path(docs) / "Marlim3" / "Biblioteca"
-
-
-def parse_number(text: str) -> float | None:
-    try:
-        return float(text.strip().replace(",", "."))
-    except ValueError:
-        return None
 
 
 def _model_of(docs) -> dict[str, Any] | None:
@@ -57,11 +55,19 @@ def _model_of(docs) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-class ProfileTable(QTableWidget):
-    """Y × value; one empty row at the end for the next point; Ctrl+V pastes two columns."""
+COLUMN_UNITS = {"temperature": ("m", "C"), "velocity": ("m", "m/s"), "hydrate": ("C", "kgf/cm2")}  # the engine's
 
-    def __init__(self, parent: QWidget | None = None):
+
+class ProfileTable(QTableWidget):
+    """Y × value; one empty row at the end for the next point; Ctrl+V pastes two columns.
+
+    The cells are in the units shown (Preferências › Unidades, or typed: ``10 bar``); ``points()`` and
+    ``set_points`` in the engine's (``units``), as the library stores them."""
+
+    def __init__(self, units: tuple[str, str] = ("", ""), parent: QWidget | None = None):
         super().__init__(0, 2, parent)
+        self.units = units
+        self.system = us.current()  # the units the cells were written in
         self.verticalHeader().setDefaultSectionSize(26)
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -71,11 +77,23 @@ class ProfileTable(QTableWidget):
     def set_points(self, ys: list[float], values: list[float]) -> None:
         self.blockSignals(True)
         self.setRowCount(0)
+        self.system = us.current()
         for y, v in zip(ys, values):
-            self._append(format_cell(y), format_cell(v))
+            self._append(self._shown(y, 0), self._shown(v, 1))
         self._append("", "")
         self.blockSignals(False)
         self.itemChanged.emit(self.item(0, 0))
+
+    def _shown(self, value: float, column: int) -> str:
+        unit = self.units[column]
+        return format_cell(self.system.to_display(value, unit)) if unit else format_cell(value)
+
+    def _engine(self, text: str, column: int) -> float | None:
+        try:
+            v = us.engine_number(text, self.units[column] or None, system=self.system)
+        except us.UnitError:
+            return None
+        return float(v) if v is not None else None
 
     def _append(self, y: str, v: str) -> None:
         r = self.rowCount()
@@ -97,8 +115,8 @@ class ProfileTable(QTableWidget):
         ys, vs = [], []
         for r in range(self.rowCount()):
             a, b = self.item(r, 0), self.item(r, 1)
-            y = parse_number(a.text()) if a else None
-            v = parse_number(b.text()) if b else None
+            y = self._engine(a.text(), 0) if a else None
+            v = self._engine(b.text(), 1) if b else None
             if y is not None and v is not None:
                 ys.append(y)
                 vs.append(v)
@@ -109,7 +127,7 @@ class ProfileTable(QTableWidget):
         for line in QApplication.clipboard().text().splitlines():
             parts = [p for p in line.replace(";", "\t").split("\t") if p.strip()] if "\t" in line or ";" in line \
                 else line.split()
-            if len(parts) >= 2 and parse_number(parts[0]) is not None and parse_number(parts[1]) is not None:
+            if len(parts) >= 2 and self._engine(parts[0], 0) is not None and self._engine(parts[1], 1) is not None:
                 rows.append((parts[0].strip(), parts[1].strip()))
         if not rows:
             return
@@ -117,7 +135,7 @@ class ProfileTable(QTableWidget):
         start = max(0, self.currentRow()) if self.selectedIndexes() else len(ys)
         start = min(start, len(ys))
         merged = list(zip(ys, vs))
-        new = [(parse_number(a) or 0.0, parse_number(b) or 0.0) for a, b in rows]
+        new = [(self._engine(a, 0) or 0.0, self._engine(b, 1) or 0.0) for a, b in rows]
         merged[start:start + len(new)] = new
         self.set_points([p[0] for p in merged], [p[1] for p in merged])
 
@@ -143,7 +161,7 @@ class ProfileTable(QTableWidget):
         super().keyPressEvent(e)
 
 
-class ProfileEditor(Retranslatable, Panel):
+class ProfileEditor(Retranslatable, UnitAware, Panel):
     """Perfil (the middle pane): name, table, Salvar and, below, the apply buttons (``apply_box``).
     ``list_panel`` is the left pane: the profiles saved in the library, Novo / Excluir."""
 
@@ -154,7 +172,7 @@ class ProfileEditor(Retranslatable, Panel):
         self.saved = QListWidget()
         self.saved.itemClicked.connect(self._open)
         self.name = QLineEdit()
-        self.table = ProfileTable()
+        self.table = ProfileTable(COLUMN_UNITS[kind])
         self.new_btn, self.save_btn, self.delete_btn = QPushButton(), QPushButton(), QPushButton()
         self.paste_btn, self.remove_btn = QPushButton(), QPushButton()
         self.new_btn.clicked.connect(self.new)
@@ -265,13 +283,20 @@ class ProfileEditor(Retranslatable, Panel):
             QMessageBox.warning(self, tr("lib.delete"), tr("lib.err.write", error=e))
         self.list_saved()
 
+    def apply_units(self) -> None:
+        self.table.set_points(*self.table.points())  # the same points, in the units now shown
+        self.retranslate()
+
     def retranslate(self) -> None:
-        self.title.setText(tr("lib.profile"))
+        hydrate = self.kind == "hydrate"
+        self.title.setText(tr("lib.hydrate.pane" if hydrate else "lib.profile"))
         self.list_panel.title.setText(tr("lib.library"))
-        self.saved_label.setText(tr("lib.saved.list"))
+        self.saved_label.setText(tr("lib.hydrate.saved" if hydrate else "lib.saved.list"))
         self.name_label.setText(tr("lib.name"))
         self.name.setPlaceholderText(tr("lib.name.placeholder"))
-        self.table.setHorizontalHeaderLabels([tr("lib.col.y"), tr(f"lib.col.{self.kind}")])
+        first = "lib.col.hydrateT" if self.kind == "hydrate" else "lib.col.y"
+        shown = [us.current().shown(u) for u in self.table.units]
+        self.table.setHorizontalHeaderLabels([f"{tr(first)} ({shown[0]})", f"{tr(f'lib.col.{self.kind}')} ({shown[1]})"])
         self.new_btn.setText(tr("lib.new"))
         self.save_btn.setText(tr("lib.save"))
         self.delete_btn.setText(tr("lib.delete"))
@@ -443,6 +468,57 @@ class ProfileTab(Retranslatable, QWidget):
         self.split.refresh_labels()
 
 
+class HydrateTab(Retranslatable, Themed, QWidget):
+    """Hydrate curves: Biblioteca │ Curva (temperature × pressure) │ Gráfico (the envelope, pressure against
+    temperature). Nothing is applied to models: Resultados › Perfis pT draws a curve over the profiles."""
+
+    def __init__(self, page, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.kind, self.page = "hydrate", page
+        self.editor = ProfileEditor("hydrate", page)
+        self.plot = MultiAxisPlot(export_name="curva-hidrato")
+        self.chart = Panel(tr("lib.chart"))
+        self.status = QLabel(objectName="muted", wordWrap=True)
+        self.chart.body_layout.addWidget(self.plot, 1)
+        sl = QVBoxLayout()
+        sl.setContentsMargins(12, 4, 12, 8)
+        sl.addWidget(self.status)
+        self.chart.body_layout.addLayout(sl)
+        self.split = PaneSplitter(Qt.Orientation.Horizontal)
+        self.split.add_pane("library", self.editor.list_panel, 0)
+        self.split.add_pane("profile", self.editor, 0)
+        self.split.add_pane("chart", self.chart, 1)
+        self.editor.list_panel.setMinimumWidth(180)
+        self.editor.setMinimumWidth(320)
+        self.split.setSizes([240, 380, 800])
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 8, 0, 0)
+        lay.addWidget(self.split, 1)
+        self.editor.table.itemChanged.connect(lambda _i: self.redraw())
+        self.retranslate()
+
+    def model_changed(self) -> None:
+        """A hydrate curve does not depend on the open model."""
+
+    def apply_theme(self) -> None:
+        self.redraw()  # the curve in the new theme's colour
+
+    def redraw(self) -> None:
+        self.plot.reset(tr("lib.axis.hydrateT"), "°C")
+        pts = self.editor.profile().points()
+        if pts:
+            self.plot.add_curve([t for t, _p in pts], [p for _t, p in pts], "kgf/cm2", tr("lib.curve.hydrate"),
+                                tokens().error, dashed=True, symbol="o")  # as over the pT profiles
+        self.plot.getPlotItem().setLabel("left", tr("lib.axis.hydrate"), units="kgf/cm2")
+        self.plot.finish()
+        self.status.setText(tr("lib.status.hydrate", count=len(pts)) if pts else tr("lib.status.hydrateEmpty"))
+
+    def retranslate(self) -> None:
+        self.chart.title.setText(tr("lib.chart"))
+        self.split.refresh_labels()
+        self.redraw()
+
+
 class LibraryPage(Retranslatable, QWidget):
     """The Biblioteca page: the library folder and one tab per kind of profile."""
 
@@ -464,7 +540,8 @@ class LibraryPage(Retranslatable, QWidget):
         top.addWidget(self.open_btn)
         top.addWidget(self.change_btn)
         self.tabs = QTabWidget()
-        self.profiles = {kind: ProfileTab(kind, self) for kind in lib.KINDS}
+        self.profiles: dict[str, ProfileTab | HydrateTab] = {kind: ProfileTab(kind, self) for kind in lib.APPLIED}
+        self.profiles["hydrate"] = HydrateTab(self)
         for kind, tab in self.profiles.items():
             self.tabs.addTab(tab, icons.icon(TAB_ICONS[kind]), "")
         lay = QVBoxLayout(self)
@@ -505,8 +582,13 @@ class LibraryPage(Retranslatable, QWidget):
 
     def apply_to_path(self, path: Path, profile: lib.Profile, target: str) -> lib.FileResult:
         """An open model takes the change as an edit (unsaved, undoable); a closed one is written in place."""
-        tabs = self.window_.documents.all_tabs() if hasattr(self.window_, "documents") else []
-        tab = next((t for t in tabs if t.path is not None and _same(t.path, path)), None)
+        workspace = getattr(self.window_, "workspace", None)
+        found = workspace.find_tab(path) if workspace is not None else None  # open in any window
+        if found is not None:
+            tab = found[1]
+        else:
+            tabs = self.window_.documents.all_tabs() if hasattr(self.window_, "documents") else []
+            tab = next((t for t in tabs if t.path is not None and _same(t.path, path)), None)
         if tab is None:
             return lib.apply_to_file(path, profile, target)
         result = lib.FileResult(path)

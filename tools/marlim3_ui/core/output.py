@@ -153,8 +153,15 @@ def distribute(length: float, count: int) -> list[float]:
     if count <= 0 or length <= 0:
         return []
     if count == 1:
-        return [tidy(length)]
-    return [tidy(length * i / (count - 1)) for i in range(count)]
+        return [round(length)]
+    # whole metres: the engine names a trend file's header and its data differently for a fractional length
+    # (TENDP-864.dat and TENDP-864.175.dat), so such a point would show no data
+    return sorted({round(length * i / (count - 1)) for i in range(count)})
+
+
+def new_items(doc: Any, line: str, lengths: list[float], template: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The points ``new_points`` appends, alone."""
+    return new_points(doc, line, lengths, template)[0][1][-len(lengths):] if lengths else []
 
 
 def new_points(doc: Any, line: str, lengths: list[float], template: dict[str, Any] | None) -> list[tuple[str, Any]]:

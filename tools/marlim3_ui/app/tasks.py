@@ -45,6 +45,7 @@ class TaskHandle(QObject):
         self.future: Future[Any] | None = None
         self.done = False
         self._orphan = False
+        self.owner = owner
         if owner is not None:
             owner.destroyed.connect(self._owner_gone)
 
@@ -197,3 +198,16 @@ class TaskManager(QObject):
         for handle in list(self.active):
             handle.cancel()
         self._pool.shutdown(wait=False, cancel_futures=True)
+        _do_not_wait_at_exit(self._pool)
+
+
+def _do_not_wait_at_exit(pool) -> None:
+    """Python joins every pool thread at exit, so the process lingered (8-14 s) until a large read or a
+    stuck update check ended. Their results are no longer wanted: the exit does not wait for them."""
+    try:
+        from concurrent.futures import thread as _cft
+
+        for t in list(getattr(pool, "_threads", ())):
+            _cft._threads_queues.pop(t, None)  # type: ignore[attr-defined]
+    except (ImportError, AttributeError):
+        pass

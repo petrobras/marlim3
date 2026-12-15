@@ -9,12 +9,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from ..live import Retranslatable
+from ..live import Retranslatable, UnitAware
 from ...core import output as out
 from ...core import transients as trn
+from ...core import unit_system as us
 from ...core.i18n import tr
 from ..charts import MultiAxisPlot, series_color
 from ..widgets import LazyRefresh, Panel, PaneSplitter
@@ -24,7 +27,7 @@ POINTER_ROLE = Qt.ItemDataRole.UserRole
 CHART_HEIGHT = 260
 
 
-class TransientsView(Retranslatable, LazyRefresh, QWidget):
+class TransientsView(Retranslatable, UnitAware, LazyRefresh, QWidget):
     def __init__(self, docs, open_table, parent: QWidget | None = None):
         super().__init__(parent)
         self.docs, self.open_table = docs, open_table
@@ -62,7 +65,10 @@ class TransientsView(Retranslatable, LazyRefresh, QWidget):
     def refresh(self) -> None:
         model = model_of(self.docs)
         found = trn.series(model) if model is not None else []
-        self.series = trn.with_units(found, self._unit)
+        system = us.current()  # the values and units shown (Preferências › Unidades)
+        self.series = [replace(s, values=tuple(system.to_display(v, s.unit, s.key) for v in s.values),
+                               unit=system.shown(s.unit, s.key) if s.unit else "")
+                       for s in trn.with_units(found, self._unit)]
         self.split.setVisible(bool(self.series))
         self.empty.setVisible(not self.series)
         self.empty.setText(tr("trn.empty") if model is not None else tr("steady.empty"))
@@ -150,6 +156,9 @@ class TransientsView(Retranslatable, LazyRefresh, QWidget):
         ends = [s.times[-1] for s in shown if s.times] + ([final] if final is not None else [])
         if first is not None and ends:  # the whole simulation, from 0 (the linked charts follow)
             first.setXRange(min(0.0, min(s.times[0] for s in shown)), max(ends), padding=0.02)
+
+    def apply_units(self) -> None:
+        self.request_refresh()
 
     def retranslate(self) -> None:
         self.nav.title.setText(tr("trn.nav"))

@@ -20,6 +20,9 @@ leader_start() {  # field 22 of /proc/<pid>/stat, robust to spaces in comm
 }
 
 group_alive() {
+  # kill -0 needs no procps (a minimal distribution has no ps, and "not alive" would leave the engine running)
+  kill -0 -- "-$1" 2>/dev/null || return 1
+  command -v ps >/dev/null 2>&1 || return 0
   ps -eo pgid=,stat= | awk -v g="$1" '$1 == g && $2 !~ /^Z/ { found = 1 } END { exit !found }'
 }
 
@@ -50,7 +53,8 @@ case "${1:-}" in
   --stop)
     shift
     control=$1 expected=$2
-    for _ in $(seq 100); do [ -f "$control" ] && break; sleep 0.05; done
+    # a Stop right after the start: wait for the leader to record its group (up to 30 s)
+    for _ in $(seq 600); do [ -f "$control" ] && break; sleep 0.05; done
     [ -f "$control" ] || { echo "Missing process group identity" >&2; exit 1; }
     read -r token group started < "$control"
     [ "$token" = "$expected" ] || { echo "Token mismatch" >&2; exit 1; }

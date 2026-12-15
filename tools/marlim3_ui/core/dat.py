@@ -12,13 +12,15 @@ from collections.abc import Callable
 from typing import Any
 
 import io
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Iterator
 
-NAME_RE = re.compile(r"^(?:(TEND|PERFIS)([PG])|(resumoPermanente))(?:-(.*))?\.dat$", re.IGNORECASE)
+NAME_RE = re.compile(r"^(?:(TEND|PERFIS)([PG])|(resumoPermanente)|(tabelaGenericaAP|relacaoAP))(?:-(.*))?\.dat$",
+                     re.IGNORECASE)
 NUMBER_RE = re.compile(r"^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eEdD][-+]?\d+)?$")
 METRIC_RE = re.compile(
     r"^(.*?)\s*=\s*([-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eEdD][-+]?\d+)?)(?:\s+(.*?))?\s*;?\s*$")
@@ -28,7 +30,7 @@ UNIT_RE = re.compile(r"\(((?:[^()]|\([^()]*\))*)\)")  # one nesting level: "(Sm3
 
 @dataclass(frozen=True)
 class Identity:
-    kind: str  # trend | profile | summary
+    kind: str  # trend | profile | summary | parametric
     line: str  # production | service | unknown
     suffix: str
 
@@ -78,6 +80,7 @@ class Dataset:
     profile_times: list[float] = field(default_factory=list)
     error: str | None = None
     encoding: str = "utf-8"
+    bad_cells: int = 0  # nan/inf written by the engine: the row is kept, the cell is NaN
 
     def column_index(self, predicate: Callable[[str], bool]) -> int:
         return next((i for i, c in enumerate(self.columns) if predicate(c.name)), -1)
@@ -116,9 +119,11 @@ def classify(file_name: str | Path) -> Identity | None:
     m = NAME_RE.match(Path(str(file_name).replace("\\", "/")).name)
     if not m:
         return None
-    suffix = m.group(4) or ""
+    suffix = m.group(5) or ""
     if m.group(3):
         return Identity("summary", "unknown", suffix)
+    if m.group(4):  # a parametric analysis's table (VFP) or cases (standard): ``core.parametric``
+        return Identity("parametric", "unknown", suffix)
     return Identity("trend" if m.group(1).upper() == "TEND" else "profile",
                     "production" if m.group(2).upper() == "P" else "service", suffix)
 
@@ -134,8 +139,22 @@ def decode(data: bytes) -> tuple[str, str]:
     try:
         text, enc = data.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
-        text, enc = data.decode("cp1252", errors="replace"), "windows-1252"
+        text, enc = _decode_lines(data)
     return (text[1:] if text.startswith("\ufeff") else text), enc
+
+
+def _decode_lines(data: bytes) -> tuple[str, str]:
+    """Line by line: a Windows path written in ANSI (``# arquivo = C:\\Usuários…``) leaves the UTF-8 column
+    names readable. "mixed" when both kinds of line were found."""
+    parts, utf8, ansi = [], False, False
+    for line in data.split(b"\n"):
+        try:
+            parts.append(line.decode("utf-8"))
+            utf8 = utf8 or not line.isascii()
+        except UnicodeDecodeError:
+            parts.append(line.decode("cp1252", errors="replace"))
+            ansi = True
+    return "\n".join(parts), "mixed" if utf8 and ansi else "windows-1252"
 
 
 def to_number(value: str) -> float | None:
@@ -147,6 +166,27 @@ def to_number(value: str) -> float | None:
     except ValueError:
         return None
     return n if n == n and n not in (float("inf"), float("-inf")) else None
+
+
+_NOT_FINITE = re.compile(r"^[-+]?(?:nan|inf|infinity)(?:\(\w*\))?$", re.IGNORECASE)
+
+
+def cell_number(value: str) -> float | None:
+    """A table cell: a number, NaN for the engine's nan/inf (row kept), None when unreadable."""
+    n = to_number(value)
+    if n is None and _NOT_FINITE.match(value.strip()):
+        return math.nan
+    return n
+
+
+def _row(values: list[str]) -> tuple[list[float] | None, int]:
+    row: list[float] = []
+    for v in values:
+        n = cell_number(v)
+        if n is None:
+            return None, 0
+        row.append(n)
+    return row, sum(1 for v in row if v != v)
 
 
 def split_fields(line: str) -> list[str]:
@@ -178,6 +218,23 @@ def variable_name(column: Column) -> str:
     """Column name without unit and location marker (``Pressao``)."""
     text = re.sub(r"\s+[FC]\s*$", "", column.name)
     return UNIT_RE.sub("", text).strip()
+
+
+PRESSURE_NAMES, TEMPERATURE_NAMES = ("pressao", "pressure"), ("temperatura", "temperature")
+
+
+def pt_columns(columns: list[Column]) -> tuple[int, int] | None:
+    """The pressure and temperature columns of a profile at the same place (cell centres first), as
+    ``(temperature, pressure)`` indexes; None when the file has no such pair."""
+    def find(names: tuple[str, ...], loc: str) -> int:
+        return next((i for i, c in enumerate(columns)
+                     if fold(variable_name(c)) in names and c.location == loc), -1)
+
+    for loc in ("C", "F", ""):
+        ti, pi = find(TEMPERATURE_NAMES, loc), find(PRESSURE_NAMES, loc)
+        if ti >= 0 and pi >= 0:
+            return ti, pi
+    return None
 
 
 def _set_field(md: Metadata, key: str, value: str) -> None:
@@ -309,11 +366,12 @@ def parse(text: str, file: str = "", kind: str | None = None, line: str | None =
         if len(values) != len(ds.columns):
             ds.incomplete_rows += 1
             continue
-        row = [to_number(v) for v in values]
-        if any(v is None for v in row):
+        row, bad = _row(values)
+        if row is None:
             ds.incomplete_rows += 1
             continue
-        ds.rows.append(row)  # type: ignore[arg-type]
+        ds.bad_cells += bad
+        ds.rows.append(row)
     has_table = bool(ds.columns)
     if ds.error or ds.incomplete_rows or (not has_table and not ds.metrics) or (has_table and not ds.rows):
         ds.partial = True
@@ -342,6 +400,56 @@ def read(path: str | Path) -> Dataset:
         return Dataset(str(path), path.name, ident.kind if ident else "trend", ident.line if ident else "unknown",
                        partial=True, error=str(e))
     return parse(text, str(path), encoding=enc)
+
+
+_FRACTION = re.compile(r"^(.*-\d+)\.\d+$")
+
+
+def split_trend_partner(path: str | Path) -> Path | None:
+    """For a header-only ``TENDP-864.dat``, the data-only ``TENDP-864.175.dat`` beside it.
+
+    The engine (``SisProd.cpp``) names a trend point's header file after the rounded length and appends
+    the data to a file named after the exact length; until that is fixed, the two are read as one."""
+    path = Path(path)
+    try:
+        siblings = sorted(path.parent.glob(glob_escape(path.stem) + ".*" + path.suffix))
+    except OSError:
+        return None
+    for s in siblings:
+        m = _FRACTION.match(s.stem)
+        if m and m.group(1) == path.stem and s != path:
+            return s
+    return None
+
+
+def is_split_data(path: str | Path) -> bool:
+    """A data-only ``TENDP-864.175.dat`` whose header went to ``TENDP-864.dat``."""
+    path = Path(path)
+    m = _FRACTION.match(path.stem)
+    return bool(m) and (path.parent / (m.group(1) + path.suffix)).exists()  # type: ignore[union-attr]
+
+
+def glob_escape(text: str) -> str:
+    return re.sub(r"([*?\[])", r"[\1]", text)
+
+
+def read_trend(path: str | Path) -> Dataset:
+    """``read``, with the data of a split trend point (see ``split_trend_partner``) joined to its header."""
+    ds = read(path)
+    if not ds.columns or ds.rows:
+        return ds
+    partner = split_trend_partner(path)
+    if partner is None:
+        return ds
+    try:
+        header, enc = decode(Path(path).read_bytes())
+        data, _enc = decode(partner.read_bytes())
+    except OSError:
+        return ds
+    if header and not header.endswith(("\n", "\r")):
+        header += "\n"
+    joined = parse(header + data, str(path), encoding=enc)
+    return joined if joined.rows else ds
 
 
 def read_header(path: str | Path, limit: int = 64 * 1024) -> Dataset:
@@ -425,9 +533,13 @@ def index_profile(text: str, file: str = "", encoding: str = "utf-8") -> Profile
     t = next((i for i, c in enumerate(columns) if is_time_column(c.name)), -1)
     index.time_column = t
     current: Instant | None = None
+    truncated = bool(src) and not src.endswith(("\n", "\r"))
     for raw, start, nxt in _lines(src, header_end):
         stripped = raw.strip()
         if not stripped or stripped.startswith("#"):
+            continue
+        if truncated and nxt >= len(src):
+            index.incomplete_rows += 1  # an unterminated final line may be cut mid-number
             continue
         values = split_fields(stripped)
         time = to_number(values[t]) if 0 <= t < len(values) else md.time
@@ -471,9 +583,10 @@ def load_instant(path: str | Path, time: float) -> Dataset:
         return ds
     for raw, _s, _n in _lines(text[: inst.end], inst.start):
         values = split_fields(raw.strip())
-        row = [to_number(v) for v in values]
-        if len(row) == len(ds.columns) and all(v is not None for v in row):
-            ds.rows.append(row)  # type: ignore[arg-type]
+        row, bad = _row(values) if len(values) == len(ds.columns) else (None, 0)
+        if row is not None:
+            ds.bad_cells += bad
+            ds.rows.append(row)
     ds.metadata.time = time
     return ds
 

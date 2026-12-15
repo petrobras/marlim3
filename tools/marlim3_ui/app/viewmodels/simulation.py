@@ -77,7 +77,7 @@ def job_command(job: Job) -> str:
 
 
 def display(job: Job) -> tuple[str, str, str]:
-    state = "unreconciled" if job.unreconciled else job.state
+    state = "unreconciled" if job.unreconciled else job.shown_state
     return results_mod.DISPLAY.get(state, results_mod.DISPLAY["pending"])
 
 

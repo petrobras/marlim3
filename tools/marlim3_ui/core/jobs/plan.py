@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, TYPE_CHECKING
 
 from .. import jsonpointer as jp
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from ..schema import SchemaIndex
 
 DEPENDENCY_KEYS = frozenset({"pvtsimArq", "SnapShotArq", "arquivoAP", "arquivoPvtsim", "arquivoWax", "arquivo"})
+MESH_KEYS = frozenset({"elemento", "no", "poly"})  # files of a "malha" object (solver.cpp reads them from -p)
 AP_DEFAULT = "leituraAP.json"
 _CONTROL = re.compile(r"[\x00-\x1f]")
 
@@ -67,13 +68,18 @@ def collect_dependencies(value: Any, base_dir: Path) -> tuple[list[Dependency], 
     visited: set[str] = set()
 
     def visit(node: Any, ptr: str, base: Path, owner: Path | None) -> None:
+        in_mesh = jp.split(ptr)[-1:] == ["malha"]
         for child_ptr, key, child in _pointer_tokens(node, ptr):
-            if key in DEPENDENCY_KEYS and isinstance(child, str):
+            if (key in DEPENDENCY_KEYS or (in_mesh and key in MESH_KEYS)) and isinstance(child, str):
                 if not child.strip():
                     continue
                 where = f"{owner} {jp.display(child_ptr)}" if owner else jp.display(child_ptr)
                 if _CONTROL.search(child):
                     errors.append(tr("run.err.depPath", pointer=where))
+                    continue
+                if Path(child).is_absolute() or PureWindowsPath(child).is_absolute():
+                    # the engine reads <model folder> + value: an absolute path cannot be found
+                    errors.append(tr("run.err.depAbsolute", pointer=where, value=child))
                     continue
                 source = (base / child).resolve()
                 if not source.is_file():
@@ -129,6 +135,8 @@ def prepare_case(input_file: Path, schema: SchemaIndex | None = None) -> tuple[P
         text = data.decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
         return None, [tr("run.err.inputUnreadable", path=input_file, error=e)]
+    if text.startswith("\ufeff"):  # the engine's reader refuses it ("Valor indevido ou inesperado")
+        return None, [tr("run.err.bom", path=input_file)]
     parsed = parse(text)
     root = parsed.root
     if not parsed.ok or root is None or root.kind != "object":

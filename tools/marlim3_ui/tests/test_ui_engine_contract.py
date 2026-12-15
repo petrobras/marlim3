@@ -20,7 +20,8 @@ CLIMB = re.compile(r"__file__\)\.resolve\(\)\.parents\[(\d+)\]")
 
 def _package_modules() -> list[Path]:
     return [p for p in PACKAGE_DIR.rglob("*.py")
-            if "tests" not in p.relative_to(PACKAGE_DIR).parts and p != Path(resources.__file__)]
+            if not {"tests", ".venv"} & set(p.relative_to(PACKAGE_DIR).parts)  # .venv: a uv environment
+            and p != Path(resources.__file__)]
 
 
 def _strings_but_docstrings(tree: ast.AST) -> list[str]:

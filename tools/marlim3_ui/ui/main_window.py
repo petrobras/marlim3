@@ -44,6 +44,7 @@ from .components.toast import Toast
 from .document_tab import DocumentTab
 from .document_tabs import DocumentTabWidget
 from .live import Retranslatable, Themed
+from . import unit_prefs
 from .results_page import ResultsPage
 from .run_controller import RunController
 from .settings_page import PreferencesDialog
@@ -61,7 +62,7 @@ from .generator_window import GeneratorWindow
 from .library_page import LibraryPage
 from .shell.case_strip import CaseStrip
 from .tools_page import ToolsPage
-from .widgets import Banner, BannerSlot
+from .widgets import Banner, BannerSlot, connect_while
 
 MIN_WIDTH, MIN_HEIGHT = 1024, 640
 DEFAULT_SIZE = (1480, 900)
@@ -76,6 +77,7 @@ class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, Q
     def __init__(self, prefs: Preferences | QSettings | None = None):
         super().__init__()
         self.prefs = Preferences.of(prefs) if prefs is not None else services().prefs
+        unit_prefs.load(self.prefs)  # the units shown, before any view reads them
         self.svc = services()
         self.workspace = context().workspace
         self.docs = ActiveDocument(self)
@@ -179,10 +181,10 @@ class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, Q
         self.documents.bar.detachRequested.connect(self._detach_index)
         self.documents.bar.menuRequested.connect(self._tab_menu)
         self.workspace.recentChanged.connect(self.start.refresh)
-        self.svc.error.connect(lambda m: self._global(m, True))
-        self.svc.notice.connect(lambda m: self._global(m, False))
-        self.svc.progress.connect(lambda _tool, m: self.statusBar().showMessage(m, 6000))
-        self.svc.jobsChanged.connect(lambda *_: self._update_status_bar())
+        connect_while(self, self.svc.error, lambda m: self._global(m, True))
+        connect_while(self, self.svc.notice, lambda m: self._global(m, False))
+        connect_while(self, self.svc.progress, lambda _tool, m: self.statusBar().showMessage(m, 6000))
+        connect_while(self, self.svc.jobsChanged, lambda *_: self._update_status_bar())
         self.svc.settingsChanged.connect(self._update_status_bar)
         self.svc.settingsChanged.connect(self._update_toolbar)
 

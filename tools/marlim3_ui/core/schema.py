@@ -23,6 +23,11 @@ except ImportError:  # pragma: no cover - exercised only in broken installs
 
 _MISSING = object()
 
+# Keys whose schema unit is not the unit the engine reads: the gas-lift valve's calibration is read in
+# kgf/cm2 (gauge, shown as any pressure) and in °C (SisProd.cpp), while the schema says psi and degF.
+# Remove an entry once the schema is corrected (tests/test_unit_system.py notices the change).
+UNIT_FIXES: dict[str, str] = {"pressaoCalibracao": "kgf/cm2", "temperaturaCalibracao": "degC"}
+
 
 @dataclass
 class PropertyHelp:
@@ -93,7 +98,7 @@ class SchemaIndex:
         t = sub.get("type")
         type_text = " | ".join(t) if isinstance(t, list) else t
         default = sub.get("default", _MISSING)
-        unit = sub.get("unit")
+        unit = UNIT_FIXES.get(key or "", sub.get("unit"))
         description = sub.get("description")
         enum = sub.get("enum")
         return PropertyHelp(

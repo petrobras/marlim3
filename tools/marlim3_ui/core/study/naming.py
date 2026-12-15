@@ -96,7 +96,9 @@ def format_name(tokens: list[tuple[str, Any]], ordinal: int, count: int, base: s
         elif kind == "k":
             parts.append(sanitize(keys[arg - 1]))
         else:
-            parts.append(sanitize(format_cell(values[arg - 1])))
+            value = values[arg - 1]  # a list without the space a cell shows after its commas: 1,2
+            text = ",".join(format_cell(v) for v in value) if isinstance(value, list) else format_cell(value)
+            parts.append(sanitize(text))
     name = "".join(parts)
     issue = name_issue(name)
     if issue:

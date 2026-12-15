@@ -59,6 +59,27 @@ def test_segmented_control_reports_user_choices_only(app, qtbot):
     assert blocker.args == ["a"] and seg.value() == "a"
 
 
+def test_segmented_control_folds_what_does_not_fit_into_a_menu(app, qtbot):
+    keys = ["a", "b", "c", "d", "e", "f"]
+    seg = SegmentedControl([(k, f"Opção {k}") for k in keys], "a", foldable=True)
+    qtbot.addWidget(seg)
+    seg.show()
+    one = seg.buttons["a"].sizeHint().width()
+    seg.fit(one * 3 + seg.overflow.sizeHint().width())
+    assert seg.folded == ["d", "e", "f"] and seg.overflow.isVisible()
+    assert [k for k in keys if seg.buttons[k].isVisible()] == ["a", "b", "c"]
+    assert seg.minimumSizeHint().width() < one * 2 + seg.overflow.sizeHint().width()  # a window can be narrow
+    chosen = []
+    seg.changed.connect(chosen.append)
+    menu = seg.overflow.menu()
+    menu.aboutToShow.emit()
+    assert [a.text() for a in menu.actions()] == ["Opção d", "Opção e", "Opção f"]
+    menu.actions()[2].trigger()
+    assert chosen == ["f"] and seg.value() == "f" and seg.buttons["f"].isVisible()  # the choice is shown
+    seg.fit(10_000)
+    assert not seg.folded and not seg.overflow.isVisible()
+
+
 def test_search_field_debounces_and_escape_clears(app, qtbot):
     field = SearchField("Filtrar")
     qtbot.addWidget(field)

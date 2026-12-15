@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import os
+
 import logging
 from pathlib import Path
 from typing import Any
@@ -32,6 +34,17 @@ WATCH_DELAY_MS = 250  # changes on disk settle (editors write in steps) before t
 SAVE_QUIET_MS = 300  # our own save does not count as a change on disk
 
 
+def _confirm_unreferenced(self: Any, pointer: str) -> bool:
+    """Removing an item others refer to (a fluid, a material…) is confirmed, with how many do."""
+    model = self.model if self.doc is not None and self.doc.visual_ok else None
+    found = references.users(model, pointer) if isinstance(model, dict) else []
+    if not found:
+        return True
+    listing = "\n".join("• " + jp.display(p) for p in found[:8]) + ("\n…" if len(found) > 8 else "")
+    return self.confirm(tr("dialog.removeUsed.title"),
+                        tr("dialog.removeUsed.text", item=jp.display(pointer), count=len(found), list=listing))
+
+
 def _command(name: str):
     """A controller method that applies the drafts, then runs ``Editor.<name>(*args, revision)``.
 
@@ -40,6 +53,9 @@ def _command(name: str):
 
     def run(self, *args) -> bool:
         self.flush()
+        target = args[0] if name == "remove" else jp.child(args[0], args[1]) if name == "remove_row" else None
+        if target is not None and not _confirm_unreferenced(self, target):
+            return False
         args = _to_doc(self, name, args)
         return self._guard(lambda: getattr(self.editor, name)(*args, self.doc.revision))
 
@@ -210,10 +226,13 @@ class DocumentController(QObject):
             log.warning("could not open %s: %s", path, e)
             self.error.emit(tr("run.err.inputUnreadable", path=path, error=e))
             return False
-        text, removed = strip_null_members(doc.text)  # keys some tools write as null: removed (one undo step)
-        if removed:
+        bom = doc.text.startswith("\ufeff")  # the engine refuses a model that starts with one
+        text, removed = strip_null_members(doc.text[1:] if bom else doc.text)  # keys some tools write as null
+        if removed or bom:  # removed: one undo step, the file unsaved until the user saves it
             doc.set_text(text, doc.revision)
         self._set_document(doc)
+        if bom:
+            self.notice.emit(tr("doc.bomRemoved"))
         if removed:
             shown = ", ".join(jp.display(p) for p in removed[:5]) + ("…" if len(removed) > 5 else "")
             self.notice.emit(tr("doc.nullsRemoved", count=len(removed), keys=shown))
@@ -247,6 +266,12 @@ class DocumentController(QObject):
         target = Path(path) if path else self.doc.path
         if target is None:
             return False
+        if not self.doc.parsed.ok and not self.confirm(tr("dialog.saveInvalid.title"),
+                                                       tr("dialog.saveInvalid.text", name=target.name)):
+            return False  # the engine would refuse it: saved only when the user says so
+        if target.exists() and not os.access(target, os.W_OK) and not self.confirm(
+                tr("dialog.readOnly.title"), tr("dialog.readOnly.text", name=target.name)):
+            return False
         self.file_watch.hush()
         try:
             try:
@@ -271,6 +296,10 @@ class DocumentController(QObject):
 
     def reload(self) -> None:
         if not self.doc or not self.doc.path:
+            return
+        self.flush()  # drafts of an open cell count as edits too
+        if self.doc.dirty and not self.confirm(tr("dialog.reload.title"),
+                                               tr("dialog.reload.text", name=self.doc.path.name)):
             return
         try:
             self.doc.reload()
@@ -311,6 +340,8 @@ class DocumentController(QObject):
 
     add_row = _command("add_row")  # (array pointer)
     remove_row = _command("remove_row")  # (array pointer, index)
+    append_items = _command("append_items")  # (array pointer, [value, …]): one undo step
+    remove_items = _command("remove_items")  # (array pointer, [index, …]): one undo step
     insert = _command("insert")  # (parent pointer, key or None, value)
     replace = _command("replace")  # (pointer, value)
     set_values = _command("set_values")  # ([(pointer, value), …]): one write, one undo step

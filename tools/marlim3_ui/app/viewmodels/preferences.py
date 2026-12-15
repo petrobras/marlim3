@@ -19,8 +19,8 @@ from ...core import settings as settings_mod
 from ...core.i18n import tr
 from ...core.settings import Engine, Settings
 
-SECTIONS = ("general", "engines", "execution", "python", "mr2", "data")
-SECTION_ICONS = {"general": "settings", "engines": "engine", "execution": "run", "python": "command",
+SECTIONS = ("general", "units", "engines", "execution", "python", "mr2", "data")
+SECTION_ICONS = {"general": "settings", "units": "units", "engines": "engine", "execution": "run", "python": "command",
                  "mr2": "file", "data": "reopen"}
 
 

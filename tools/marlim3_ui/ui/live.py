@@ -7,6 +7,8 @@
 * **Theme.** ``broadcast_theme()`` sends ``THEME_CHANGE`` down the same tree (after
   ``theme.apply``, or when the OS scheme changed). A widget that mixes in ``Themed`` has its
   ``apply_theme()`` called.
+* **Units.** ``broadcast_units()`` sends ``UNITS_CHANGE`` the same way when the units shown change
+  (``core.unit_system``): a widget that mixes in ``UnitAware`` has its ``apply_units()`` called.
 
 Put the mixin first: ``class StartPage(Retranslatable, QWidget)``. A widget updates only itself
 and the non-widget objects it owns (a syntax highlighter, say): its child widgets get their
@@ -19,6 +21,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QLibraryInfo, QObject, Qt, 
 from PySide6.QtWidgets import QApplication, QWidget
 
 THEME_CHANGE = QEvent.Type(QEvent.registerEventType())
+UNITS_CHANGE = QEvent.Type(QEvent.registerEventType())
 
 
 class Retranslatable:
@@ -43,6 +46,19 @@ class Themed:
         return super().event(event)
 
     def apply_theme(self) -> None:  # pragma: no cover - overridden
+        raise NotImplementedError
+
+
+class UnitAware:
+    """Mixin for a QWidget with ``apply_units()``: called whenever the units shown change."""
+
+    def event(self, event: QEvent) -> bool:
+        if event.type() == UNITS_CHANGE:
+            self.apply_units()
+            return True
+        return super().event(event)  # type: ignore[misc]  # the QWidget it is mixed into
+
+    def apply_units(self) -> None:  # pragma: no cover - overridden
         raise NotImplementedError
 
 
@@ -97,3 +113,16 @@ def broadcast_theme() -> None:
     """Tell every widget that the theme changed (``Themed.apply_theme``), parents first."""
     for top in _roots():
         _send_theme(top)
+
+
+def _send_units(widget: QWidget) -> None:
+    QCoreApplication.sendEvent(widget, QEvent(UNITS_CHANGE))
+    for child in widget.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly):
+        if _alive(child):
+            _send_units(child)
+
+
+def broadcast_units() -> None:
+    """Tell every widget that the units shown changed (``UnitAware.apply_units``), parents first."""
+    for top in _roots():
+        _send_units(top)

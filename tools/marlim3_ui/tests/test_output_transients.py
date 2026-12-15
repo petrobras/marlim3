@@ -75,3 +75,26 @@ def test_paired_time_keys():
                     "ip": [10, 10], "ativo": True}]}
     found = trn.series(doc)
     assert [(s.label, s.key) for s in found] == [("ipr[0]", "pressaoEstatica")]  # ip never changes
+
+
+def test_spread_trend_points_are_whole_metres():
+    """H13: a fractional length gets no data (the engine names its header and data files differently)."""
+    assert out.distribute(864.35, 3) == [0, 432, 864]
+    assert all(isinstance(v, int) for v in out.distribute(1728.7, 7))
+
+
+def test_trend_points_are_added_and_removed_without_rewriting_the_others():
+    """L9: ``1E3`` stays ``1E3``; one undo step each."""
+    from marlim3_ui.core.editing import Editor
+    from marlim3_ui.core.jsondoc import Document
+
+    doc = Document('{\n  "tendP": [\n    {"id": 0, "comprimentoMedido": 1E3},\n'
+                   '    {"id": 1, "comprimentoMedido": -0}\n  ]\n}\n')
+    ed = Editor(doc, None)
+    ed.append_items("/tendP", [{"id": 2, "comprimentoMedido": 5}, {"id": 3, "comprimentoMedido": 6}],
+                    doc.revision)
+    assert "1E3" in doc.text and "-0" in doc.text and [p["id"] for p in doc.value["tendP"]] == [0, 1, 2, 3]
+    ed.remove_items("/tendP", [1, 2], doc.revision)
+    assert "1E3" in doc.text and [p["id"] for p in doc.value["tendP"]] == [0, 3]
+    ed.remove_items("/tendP", [1], doc.revision)
+    assert [p["id"] for p in doc.value["tendP"]] == [0]

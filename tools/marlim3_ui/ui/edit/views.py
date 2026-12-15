@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..live import Retranslatable
-from ...core import geometry
+from ...core import geometry, model_checks
 from ...core import jsonpointer as jp
 from ...core import summary as summary_mod
 from ...core.i18n import tr
@@ -154,7 +154,7 @@ class SummaryView(LazyRefresh, QScrollArea):
             name = tr("xy.production") if ln.line == geometry.PRODUCTION else tr("xy.service")
             cells = [
                 (tr("summary.length"), f"{summary_mod.format_length(ln.total_length)} m"),
-                (tr("summary.cells"), f"{ln.cell_count:,}".replace(",", ".")),
+                (tr("summary.cells"), f"{ln.cell_count:,}".replace(",", "\u202f")),
                 (tr("summary.minCell"), link(ln.min_pointer, f"{summary_mod.format_length(ln.min_cell)} m")),
                 (tr("summary.maxCell"), link(ln.max_pointer, f"{summary_mod.format_length(ln.max_cell)} m")),
                 (tr("summary.equipment"),
@@ -405,7 +405,7 @@ class ProblemsView(Retranslatable, QTreeWidget):
                 prod = geometry.build_line(model, geometry.PRODUCTION)
                 serv = geometry.build_line(model, geometry.SERVICE)
                 geometry_issues = [replace(i, pointer=self.controller.doc_pointer(i.pointer))
-                                   for i in prod.diagnostics + serv.diagnostics]
+                                   for i in prod.diagnostics + serv.diagnostics + model_checks.check(model)]
         return summary_mod.problems(doc.parsed, schema_issues, geometry_issues)
 
     def refresh(self) -> None:

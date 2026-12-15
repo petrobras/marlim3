@@ -7,6 +7,7 @@ never replace pending typing silently: the user chooses.
 
 from __future__ import annotations
 
+import bisect
 import json
 
 from PySide6.QtCore import QRegularExpression, QTimer
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
 from ..live import Themed
 from ...core import jsonpointer as jp
 from ...core.i18n import tr
+from ...core import text_tools
 from ...core.jsondoc import Node, parse
 from ..theme import mono_font, tokens
 from ..components.icon_label import IconLabel
@@ -25,6 +27,12 @@ from ..widgets import context_menu, help_tooltip
 from .code_editor import CodeEditor, FindBar
 
 CONSOLIDATE_MS = 350
+
+
+def editor_text(edit) -> str:
+    """The editor's text as typed: non-breaking spaces and line separators kept (``toPlainText`` turns
+    them into spaces and line ends, which would change a string's value)."""
+    return edit.document().toRawText().replace("\u2029", "\n")
 
 
 class JsonHighlighter(QSyntaxHighlighter):
@@ -104,6 +112,9 @@ class TextView(Themed, QWidget):
         self._loading = False
         self._base_revision = -1
         self._conflict = False
+        self._shown: str | None = None  # the editor's text the document last matched
+        self._map_of: tuple[int, int] | None = None
+        self._map_value: tuple[str, list[int]] = ("", [0])
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -184,6 +195,7 @@ class TextView(Themed, QWidget):
             self.edit.setPlainText(doc.text if doc else "")
         finally:
             self._loading = False
+        self._shown = editor_text(self.edit)
         self._pending = False
         self._conflict = False
         self._base_revision = doc.revision if doc else -1
@@ -192,8 +204,9 @@ class TextView(Themed, QWidget):
 
     def _doc_changed(self) -> None:
         doc = self.controller.doc
-        if doc is None or doc.text == self.edit.toPlainText():
+        if doc is None or self._map(doc)[0] == editor_text(self.edit):
             self._base_revision = doc.revision if doc else -1
+            self._shown = editor_text(self.edit)
             self._mark_issues()
             return
         if self._pending:
@@ -207,8 +220,9 @@ class TextView(Themed, QWidget):
             self.edit.setPlainText(doc.text)
         finally:
             self._loading = False
+        self._shown = editor_text(self.edit)
         cursor = self.edit.textCursor()
-        cursor.setPosition(min(pos, len(doc.text)))
+        cursor.setPosition(min(pos, len(self._shown)))
         self.edit.setTextCursor(cursor)
         self.edit.verticalScrollBar().setValue(scroll)
         self._base_revision = doc.revision
@@ -245,7 +259,10 @@ class TextView(Themed, QWidget):
         self._timer.stop()
         if not self._pending or self._conflict or self.controller.doc is None:
             return
-        text = self.edit.toPlainText()
+        after = editor_text(self.edit)
+        doc = self.controller.doc
+        # only the range changed goes into the file: its line ends, byte-order mark and other lines stay
+        text = text_tools.splice(doc.text, self._shown if self._shown is not None else after, after)
         self._pending = False
         if not self.controller.set_document_text(text, self._base_revision):
             self._pending = True
@@ -253,6 +270,17 @@ class TextView(Themed, QWidget):
             self._show_conflict(True)
             return
         self._base_revision = self.controller.doc.revision
+        self._shown = after
+
+    def _map(self, doc) -> tuple[str, list[int]]:
+        """The document's text as the editor shows it, and where each of its positions is in the file."""
+        if self._map_of != (id(doc), doc.revision):
+            self._map_of, self._map_value = (id(doc), doc.revision), text_tools.shown_text(doc.text)
+        return self._map_value
+
+    def _same_text(self, doc) -> bool:
+        """The editor shows exactly the document (offsets of ``doc.parsed`` are offsets in the editor)."""
+        return doc.text == editor_text(self.edit)
 
     @property
     def has_pending(self) -> bool:
@@ -267,7 +295,7 @@ class TextView(Themed, QWidget):
             self.status.setText("")
             self.edit.set_layer("issues", [])
             return
-        parsed = doc.parsed if doc.text == self.edit.toPlainText() else parse(self.edit.toPlainText())
+        parsed = doc.parsed if self._same_text(doc) else parse(editor_text(self.edit))  # editor offsets
         issues = [i for i in parsed.issues if i.offset is not None]
         t = tokens()
         for issue in issues[:200]:
@@ -300,11 +328,12 @@ class TextView(Themed, QWidget):
 
     def hover(self, pos, global_pos) -> None:
         doc = self.controller.doc
-        if doc is None or doc.text != self.edit.toPlainText() or not doc.parsed.ok:
+        if doc is None or self._pending or not doc.parsed.ok:
             QToolTip.hideText()
             return
+        shown, where = self._map(doc)
         offset = self.edit.cursorForPosition(pos).position()
-        node = node_at(doc.parsed.root, offset)
+        node = node_at(doc.parsed.root, where[min(offset, len(where) - 1)])  # the file's offset
         if node is None or node.pointer == "":
             QToolTip.hideText()
             return
@@ -323,17 +352,26 @@ class TextView(Themed, QWidget):
             for m in parent.members or []:
                 if m.value is node:
                     start = m.key_start
+        _shown, where = self._map(doc)
+
+        def at(offset: int) -> int:  # the file's offset in the editor (a \r\n is one character there)
+            return bisect.bisect_left(where, offset)
+
         c = self.edit.textCursor()
-        c.setPosition(start)
-        c.setPosition(min(node.end, start + 400) if node.kind not in ("object", "array") else start + 1,
+        c.setPosition(at(start))
+        c.setPosition(at(min(node.end, start + 400) if node.kind not in ("object", "array") else start + 1),
                       QTextCursor.MoveMode.KeepAnchor)
         self.edit.setTextCursor(c)
         self.edit.centerCursor()
         self.edit.setFocus()
 
     def reveal_offset(self, offset: int) -> None:
+        """Move the cursor to ``offset`` of the file (a \r\n is one character in the editor)."""
+        doc = self.controller.doc
+        if doc is not None and not self._pending:
+            offset = bisect.bisect_left(self._map(doc)[1], offset)
         c = self.edit.textCursor()
-        c.setPosition(max(0, min(offset, len(self.edit.toPlainText()))))
+        c.setPosition(max(0, min(offset, len(editor_text(self.edit)))))
         self.edit.setTextCursor(c)
         self.edit.centerCursor()
         self.edit.setFocus()

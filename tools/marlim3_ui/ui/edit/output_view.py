@@ -431,7 +431,7 @@ class TrendsPane(Retranslatable, Panel):
         template = self._template(model)
         cm = template.get("comprimentoMedido") if template else None
         at = min(length, float(cm)) if isinstance(cm, (int, float)) else length
-        return write(self.docs, out.new_points(model, self.which(), [out.tidy(at)], template))
+        return self._append(model, [out.tidy(at)], template)
 
     def spread(self) -> bool:
         model = model_of(self.docs)
@@ -442,8 +442,7 @@ class TrendsPane(Retranslatable, Panel):
                                         length=format_cell(round(length, 3))), 5, 1, 500)
         if not ok:
             return False
-        return write(self.docs, out.new_points(model, self.which(), out.distribute(length, count),
-                                               self._template(model)))
+        return self._append(model, out.distribute(length, count), self._template(model))
 
     def remove(self) -> bool:
         model = model_of(self.docs)
@@ -453,7 +452,15 @@ class TrendsPane(Retranslatable, Panel):
         if QMessageBox.question(self, tr("out.trends.remove"), tr("out.trends.remove.confirm", count=len(rows))) \
                 != QMessageBox.StandardButton.Yes:
             return False
-        return write(self.docs, out.remove_points(model, self.which(), [self.points[r].index for r in rows]))
+        key = out.TRENDS[self.which()]
+        return self.docs.remove_items(jp.join([key]), [self.points[r].index for r in rows])  # others untouched
+
+    def _append(self, model, lengths: list[float], template) -> bool:
+        """New points after the others, whose text stays as it is (``1E3`` is not rewritten ``1000.0``)."""
+        key = out.TRENDS[self.which()]
+        if isinstance(model.get(key), list) and model[key]:
+            return self.docs.append_items(jp.join([key]), out.new_items(model, self.which(), lengths, template))
+        return write(self.docs, out.new_points(model, self.which(), lengths, template))
 
     def retranslate(self) -> None:
         self.title.setText(tr("out.trends"))

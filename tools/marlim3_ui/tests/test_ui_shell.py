@@ -55,6 +55,8 @@ def prefs(tmp_path):
     for w in list(windows()):
         for t in w.documents.all_tabs():
             t.docs.doc = None
+        if hasattr(w, "generator"):
+            w.generator.ap.history.dirty = False  # nothing to ask on close
         w.close()
         w.deleteLater()
     ctx.workspace.clear()
@@ -245,6 +247,34 @@ def test_detach_moves_the_document_with_its_history(window, models, qtbot):
     assert not window.documents.is_marked_unsaved(0)
     assert new.documents.is_marked_unsaved(0)
     new.docs.undo()
+
+
+def test_closed_second_window_ignores_app_wide_signals(window, models, qtbot):
+    """H2: a closed window's slots are dropped; app-wide signals raise nothing afterwards."""
+    from marlim3_ui.core.jobs import Job
+
+    window.open_path(models[0])
+    tab = window.open_path(models[1])
+    new = window.detach_tab(tab)
+    new.close()
+    new.deleteLater()
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert not shiboken6.isValid(new)
+    errors = []
+    old_hook, sys.excepthook = sys.excepthook, lambda *a: errors.append(a)
+    try:
+        svc = services()
+        svc.error.emit("x")
+        svc.notice.emit("x")
+        svc.progress.emit("tool", "x")
+        svc.jobsChanged.emit(Job("j", str(models[1]), str(models[1].parent / "b"), {"id": "x"}))
+        svc.toolStateChanged.emit()
+        svc.settingsChanged.emit()
+        svc.jobOutput.emit("id", "stdout", "x")
+        QApplication.processEvents()
+    finally:
+        sys.excepthook = old_hook
+    assert errors == []
 
 
 # ---------------------------------------------------------------- engine choice
@@ -515,7 +545,8 @@ def test_plot_copy_image_and_data(chart, tmp_path):
     assert not QApplication.clipboard().image().isNull()
     chart.copy_data()
     lines = QApplication.clipboard().text().splitlines()
-    assert lines[0].split("\t") == ["Pressão · x", "Pressão · y", "Temperatura · x", "Temperatura · y"]
+    shown = ["Pressão · x (m)", "Pressão · y (bar)", "Temperatura · x (m)", "Temperatura · y (°C)"]  # units shown
+    assert lines[0].split("\t") == shown
     assert lines[1].split("\t") == ["0", "10", "0", "1"] and len(lines) == 4
     out = tmp_path / "c.csv"
     from marlim3_ui.ui import plot_menu
@@ -559,6 +590,67 @@ def test_plot_modes_grid_crosshair_and_log(chart):
     chart.set_log_y(True)
     assert chart.getPlotItem().getAxis("left").logMode
     chart.set_log_y(False)
+
+
+def test_plot_toolbar_has_the_five_tools_and_shows_over_the_chart(chart):
+    from marlim3_ui.ui.plot_toolbar import TOOLS
+
+    bar = chart.toolbar
+    assert list(bar.buttons) == [k for k, *_r in TOOLS]
+    for key, _icon, label, checkable in TOOLS:
+        b = bar.buttons[key]
+        assert b.toolTip() == main_window.tr(label) == b.accessibleName() and b.isCheckable() == checkable
+    bar.hide()  # until the pointer comes over the chart (or the focus into it)
+    QApplication.sendEvent(chart, QEvent(QEvent.Type.Enter))
+    assert bar.isVisible() and bar.geometry().right() < chart.width() and bar.y() < 20  # top-right corner
+    vb = chart.getPlotItem().getViewBox()
+    vb.setRange(xRange=(5, 6), yRange=(100, 200), padding=0)
+    bar.buttons["fit"].click()
+    assert vb.viewRange()[0][0] <= 0 <= 2 <= vb.viewRange()[0][1]
+
+
+def test_plot_toolbar_tracks_the_nearest_point_with_x_and_y(chart):
+    from PySide6.QtCore import QPointF
+
+    chart.set_crosshair(True)
+    chart.toolbar.buttons["track"].click()
+    assert chart.tracker.on and not chart.crosshair.on  # one readout at a time
+    pressure, temperature = chart.named_curves()
+    chart.set_series_visible(temperature, False)  # the two lines lie on each other, each on its own axis
+    vb = pressure.getViewBox()
+    near = vb.mapViewToScene(QPointF(1.1, 20.5))
+    chart.tracker.moved(near)
+    dot, label = chart.tracker.items
+    assert label.toPlainText().splitlines() == ["Pressão", "Comprimento = 1 m", "y = 20 bar"]
+    assert list(dot.data["x"]) == [1] and dot.getViewBox() is vb
+    chart.set_axis_unit(chart.getPlotItem().getAxis("bottom"), "km")
+    chart.tracker.moved(near)
+    assert "Comprimento = 0.001 km" in chart.tracker.items[1].toPlainText()  # in the units shown
+    chart.set_axis_unit(chart.getPlotItem().getAxis("bottom"), None)
+    chart.set_crosshair(True)
+    assert not chart.tracker.on and not chart.toolbar.buttons["track"].isChecked() and not chart.tracker.items
+
+
+def test_plot_toolbar_markers_and_copies(chart):
+    curves = chart.named_curves()
+    chart.toolbar.buttons["markers"].click()
+    assert chart.markers and all(c.opts["symbol"] == "o" for c in curves)
+    texts = _texts(chart.build_menu())
+    assert main_window.tr("plot.markers") in texts and main_window.tr("plot.track") in texts
+    chart.toolbar.buttons["markers"].click()
+    assert all(c.opts["symbol"] is None for c in curves)
+    chart.set_markers(True)
+    added = chart.add_curve([0, 1], [5, 6], "bar", "Nova", "#0000ff")
+    assert added.opts["symbol"] == "o"  # drawn while markers are on
+    chart.set_markers(False)
+    assert added.opts["symbol"] is None
+    QApplication.clipboard().clear()
+    chart.toolbar._show()
+    chart.toolbar.buttons["copy-image"].click()
+    image = QApplication.clipboard().image()
+    assert not image.isNull() and chart.toolbar.isVisible()  # left out of the copy, shown again
+    chart.toolbar.buttons["copy-data"].click()
+    assert QApplication.clipboard().text().splitlines()[0].startswith("Pressão · x (m)\tPressão · y (bar)")
 
 
 def test_xy_menu_offers_actions_for_the_object_under_the_pointer(window, models, qtbot):
@@ -994,7 +1086,7 @@ def test_preferences_open_as_a_dialog(window):
     assert window.preferences.isVisible() and window.current_page() == before
     assert not window.activity.buttons["settings"].isCheckable()
     page = window.settings_page
-    assert page.sections.count() == 6 and page.current_section() == "general"  # … and Dados salvos
+    assert page.sections.count() == 7 and page.current_section() == "general"  # … Unidades … and Dados salvos
     window.preferences.close()
     window.configure_engine()
     assert window.preferences.isVisible() and page.current_section() == "engines"
@@ -1420,6 +1512,70 @@ def test_text_view_has_its_own_tree(window, models):
     assert '"dutosProducao"' in tab.text.edit.textCursor().block().text()
 
 
+def test_typing_in_the_text_view_changes_only_that_in_a_crlf_file(window, models, monkeypatch):
+    """H3, H4, H9, C7, M17: the Text view keeps line ends; a byte-order mark goes on open; Reload asks; saving
+    invalid JSON asks; an edited AP / VFP file is not dropped on close; a file deleted outside counts."""
+    from PySide6.QtGui import QTextCursor
+
+    path = models[0]
+    original = path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\n", "\r\n")
+    path.write_bytes(("\ufeff" + original).encode("utf-8"))
+    tab = window.open_path(path)
+    assert window.docs.doc.text == original and window.docs.doc.dirty  # M17: the engine refuses a BOM
+    window.docs.save()
+    tab.show_view("text")
+    cursor = tab.text.edit.textCursor()
+    cursor.movePosition(QTextCursor.MoveOperation.End)
+    cursor.insertText(" ")
+    tab.text.flush()
+    assert window.docs.doc.text == original + " "
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No)
+    window.docs.reload()
+    assert asked and window.docs.doc.dirty  # declined: the edit is kept
+    tab.text.edit.setPlainText("{")
+    tab.text._pending = True
+    tab.text.flush()
+    assert not window.docs.save() and len(asked) == 2  # not valid JSON: asked, declined
+    ap_page = window.generator.ap
+    ap_page.history.dirty = True
+    monkeypatch.setattr(ap_page, "maybe_close", lambda: False)
+    monkeypatch.setattr(tab, "maybe_close", lambda: True)
+    assert not window._confirm_unsaved()
+    ap_page.history.dirty = False
+
+
+def test_unsaved_edits_are_drafted_and_offered_back_after_a_crash(window, models, tmp_path, monkeypatch):
+    """M13: a draft per dirty tab; gone once saved; after a crash, opened again as unsaved edits."""
+    from marlim3_ui.core.drafts import Drafts
+    from marlim3_ui.ui import autosave
+
+    drafts = Drafts(tmp_path / "drafts")
+    saver = autosave.Autosave(window.workspace, drafts)
+    tab = window.open_path(models[0])
+    text = tab.docs.doc.text
+    assert tab.docs.set_document_text(text + " ")
+    saver.tick()
+    assert [d.path for d in drafts.entries()] == [tab.docs.doc.path]
+    saver.timer.stop()  # the crash: the draft stays
+    tab.docs.set_document_text(text)
+    assert not tab.docs.doc.dirty
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    assert autosave.recover(window, drafts) == 1
+    assert tab.docs.doc.text == text + " " and tab.docs.doc.dirty and not drafts.entries()
+    saver.tick()
+    tab.docs.set_document_text(text)
+    saver.tick()  # clean again: its draft is removed
+    assert not drafts.entries()
+
+
+def test_a_file_deleted_outside_counts_as_unsaved(window, models):
+    tab = window.open_path(models[0])
+    assert not tab.dirty
+    models[0].unlink()
+    assert tab.dirty and tab.is_dirty_now()
+
+
 def test_finished_simulation_chip_has_a_menu(window, models, tmp_path, monkeypatch):
     from marlim3_ui.core.jobs import Job
 
@@ -1501,7 +1657,7 @@ def test_demos_menu_and_engine_folder_scan(window, tmp_path, monkeypatch):
     assert page.add_folder_engines() == 1 and len(page.rows) == before + 1
     assert page.rows[-1].name.text() == "3.10.3"
     assert page.add_folder_engines() == 0  # already listed
-    assert not page.confirm_replace.isChecked()
+    assert page.confirm_replace.isChecked()  # on by default: the previous run's files go to the Recycle Bin
     page.discard()
     window.preferences.close()
 

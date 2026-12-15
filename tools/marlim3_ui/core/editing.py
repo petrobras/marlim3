@@ -11,12 +11,14 @@ Rules:
 
 from __future__ import annotations
 
+import math
+
 from typing import Any
 
 from . import jsonpointer as jp
 from .i18n import tr
 from .jsondoc import Document, EditError, Node, TextEdit, dumps, indent_unit, insert_item, insert_member, insert_members
-from .jsondoc import pretty, reindent, remove_item, remove_member, replace_value
+from .jsondoc import _separator, pretty, reindent, remove_item, remove_member, replace_value
 from .presentation import CellError, parse_cell
 from .schema import SchemaIndex
 from .model import as_dict
@@ -154,7 +156,8 @@ class Editor:
                     or self._schema_item(array_pointer, node) is not None)
 
     def add_row(self, array_pointer: str, expected_revision: int) -> int:
-        """Append a copy of the first item (or of the last removed one)."""
+        """Append a copy of the first item (or of the last removed one); an item with a numeric ``id`` gets a
+        new one (one more than the largest), never a copy: the engine and the references would see the first."""
         self.doc._check(expected_revision)
         self._require_visual()
         arr = self.doc.node(array_pointer)
@@ -172,6 +175,7 @@ class Editor:
             if item is None:
                 raise EditRejected(tr("table.noFirstItem"))
             source = item
+        source = _with_new_id(source, arr.items or [])
         return self.doc.apply([insert_item(self.doc.text, arr, source)], expected_revision)
 
     def remove_row(self, array_pointer: str, index: int, expected_revision: int) -> int:
@@ -232,6 +236,51 @@ class Editor:
         else:
             raise EditRejected(tr("edit.pasteTarget"))
         return self.doc.apply([edit], expected_revision)
+
+    def append_items(self, array_pointer: str, values: list[Any], expected_revision: int) -> int:
+        """Append ``values`` to a list in one step, leaving its other items' text as it is."""
+        self.doc._check(expected_revision)
+        self._require_visual()
+        arr = self.doc.node(array_pointer)
+        if arr is None or arr.kind != "array":
+            raise EditRejected(tr("edit.missingNode", pointer=jp.display(array_pointer)))
+        count = len(arr.items or [])
+        for n, value in enumerate(values):
+            self._check_schema(jp.child(array_pointer, count + n), ..., value)
+        sources = [self._value_text(arr, v) for v in values]
+        if not sources:
+            return self.doc.revision
+        first = insert_item(self.doc.text, arr, sources[0])
+        sep = _separator(self.doc.text, arr, arr.items[0].start) if arr.items else \
+            "\n" + self.doc.indent_of(arr) + indent_unit(self.doc.text)
+        tail = "".join("," + sep + src for src in sources[1:])
+        return self.doc.apply([TextEdit(first.start, first.end, first.text + tail)], expected_revision)
+
+    def remove_items(self, array_pointer: str, indexes: list[int], expected_revision: int) -> int:
+        """Remove the items at ``indexes`` in one step, leaving the others' text as it is."""
+        self.doc._check(expected_revision)
+        self._require_visual()
+        arr = self.doc.node(array_pointer)
+        items = (arr.items or []) if arr is not None and arr.kind == "array" else None
+        if arr is None or items is None or any(not 0 <= i < len(items) for i in indexes):
+            raise EditRejected(tr("edit.missingNode", pointer=jp.display(array_pointer)))
+        gone = set(indexes)
+        if not gone:
+            return self.doc.revision
+        if len(gone) == len(items):
+            return self.doc.apply([TextEdit(arr.start + 1, arr.end - 1, "")], expected_revision)
+        edits, i = [], 0
+        while i < len(items):
+            if i not in gone:
+                i += 1
+                continue
+            j = i
+            while j + 1 < len(items) and j + 1 in gone:
+                j += 1
+            edits.append(TextEdit(items[i].start, items[j + 1].start, "") if j + 1 < len(items)
+                         else TextEdit(items[i - 1].end, items[j].end, ""))
+            i = j + 1
+        return self.doc.apply(edits, expected_revision)
 
     def replace(self, pointer: str, value: Any, expected_revision: int) -> int:
         self.doc._check(expected_revision)
@@ -378,3 +427,19 @@ def plan_paste(doc: Document, target: str, key: str | None) -> tuple[str, str, s
             return "insert", target, key
         return "ask-key", target, None
     return "replace", target, None
+
+
+def _with_new_id(source: str, items: list[Node]) -> str:
+    """``source`` (an item's text) with its numeric ``id`` replaced by one no item in ``items`` has."""
+    node = Document(source).node("/id") if source.lstrip().startswith("{") else None
+    if node is None or node.kind != "number":
+        return source
+    ids = []
+    for it in items:
+        member = it.child("id") if it.kind == "object" else None
+        value = member.to_python() if member is not None else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            ids.append(int(value))
+    if not ids:
+        return source
+    return source[:node.start] + str(max(ids) + 1) + source[node.end:]

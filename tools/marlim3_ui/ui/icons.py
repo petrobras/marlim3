@@ -43,6 +43,8 @@ SEMANTIC: dict[str, str] = {
     "refresh": "refresh-cw", "search": "search", "filter": "funnel", "download": "download", "image": "image",
     "external": "external-link", "undo": "undo-2", "redo": "redo-2", "link": "link-2", "check": "check",
     "table": "table", "settings": "settings",
+    # chart toolbar (ui/plot_toolbar.py)
+    "crosshair": "crosshair", "markers": "chart-scatter", "copy-data": "clipboard-copy",
     # commands (app/commands.py)
     "reopen": "history", "new-window": "app-window", "save-as": "file-down", "save-all": "save-all",
     "reload": "rotate-ccw", "move-window": "square-arrow-out-up-right", "quit": "log-out",
@@ -57,7 +59,7 @@ SEMANTIC: dict[str, str] = {
     # pages
     "home": "house", "simulation": "list-video", "results": "chart-line", "tools": "wrench",
     "preferences": "sliders-horizontal", "generator": "copy", "multi": "chart-lines", "regime": "clock", "fluid": "droplet",
-    "library": "library", "thermometer": "thermometer", "waves": "waves",
+    "library": "library", "thermometer": "thermometer", "waves": "waves", "snowflake": "snowflake", "units": "ruler",
     # messages
     "error": "circle-x", "warning": "triangle-alert", "info": "info", "success": "circle-check",
     "unsaved": "dot",

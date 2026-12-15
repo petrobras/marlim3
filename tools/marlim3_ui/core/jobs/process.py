@@ -121,6 +121,12 @@ def terminate(proc: subprocess.Popen[Any]) -> None:
         return
     try:
         if IS_WINDOWS:
+            # a windowless console engine ignores taskkill without /F: Ctrl+Break reaches its process
+            # group (created with CREATE_NEW_PROCESS_GROUP) at once instead of after the whole grace
+            try:
+                proc.send_signal(signal.CTRL_BREAK_EVENT)  # type: ignore[attr-defined]
+            except (OSError, ValueError, AttributeError):
+                pass
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T"], capture_output=True, **_hidden_kwargs())
         else:
             os.killpg(proc.pid, signal.SIGTERM)
@@ -140,14 +146,104 @@ def terminate(proc: subprocess.Popen[Any]) -> None:
         pass
 
 
-def stop_wsl(base: list[str], control: str, token: str, proc: subprocess.Popen[Any]) -> None:
-    """Stop a WSL job: the wrapper signals only the recorded Linux process group, then the Windows side."""
+def stop_wsl(base: list[str], control: str, token: str, proc: subprocess.Popen[Any]) -> bool:
+    """Stop a WSL job: the wrapper signals only the recorded Linux process group, then the Windows side.
+    False when the wrapper could not confirm the Linux engine stopped (it may still run)."""
+    confirmed = False
     try:
-        subprocess.run(base + ["bash", wsl_wrapper(base), "--stop", control, token],
-                       capture_output=True, timeout=30, stdin=subprocess.DEVNULL, **_hidden_kwargs())
+        done = subprocess.run(base + ["bash", wsl_wrapper(base), "--stop", control, token],
+                              capture_output=True, timeout=45, stdin=subprocess.DEVNULL, **_hidden_kwargs())
+        confirmed = done.returncode == 0
     except (OSError, subprocess.SubprocessError):
         pass
     try:
         proc.wait(timeout=STOP_GRACE_SECONDS)
     except subprocess.TimeoutExpired:
         terminate(proc)  # the Windows-side wsl.exe tree only
+    return confirmed
+
+
+# ---- engines left by an earlier session (the interface closed or crashed; the engine went on)
+
+
+def process_start(pid: int | None) -> float | None:
+    """When process ``pid`` started (seconds since the epoch), or None when it is not running or unknown.
+    Compared with the start recorded for a job, it tells the engine from another process given its pid."""
+    if not pid or pid <= 0:
+        return None
+    if sys.platform.startswith("linux"):
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            fields = stat.rsplit(")", 1)[1].split()
+            if fields[0] in ("Z", "X"):  # a zombie has ended
+                return None
+            ticks = int(fields[19])  # field 22: start time, clock ticks after boot
+            uptime = float(Path("/proc/uptime").read_text().split()[0])
+            import time
+
+            return time.time() - uptime + ticks / os.sysconf("SC_CLK_TCK")
+        except (OSError, ValueError, IndexError):
+            return None
+    if IS_WINDOWS:
+        return _windows_start(pid)
+    try:  # macOS and other POSIX: ps gives the elapsed seconds
+        out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], capture_output=True, text=True, timeout=5)
+        text = out.stdout.strip()
+        if not text:
+            return None
+        days, _, rest = text.rpartition("-")
+        parts = [int(x) for x in rest.split(":")]
+        while len(parts) < 3:
+            parts.insert(0, 0)
+        import time
+
+        return time.time() - ((int(days) if days else 0) * 86400 + parts[0] * 3600 + parts[1] * 60 + parts[2])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _windows_start(pid: int) -> float | None:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        created, exited, kernel_t, user_t = (wintypes.FILETIME() for _ in range(4))
+        code = wintypes.DWORD()
+        if kernel.GetExitCodeProcess(handle, ctypes.byref(code)) and code.value != 259:  # not STILL_ACTIVE
+            return None
+        if not kernel.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited), ctypes.byref(kernel_t),
+                                      ctypes.byref(user_t)):
+            return None
+        ticks = (created.dwHighDateTime << 32) | created.dwLowDateTime  # 100 ns since 1601
+        return ticks / 1e7 - 11644473600
+    finally:
+        kernel.CloseHandle(handle)
+
+
+START_TOLERANCE = 5.0  # seconds between the recorded start and the process's own
+
+
+def same_process(pid: int | None, started: float | None) -> bool:
+    """``pid`` is still the process that started at ``started`` (None: no start recorded, so unknown)."""
+    now = process_start(pid)
+    if now is None:
+        return False
+    return started is None or abs(now - started) <= START_TOLERANCE
+
+
+def kill_pid(pid: int) -> None:
+    """Stop process ``pid`` and its group / tree (an engine started by an earlier session): only it."""
+    try:
+        if IS_WINDOWS:
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, **_hidden_kwargs())
+        else:
+            try:
+                os.killpg(pid, signal.SIGTERM)  # started with its own session: the group is the pid
+            except OSError:
+                os.kill(pid, signal.SIGTERM)
+    except (OSError, subprocess.SubprocessError):
+        pass

@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from ...core import ap_input as ap
 from ...core import run_mode as rm
 from ...core.i18n import tr
+from ...core.jsondoc import write_atomic
 from ...resources import schema_file
 from .. import icons
 from ..live import Retranslatable
@@ -404,7 +405,7 @@ class ChecksPanel(Retranslatable, QWidget):
         if count.mismatch:
             self.cases.setText(tr("ap.cases.mismatch"))
         else:
-            self.cases.setText(tr("ap.cases", cases=f"{count.cases:,}".replace(",", "."), sweeps=count.sweeps))
+            self.cases.setText(tr("ap.cases", cases=f"{count.cases:,}".replace(",", "\u202f"), sweeps=count.sweeps))
         self.issues.clear()
         for issue in issues:
             item = QListWidgetItem(icons.icon(issue.severity if issue.severity != "info" else "info", issue.severity),
@@ -624,12 +625,21 @@ class APPage(Retranslatable, QWidget):
 
     # ---- files
 
-    def _keep_changes(self) -> bool:
-        """True when the edits may be dropped (none, or the user agreed)."""
+    def maybe_close(self, closing: bool = True) -> bool:
+        """True when the edits may go: none, saved, or discarded by the user. ``closing``: the window closes
+        (Save offered); else another file replaces this one (discard or cancel)."""
         if not self.history.dirty:
             return True
-        answer = QMessageBox.question(self, tr("ap.tab"), tr("ap.discard"),
-                                      QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
+        if not closing:
+            answer = QMessageBox.question(self, tr("ap.tab"), tr("ap.discard"),
+                                          QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
+            return answer == QMessageBox.StandardButton.Discard
+        answer = QMessageBox.question(
+            self, tr("dialog.unsaved.title"), tr("ap.unsavedClose", name=self.path.name if self.path else ap.DEFAULT_FILE),
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save)
+        if answer == QMessageBox.StandardButton.Save:
+            return self.save()
         return answer == QMessageBox.StandardButton.Discard
 
     def load(self, path: Path) -> bool:
@@ -645,16 +655,16 @@ class APPage(Retranslatable, QWidget):
 
     def load_model_file(self) -> None:
         target = ap.model_file(self.model(), self.model_path())
-        if target is not None and target.is_file() and self._keep_changes():
+        if target is not None and target.is_file() and self.maybe_close(closing=False):
             self.load(target)
 
     def new_file(self) -> None:
-        if self._keep_changes():
+        if self.maybe_close(closing=False):
             self.history, self.path = ap.History(), None
             self.refresh()
 
     def open_file(self) -> None:
-        if not self._keep_changes():
+        if not self.maybe_close(closing=False):
             return
         model_path = self.model_path()
         start = self.path.parent if self.path else (model_path.parent if model_path is not None else Path.home())
@@ -664,7 +674,7 @@ class APPage(Retranslatable, QWidget):
 
     def write(self, path: Path) -> bool:
         try:
-            Path(path).write_text(ap.dumps(self.history.data), encoding="utf-8")
+            write_atomic(Path(path), ap.dumps(self.history.data).encode("utf-8"))
         except OSError as e:
             services().error.emit(tr("ap.saveError", path=str(path), error=str(e)))
             return False

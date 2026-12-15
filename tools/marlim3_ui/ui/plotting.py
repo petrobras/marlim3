@@ -1,4 +1,7 @@
-"""PlotView: the base of every chart, with one consistent right-click menu.
+"""PlotView: the base of every chart, with one consistent toolbar and right-click menu.
+
+A small toolbar in the top-right corner (``plot_toolbar``), shown while the pointer is over the chart: fit to
+the window, track values (the nearest curve point with its X and Y), markers, copy as image, copy as data.
 
 pyqtgraph's own menus stay off. Right-click (without dragging) opens:
 
@@ -6,7 +9,7 @@ pyqtgraph's own menus stay off. Right-click (without dragging) opens:
 * Redefinir zoom (also double-click on empty space and the Home key)
 * Ajustar eixo Y aos dados visíveis
 * Modo › Arrastar / Zoom por retângulo
-* Grade · Legenda · Cursor com leitura
+* Grade · Legenda · Acompanhar valores · Cursor com leitura · Marcadores
 * Escala log (Y) — only on charts that allow it
 * for the curve under the pointer: Ocultar esta série · Mostrar só esta série ·
   Copiar valores da série · Mostrar todas as séries
@@ -25,9 +28,11 @@ from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QWidget
 
+from ..core import unit_system as us
 from ..core import units as units_mod
 from ..core.i18n import tr
 from . import plot_menu
+from .plot_toolbar import ChartToolbar
 from .theme import tokens
 
 HIT_PX = 8  # how close (in pixels) the pointer must be to a curve point
@@ -143,11 +148,19 @@ class UnitAxis(pg.AxisItem):
         self.display_unit: str | None = None  # None: as the source says
         self.role = role or ("x" if orientation in ("bottom", "top") else "y")
         self.owner = None  # the PlotView that remembers the choice
+        self.hint = ""  # the name of what the axis measures: gas or liquid, a temperature or a difference
         super().__init__(orientation, **kwargs)
 
     @property
+    def difference(self) -> bool:
+        """The axis measures temperature differences (subcooling): converted without the offset."""
+        return us.is_difference(self.source_unit, self.hint or self.title)
+
+    @property
     def _ab(self) -> tuple[float, float]:
-        return units_mod.transform(self.source_unit, self.display_unit) if self.display_unit else (1.0, 0.0)
+        if not self.display_unit:
+            return 1.0, 0.0
+        return units_mod.transform(self.source_unit, self.display_unit, self.difference)
 
     def choices(self) -> list[str]:
         return units_mod.choices(self.source_unit)
@@ -173,7 +186,7 @@ class UnitAxis(pg.AxisItem):
     def _apply_label(self, **kwargs) -> None:
         unit = self.shown_unit()
         self.autoSIPrefix = self.display_unit is None and self.source_unit in AUTO_PREFIX_UNITS
-        super().setLabel(self.title, unit, **kwargs)
+        super().setLabel(self.title, units_mod.label(unit) if unit else unit, **kwargs)  # °F, not F
         self.updateAutoSIPrefix()
 
     def updateAutoSIPrefix(self) -> None:  # noqa: N802 - pyqtgraph API
@@ -205,6 +218,28 @@ class UnitAxis(pg.AxisItem):
         return super().tickStrings([a * v + b for v in values], scale, spacing * a if spacing else spacing)
 
 
+def _axis_of(view, curve) -> pg.AxisItem | None:
+    """The Y axis ``curve`` is read on: the left one, or the extra axis linked to its view box."""
+    vb = curve.getViewBox()
+    pi = view.getPlotItem()
+    if vb is None or vb is pi.getViewBox():
+        return pi.getAxis("left")
+    return next((a for a in getattr(view, "_axes", []) if a.linkedView() is vb), None)
+
+
+def _shown(axis, value: float) -> float:
+    """``value`` (in the source unit, never its log) as the axis shows it."""
+    if not isinstance(axis, UnitAxis):
+        return value
+    a, b = axis._ab
+    return a * value + b
+
+
+def _unit_suffix(axis) -> str:
+    unit = axis.shown_unit() if isinstance(axis, UnitAxis) else None
+    return f" ({units_mod.label(unit)})" if unit else ""
+
+
 class PlotView(pg.PlotWidget):
     def __init__(self, parent: QWidget | None = None, *, log_y: bool = False, series_menu: bool = True,
                  export_name: str = "grafico", units_key: str | None = None):
@@ -227,14 +262,19 @@ class PlotView(pg.PlotWidget):
         self.extenders: list[MenuExtender] = []
         self.grid_on = True
         self.log_y = False
+        self.markers = False  # a dot on every point of the named curves
+        self.on_markers: Callable[[bool], None] | None = None  # an owner that draws its curves with markers itself
         self.reset_on_double_click = True  # False: the owner handles double clicks
         self.crosshair = plot_menu.Crosshair(self)
+        self.tracker = plot_menu.Tracker(self)
         self.units = plot_menu.AxisUnits(self)
         self._hidden: set[int] = set()  # id() of curves hidden from the menu
         self.showGrid(x=True, y=True, alpha=0.18)
         self.scene().sigMouseClicked.connect(self._scene_clicked)
         self.scene().sigMouseMoved.connect(self.crosshair.moved)
+        self.scene().sigMouseMoved.connect(self.tracker.moved)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.toolbar = ChartToolbar(self)
 
     # ---- data access
 
@@ -275,17 +315,19 @@ class PlotView(pg.PlotWidget):
         curves = self.named_curves() if curves is None else curves
         if not curves:
             return []
-        data = [c.getData() for c in curves]
+        data = [(c.xData, c.yData) for c in curves]  # the source data: never the log10 of a log axis
+        x_axis = self.getPlotItem().getAxis("bottom")
+        y_axes = [_axis_of(self, c) for c in curves]  # the values as the axes show them (unit chosen)
         header = []
-        for c in curves:
-            header += [f"{c.name()} · x", f"{c.name()} · y"]
+        for c, y_axis in zip(curves, y_axes):
+            header += [f"{c.name()} · x" + _unit_suffix(x_axis), f"{c.name()} · y" + _unit_suffix(y_axis)]
         rows = [header]
         n = max((len(xs) if xs is not None else 0) for xs, _ys in data)
         for i in range(n):
             row = []
-            for xs, ys in data:
+            for (xs, ys), y_axis in zip(data, y_axes):
                 if xs is not None and i < len(xs):
-                    row += [_fmt(float(xs[i])), _fmt(float(ys[i]))]
+                    row += [_fmt(_shown(x_axis, float(xs[i]))), _fmt(_shown(y_axis, float(ys[i])))]
                 else:
                     row += ["", ""]
             rows.append(row)
@@ -294,7 +336,11 @@ class PlotView(pg.PlotWidget):
     # ---- commands
 
     def copy_image(self) -> None:
+        """The chart as shown, without its toolbar."""
+        shown = self.toolbar.isVisible()
+        self.toolbar.hide()
         QGuiApplication.clipboard().setImage(self.grab().toImage())
+        self.toolbar.setVisible(shown)
 
     def copy_data(self, curves: list[pg.PlotDataItem] | None = None) -> None:
         QGuiApplication.clipboard().setText("\n".join("\t".join(r) for r in self.table(curves)))
@@ -344,6 +390,20 @@ class PlotView(pg.PlotWidget):
 
     def set_crosshair(self, on: bool) -> None:
         self.crosshair.set(on)
+        self.toolbar.sync()
+
+    def set_tracking(self, on: bool) -> None:
+        """Track values: the curve point nearest to the pointer, with its X and Y (turns the crosshair off)."""
+        self.tracker.set(on)
+        self.toolbar.sync()
+
+    def set_markers(self, on: bool) -> None:
+        """A dot on every point of the curves; an owner with ``on_markers`` redraws them its own way."""
+        self.markers = on
+        plot_menu.apply_markers(self, on)
+        if self.on_markers is not None:
+            self.on_markers(on)
+        self.toolbar.sync()
 
     def set_axis_unit(self, axis: UnitAxis, unit: str | None) -> None:
         """Show ``axis`` in ``unit`` (None: the source unit) and remember it for this chart."""

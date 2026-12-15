@@ -73,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lang", choices=("pt-BR", "en"), help="override the interface language")
     parser.add_argument("--add-to-batch", nargs="+", metavar="MODEL", help="add models to the batch and open Simulação")
     parser.add_argument("--new-instance", action="store_true",
-                        help="do not hand the files over to a running Marlim 3")
+                        help="do not hand the files over to a running Marlim 3 (the two windows then share the "
+                             "run history without coordination: do not run the same model in both)")
     parser.add_argument("--smoke-test", action="store_true",
                         help="start, show the window, quit after a moment (exit code 0): checks a build")
     args = parser.parse_args(argv)
@@ -123,6 +124,15 @@ def main(argv: list[str] | None = None) -> int:
         QTimer.singleShot(1500, app.quit)
     else:
         window.restore_session()
+    autosave = None
+    if not args.smoke_test:
+        from .core.drafts import Drafts
+        from .ui import autosave as autosave_mod
+
+        drafts = Drafts(ctx.services.storage / "drafts")
+        autosave_mod.recover(window, drafts)  # what a crash left
+        _offer_backup_removal(window, ctx.services.jobs)
+        autosave = autosave_mod.Autosave(ctx.workspace, drafts, app)
     open_request(window, args.models, args.add_to_batch or [])
     if server is not None:
         server.on_request = lambda models, batch: open_request(_active_window(window), models, batch)
@@ -133,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
 
         QTimer.singleShot(800, lambda: association.offer_once(_active_window(window), prefs) if windows() else None)
     code = app.exec()
+    if autosave is not None:
+        autosave.stop()  # a normal end: no draft is kept
     if args.smoke_test and code == 0 and not _smoke_tplppl():
         code = 3
     if server is not None:
@@ -143,6 +155,23 @@ def main(argv: list[str] | None = None) -> int:
 
     diagnostics.uninstall_hooks()
     return code
+
+
+def _offer_backup_removal(window, jobs) -> None:
+    """Earlier versions moved each run's previous results to the data folder; runs now replace them in place.
+    Those private copies are offered for removal (they are kept when the user says no)."""
+    found = jobs.leftover_backups()
+    if not found:
+        return
+    from PySide6.QtWidgets import QMessageBox
+
+    from .core.i18n import tr
+
+    size = sum(f.stat().st_size for p in found for f in p.rglob("*") if f.is_file())
+    answer = QMessageBox.question(window, tr("backups.title"),
+                                  tr("backups.text", count=len(found), size=f"{size / 2**20:.0f} MB"))
+    if answer == QMessageBox.StandardButton.Yes:
+        jobs.remove_leftover_backups()
 
 
 def _check_for_updates(ctx) -> None:

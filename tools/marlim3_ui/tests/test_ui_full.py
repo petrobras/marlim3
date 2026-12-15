@@ -137,17 +137,95 @@ def test_result_set_accumulates_without_duplicates(tmp_path):  # A29
     assert len(rs.cases[0].files) == 1
 
 
-def test_trend_positions_match_by_length_then_label(tmp_path):
-    def case_dir(name, label, length):
+def test_trend_positions_match_by_name_then_label_then_length(tmp_path):
+    def case_dir(name, file, label, length):
         d = tmp_path / name
         d.mkdir()
         hdr = f"# Rotulo = {label}\n" + (f"# Comprimento (m) = {length}\n" if length is not None else "")
-        (d / "TENDP-1.dat").write_text(hdr + "Tempo (s);P (bar) F\n0;1\n")
-        return results_service.CaseFolder(d, [d / "TENDP-1.dat"])
+        (d / file).write_text(hdr + "Tempo (s);P (bar) F\n0;1\n")
+        return results_service.CaseFolder(d, [d / file])
 
-    c1, c2, c3 = case_dir("c1", "PDG", 100), case_dir("c2", "outro", 100), case_dir("c3", "PDG", None)
-    p1, p2, p3 = (results_service.trend_positions(c, "production") for c in (c1, c2, c3))
-    assert [p.case for p in results_service.match_positions([p1, p2, p3], p1[0])] == [c1, c2]
+    c1 = case_dir("c1", "TENDP-100.dat", "PDG", 100)
+    c2 = case_dir("c2", "TENDP-100.dat", "outro", 101)  # another mesh: same file name
+    c3 = case_dir("c3", "TENDP-7.dat", "PDG", None)  # the label
+    c4 = case_dir("c4", "TENDP-8.dat", "x", 100.3)  # the length, within half a metre
+    c5 = case_dir("c5", "TENDP-9.dat", "y", 103)  # nothing: left out, and named
+    per = [results_service.trend_positions(c, "production") for c in (c1, c2, c3, c4, c5)]
+    chosen = per[0][0]
+    assert [p.case for p in results_service.match_positions(per, chosen)] == [c1, c2, c3, c4]
+    assert results_service.unmatched(per, chosen) == [c5]
+
+
+def test_split_trend_point_is_read_as_one(tmp_path):
+    """H13: header in TENDP-864.dat, data in TENDP-864.175.dat (the engine's names differ)."""
+    (tmp_path / "TENDP-864.dat").write_text("# Comprimento (m) = 864.175\nTempo (s);P (bar) F\n")
+    (tmp_path / "TENDP-864.175.dat").write_text("0;1\n10;2\n")
+    folder = results_service.CaseFolder(tmp_path, sorted(tmp_path.iterdir()))
+    positions = results_service.trend_positions(folder, "production")
+    assert [p.file.name for p in positions] == ["TENDP-864.dat"]  # the data file is not a position of its own
+    ds = dat.read_trend(positions[0].file)
+    assert ds.rows == [[0, 1], [10, 2]] and [c.name for c in ds.columns] == ["Tempo (s)", "P (bar) F"]
+    assert dat.read_trend(tmp_path / "TENDP-864.175.dat").rows == []  # alone it stays unreadable
+
+
+def test_parametric_files_stay_out_of_profiles_and_trends(tmp_path):
+    names = ["PERFISP-seqAP-1-0.dat", "PERFISP-1.dat", "TENDP-AP-3.dat", "TENDP-3.dat"]
+    for n in names:
+        (tmp_path / n).write_text("x\n")
+    folder = results_service.CaseFolder(tmp_path, [tmp_path / n for n in names])
+    assert [f.name for f in folder.of("profile")] == ["PERFISP-1.dat"]
+    assert [f.name for f in folder.of("trend")] == ["TENDP-3.dat"]
+
+
+def test_nan_cells_keep_their_row():
+    """H5: the engine writes nan or inf for a failed value; the row stays, the cell is NaN."""
+    ds = dat.parse("Tempo (s);P (bar) F\n0;1\n1;nan\n2;-inf\n3;4\n", "TENDP-1.dat")
+    assert len(ds.rows) == 4 and ds.bad_cells == 2 and math.isnan(ds.rows[1][1])
+    assert ds.incomplete_rows == 0
+
+
+def test_cut_last_line_of_a_profile_is_not_data(tmp_path):
+    """C10: a profile line cut inside its last number is neither indexed nor drawn."""
+    f = tmp_path / "PERFISP-1.dat"
+    f.write_text("Tempo (s);Comprimento (m);P (bar) F\n0;0;98.7;\n0;10;97.5;\n5;0;98.7;\n5;10;9")
+    idx = dat.index_profile_file(f)
+    assert idx.partial and [i.time for i in idx.instants] == [0, 5] and idx.instants[1].rows == 1
+    assert dat.load_instant(f, 5).rows == [[5, 0, 98.7]]
+
+
+def test_cache_keys_see_a_rewrite_with_the_same_time(tmp_path):
+    f = tmp_path / "PERFISP-1.dat"
+    f.write_text("Tempo (s);Comprimento (m);P (bar) F\n0;0;1;\n")
+    st = f.stat()
+    cache = results_service.ProfileCache()
+    assert cache.get(f, 0).rows == [[0, 0, 1]]
+    f.write_text("Tempo (s);Comprimento (m);P (bar) F\n0;0;12;\n")
+    import os
+
+    os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))  # a coarse clock: the same time, another size
+    assert cache.get(f, 0).rows == [[0, 0, 12]]
+
+
+def test_mixed_encodings_decode_line_by_line():
+    """M12: one ANSI path line leaves the UTF-8 column names readable."""
+    data = "# arquivo = C:\\Usuários\n".encode("cp1252") + "Pressão (bar) A\n".encode()
+    text, enc = dat.decode(data)
+    assert "Usuários" in text and "Pressão (bar) A" in text and enc == "mixed"
+
+
+def test_shown_dataset_converts_each_column_once():
+    """C9: the same values as converting one by one, for a large table in well under a second."""
+    from marlim3_ui.core import unit_system as us
+
+    rows = "".join(f"{i};{1 + i * 0.1};{20 + i * 0.001}\n" for i in range(50_000))
+    ds = dat.parse("Tempo (s);Pressao (bar) A;Temperatura (C) B\n" + rows, "TENDP-1.dat")
+    system = us.UnitSystem("field")
+    start = time.perf_counter()
+    shown = us.shown_dataset(ds, system)
+    assert time.perf_counter() - start < 2.0
+    for r in (0, 1234, 49_999):
+        assert shown.rows[r][1] == system.to_display(ds.rows[r][1], "bar", "Pressao")
+        assert shown.rows[r][2] == system.to_display(ds.rows[r][2], "C", "Temperatura")
 
 
 # ---------------------------------------------------------------- study
@@ -210,7 +288,7 @@ def test_study_name_tokens_and_errors():  # A39
 def test_study_sequences():  # A40, A41
     assert st.solve_sequence(1, 5, 3, None)[0] == [1, 3, 5]
     assert st.solve_sequence(3, 1, None, -1)[0] == [3, 2, 1]
-    assert st.solve_sequence(None, 1, 11, "0,1")[0][:3] == [0, 0.1, 0.2]
+    assert st.solve_sequence(None, 1, 11, "0.1")[0][:3] == [0, 0.1, 0.2]
     assert st.solve_sequence(0, None, 4, 0.1)[0] == [0, 0.1, 0.2, 0.3]
     assert st.solve_sequence(2, 2, 1, None)[0] == [2]
     assert st.solve_sequence(5, 5, 3, None)[0] == [5, 5, 5]
@@ -305,7 +383,9 @@ def test_study_cancel_keeps_partial_files(tmp_path):
 
 
 def test_study_column_values_from_grid():
-    assert st.column_values(["1", "2,5", "", ""], 1) == [1, 2.5]
+    assert st.column_values(["1", "2.5", "", ""], 1) == [1, 2.5]
+    with pytest.raises(st.StudyError):
+        st.column_values(["2,5"], 1)  # a comma is no decimal separator
     assert st.column_values(["1,2", "3"], [0]) == [[1, 2], [3]]
     with pytest.raises(st.StudyError):
         st.column_values(["1", "", "3"], 1)

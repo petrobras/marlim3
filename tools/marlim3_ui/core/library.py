@@ -3,6 +3,10 @@
 A **profile** is a table of Y (elevation, m, upwards) against a value: the ambient temperature
 (°C) or the ambient current speed (m/s). It is saved as JSON in ``<library>/<kind folder>/``.
 
+A **hydrate curve** (kind ``hydrate``) is kept the same way, with the temperature (°C) as its ``y`` and the
+pressure (kgf/cm²) as its values: the hydrate envelope, drawn over the pressure-temperature profiles of a
+run (Resultados › Perfis pT). It is not applied to models.
+
 **Applying** a profile to a model writes, for every active duct of the production and service lines,
 the value at each relative position of ``condicoesIniciais.compInter``:
 
@@ -54,7 +58,9 @@ class Kind:
 KINDS = {
     "temperature": Kind("temperature", "temperatura", "degC", ("tempExterna", "temp")),
     "velocity": Kind("velocity", "velocidade", "m/s", ("velExterna",)),
+    "hydrate": Kind("hydrate", "hidrato", "kgf/cm2", ()),  # y: temperature (°C); values: pressure
 }
+APPLIED = tuple(k for k, spec in KINDS.items() if spec.fields)  # the kinds written into models
 
 
 @dataclass

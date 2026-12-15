@@ -6,11 +6,12 @@ name: Desktop UI portable
 # configured (repository secrets WINDOWS_CERT_PFX, base64 of a .pfx, and WINDOWS_CERT_PASSWORD); without
 # them it is unsigned (Windows SmartScreen asks once: More info, Run anyway) and the run says so.
 # The interface is its own uv project (tools/marlim3_ui/pyproject.toml, which holds its version) and is
-# released under ui-v<version> tags; the engine files it ships are listed in tools/marlim3_ui/resources.py,
-# and a change to one of them also builds it.
+# released under ui-v<version> tags, which build it; so do pull requests that change its packaging, and manual
+# runs (any branch, one or both platforms). No schedule and nothing on engine changes: the engine files it ships
+# (tools/marlim3_ui/resources.py) are checked by ui.yml.
 
 on:
-  pull_request:
+  pull_request:  # only a change to how the interface is packaged; the engine files it ships are checked by ui.yml
     branches:
       - main
     paths:
@@ -18,30 +19,10 @@ on:
       - "tools/marlim3_ui/pyproject.toml"
       - "tools/marlim3_ui/uv.lock"
       - "tools/marlim3_ui/resources.py"
-      - "docs/schemas/**"
-      - "_version.py"
-      - "tools/marlim3/_output_headers.py"
-      - "tools/marlim3/_conversores/_conversor_marlim3_tplppl.py"
-      - "tools/marlim3/translations.json"
       - ".github/workflows/ui-installer.yml"
-  push:  # any branch that changes the packaging; every ui-v* tag (GitHub does not path-filter tags)
-    branches:
-      - "**"
+  push:  # a release of the interface
     tags:
       - "ui-v*"
-    paths:
-      - "tools/marlim3_ui/packaging/**"
-      - "tools/marlim3_ui/pyproject.toml"
-      - "tools/marlim3_ui/uv.lock"
-      - "tools/marlim3_ui/resources.py"
-      - "docs/schemas/**"
-      - "_version.py"
-      - "tools/marlim3/_output_headers.py"
-      - "tools/marlim3/_conversores/_conversor_marlim3_tplppl.py"
-      - "tools/marlim3/translations.json"
-      - ".github/workflows/ui-installer.yml"
-  schedule:
-    - cron: "41 4 * * 1"  # weekly
   workflow_dispatch:
     inputs:
       platforms:

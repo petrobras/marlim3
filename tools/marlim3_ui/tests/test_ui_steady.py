@@ -150,3 +150,54 @@ def test_boundary_conditions_edit_one_or_many(tab, monkeypatch):
     gas = next(i for i, r in enumerate(table.rows) if r.group == "gasSource")
     table.item(gas, 0).setCheckState(Qt.CheckState.Checked)
     assert _saved(tab)["gasSource"][0]["active"] is True
+
+
+def test_the_steady_form_shows_and_takes_values_in_the_units_chosen(tab, monkeypatch):
+    from marlim3_ui.core import unit_system as us
+    from marlim3_ui.ui.live import broadcast_units
+    us.set_current(us.UnitSystem(us.FIELD))
+    try:
+        broadcast_units()
+        for _ in range(5):
+            QApplication.processEvents()
+        bc = tab.steady.boundary
+        table = bc.table
+        rows = {(r.group, r.quantity): i for i, r in enumerate(table.rows)}
+        sep = rows[("separator", "pressao")]
+        assert table.item(sep, 4).text() == "psi"
+        table.item(sep, table.VALUE).setText("1 bar")  # a unit typed wins over the one shown
+        assert _saved(tab)["separator"]["pressure"] == [pytest.approx(1.0197162129779)]
+        table = bc.table
+        table.item(sep, table.VALUE).setText("14.223343")
+        assert _saved(tab)["separator"]["pressure"] == [pytest.approx(1.0, rel=1e-6)]
+        monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+        bc.kind.changed.emit("temperature")
+        bc.operation.setCurrentIndex(bc.operation.findData("add"))
+        bc.amount.setText("9")  # 9 °F more is 5 °C more
+        assert bc.apply()
+        saved = _saved(tab)
+        assert saved["ipr"][0]["temperatures"] == [pytest.approx(95)]
+        warned = []
+        monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+        bc.operation.setCurrentIndex(bc.operation.findData("multiply"))
+        bc.amount.setText("2")  # °C × 2 is not °F × 2: refused
+        assert not bc.apply() and warned
+        assert _saved(tab)["ipr"][0]["temperatures"] == [pytest.approx(95)]
+    finally:
+        us.set_current(us.UnitSystem())
+
+
+def test_bulk_set_and_add_refuse_rows_of_different_units(tab, monkeypatch):
+    """C3: the "flow" kind mixes gas and liquid rates (and kg/s, ppm): one amount cannot fit them all."""
+    from marlim3_ui.core import steady as st
+    bc = tab.steady.boundary
+    rows = [st.Boundary(pointer=f"/a/{q}", group="g", item="0", quantity=q, kind="flow", value=1, active=True,
+                        owner="/a", series=0) for q in ("vazaoGas", "vazaoLiquido")]
+    units = {"/a/vazaoGas": "sm3/d", "/a/vazaoLiquido": "kg/s"}
+    monkeypatch.setattr("marlim3_ui.ui.edit.steady_view.unit_of", lambda docs, p: units[p])
+    monkeypatch.setattr(bc, "targets", lambda: rows)
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+    bc.operation.setCurrentIndex(bc.operation.findData("add"))
+    bc.amount.setText("10")
+    assert not bc.apply() and warned

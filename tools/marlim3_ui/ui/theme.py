@@ -401,6 +401,12 @@ QScrollArea, QStackedWidget {{ background: transparent; border: none; }}
 QGraphicsView {{ background: transparent; border: none; }}
 
 QFrame#toast {{ background: {t.raised}; border: 1px solid {t.border_strong}; border-radius: 8px; }}
+QFrame#chartToolbar {{ background: {t.raised}; border: 1px solid {t.separator}; border-radius: 6px; }}
+QFrame#chartToolbar QToolButton {{ background: transparent; border: 1px solid transparent; border-radius: 4px;
+    padding: 2px; }}
+QFrame#chartToolbar QToolButton:hover {{ background: {t.surface}; border-color: {t.border_strong}; }}
+QFrame#chartToolbar QToolButton:checked {{ background: {t.selection}; border-color: {t.accent}; }}
+QFrame#chartToolbar QToolButton:focus {{ border-color: {t.accent}; }}
 QToolButton#breadcrumbLink {{ background: transparent; border: none; color: {t.muted}; padding: 2px 4px;
     border-radius: 4px; }}
 QToolButton#breadcrumbLink:hover {{ color: {t.text}; background: {t.raised}; }}

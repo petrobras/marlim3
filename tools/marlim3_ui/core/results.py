@@ -45,13 +45,20 @@ _MAX_SCAN_ENTRIES = 20_000
 JOB_STATES = ("queued", "preparing", "running", "stopping", "completed", "failed", "cancelled")
 TERMINAL = ("completed", "failed", "cancelled")
 
-DAT_RE = re.compile(r"^(TENDP|TENDG|PERFISP|PERFISG|resumoPermanente)(?:-.*)?\.dat$", re.IGNORECASE)
+DAT_RE = re.compile(r"^(TENDP|TENDG|PERFISP|PERFISG|resumoPermanente|tabelaGenericaAP|relacaoAP)(?:-.*)?\.dat$", re.IGNORECASE)
 
 FAILURE_RES = (
     re.compile(r"\bFALHA\b", re.IGNORECASE),
     re.compile(r"\bFATAL\b", re.IGNORECASE),
     re.compile(r"[\"']?\b(?:status|state)\b[\"']?\s*[:=]\s*[\"']?\s*(?:failed|failure|falha)\b", re.IGNORECASE),
     re.compile(r"[\"']?\bsuccess\b[\"']?\s*[:=]\s*[\"']?\s*false\b", re.IGNORECASE),
+)
+
+# A parametric (AP / VFP) case or a network that did not converge: the run goes on and its other cases are
+# valid (Num4Main.cpp: "falha no caso"; networks: "Falha na Convergencia").
+CASE_FAILURE_RES = (
+    re.compile(r"falha\s+no\s+caso[^\n]*", re.IGNORECASE),
+    re.compile(r"Falha na Convergencia[^\n]*"),  # exactly as a network solution prints it (Num4Main.cpp)
 )
 
 #: state → (icon, colour role, i18n key). Colour is never the only signal: the icon (a semantic
@@ -63,6 +70,7 @@ DISPLAY: dict[str, tuple[str, str, str]] = {
     "stopping": ("stopping", "warning", "status.stopping"),
     "failed": ("failed", "error", "status.failed"),
     "completed": ("completed", "success", "status.completed"),
+    "partial": ("completed", "warning", "status.partial"),  # completed, some cases failed
     "cancelled": ("cancelled", "warning", "status.cancelled"),
     "absent": ("absent", "neutral", "status.absent"),
     "empty": ("empty", "neutral", "status.empty"),
@@ -90,11 +98,33 @@ def classify_dat(name: str) -> tuple[str, str] | None:
         return "trend", "production" if prefix.endswith("P") else "service"
     if prefix.startswith("PERFIS"):
         return "profile", "production" if prefix.endswith("P") else "service"
+    if prefix in ("TABELAGENERICAAP", "RELACAOAP"):
+        return "parametric", "unknown"
     return "summary", "unknown"
 
 
 def failure_evidence(text: str | None) -> bool:
     return bool(text) and any(r.search(text) for r in FAILURE_RES if text)
+
+
+def failed_cases(text: str | None) -> int:
+    """Cases (parametric) or network solutions that failed while the run went on."""
+    return sum(len(r.findall(text)) for r in CASE_FAILURE_RES) if text else 0
+
+
+def assess(texts: list[str]) -> tuple[bool, int]:
+    """``(failed, failed_cases)`` from the run's logs. The engine exits 0 even after a fatal error, so the
+    logs decide; a case that failed (``falha no caso``) fails that case only, not the run."""
+    count = sum(failed_cases(t) for t in texts)
+    rest = []
+    for t in texts:
+        for r in CASE_FAILURE_RES:
+            t = r.sub("", t or "")
+        rest.append(t)
+    failed = any(failure_evidence(t) for t in rest)
+    if failed and count:  # simulacao.log says "falha" for the whole run when a case failed: its status
+        failed = any(failure_evidence(t) for t in rest if '"resultadoSimulacao"' not in t)
+    return failed, count
 
 
 def output_base(input_file: Path, setting: str | None) -> Path:
@@ -125,6 +155,7 @@ class FolderInspection:
     dat_files: list[Path] = field(default_factory=list)
     manifest: dict[str, Any] | None = None
     log_failure: bool = False
+    failed_cases: int = 0
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -186,14 +217,15 @@ def inspect_folder(folder: Path) -> FolderInspection:
         except (OSError, ValueError) as e:
             result.errors.append(f"{manifest_path}: {e}")
             result.manifest = {"state": "failed", "error": "unreadable manifest"}
+    texts = []
     for name in LOG_FILES:
         p = result.folder / name
         try:
-            if p.is_file() and failure_evidence(read_tail(p)):
-                result.log_failure = True
-                break
+            if p.is_file():
+                texts.append(read_tail(p))
         except OSError:
             continue
+    result.log_failure, result.failed_cases = assess(texts)
     return result
 
 
@@ -215,7 +247,8 @@ def derive_status(inspection: FolderInspection, active_state: str | None = None)
         if inspection.log_failure:
             return "failed"
         if state == "completed":
-            return "completed"
+            cases = m.get("failedCases")
+            return "partial" if (isinstance(cases, int) and cases > 0) or inspection.failed_cases else "completed"
     elif inspection.log_failure:
         return "failed"
     return "results" if inspection.dat_files else "empty"
@@ -224,7 +257,7 @@ def derive_status(inspection: FolderInspection, active_state: str | None = None)
 def manifest_template(job: dict[str, Any]) -> dict[str, Any]:
     keys = ("version", "jobId", "input", "inputHash", "engine", "args", "cwd", "dependencies",
             "pathRewrites", "schemaWarnings", "startedAt", "finishedAt", "state", "exitCode",
-            "signal", "error", "outputs")
+            "signal", "error", "outputs", "failedCases")
     lists = {"args", "dependencies", "pathRewrites", "schemaWarnings", "outputs"}
     out: dict[str, Any] = {"format": 1}
     for k in keys:

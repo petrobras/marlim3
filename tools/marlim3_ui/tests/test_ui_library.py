@@ -1,4 +1,4 @@
-"""Biblioteca page: Temperatura and Velocidade tabs, saved profiles, chart, applying to models.
+"""Biblioteca page: Temperatura, Velocidade and Hidrato tabs, saved profiles, chart, applying to models.
 
 Run: ``QT_QPA_PLATFORM=offscreen uv run pytest tests/test_ui_library.py``
 """
@@ -73,7 +73,7 @@ def _fill(tab, ys, vs):
 def test_library_page_saves_profiles_in_the_library_folder(window, tmp_path, monkeypatch):
     window.show_page("library")
     page = window.library
-    assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == ["Temperatura", "Velocidade"]
+    assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == ["Temperatura", "Velocidade", "Hidrato"]
     temp = page.profiles["temperature"]
     assert temp.initial_btn is not None and page.profiles["velocity"].initial_btn is None
     temp.editor.name.setText("Mar")
@@ -128,3 +128,43 @@ def test_apply_speed_to_several_models(window, case, tmp_path, monkeypatch):
     assert json.loads(case.read_text(encoding="utf-8")) == json.loads(DEMO.read_text(encoding="utf-8"))
     written = json.loads(other.read_text(encoding="utf-8"))
     assert "ambientVel" in written["productionPipe"][3]["initialConditions"]
+
+
+def test_hydrate_curves_are_kept_in_the_library_and_drawn_pressure_against_temperature(window, tmp_path):
+    window.show_page("library")
+    page = window.library
+    tab = page.profiles["hydrate"]
+    page.tabs.setCurrentWidget(tab)
+    header = tab.editor.table.horizontalHeaderItem
+    assert (header(0).text(), header(1).text()) == ("Temperatura (°C)", "Pressão (kgf/cm2)")
+    tab.editor.name.setText("Envoltória A")
+    _fill(tab, [20, 5, 15], [200, 20, 100])  # as typed; drawn sorted by temperature
+    curves = tab.plot.named_curves()
+    assert len(curves) == 1 and curves[0].opts["pen"].style() != 1  # dashed, as over the pT profiles
+    xs, ys = curves[0].getData()
+    assert list(xs) == [5, 15, 20] and list(ys) == [20, 100, 200]
+    assert "3" in tab.status.text()
+    path = tab.editor.save()
+    assert path == tmp_path / "biblioteca" / "hidrato" / "Envoltória A.json"
+    curve = lib.load_profile(path)
+    assert curve.kind == "hydrate" and curve.points() == [(5, 20), (15, 100), (20, 200)]
+    assert lib.profile_files(tmp_path / "biblioteca", "hydrate") == [path]
+    assert "hydrate" not in lib.APPLIED and not hasattr(tab, "apply_btn")  # nothing is written into models
+
+
+def test_the_profile_table_shows_and_takes_the_units_chosen(qtbot):
+    from marlim3_ui.core import unit_system as us
+    from marlim3_ui.ui.library_page import ProfileTable
+    us.set_current(us.UnitSystem(us.FIELD))
+    try:
+        table = ProfileTable(("C", "kgf/cm2"))
+        qtbot.addWidget(table)
+        table.set_points([0.0, 100.0], [1.0, 10.0])
+        assert table.item(1, 0).text() == "212" and table.item(0, 0).text() == "32"
+        table.item(2, 0).setText("20 °C")  # a unit typed wins
+        table.item(2, 1).setText("142.23343")
+        ys, ps = table.points()
+        assert ys[2] == pytest.approx(20) and ps[2] == pytest.approx(10, rel=1e-6)
+        assert ps[:2] == [pytest.approx(1), pytest.approx(10)]
+    finally:
+        us.set_current(us.UnitSystem())

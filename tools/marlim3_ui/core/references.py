@@ -116,6 +116,34 @@ class Resolver:
         return Reference(collection, cell, target)
 
 
+def users(value: Any, item_pointer: str) -> list[str]:
+    """Pointers of the references to the item at ``item_pointer`` (a fluid, a material…): what a delete
+    would leave pointing at nothing."""
+    collection = jp.parent(item_pointer) or ""
+    keys = {k for k, c in REFS.items() if c == collection}
+    ok, item = jp_get(value, item_pointer)
+    if not keys or not ok or not isinstance(item, dict) or "id" not in item:
+        return []
+    ident = item["id"]
+    out: list[str] = []
+
+    def walk(node: Any, pointer: str) -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                at = jp.child(pointer, k)
+                if k in keys:
+                    cells = v if isinstance(v, list) else [v]
+                    out.extend(at for c in cells if _same_id(c, ident))
+                else:
+                    walk(v, at)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, jp.child(pointer, i))
+
+    walk(value, "")
+    return out
+
+
 def jp_get(value: Any, pointer: str) -> tuple[bool, Any]:
     node = value
     for token in jp.split(pointer):

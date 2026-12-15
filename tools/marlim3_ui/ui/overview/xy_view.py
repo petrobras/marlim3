@@ -321,6 +321,7 @@ class XYPanel(Retranslatable, Themed, Panel):
         self.plot.reset_on_double_click = False  # handled here: fit to the geometry
         self.plot.reset_zoom = self.fit
         self.plot.add_menu_extender(self._extend_menu)
+        self.plot.toolbar.set_tool_visible("markers", False)  # its lines are drawn in pieces, with symbols of their own
         self.menu_open_table = None  # callable(pointer): Editar na tabela
         self.menu_goto_text = None  # callable(pointer): Ir para o Texto
         self.plot.setLabel("bottom", "X", units="m")

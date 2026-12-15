@@ -26,10 +26,12 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from ..live import Retranslatable
+from ..live import Retranslatable, UnitAware
 from ...core import jsonpointer as jp
 from ...core import run_mode as rm
 from ...core import steady as st
+from ...core import unit_system as us
+from ...core import units as un
 from ...core.i18n import tr
 from ...core.model import as_list, is_obj
 from ...core.presentation import format_cell
@@ -50,8 +52,8 @@ def model_of(docs) -> dict[str, Any] | None:
 
 
 def parse_number(text: str, integer: bool = False) -> float | int | None:
-    """``"1,5"`` and ``"1.5"`` alike; whole numbers as integers."""
-    text = text.strip().replace(",", ".")
+    """``"1.5"`` (a decimal point; ``"1,5"`` is no number); whole numbers as integers."""
+    text = text.strip()
     try:
         v = float(text)
     except ValueError:
@@ -68,6 +70,22 @@ def unit_of(docs, pointer: str) -> str:
         if help_ is not None and help_.unit:
             return help_.unit
     return ""
+
+
+def shown_unit(docs, pointer: str) -> str:
+    """The unit ``pointer`` is shown and typed in (Preferências › Unidades), or ``""``."""
+    unit = unit_of(docs, pointer)
+    return us.current().shown(unit, us.key_of(pointer)) if unit else ""
+
+
+def typed_number(docs, pointer: str, text: str, difference: bool = False) -> float | int | None:
+    """``text`` (in the unit shown, or ``10 bar``) in the engine's unit at ``pointer``; ``None``, with the
+    reason told, when it is not a number of that quantity."""
+    try:
+        return us.engine_number(text, unit_of(docs, pointer), us.key_of(pointer), difference=difference)
+    except us.UnitError as e:
+        docs.error.emit(tr("units.err.typed", unit=str(e), expected=shown_unit(docs, pointer) or "—"))
+        return None
 
 
 def write(docs, changes: list[tuple[str, Any]]) -> bool:
@@ -100,14 +118,20 @@ class NumberField(QLineEdit):
 
     def show_value(self, v: Any) -> None:
         if not self.hasFocus() or not self.isModified():
-            self.setText(format_cell(v) if v is not None else "")
+            unit = unit_of(self.docs, self.pointer)
+            self.setText("" if v is None else us.display_text(v, unit, us.key_of(self.pointer)) if unit
+                         else format_cell(v))
             self.setModified(False)
 
     def commit(self) -> None:
         if not self.isModified():
             return
         self.setModified(False)
-        v = parse_number(self.text(), self.integer)
+        v = typed_number(self.docs, self.pointer, self.text())
+        if isinstance(v, float) and v.is_integer() and abs(v) < 1e15:
+            v = int(v)  # whole numbers as integers
+        if self.integer and not isinstance(v, int):
+            v = None
         model = model_of(self.docs)
         if v is None or model is None:
             self.docs.changed.emit()  # back to the model's value
@@ -164,7 +188,7 @@ class SettingsSection(Retranslatable, Panel):
         self.title.setText(tr("steady.settings"))
         for path, _kind in st.SETTINGS:
             pointer = st.setting_pointer(path)
-            unit = unit_of(self.docs, pointer)
+            unit = shown_unit(self.docs, pointer)
             text = tr("steady.s." + path.split("/")[-1])
             self.labels[path].setText(f"{text} ({unit})" if unit else text)
             help_ = self.docs.help_for(pointer)
@@ -264,7 +288,7 @@ class FluidSection(Retranslatable, Panel):
         model = self._model()
         if not pointer or model is None:
             return
-        v = parse_number(item.text())
+        v = typed_number(self.docs, pointer, item.text())
         if v is None:
             self.docs.changed.emit()
             return
@@ -287,9 +311,10 @@ class FluidSection(Retranslatable, Panel):
             ident.setFlags(ident.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.table.setItem(row, 0, ident)
             for col, key in enumerate(FLUID_KEYS, 1):
-                v = f.get(key)
-                cell = QTableWidgetItem(format_cell(v) if v is not None else "")
-                cell.setData(POINTER, jp.join(["fluidosProducao", i, key]))
+                v, pointer = f.get(key), jp.join(["fluidosProducao", i, key])
+                unit = unit_of(self.docs, pointer)
+                cell = QTableWidgetItem("" if v is None else us.display_text(v, unit, key) if unit else format_cell(v))
+                cell.setData(POINTER, pointer)
                 cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self.table.setItem(row, col, cell)
         self.table.blockSignals(False)
@@ -309,7 +334,11 @@ class FluidSection(Retranslatable, Panel):
         for v in (0, 1):
             self.fluid_type.addItem(tr(f"steady.fluidType.{v}"), v)
         self.fluid_type.setCurrentIndex(max(0, self.fluid_type.findData(current)))
-        self.table.setHorizontalHeaderLabels([tr("steady.f.id")] + [tr("steady.f." + k) for k in FLUID_KEYS])
+        heads = []
+        for k in FLUID_KEYS:
+            unit = shown_unit(self.docs, jp.join(["fluidosProducao", 0, k]))
+            heads.append(tr("steady.f." + k) + (f" ({unit})" if unit else ""))
+        self.table.setHorizontalHeaderLabels([tr("steady.f.id")] + heads)
         for pointer, w in ((st.setting_pointer("pvtsimArq"), self.pvt),
                            (st.setting_pointer("tipoFluido"), self.fluid_type)):
             w.setToolTip(help_tooltip(self.docs.help_for(pointer), pointer))
@@ -469,7 +498,7 @@ class BoundaryTable(QTableWidget):
             active.setCheckState(Qt.CheckState.Checked if row.active else Qt.CheckState.Unchecked)
             name = tr("steady.g." + row.group) + (f" {row.item}" if row.item else "")
             texts = (name, tr("steady.q." + row.quantity),
-                     format_cell(st.tidy(row.value)) if row.value is not None else "", unit_of(self.docs, row.pointer))
+                     self._value_text(row), shown_unit(self.docs, row.pointer))
             self.setItem(r, 0, active)
             for c, text in enumerate(texts, 1):
                 item = QTableWidgetItem(text)
@@ -487,6 +516,12 @@ class BoundaryTable(QTableWidget):
         self.setFixedHeight(self.horizontalHeader().height() + shown * self.verticalHeader().defaultSectionSize()
                             + 2 * self.frameWidth() + 2)
 
+    def _value_text(self, row: st.Boundary) -> str:
+        if row.value is None:
+            return ""
+        unit = unit_of(self.docs, row.pointer)
+        return us.display_text(st.tidy(row.value), unit, us.key_of(row.pointer)) if unit else format_cell(st.tidy(row.value))
+
     def _changed(self, item: QTableWidgetItem) -> None:
         r = item.row()
         if not 0 <= r < len(self.rows):
@@ -499,7 +534,7 @@ class BoundaryTable(QTableWidget):
             on = item.checkState() == Qt.CheckState.Checked
             write(self.docs, st.set_changes(model, jp.child(row.owner, "ativo"), on))
         elif item.column() == self.VALUE:
-            v = parse_number(item.text())
+            v = typed_number(self.docs, row.pointer, item.text())
             if v is None:
                 self.docs.changed.emit()
                 return
@@ -559,23 +594,31 @@ class BoundarySection(Retranslatable, Panel):
 
     def apply(self) -> bool:
         model = model_of(self.docs)
-        amount = parse_number(self.amount.text())
         rows = self.targets()
+        op = self.operation.currentData()
+        amount = (parse_number(self.amount.text()) if op == "multiply" or not rows  # a factor has no unit
+                  else typed_number(self.docs, rows[0].pointer, self.amount.text(), difference=op == "add"))
         if model is None or amount is None or not rows:
             if amount is None:
                 self.amount.setFocus()
             return False
-        op = self.operation.currentData()
         kinds = {row.kind for row in rows}
-        if op != "multiply" and len(kinds) > 1:  # a value or an offset in one unit only
+        # a value or an offset in one unit only: the same engine unit and the same unit shown on every row
+        # (the "flow" kind holds gas and liquid rates, kg/s and ppm)
+        shown = {(un.canonical(unit_of(self.docs, r.pointer)) or unit_of(self.docs, r.pointer),
+                  shown_unit(self.docs, r.pointer)) for r in rows}
+        if op != "multiply" and (len(kinds) > 1 or len(shown) > 1):
             QMessageBox.warning(self, tr("steady.bc.apply"), tr("steady.bc.mixed"))
+            return False
+        if op == "multiply" and any(un.family(unit_of(self.docs, r.pointer)) == "temperature" for r in rows):
+            QMessageBox.warning(self, tr("steady.bc.apply"), tr("steady.bc.noFactor"))  # °C × 2 is no °F × 2
             return False
         changes = st.adjust(rows, op, float(amount))
         if not changes:
             QMessageBox.information(self, tr("steady.bc.apply"), tr("steady.bc.none"))
             return False
         text = tr("steady.bc.confirm", count=len(changes), operation=self.operation.currentText(),
-                  amount=format_cell(amount))
+                  amount=self.amount.text().strip())
         if QMessageBox.question(self, tr("steady.bc.apply"), text) != QMessageBox.StandardButton.Yes:
             return False
         return write(self.docs, changes)
@@ -600,7 +643,7 @@ class BoundarySection(Retranslatable, Panel):
 # ---------------------------------------------------------------- the view
 
 
-class SteadyView(Retranslatable, LazyRefresh, QWidget):
+class SteadyView(Retranslatable, UnitAware, LazyRefresh, QWidget):
     """Permanente: ``slot`` (Tramo's XY and Ambiente, moved here while shown) │ the form."""
 
     def __init__(self, docs, parent: QWidget | None = None):
@@ -675,6 +718,11 @@ class SteadyView(Retranslatable, LazyRefresh, QWidget):
         model = model_of(self.docs)
         if model is not None:
             write(self.docs, rm.regime_changes(model, "steady"))
+
+    def apply_units(self) -> None:
+        self.labelled = None  # labels and values in the units now shown
+        if model_of(self.docs) is not None:
+            self.request_refresh()
 
     def retranslate(self) -> None:
         self.notice_text.setText(tr("steady.transient"))

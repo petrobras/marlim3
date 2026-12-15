@@ -81,7 +81,11 @@ Other behaviour:
 - Only one instance runs per user: launching again (or opening a `.mr3` from the file manager) opens the
   files in the running window (`--new-instance` opts out). The last session's tabs reopen at start.
 - Keys written as `null` by other tools (`"CondicaoContPocInjec": null,`) are removed when a file is
-  opened, line and comma included; a notice lists them and Ctrl+Z restores them.
+  opened, line and comma included; a notice lists them and Ctrl+Z restores them. A byte-order mark is
+  removed the same way: the engine refuses a model that starts with one.
+- Unsaved models are drafted every minute; after a crash, the next start offers to recover the drafts.
+  Saving warns before writing invalid JSON or over a read-only file; a file deleted outside the app keeps
+  its tab marked unsaved.
 - Every pane resizes and hides from the chevron in its header; a hidden pane leaves a small round button
   to bring it back. The **▥** button lists the panes of the current view. Sizes are remembered.
 - With no model open, the Models page lists the recent files (pinnable), the demos and the engine set-up.
@@ -176,11 +180,15 @@ A run:
 3. queues one job per case × engine (at most *parallelism* at a time; several engines write to sibling
    folders `<base>_<engine id>`);
 4. runs in the model's folder, so files it refers to are found, and starts the engine without a shell;
+   results are written in place: the files the previous run recorded in its manifest are moved to the
+   Recycle Bin (deleted where the drive has none) after confirmation, and nothing else is touched;
 5. derives the outcome: failure evidence (`FALHA`, `FATAL`, …) beats exit code 0, a confirmed stop is
-   "cancelled", partial results are kept.
+   "cancelled", partial results are kept; AP/VFP and network runs whose cases partly failed are
+   "completed with N failed cases".
 
-Jobs still running when the application closed come back as *not reconciled* until you confirm the old
-process ended. WSL engines (Windows only) run through `run-wsl.sh`.
+The engine outlives the interface: at the next start a job still running is recognised by its process id
+and start time (*started in an earlier session*, which can be stopped); one that ended meanwhile is judged
+by the files it left. WSL engines (Windows only) run through `run-wsl.sh`.
 
 ## Results
 
@@ -191,15 +199,55 @@ process ended. WSL engines (Windows only) run through `run-wsl.sh`.
 
 Two tabs: **Current case** (*Caso atual*), the results of the model open in Models, and **Multiple
 results** (*Múltiplos resultados*), which takes folders and files to compare cases. Both show **Trends**,
-**Profiles** and **Steady-state summary**, with **Refresh** and **Refresh automatically** (on by default:
-a transient run's results appear while it writes them). Trends keeps different variables per position;
-Profiles has a time slider marked on the timeline and a fixed scale over the whole run. Steady-state cases
-open on the summary, a table of every value in `resumoPermanente.dat`. A folder of hundreds of files opens
-in a fraction of a second (only each file's header is read). Right-click a case for TPL/PPL output, written
-beside the input `.mr3`.
+**Profiles**, **pT profiles** (*Perfis pT*), **Steady-state summary**, **Parametric analysis** (*Análise paramétrica*) and **Parametric
+profiles** (*Perfis paramétricos*) (views that do not fit beside the tabs fold into a menu at the end), with
+**Refresh** and **Refresh automatically** (on by default: a transient run's results appear while it writes
+them). Trends keeps different variables per position; Profiles has a time slider marked on the timeline and
+a fixed scale over the whole run. Steady-state cases open on the summary, a table of every value in
+`resumoPermanente.dat`. A folder of hundreds of files opens in a fraction of a second (only each file's
+header is read). Compared cases pair a trend position by its file name, then its label, then its length
+(within half a metre); a case without it is named under the chart. `nan` values are gaps, a line cut by a
+run still writing is left out, and a trend point at a fractional length (whose header and data the engine
+writes to two files, `TENDP-864.dat` and `TENDP-864.175.dat`) is read as one. Right-click a case for TPL/PPL output, written beside the input `.mr3`.
+
+**pT profiles** draws each line's pressure against its temperature (both at the cell centres, else both at
+the boundaries) at the instant of the time slider, as Profiles does, production and service on one chart
+(service dotted) or stacked. Over them, dashed: a **hydrate curve** from the library (Library › Hydrate,
+converted to the profiles' units) and a **constant temperature line** at the temperature typed, named as you
+like (by default WAT in English, TCD in Portuguese). The choices are remembered.
+
+**Parametric analysis** shows the cases of a parametric-analysis run and is where such a case opens. A VFP run
+(`tipoAP` 1, any `vfp` format) is read from `tabelaGenericaAP.dat` (the swept parameters and the bottomhole
+pressure of every case, kgf/cm² absolute) and, when the IMEX or Eclipse temperature table beside it
+(`whtsIMEX.imx`, `thtsEclipse.ecp`, or their `new` variants) has one value per case, the wellhead
+temperature. A standard run (`tipoAP` 0) is read from `relacaoAP.dat` (each case's parameters),
+`sucessoAP.dat` and each case's `resumoPermanente-seqAP-N.dat`, whose columns and "name = value" lines are
+its results. The chart draws the chosen **Result** (by default the bottomhole pressure, `P_INI_TUB` in a
+standard run) against the **X axis** parameter, one curve per combination of the values checked for the
+other parameters. X starts on the liquid rate when it is swept, the next swept parameter draws all its
+values (the family of curves) and the others hold their first value. Failed cases (−1e10 in a VFP table,
+`falha` in `sucessoAP.dat`) leave a gap and are counted above the chart. **Data** lists every case with its
+parameters and results, with CSV export. Rules in `core/parametric.py`.
+
+**Parametric profiles** draws the profiles of a standard run written with profiles (`PERFISP-seqAP-N-T.dat`
+and `PERFISG-…`): a profile variable against the length at the chosen line and instant, one curve per case
+checked. Beside the chart, **Options** sits over **Cases**, a table of every case with its conditions (the
+value of each swept parameter) and whether it ran; check any number of cases to draw them together (each
+drawn case shows its curve's colour), sort by any column, **All** / **None** check the cases shown, and
+**Only the cases drawn** hides the rest. It starts on the first swept parameter's cases, the others at their
+first value. **Data** shows the profile of the case highlighted in the table.
+(With `tipoAP` 1 the engine writes no per-case profiles, trends or summaries.)
+
+Every chart has a small toolbar in its top-right corner, shown while the pointer is over the chart (or the
+focus is in it): **Fit to window**, **Track values** (a dot on the point of the curve nearest to the pointer,
+with its X and Y in the units the axes show), **Markers** (a dot on every point), **Copy image** and **Copy
+data** (tab-separated, an X and Y column per curve); the XY view has no Markers, its lines carry symbols of
+their own. The same commands are in the chart's right-click menu,
+with save image, CSV export, grid, legend, crosshair, log scale and axis units.
 
 Right-click an axis to show it in another unit of the same quantity (length, pressure, temperature, time,
-flows, density, viscosity, gradients, power); only tick labels change, data and CSV keep the file's units.
+flows, density, viscosity, gradients, power); only tick labels change. Without a unit chosen there, an
+axis follows *Preferences › Units*; copies and CSV of the chart are in the units its axes show.
 
 ## Parametrization/VFP
 
@@ -222,7 +270,8 @@ sweeps, and **Check** (case count, problems, the file as it will be written); *U
 
 Profiles saved as JSON files in a library folder (default `Documents/Marlim3/Biblioteca`; *Change
 folder…* and the folder icon), one tab per kind: **Temperature** (ambient temperature, °C, in
-`temperatura/`) and **Speed** (ambient current speed, m/s, in `velocidade/`). Three panes:
+`temperatura/`), **Speed** (ambient current speed, m/s, in `velocidade/`) and **Hydrate** (hydrate curves,
+in `hidrato/`). Three panes:
 
 - **Library**: the saved profiles (a click opens one), New, Delete;
 - **Profile**: a name, the table Y (m) × value (Ctrl+V or *Paste* takes two columns from a spreadsheet),
@@ -236,6 +285,10 @@ angles with the surface at 0, as the XY chart draws it (*Y reference* switches).
 value at both ends and at every profile point inside it, merged with its `compInter`, the other series of
 `condicoesIniciais` re-interpolated onto the merged positions. Outside the table the end values hold.
 Rules in `core/library.py`.
+
+**Hydrate** keeps hydrate envelopes the same way: the saved curves, a name and the table temperature (°C) ×
+pressure (kgf/cm²), with the envelope drawn on the right (pressure against temperature). They are not
+applied to models: Results › pT profiles draws one over a run's profiles.
 
 ## Tools and Preferences
 
@@ -251,6 +304,21 @@ seconds to reach every window, as the dialog notes; the `.mr3` association), Eng
 WSL, each checked as it is typed and with *Test engine*; *Add engines from the engine folder*),
 Execution (output folder, parallelism, confirm before replacing results), Python and converters, Legacy
 Marlim2 and Saved data. Export and import as JSON from the footer.
+
+**Units** (*Preferences › Units*). The engine reads and writes fixed units (kgf/cm², °C, m, Sm³/d…);
+the interface shows them in a unit system: *As the engine* (the default), *SI* (bar, °C, m, m³/d, Sm³/d…)
+or *Field* (psi, °F, ft, bbl/d, STB/d, Mscf/d…), and any quantity can take another unit of its own. The
+choice reaches every open window at once: the model's tables, the steady-state form, the fluids, the
+transient charts, the Library's tables, the results' charts and data tables, the parametric views and the
+pT tab's constant temperature. Models and library files stay in the engine's units: what is typed is
+converted when it is written, and a value can be typed with its own unit (`10 bar`, `50 °F`, `1.5 psi`),
+which wins over the one shown; a unit of another quantity is refused with a message. Numbers always take a
+dot for decimals and a comma between list items (`1.5`, `[1, 2]`); `1,5` is not a number. Pressures are
+absolute (no gauge units), apart from the gas-lift calibration (`pressaoCalibracao`, kgf/cm² gauge; and
+`temperaturaCalibracao`, °C), whose units the interface sets over the engine's schema. A value whose shown
+text did not change keeps its stored value exactly. A step (*Add* in the boundary conditions) is converted as a difference: 9 °F
+more is 5 °C more. Copies and CSV files of tables and charts are in the units shown, their headers saying
+which. A unit chosen on a chart's axis (right-click › unit) is kept for that chart over the unit system.
 
 ## Shortcuts
 
@@ -296,8 +364,8 @@ Copy diagnostic information* gives versions, platform, screen, engines and the l
 | Package | Role |
 |---|---|
 | `app/` | Qt without widgets: the `AppContext` composition root, `TaskManager` (background work with progress, cancel and locks), `Workspace` (windows, open documents, recent files), typed `Preferences` with migrations, the command table, services (settings, jobs, batch) and page view-models. |
-| `core/` | Pure Python, no Qt: strict JSON parser with spans, revisioned `Document`, editing, schema help, geometry, thermal, ambient, equipment, DAT reader and results service, jobs (queue, staging, WSL), case generator, converters, TPL/PPL, steady-state form rules (`steady.py`), library profiles (`library.py`). |
-| `ui/` | Widgets: main window, document tabs, panes (`PaneSplitter`), charts (`PlotView`), one module per page; language and theme changes travel as events (`Retranslatable`, `Themed`). No module keeps mutable state. |
+| `core/` | Pure Python, no Qt: strict JSON parser with spans, revisioned `Document`, editing, schema help, geometry, thermal, ambient, equipment, DAT reader and results service, parametric-analysis results, VFP and standard (`parametric.py`), jobs (queue, staging, WSL), case generator, converters, TPL/PPL, steady-state form rules (`steady.py`), library profiles (`library.py`). |
+| `ui/` | Widgets: main window, document tabs, panes (`PaneSplitter`), charts (`PlotView` and its toolbar), one module per page; language and theme changes travel as events (`Retranslatable`, `Themed`). No module keeps mutable state. |
 | `ui/shell/` | The window's frame: command bar, status bar, activity, palette, start page, activity bar, case tabs, and the `MainWindow` mixins. |
 | `ui/design/`, `ui/components/` | The design system (tokens, chart palette) and reusable widgets; `python -m marlim3_ui.gallery` shows them. |
 | `resources/` | Equipment SVGs, interface icons (Lucide, ISC licence), app icon, WSL launcher, converter adapter, translations. |
@@ -342,10 +410,13 @@ uv run --group build pyinstaller packaging/marlim3-ui.spec --noconfirm
 
 To ship an engine, put its executable in `dist/Marlim3-UI/engine/` (or set `MARLIM3_ENGINE` when
 building): at first start it becomes the default engine. The *Desktop UI portable* workflow
-(`.github/workflows/ui-installer.yml`) builds the Windows zip and the Linux tar.gz on `ui-v*` tags, weekly,
-on changes to the packaging, and by hand (choosing Windows, Linux or both). The executable is signed when
+(`.github/workflows/ui-installer.yml`) builds the Windows zip and the Linux tar.gz on `ui-v*` tags, on pull
+requests that change the packaging, and by hand (choosing Windows, Linux or both). The executable is signed when
 the repository has `WINDOWS_CERT_PFX` and `WINDOWS_CERT_PASSWORD`; otherwise SmartScreen asks once.
 
 The interface has its own version (`version` in this folder's `pyproject.toml`, released as `ui-v*`
-tags), shown in About with the repository's version. *Help › Check for updates at startup* is off by
+tags), shown in About with the repository's version. Its CI stays apart from the engine's: the *Desktop UI*
+workflow (`ui.yml`) runs the checks and Linux tests on pull requests that touch the interface or an engine
+file it reads, and adds Windows on `ui-v*` tags and manual runs; neither UI workflow has a schedule or runs
+on engine releases, and the engine's *Build, Test & Release* skips changes made only to the interface. *Help › Check for updates at startup* is off by
 default; when on, it asks the GitHub releases API once per start and downloads nothing.

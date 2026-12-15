@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
@@ -101,6 +102,10 @@ class LogPanel(Retranslatable, Panel):
 
     def refresh(self, *_a) -> None:
         path = self.log_file.currentData()
+        seen = (path, self.log_filter.text(), self.log_job.count(), _stamp(path))
+        if seen == getattr(self, "_seen", None):
+            return  # the timer's tick: nothing changed, nothing read (a network drive stays quiet)
+        self._seen = seen
         if not path:
             text = tr("logs.none") if self.log_job.count() else tr("logs.noJobs")
         else:
@@ -125,3 +130,12 @@ class LogPanel(Retranslatable, Panel):
         self.log_job.lineEdit().setPlaceholderText(tr("logs.pickRun"))
         self.autoscroll.setText(tr("logs.autoscroll"))
         self.open_log_btn.setText(tr("logs.open"))
+
+
+def _stamp(path: str | None) -> tuple[int, int] | None:
+    """Size and time of a log file: read again only when they change."""
+    try:
+        st = os.stat(path) if path else None
+    except OSError:
+        return None
+    return (st.st_size, st.st_mtime_ns) if st else None

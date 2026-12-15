@@ -1,14 +1,24 @@
 name: Build, Test & Release
 
 on:
+  # The desktop interface (tools/marlim3_ui) has its own workflows (ui.yml, ui-installer.yml): a change only
+  # there does not build the engine. Tag pushes are never path-filtered.
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "tools/marlim3_ui/**"
+      - ".github/workflows/ui.yml"
+      - ".github/workflows/ui-installer.yml"
   push:
     branches:
       - main
     tags:
       - "v*"
+    paths-ignore:
+      - "tools/marlim3_ui/**"
+      - ".github/workflows/ui.yml"
+      - ".github/workflows/ui-installer.yml"
   # Used by tag-release.yml, whose GITHUB_TOKEN tag push does not trigger this workflow.
   workflow_dispatch:
 

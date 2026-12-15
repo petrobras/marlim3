@@ -14,15 +14,16 @@ from PySide6.QtWidgets import (
     QStyledItemDelegate, QTableView, QVBoxLayout, QWidget,
 )
 
-from ..live import Retranslatable
+from ..live import Retranslatable, UnitAware
 from ...core import jsonpointer as jp
+from ...core import unit_system as us
 from ...core.i18n import tr
 from ...core.jsondoc import Node
 from ...core.presentation import format_cell
 from ..table_tools import TableTools
 from .. import icons
 from ..components.breadcrumb import Breadcrumb
-from ..widgets import HelpCard, Panel, ghost_button, help_tooltip
+from ..widgets import HelpCard, Panel, alive, engine_unit, ghost_button, help_tooltip
 from .. import controller as controller_mod
 
 PAGE_SIZE = 200
@@ -151,6 +152,20 @@ class TableModel(QAbstractTableModel):
             return lay.base
         return None
 
+    def unit_of(self, pointer: str | None) -> tuple[str | None, str]:
+        """The engine's unit of the value at ``pointer`` (its schema) and its key (which flow it is)."""
+        if pointer is None:
+            return None, ""
+        return engine_unit(self.controller, pointer), us.key_of(pointer)
+
+    def engine_text(self, pointer: str | None, text: str) -> str:
+        """``text`` typed in the cell at ``pointer`` (in the unit shown, or its own) in the engine's unit;
+        values the user did not change keep their stored text."""
+        unit, hint = self.unit_of(pointer)
+        doc = self.controller.doc
+        node = doc.node(pointer) if doc is not None and pointer is not None and doc.visual_ok else None
+        return us.engine_text(text, unit, hint, previous=node.to_python() if node is not None else None)
+
     def problems(self, pointer: str | None) -> list[str]:
         """What the schema says is wrong with the value at ``pointer``, found once per document revision."""
         docs = self.controller
@@ -209,9 +224,9 @@ class TableModel(QAbstractTableModel):
                 return None
             key = self.layout.columns[section]
             if self.layout.mode == "objects":  # the unit in the header, so the cells hold only numbers
-                info = self.controller.help_for(jp.child(jp.child(self.layout.base, 0), key))
-                if info is not None and info.unit:
-                    return f"{key} ({info.unit})"
+                unit = self.unit_of(jp.child(jp.child(self.layout.base, 0), key))[0]
+                if unit:
+                    return f"{key} ({us.current().shown(unit, key)})"
             return key
         if self.layout.mode in ("objects", "scalars"):
             return str(self.absolute_row(section) + 1)  # visual index starts at 1
@@ -226,8 +241,8 @@ class TableModel(QAbstractTableModel):
                 key = self._row(r)[0]
                 if role == Qt.ItemDataRole.EditRole:  # copying keeps the bare key
                     return key
-                info = self.controller.help_for(jp.child(self.layout.base, key))  # the unit, as in a column header
-                return f"{key} ({info.unit})" if info is not None and info.unit else key
+                unit = self.unit_of(jp.child(self.layout.base, key))[0]  # the unit, as in a column header
+                return f"{key} ({us.current().shown(unit, key)})" if unit else key
             node = self.node_at(r, c)
             if node is None:
                 return ""
@@ -239,7 +254,8 @@ class TableModel(QAbstractTableModel):
                 ref = self.reference_at(r, c)
                 if ref is not None:
                     return ref.text
-            return format_cell(node.to_python())
+            unit, hint = self.unit_of(self.pointer_at(r, c))
+            return us.display_text(node.to_python(), unit, hint) if unit else format_cell(node.to_python())
         if role == POINTER_ROLE:
             return self.pointer_at(r, c)
         if role == Qt.ItemDataRole.DecorationRole and not (self.layout.mode == "object" and c == 0):
@@ -319,7 +335,21 @@ class TableModel(QAbstractTableModel):
         if str(value) == self.data(index, Qt.ItemDataRole.EditRole) and self.node_at(index.row(), index.column()) is not None:
             return False
         ptr = self.pointer_at(index.row(), index.column())
-        return self.controller.edit_text(ptr, str(value))
+        try:
+            text = self.engine_text(ptr, str(value))
+        except us.UnitError as e:
+            self.controller.error.emit(tr("units.err.typed", unit=str(e), expected=self.unit_of(ptr)[0] or "—"))
+            return False
+        before = self.node_at(index.row(), index.column())
+        old = before.to_python() if before is not None else None
+        done = self.controller.edit_text(ptr, text)
+        node = self.controller.doc.node(ptr) if done and self.controller.doc is not None else None
+        new = node.to_python() if node is not None else None
+        if isinstance(old, list) and isinstance(new, list) and len(old) != len(new):
+            # a comma separates values: "30,5" in a one-value list makes it two (Desfazer takes it back)
+            self.controller.notice.emit(tr("table.countChanged", key=jp.display(ptr or ""), before=len(old),
+                                           after=len(new)))
+        return done
 
 
 def same_value(value, default) -> bool:
@@ -413,7 +443,7 @@ class _Table(QTableView):
         super().keyPressEvent(event)
 
 
-class TablePanel(Retranslatable, Panel):
+class TablePanel(Retranslatable, UnitAware, Panel):
     def __init__(self, controller, parent: QWidget | None = None, compact_help: bool = True):
         super().__init__(tr("table.title"), parent)
         self.controller = controller
@@ -516,6 +546,9 @@ class TablePanel(Retranslatable, Panel):
         self.paste_btn.setText(tr("table.paste"))
         self.refresh()
 
+    def apply_units(self) -> None:
+        self.refresh(keep_page=True)  # the cells and headers in the units now shown
+
     # ---- refresh
 
     def _schedule_refresh(self) -> None:
@@ -527,7 +560,8 @@ class TablePanel(Retranslatable, Panel):
 
     def _deferred_refresh(self) -> None:
         self._refresh_pending = False
-        self.refresh(keep_page=True)
+        if alive(self.view):  # the tab's window may have closed meanwhile
+            self.refresh(keep_page=True)
 
     def refresh(self, keep_page: bool = False) -> None:
         c = self.controller
@@ -735,7 +769,13 @@ class TablePanel(Retranslatable, Panel):
                     where = jp.display(self.model.pointer_at(r, c) or '')
                     self.controller.error.emit(f"{where}: {tr('table.keyNotEditable')}")
                     return
-                cells.append((self.model.pointer_at(r, c), value))
+                ptr = self.model.pointer_at(r, c)
+                try:
+                    cells.append((ptr, self.model.engine_text(ptr, value)))  # pasted in the units shown
+                except us.UnitError as e:
+                    self.controller.error.emit(tr("units.err.typed", unit=str(e),
+                                                  expected=self.model.unit_of(ptr)[0] or "—"))
+                    return
         if len(cells) > 1:
             answer = QMessageBox.question(self, tr("table.paste"), tr("table.pasteConfirm", rows=nrows, cols=ncols))
             if answer != QMessageBox.StandardButton.Yes:

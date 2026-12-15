@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from collections import OrderedDict
 import os
+import threading
+from typing import Any
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, QObject, Qt, QTimer, QUrl, Signal
@@ -19,11 +21,12 @@ from PySide6.QtWidgets import (
     QTabWidget, QTableView, QTreeView, QVBoxLayout, QWidget,
 )
 
-from .live import Retranslatable, Themed
+from .live import Retranslatable, Themed, UnitAware
 from ..app import preferences as pref
 from ..core import dat
 from ..core import results as results_mod
 from ..core import results_service as rs
+from ..core import unit_system as us
 from ..core.i18n import tr
 from . import icons, tasks
 from .charts import MultiAxisPlot, series_style
@@ -38,7 +41,8 @@ from .components.segmented import SegmentedControl
 from .edit.timeline import StaticModel, TimelineBar, with_timeline
 from ..core.jobs import Job
 from .widgets import (
-    ElidingComboBox, PaneSplitter, PaneRef, Panel, PanesButton, alive, context_menu, icon_button, remember_panes,
+    ElidingComboBox, PaneSplitter, PaneRef, Panel, PanesButton, alive, connect_while, context_menu, icon_button,
+    remember_panes,
 )
 
 LINES = ("production", "service")
@@ -123,8 +127,9 @@ class DatasetModel(QAbstractTableModel):
         return None
 
 
-class DatasetDetails(QWidget):
-    """Metadata, partial warning, read-only table and CSV export under a chart."""
+class DatasetDetails(UnitAware, QWidget):
+    """Metadata, partial warning, read-only table and CSV export under a chart; the values in the units
+    shown (Preferências › Unidades), in the table, its copies and the CSV."""
 
     def __init__(self, parent: QWidget | None = None, transposed: bool = False):
         super().__init__(parent)
@@ -151,11 +156,34 @@ class DatasetDetails(QWidget):
         self.tools = TableTools(self.view, "results.summary" if transposed else "results.data", dynamic=True,
                                 fit=transposed)
         lay.addWidget(self.view, 1)
+        self._converting = 0  # the latest conversion asked for (older ones are dropped)
         self.set_dataset(None)
 
+    def apply_units(self) -> None:
+        self._show(self.source)
+
+    def _show(self, ds: dat.Dataset | None) -> None:
+        """The table in the units shown; a large one is converted on a worker (the window stays live)."""
+        self._converting += 1
+        if ds is None or len(ds.rows) * max(1, len(ds.columns)) <= CONVERT_ON_WORKER:
+            self.model.set_dataset(us.shown_dataset(ds) if ds is not None else None)
+            return
+        token, system = self._converting, us.current()
+        self.model.set_dataset(None)
+
+        def done(shown: dat.Dataset) -> None:
+            if token == self._converting and self.source is ds:
+                self.model.set_dataset(shown)
+                self.csv_btn.setEnabled(bool(shown.columns or shown.metrics))
+
+        self.csv_btn.setEnabled(False)
+        tasks.run(lambda: us.shown_dataset(ds, system), done, lambda e: services().error.emit(str(e)), owner=self)
+
     def set_dataset(self, ds: dat.Dataset | None, state_note: str = "") -> None:
-        self.model.set_dataset(ds)
-        self.csv_btn.setEnabled(ds is not None and bool(ds.columns or ds.metrics))
+        self.source = ds  # as the engine wrote it
+        self._show(ds)
+        if self.model.ds is not None or ds is None:  # else enabled once converted
+            self.csv_btn.setEnabled(ds is not None and bool(ds.columns or ds.metrics))
         if ds is None:
             self.meta.setText("")
             self.partial.hide()
@@ -194,16 +222,21 @@ class DatasetDetails(QWidget):
         path, _ = QFileDialog.getSaveFileName(self, tr("results.csv"), Path(ds.file).with_suffix(".csv").name,
                                               "CSV (*.csv)")
         if path:
-            try:
+            def write() -> None:
                 with open(path, "w", encoding="utf-8", newline="") as fh:
                     fh.write(dat.to_csv(ds))  # the whole file, not just the visible curve/instant
-            except OSError as e:
-                services().error.emit(str(e))
+
+            tasks.run(write, None, lambda e: services().error.emit(str(e)))  # a large file takes seconds
+
+
+CONVERT_ON_WORKER = 200_000  # cells: a larger table is converted to the units shown off the GUI thread
 
 
 def _job_note(folder: Path) -> str:
     """When the folder's last job did not complete, say so next to partial data."""
     for job in services().jobs.visible():
+        if Path(job.output) == folder and job.shown_state == "partial":
+            return tr("status.partialCount", count=job.failedCases)
         if Path(job.output) == folder and job.state != "completed":
             _icon, _r, key = results_mod.DISPLAY.get(job.state, results_mod.DISPLAY["pending"])
             return tr(key)
@@ -224,7 +257,9 @@ def _default_variable(names: list[str]) -> list[str]:
 # ---------------------------------------------------------------- page
 
 
-VIEW_KEYS = (("trends", "results.tab.trends"), ("profiles", "results.tab.profiles"), ("summary", "results.tab.summary"))
+VIEW_KEYS = (("trends", "results.tab.trends"), ("profiles", "results.tab.profiles"), ("pt", "results.tab.pt"),
+             ("summary", "results.tab.summary"),
+             ("parametric", "results.tab.parametric"), ("parametric-profiles", "results.tab.parametricProfiles"))
 
 
 class ResultsWorkspace(Retranslatable, Themed, QWidget):
@@ -304,7 +339,14 @@ class ResultsWorkspace(Retranslatable, Themed, QWidget):
         self.trends = TrendsView(self)
         self.profiles = ProfilesView(self)
         self.summary = SummaryResultsView(self)
-        for view in (self.trends, self.profiles, self.summary):
+        from .results_parametric import ParametricView  # they build on _ChartTab, below
+        from .results_parametric_profiles import ParametricProfilesView
+        from .results_pt import PTProfilesView
+
+        self.pt = PTProfilesView(self)
+        self.parametric = ParametricView(self)
+        self.parametric_profiles = ParametricProfilesView(self)
+        for view in (self.trends, self.profiles, self.pt, self.summary, self.parametric, self.parametric_profiles):
             self.tabs.addWidget(view)
         self.tabs.currentChanged.connect(self._view_changed)
         self.empty = ResultsEmpty(self._import_folders, self._import_files)
@@ -359,26 +401,29 @@ class ResultsWorkspace(Retranslatable, Themed, QWidget):
         self.split.splitterMoved.connect(lambda *_a: _save_state(self.split, f"results.{self.mode}"))
         self.split.collapsedChanged.connect(lambda *_a: _save_state(self.split, f"results.{self.mode}"))
 
-        self.svc.toolStateChanged.connect(lambda: _tool_state(self))
+        connect_while(self, self.svc.toolStateChanged, lambda: _tool_state(self))
         _tool_state(self)
         self.retranslate()  # texts, tooltips and the cases
         if self.link is not None:
             self.link.start()
 
-    # ---- the views (Tendências · Perfis · Resumo)
+    # ---- the views (Tendências · Perfis · Perfis pT · Resumo · Análise paramétrica · Perfis paramétricos)
 
     def show_view(self, key: str) -> None:
-        view = {"trends": self.trends, "profiles": self.profiles, "summary": self.summary}.get(key)
+        view = {"trends": self.trends, "profiles": self.profiles, "pt": self.pt, "summary": self.summary,
+                "parametric": self.parametric, "parametric-profiles": self.parametric_profiles}.get(key)
         if view is not None and self.tabs.currentWidget() is not view:
             self.tabs.setCurrentWidget(view)
 
     def current_view(self) -> str:
         w = self.tabs.currentWidget()
-        return "profiles" if w is self.profiles else "summary" if w is self.summary else "trends"
+        return {id(self.profiles): "profiles", id(self.pt): "pt", id(self.summary): "summary",
+                id(self.parametric): "parametric",
+                id(self.parametric_profiles): "parametric-profiles"}.get(id(w), "trends")
 
     def _view_changed(self, _i: int) -> None:
-        if self.tabs.currentWidget() is not self.profiles:
-            self.timeline.canvas.set_cursor(None)  # the instant mark belongs to Perfis
+        if self.tabs.currentWidget() not in (self.profiles, self.pt):
+            self.timeline.canvas.set_cursor(None)  # the instant mark belongs to Perfis and Perfis pT
         self.update_views()
         self.viewChanged.emit(self.current_view())
 
@@ -588,16 +633,19 @@ def steady_state(cases: list[rs.CaseFolder]) -> bool:
 
 
 def _default_view(ws: ResultsWorkspace) -> bool:
-    """New cases open on the view that fits them: Resumo permanente for steady state, Tendências when a
-    transient case comes after a steady-state one. The view chosen by hand stays while the cases do.
-    True when the view changed (and was reloaded with it)."""
+    """New cases open on the view that fits them: Análise paramétrica for a parametric analysis (VFP) run,
+    Resumo permanente for steady state, Tendências when a transient case comes after a steady-state one. The
+    view chosen by hand stays while the cases do. True when the view changed (and was reloaded with it)."""
     cases = ws.results.selected()
     steady = steady_state(cases)
-    keys = (*(rs.case_key(c) for c in cases), steady)  # a run that starts writing trends changes it too
+    parametric = any(c.of("parametric") for c in cases)
+    keys = (*(rs.case_key(c) for c in cases), steady, parametric)  # a run that starts writing trends changes it
     if not cases or keys == ws.defaulted_for:
         return False
     ws.defaulted_for = keys
-    view = "summary" if steady else "trends" if ws.current_view() == "summary" else None
+    view = (ws.current_view() if parametric and ws.current_view() == "parametric-profiles"
+            else "parametric" if parametric else "summary" if steady
+            else "trends" if ws.current_view() in ("summary", "parametric", "parametric-profiles") else None)
     if view is None or view == ws.current_view():
         return False
     ws.show_view(view)
@@ -666,6 +714,7 @@ class _ModelLink(QObject):
             return runs.destination()
         engine = ws.svc.settings.default_engine()
         job = ws.svc.jobs.latest_for(doc.path, engine.id if engine else None)
+        job = job or ws.svc.jobs.latest_for(doc.path, None)  # run with another engine: its folder, not a stale one
         return Path(job.output) if job else results_mod.output_base(doc.path, ws.svc.settings.outputDirectory)
 
     def follow(self, force: bool = False) -> None:
@@ -773,6 +822,8 @@ class LiveRefresh(QObject):
             return
         if ws.link is not None and ws.link.model_folder() != ws.link.folder:
             ws.link.follow()  # another model, or its run moved the results
+        if tasks.pending(self.page) and self.signature is not None:
+            return  # the last load is still being read: no new one on top of it (seen again next tick)
         sig = _dat_signature(self.folders())
         if self.signature is not None and sig != self.signature:
             self.refresh()
@@ -805,7 +856,7 @@ class ResultsPage(Retranslatable, QWidget):
         self.workspaces.addTab(self.current, icons.icon("results"), tr("results.ws.current"))
         self.workspaces.addTab(self.folders, icons.icon("multi"), tr("results.ws.folders"))
         self.view_switch = SegmentedControl([(k, tr(t)) for k, t in VIEW_KEYS], "trends",
-                                            accessible=tr("results.views"))
+                                            accessible=tr("results.views"), foldable=True)
         self.view_switch.changed.connect(lambda key: self.ws.show_view(key))
         self.refresh_btn = icon_button("refresh", tr("results.refresh"))
         self.live = LiveRefresh(self)
@@ -875,6 +926,17 @@ class ResultsPage(Retranslatable, QWidget):
         self.refresh_btn.setAccessibleName(tr("results.refresh"))
         self.auto.setText(tr("results.autoRefresh"))
         self.auto.setToolTip(tr("results.autoRefresh.tip"))
+        self.view_switch.set_overflow_text()
+        self.fit_views()
+
+    def fit_views(self) -> None:
+        """The views that do not fit beside the tabs fold into the switch's menu (the current one stays)."""
+        others = sum(w.sizeHint().width() for w in (self.refresh_btn, self.auto, self.panels_btn)) + 3 * 8 + 16
+        self.view_switch.fit(max(0, self.workspaces.width() - self.workspaces.tabBar().sizeHint().width() - others))
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt API
+        super().resizeEvent(e)
+        self.fit_views()
 
 
 class _ChartTab(Retranslatable, QWidget):
@@ -945,6 +1007,10 @@ class _ChartTab(Retranslatable, QWidget):
         self.markers = QCheckBox(tr("results.markers"), self)
         self.markers.setChecked(services().prefs.get(pref.RESULTS_MARKERS))
         self.markers.toggled.connect(self._markers_changed)
+        for plot in (self.plot, self.plot2):  # the chart's own markers button is this check box
+            plot.markers = self.markers.isChecked()
+            plot.on_markers = self.markers.setChecked
+            plot.toolbar.sync()
         self.boxes: dict[str, LinePane] = {}
         self.panes: PaneSplitter | None = None
         self.options_panel: Panel | None = None
@@ -1037,6 +1103,9 @@ class _ChartTab(Retranslatable, QWidget):
 
     def _markers_changed(self, on: bool) -> None:
         services().prefs.set(pref.RESULTS_MARKERS, bool(on))
+        for plot in (self.plot, self.plot2):
+            plot.markers = bool(on)
+            plot.toolbar.sync()
         self.draw()
 
     def stacked(self) -> bool:
@@ -1072,6 +1141,8 @@ class _ChartTab(Retranslatable, QWidget):
             save_image_dialog(self, self.plot.getPlotItem(), "grafico.png")
             return
         path, _ = QFileDialog.getSaveFileName(self, tr("export.image"), "grafico.png", "PNG (*.png)")
+        for plot in (self.plot, self.plot2):
+            plot.toolbar.hide()
         if path and not self.chart.grab().save(path):  # both stacked charts in one image
             services().error.emit(tr("plot.saveFailed", path=path))
 
@@ -1251,7 +1322,9 @@ class TrendsView(_ChartTab):
         self.finish_options(("results.xaxis", self.x_axis))
         self.x_axis.currentIndexChanged.connect(self.draw)
         self.positions: dict[str, list[list[rs.TrendPosition]]] = {line: [] for line in LINES}
-        self.loaded: OrderedDict[tuple[str, int], dat.Dataset] = OrderedDict()  # by file and time written
+        self.loaded: OrderedDict[tuple[Any, ...], dat.Dataset] = OrderedDict()  # by file, time and size
+        self._loaded_lock = threading.Lock()
+        self._missing: list[str] = []  # positions some compared case does not have
         self.chosen: dict[str, dict[str, list[str]]] = {line: {} for line in LINES}  # line -> position -> variables
         self.editing: dict[str, str | None] = {line: None for line in LINES}  # the position the list shows
         for line, box in self.boxes.items():  # the list edits one position: state first, then the drawing
@@ -1353,20 +1426,25 @@ class TrendsView(_ChartTab):
     def _datasets(self, positions: list[rs.TrendPosition]) -> list[dat.Dataset]:
         out = []
         for p in positions:
-            try:
-                key = (str(p.file), os.stat(p.file).st_mtime_ns)
-            except OSError:
-                key = (str(p.file), -1)
-            if key not in self.loaded:
-                self.loaded[key] = dat.read(p.file)
-                while len(self.loaded) > TREND_CACHE_SIZE:  # going back to an earlier model is instant
-                    self.loaded.popitem(last=False)
-            out.append(self.loaded[key])
+            partner = dat.split_trend_partner(p.file)
+            key = (str(p.file), rs.file_stamp(p.file), rs.file_stamp(partner) if partner else None)
+            with self._loaded_lock:  # read on workers: two draws may overlap
+                ds = self.loaded.get(key)
+                if ds is not None:
+                    self.loaded.move_to_end(key)  # least recently used goes first
+            if ds is None:
+                ds = dat.read_trend(p.file)
+                with self._loaded_lock:
+                    self.loaded[key] = ds
+                    while len(self.loaded) > TREND_CACHE_SIZE:  # going back to an earlier model is instant
+                        self.loaded.popitem(last=False)
+            out.append(ds)
         return out
 
     def draw(self) -> None:
         req = self.next_request()
         groups = []
+        missing: list[str] = []
         comparing = False
         for line in LINES:  # both lines load, so their variable lists fill; only chosen variables are drawn
             per_case = self.positions.get(line, [])
@@ -1381,7 +1459,9 @@ class TrendsView(_ChartTab):
             shown = [p for i, p in enumerate(first) if self.variables_at(line, _position_key(p))
                      or i == current or current == "*"]
             groups += [(line, p, rs.match_positions(per_case, p)) for p in shown]
+            missing += [f"{p.label} ({self.page.case_name(c)})" for p in shown for c in rs.unmatched(per_case, p)]
             comparing = comparing or sum(1 for c in per_case if c) > 1
+        self._missing = missing
         if not groups:
             self.reset_plots()
             self.details.set_dataset(None)
@@ -1464,7 +1544,10 @@ class TrendsView(_ChartTab):
         first = first or next((dss[0] for _l, _p, dss, _m in loaded if dss), None)
         note = _job_note(Path(first.file).parent) if first else ""
         self.details.set_dataset(first, note)
-        self.status.setText("" if n else tr("results.nothingToPlot"))
+        if n and self._missing:
+            self.status.setText(tr("results.trend.unmatched", names="; ".join(self._missing[:6])))
+        else:
+            self.status.setText("" if n else tr("results.nothingToPlot"))
 
 
 # ---------------------------------------------------------------- Perfis

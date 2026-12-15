@@ -20,26 +20,30 @@ from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
 from ..i18n import tr
-from ..results import MANIFEST_FILE, TERMINAL, failure_evidence, manifest_template, output_base
+from ..results import LOG_FILES, MANIFEST_FILE, TERMINAL, assess, manifest_template, output_base, read_tail
 from ..settings import Engine, host_to_wsl, wsl_target
 from .common import IS_WINDOWS, RunError, _now, overlaps, path_key, write_json_atomic
 from .history import Job, _Tail
 from .plan import RunPlan, destination, prepare_case
-from .process import EngineCheck, _group_kwargs, _wsl_base, check_engine, stop_wsl, terminate, wsl_wrapper
-from .staging import backup, inventory, revalidate
+from .process import (EngineCheck, _group_kwargs, _wsl_base, check_engine, kill_pid, process_start, same_process,
+                      stop_wsl, terminate, wsl_wrapper)
+from .staging import clear_previous, inventory, listing, revalidate
 
 if TYPE_CHECKING:
     from ..schema import SchemaIndex
 
 logger = logging.getLogger("marlim3_ui.core.jobs")
+LOG_HEAD_BYTES = 64 * 1024 * 1024  # stdout.log / stderr.log keep their first 64 MB, then only the tail
 
 
 class JobService:
     """Owns job history, destination locks and the running processes."""
 
     def __init__(self, storage: Path, on_change: Callable[[Job], None] | None = None,
-                 on_output: Callable[[Job, str, str], None] | None = None):
+                 on_output: Callable[[Job, str, str], None] | None = None,
+                 discard: Callable[[Path], bool] | None = None):
         self.storage = Path(storage)
+        self.discard = discard  # sends a previous run's file to the Recycle Bin (True), else it is deleted
         self.on_change = on_change or (lambda job: None)
         self.on_output = on_output or (lambda job, channel, text: None)
         self.jobs: dict[str, Job] = {}
@@ -52,6 +56,8 @@ class JobService:
         self._tails: dict[str, dict[str, _Tail]] = {}
         self._lock = threading.RLock()
         self._stoppers: list[threading.Thread] = []  # threads stopping processes (joined on exit)
+        self._sink_errors: dict[str, str] = {}  # job id -> why its log could not be written (disk full…)
+        self._unconfirmed: set[str] = set()  # WSL jobs whose stop the wrapper could not confirm
         self._load_history()
 
     # ---- history
@@ -72,13 +78,45 @@ class JobService:
                 job = Job.from_json(json.loads(f.read_text(encoding="utf-8")))
             except (OSError, ValueError, TypeError):
                 continue
-            if job.state not in TERMINAL and not job.unreconciled:
-                job.unreconciled = True
-                try:
-                    self._persist(job)
-                except OSError:
-                    pass
+            if job.state not in TERMINAL:
+                self._reconcile(job)
             self.jobs[job.id] = job
+
+    def _reconcile(self, job: Job) -> None:
+        """A job an earlier session left unfinished (the interface closed or crashed; the engine goes on).
+        Still running (its pid, started when the job's process did): its destination stays locked and Parar
+        stops that process only. Gone: the job ends with what its folder says."""
+        if job.state in ("running", "stopping") and job.pid and same_process(job.pid, job.processStart):
+            job.unreconciled = True
+            job.error = tr("status.earlierSession")
+        elif job.state in ("queued", "preparing"):
+            job.state, job.unreconciled, job.finishedAt = "cancelled", False, job.finishedAt or _now()
+        else:
+            failed, cases = self._judge(Path(job.output), [])
+            job.state = "failed" if failed else "completed"
+            job.failedCases = cases
+            job.unreconciled = False
+            job.error = tr("status.endedWhileClosed")
+            job.finishedAt = job.finishedAt or _now()
+        try:
+            self._persist(job)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _judge(output: Path, texts: list[str]) -> tuple[bool, int]:
+        """``(failed, failed_cases)`` from the run's logs in ``output`` (and ``texts``, the in-memory tails)."""
+        texts = list(texts)
+        for name in LOG_FILES:
+            p = output / name
+            try:
+                if p.is_file():
+                    texts.append(read_tail(p))
+            except OSError:
+                continue
+        if not any(t.strip() for t in texts):
+            return True, 0  # nothing to tell a completion by
+        return assess(texts)
 
     def latest_for(self, input_file: Path, engine_id: str | None) -> Job | None:
         key = path_key(Path(input_file))
@@ -126,6 +164,18 @@ class JobService:
                     except OSError:
                         pass
         return n
+
+    def leftover_backups(self) -> list[Path]:
+        """``previous-results`` folders earlier versions kept in the data folder (results are now replaced in
+        place); the interface offers to remove them."""
+        root = self.storage / "jobs"
+        return sorted(p for p in root.glob("*/previous-results") if p.is_dir()) if root.is_dir() else []
+
+    def remove_leftover_backups(self) -> int:
+        found = self.leftover_backups()
+        for p in found:
+            shutil.rmtree(p, ignore_errors=True)
+        return len(found)
 
     def forget_finished(self) -> int:
         """Erase finished runs from the history (their record and logs in the history folder). Active and
@@ -248,6 +298,12 @@ class JobService:
         self._schedule()
         return job
 
+    def set_parallelism(self, count: int) -> None:
+        """More slots start queued jobs at once, not when a running one ends."""
+        with self._lock:
+            self.parallelism = count
+        self._schedule()
+
     def _schedule(self) -> None:
         """Start queued jobs while fewer than ``parallelism`` case × engine slots are busy."""
         started: list[tuple[Job, RunPlan]] = []
@@ -288,14 +344,42 @@ class JobService:
             else:
                 job.state = "stopping"
             proc = self._procs.get(job_id)
+            earlier = proc is None and not queued and job.id not in self._active  # no supervisor: an earlier session's
             self._persist(job)
         logger.info("job %s: stop requested (%s)", job_id, job.state)
         self.on_change(job)
+        if earlier:
+            t = threading.Thread(target=self._stop_earlier, args=(job,), daemon=True)
+            with self._lock:
+                self._stoppers.append(t)
+            t.start()
+            return
         if proc is not None:
             t = threading.Thread(target=self._terminate_job, args=(job_id, proc), daemon=True)
             with self._lock:
                 self._stoppers.append(t)
             t.start()
+
+    def _stop_earlier(self, job: Job) -> None:
+        """Parar on a job an earlier session left: signal only its process (still the one it started), then
+        end the job and free its destination."""
+        if job.pid and same_process(job.pid, job.processStart):
+            wsl = _wsl_from_args(job.args)
+            if wsl is not None:
+                try:
+                    subprocess.run(wsl[0] + ["bash", wsl_wrapper(wsl[0]), "--stop", wsl[1], wsl[2]],
+                                   capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            kill_pid(job.pid)
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline and same_process(job.pid, job.processStart):
+                time.sleep(0.2)
+            if same_process(job.pid, job.processStart):
+                self._update(job, state="stopping", unreconciled=True, error=tr("run.err.stopUnconfirmed"))
+                return
+        self._update(job, state="cancelled", unreconciled=False, finishedAt=_now())
+        self._schedule()
 
     def stop_all(self, wait: float | None = None) -> None:
         """Stop every running job; with ``wait`` (seconds), block until their processes are stopped.
@@ -319,8 +403,9 @@ class JobService:
         wsl = self._wsl.get(job_id)
         if wsl is None:
             terminate(proc)
-        else:
-            stop_wsl(*wsl, proc)
+        elif not stop_wsl(*wsl, proc):
+            with self._lock:
+                self._unconfirmed.add(job_id)  # the Linux engine may outlive wsl.exe: said, not "cancelled"
 
     # ---- worker
 
@@ -335,25 +420,52 @@ class JobService:
         self.on_change(job)
 
     def _pump(self, job: Job, stream: IO[bytes], channel: str, sink: IO[bytes]) -> None:
+        """Copy the engine's output to its log and the in-memory tail. The pipe is always drained: a log
+        that cannot be written (a full disk) or a listener that fails must never leave the engine blocked
+        on its next write, and the run "running" forever."""
         tail = self._tails[job.id][channel]
         # Incremental: a character split between two reads is decoded whole (no "Simula��o").
         decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        written, writing = 0, True
         for raw in iter(lambda: stream.read1(65536) if hasattr(stream, "read1") else stream.read(65536), b""):
-            sink.write(raw)
-            sink.flush()
+            if writing:
+                try:
+                    if written + len(raw) > LOG_HEAD_BYTES:  # a huge log: its head here, its tail at the end
+                        sink.write(f"\n[… {channel}: more than {LOG_HEAD_BYTES // 2**20} MB; the end follows …]\n"
+                                   .encode())
+                        writing = False
+                    else:
+                        sink.write(raw)
+                        sink.flush()
+                        written += len(raw)
+                except OSError as e:
+                    writing = False
+                    with self._lock:
+                        self._sink_errors.setdefault(job.id, str(e))
             text = decoder.decode(raw)
             if text:
                 tail.add(text)
-                self.on_output(job, channel, text)
+                self._tell(job, channel, text)
         rest = decoder.decode(b"", final=True)
         if rest:
             tail.add(rest)
-            self.on_output(job, channel, rest)
+            self._tell(job, channel, rest)
+        if written >= LOG_HEAD_BYTES or (not writing and job.id not in self._sink_errors):
+            try:
+                sink.write(tail.get().encode("utf-8", "replace"))
+                sink.flush()
+            except OSError:
+                pass
+
+    def _tell(self, job: Job, channel: str, text: str) -> None:
+        try:
+            self.on_output(job, channel, text)
+        except Exception:  # noqa: BLE001 - a listener's error must not stop the draining
+            logger.exception("job %s: output listener failed", job.id)
 
     def _run(self, job: Job, plan: RunPlan) -> None:
         case, engine, output = plan.case, plan.engine, plan.output
         texts: list[str] = []
-        backed_up = False
         try:
             revalidate(plan)
             if case is None or engine is None or output is None:  # revalidate() rejects incomplete plans
@@ -362,15 +474,15 @@ class JobService:
             # (PVT tables, arquivoAP, snapshots …) from the input's folder, some of them (arquivoAP)
             # only from there. The files were checked unchanged just above; the engine writes to -d.
             staged, deps_dir = case.input, case.input.parent
-            # Last point where a cancel needs no clean-up. After the backup, a
+            # Last point where a cancel needs no clean-up. After the clearing, a
             # cancel is applied to the process right after it is spawned.
             with self._lock:
                 if job.id in self._cancel:
                     raise _Cancelled()
             output.mkdir(parents=True, exist_ok=True)
-            if plan.existing and plan.existing.files:
-                backup(self._job_dir(job.id), output, plan.existing.names)
-                backed_up = True
+            if plan.existing and plan.existing.files:  # in place: only what the previous run wrote goes
+                clear_previous(output, plan.existing.names, self.discard)
+            before = listing(output)
             if engine.kind == "wsl":
                 dist, linux_exe = wsl_target(engine.executable, engine.distribution)
 
@@ -411,7 +523,8 @@ class JobService:
                 with self._lock:
                     self._procs[job.id] = proc
                     cancelled_early = job.id in self._cancel
-                self._update(job, state="stopping" if cancelled_early else "running", pid=proc.pid, args=args)
+                self._update(job, state="stopping" if cancelled_early else "running", pid=proc.pid, args=args,
+                             processStart=process_start(proc.pid))
                 if cancelled_early:
                     threading.Thread(target=self._terminate_job, args=(job.id, proc), daemon=True).start()
                 pumps = [
@@ -422,7 +535,13 @@ class JobService:
                     t.start()
                 code = proc.wait()
                 for t in pumps:
-                    t.join(timeout=10)
+                    t.join(timeout=2)
+                if any(t.is_alive() for t in pumps):
+                    # a child the engine left holds the pipes open: its group goes too, then the pumps end
+                    # (the log files close only after them)
+                    _kill_leftovers(proc)
+                    for t in pumps:
+                        t.join(timeout=30)
             with self._lock:
                 self._procs.pop(job.id, None)
                 cancelled = job.id in self._cancel
@@ -435,24 +554,33 @@ class JobService:
             texts = [self.tail(job.id, "stdout"), self.tail(job.id, "stderr")]
             log = output / "simulacao.log"
             if log.is_file():
-                from ..results import read_tail
                 texts.append(read_tail(log))
+            failed, cases = assess(texts)
+            with self._lock:
+                sink_error = self._sink_errors.pop(job.id, None)
             if cancelled:
-                state, error = "cancelled", None
+                with self._lock:
+                    unconfirmed = job.id in self._unconfirmed
+                    self._unconfirmed.discard(job.id)
+                state, error = "cancelled", tr("run.err.stopUnconfirmed") if unconfirmed else None
             elif sig:
                 state, error = "failed", tr("run.err.signal", signal=sig)
             elif code != 0:
                 state, error = "failed", tr("run.err.exit", code=code)
-            elif any(failure_evidence(t) for t in texts):
+            elif sink_error:
+                state, error = "failed", tr("run.err.output", error=sink_error)
+            elif failed:
                 state, error = "failed", tr("run.err.evidence")
             else:
                 state, error = "completed", None
             finished = _now()
+            after = listing(output)
+            outputs = sorted({n for n, v in after.items() if before.get(n) != v} | {"stdout.log", "stderr.log"})
             manifest.update(state=state, exitCode=code if code >= 0 else None, signal=sig, error=error,
-                            finishedAt=finished, outputs=inventory(output).names)
+                            finishedAt=finished, outputs=outputs, failedCases=cases)
             write_json_atomic(output / MANIFEST_FILE, manifest)
             self._update(job, state=state, error=error, exitCode=code if code >= 0 else None,
-                         signal=sig, finishedAt=finished)
+                         signal=sig, finishedAt=finished, failedCases=cases if state == "completed" else 0)
         except _Cancelled:
             self._update(job, state="cancelled", finishedAt=_now())
         except Exception as e:  # noqa: BLE001 - any failure must end the job, never leave it "running"
@@ -470,9 +598,28 @@ class JobService:
                     threading.Thread(target=self._await_exit, args=(job, orphan), daemon=True).start()
                     return
             error = str(e) if isinstance(e, (RunError, OSError)) else f"{type(e).__name__}: {e}"
-            if backed_up and job.pid is None:
-                error += f" ({self._job_dir(job.id) / 'previous-results'})"
             self._update(job, state="failed", error=error, finishedAt=_now())
+
+
+def _kill_leftovers(proc: subprocess.Popen[Any]) -> None:
+    """Processes of an ended engine's group (or tree) that still hold its output pipes."""
+    try:
+        if IS_WINDOWS:
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _wsl_from_args(args: list[str]) -> tuple[list[str], str, str] | None:
+    """``(wsl base, control, token)`` of a WSL run, read back from its recorded command line."""
+    if "--run" not in args or "bash" not in args:
+        return None
+    i = args.index("--run")
+    if i + 3 >= len(args):
+        return None
+    return args[:args.index("bash")], args[i + 2], args[i + 3]
 
 
 class _Cancelled(Exception):

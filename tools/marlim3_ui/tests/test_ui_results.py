@@ -20,7 +20,7 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QSettings, QStandardPaths  # noqa: E402
+from PySide6.QtCore import QSettings, QStandardPaths, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton  # noqa: E402
 
 from marlim3_ui.app import preferences as pref  # noqa: E402
@@ -429,6 +429,167 @@ def test_steady_state_cases_open_on_resumo_permanente_with_dados_only(window, tm
     ws.show_view("summary")
     ws.only_case(ws.results.cases[1])  # a transient case alone: Tendências
     assert ws.current_view() == "trends"
+
+
+def _write_vfp(out: Path) -> Path:
+    """What a VFP run writes (``tipoAP`` 1, ``vfp`` 0): the generic table, an IMEX wellhead-temperature table and
+    an empty trend; Psep × BSW × liquid rate, one case failed."""
+    out.mkdir(parents=True, exist_ok=True)
+    cases = [(p, b, q) for q in (2000, 4000) for b in (0, 0.5) for p in (20, 70)]
+    bhp = [300 + p + 100 * b + q / 100 for p, b, q in cases]
+    bhp[3] = -1e10
+    rows = [f"{p:g} ;{b:g} ;{q:g} ;{v:g}" for (p, b, q), v in zip(cases, bhp)]
+    (out / "tabelaGenericaAP.dat").write_text(
+        " Pressao Separador ; BSW fluido 0 ; indice Fonte Liquido = 0 Vazao de Liquido ;" + "\n".join(rows) + "\n")
+    wht = "".join(f"  1  1  {30 + i}  {31 + i}\n" for i in range(0, 8, 2))
+    (out / "whtsIMEX.imx").write_text("*WHT\n**   WCUT   QLIQ  WHT1    WHT2    [C]\n" + wht)
+    (out / "TENDP-AP-0.dat").write_text("# Cell index = 0\n SA sequence ; Time (s) ;\n")
+    return out
+
+
+def test_parametric_analysis_draws_a_family_of_curves_and_lists_every_case(window, tmp_path, qtbot):
+    from marlim3_ui.ui.results_parametric import MAX_CURVES
+
+    page = window.results
+    window.show_results([_write_vfp(tmp_path / "vfp")])
+    ws = page.folders
+    assert ws.current_view() == "parametric" and page.view_switch.value() == "parametric"  # opens on it
+    view = ws.parametric
+    qtbot.waitUntil(lambda: view.table is not None and bool(view.plot.named_curves()), timeout=5000)
+    assert view.table.cases == 8 and view.table.format == "IMEX"
+    assert view.x_axis.currentData() == 2  # the liquid rate, as on a VFP curve
+    assert [view.result.itemData(i) for i in range(view.result.count())] == ["bhp", "wht"]
+    # Psep draws all its values (the family), BSW holds its first one
+    assert view.chosen_values(0) == [20, 70] and view.chosen_values(1) == [0]
+    curves = view.plot.named_curves()
+    assert [c.name() for c in curves] == ["Pressao Separador = 20 kgf/cm2", "Pressao Separador = 70 kgf/cm2"]
+    xs, ys = curves[0].getData()
+    assert list(xs) == [2000, 4000] and list(ys) == [340, 360]
+    assert "8" in view.status.text() and main_window_tr("parametric.failed", count=1) in view.status.text()
+    view.lists[1].item(1).setCheckState(Qt.CheckState.Checked)  # both BSW values: four curves
+    assert len(view.plot.named_curves()) == 4 and view.plot.named_curves()[3].name().endswith("BSW fluido 0 = 0.5")
+    assert math.isnan(view.plot.named_curves()[3].getData()[1][0])  # the failed case: a gap
+    view.result.setCurrentIndex(1)
+    assert list(view.plot.named_curves()[0].getData()[1]) == [30, 34]
+    view.x_axis.setCurrentIndex(view.x_axis.findData(0))  # Psep on X: lists for BSW and the rate
+    assert sorted(view.lists) == [1, 2] and view.plot.named_curves()
+    model = view.details.model
+    assert model.rowCount() == 8 and model.columnCount() == 6  # case, three parameters, BHP, WHT
+    assert model.headerData(4, Qt.Orientation.Horizontal) == main_window_tr("parametric.result.bhp") + " (kgf/cm2)"
+    assert MAX_CURVES >= 4
+    assert any(k == "controls" for _sp, k in workspace_panes(ws))
+    ws.show_view("trends")
+    assert ws.current_view() == "trends"  # chosen by hand: kept
+
+
+def test_parametric_analysis_of_a_standard_run_draws_results_against_a_parameter(window, tmp_path, qtbot):
+    from marlim3_ui.tests.test_parametric import write_standard
+
+    page = window.results
+    window.show_results([write_standard(tmp_path / "padrao")])
+    ws = page.folders
+    assert ws.current_view() == "parametric"
+    view = ws.parametric
+    qtbot.waitUntil(lambda: view.table is not None and bool(view.plot.named_curves()), timeout=5000)
+    assert view.table.mode == "standard" and "tipoAP 0" in view.status.text()
+    assert view.result.currentData() == "P_INI_TUB (kgf/cm2)" and view.x_axis.currentData() == 1  # the liquid rate
+    curves = view.plot.named_curves()
+    assert [c.name() for c in curves] == ["Pressao Separador = 20 kgf/cm2", "Pressao Separador = 70 kgf/cm2"]
+    assert list(curves[0].getData()[1]) == [340, 360] and math.isnan(curves[1].getData()[1][1])  # case 3 failed
+    assert view.details.model.rowCount() == 4 and view.details.model.columnCount() == 6
+
+
+def test_parametric_profiles_draw_the_cases_checked_in_the_cases_table(window, tmp_path, qtbot):
+    from marlim3_ui.tests.test_parametric import write_standard
+
+    ws = window.results.folders
+    window.show_results([write_standard(tmp_path / "padrao")])
+    ws.show_view("parametric-profiles")
+    assert ws.current_view() == "parametric-profiles"
+    view = ws.parametric_profiles
+    qtbot.waitUntil(lambda: view.table is not None and len(view.plot.named_curves()) == 2, timeout=5000)
+    t = view.cases
+    assert t.rowCount() == 4 and t.columnCount() == 4  # case, the two swept parameters, run
+    assert t.horizontalHeaderItem(1).text() == "Pressao Separador (kgf/cm2)"
+    assert t.item(3, 3).text() == main_window_tr("parametric.failedCase")
+    assert view.drawn == [0, 1]  # the separator pressures at the first liquid rate
+    first = view.plot.named_curves()[0]
+    xs, ys = first.getData()
+    assert first.name() == "#0 · Pressao Separador = 20 kgf/cm2" and xs[0] == 50 and ys[0] == 320
+    assert not t.item(0, 0).icon().isNull() and t.item(2, 0).icon().isNull()  # the colour of the drawn cases
+    t.item(2, 0).setCheckState(Qt.CheckState.Checked)  # several cases at once
+    qtbot.waitUntil(lambda: len(view.plot.named_curves()) == 3, timeout=5000)
+    assert view.plot.named_curves()[2].name() == "#2 · Pressao Separador = 20 kgf/cm2 · Vazao de Liquido 0 = 4000 Sm3/d"
+    view.only_drawn.setChecked(True)
+    assert [t.isRowHidden(r) for r in range(4)] == [False, False, False, True]
+    view.none_btn.click()
+    qtbot.waitUntil(lambda: not view.plot.named_curves(), timeout=5000)
+    view.only_drawn.setChecked(False)
+    view.all_btn.click()  # every case that ran
+    assert view.drawn == [0, 1, 2]
+    qtbot.waitUntil(lambda: len(view.plot.named_curves()) == 3, timeout=5000)
+    qtbot.waitUntil(lambda: view.details.model.rowCount() == 10, timeout=5000)  # Data: a drawn case's profile
+
+
+def _write_pt(out: Path) -> Path:
+    """A production profile with pressure (bar) and temperature at the cell centres, three instants."""
+    out.mkdir(parents=True, exist_ok=True)
+    rows = "".join(f"{s};{s + 5};{t};{200 - s / 50 - t / 100};{60 - s / 200 + t / 100};\n"
+                   for t in (0, 100, 200) for s in range(0, 5000, 1000))
+    (out / "PERFISP-0.dat").write_text(
+        "Comprimento (m) F;Comprimento (m) C;Tempo (s);Pressao (bar) C;Temperatura (C) C;\n" + rows)
+    return out
+
+
+def test_pt_profiles_draw_pressure_against_temperature_with_a_hydrate_curve_and_a_constant_line(
+        window, tmp_path, qtbot):
+    from marlim3_ui.core import library as lib
+    from marlim3_ui.core.i18n import set_language
+
+    prefs = services().prefs
+    prefs.set(pref.LIBRARY_FOLDER, str(tmp_path / "biblioteca"))
+    lib.save_profile(tmp_path / "biblioteca", lib.Profile("hydrate", "Envoltória", [0, 20], [10, 100]))
+    ws = window.results.folders
+    window.show_results([_write_pt(tmp_path / "pt")])
+    ws.show_view("pt")
+    view = ws.pt
+    qtbot.waitUntil(lambda: len(view.times) == 3 and bool(view.plot.named_curves()), timeout=5000)
+    curve = view.plot.named_curves()[0]
+    xs, ys = curve.getData()
+    assert list(xs) == [60, 55, 50, 45, 40] and list(ys) == [200, 180, 160, 140, 120]  # P against T, at 0 s
+    assert view.plot.getPlotItem().getAxis("bottom").labelText == main_window_tr("results.pt.temperature")
+    view.slider.setValue(2)  # the time slider, as in Perfis
+    qtbot.waitUntil(lambda: list(view.plot.named_curves()[0].getData()[0])[:1] == [62], timeout=5000)
+    assert view.hydrate.itemText(1) == "Envoltória"
+    view.hydrate.setCurrentIndex(1)
+    qtbot.waitUntil(lambda: len(view.plot.named_curves()) == 2, timeout=5000)
+    hydrate = view.plot.named_curves()[1]
+    assert hydrate.opts["pen"].style() == Qt.PenStyle.DashLine
+    hx, hy = hydrate.getData()
+    assert list(hx) == [0, 20] and list(hy) == pytest.approx([9.80665, 98.0665])  # kgf/cm² as bar, the profile's unit
+    assert prefs.get(pref.RESULTS_PT_HYDRATE).endswith("Envoltória.json")  # remembered
+    assert not view.constant_lines and not view.constant_t.isEnabled()
+    view.constant.setChecked(True)
+    view.constant_t.setValue(35)
+    qtbot.waitUntil(lambda: bool(view.constant_lines) and view.constant_lines[0].value() == 35, timeout=5000)
+    line = view.constant_lines[0]
+    assert line.angle == 90 and line.pen.style() == Qt.PenStyle.DashLine
+    assert line.label.toPlainText() == "TCD" and view.constant_name.text() == ""  # the default, in Portuguese
+    set_language("en")
+    try:
+        assert main_window_tr("results.pt.constantDefault") == "WAT"
+    finally:
+        set_language("pt-BR")
+    view.constant_name.setText("TIAC")
+    qtbot.waitUntil(lambda: bool(view.constant_lines) and view.constant_lines[0].label.toPlainText() == "TIAC",
+                    timeout=5000)
+    assert prefs.get(pref.RESULTS_PT_CONSTANT_NAME) == "TIAC" and prefs.get(pref.RESULTS_PT_CONSTANT_T) == 35
+
+
+def main_window_tr(key: str, **kw) -> str:
+    from marlim3_ui.core.i18n import tr
+
+    return tr(key, **kw)
 
 
 def test_resultados_hides_pastas_even_when_left_open(window):

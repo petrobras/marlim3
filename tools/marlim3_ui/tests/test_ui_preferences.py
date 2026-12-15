@@ -106,7 +106,7 @@ def test_no_module_outside_preferences_spells_a_key():
     spelled = re.compile(rf"[\"'f]({sections})/[\w{{}}.]+")
     found = []
     for path in sorted(PACKAGE.rglob("*.py")):
-        if path.name == "preferences.py" or {"devtools", "tests"} & set(path.relative_to(PACKAGE).parts):
+        if path.name == "preferences.py" or {"devtools", "tests", ".venv"} & set(path.relative_to(PACKAGE).parts):
             continue
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if spelled.search(line) and ("value(" in line or "setValue(" in line or "remove(" in line):

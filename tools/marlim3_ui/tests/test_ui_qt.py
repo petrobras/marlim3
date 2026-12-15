@@ -118,7 +118,7 @@ def test_edit_and_save_without_leaving_cell(window, model, qtbot):  # A03
     table.view.edit(idx)
     editor = table.delegate.editor
     assert isinstance(editor, QLineEdit)
-    editor.setText("1,25")  # decimal comma accepted for a scalar number
+    editor.setText("1.25")
     assert window.save()  # editor still open: the draft must be applied first
     on_disk = json.loads(model.read_text(encoding="utf-8"))
     assert on_disk["dutosProducao"][0]["angulo"] == 1.25
@@ -171,7 +171,7 @@ def test_list_shown_without_brackets(window, tmp_path):  # A06
     open_overview(window, f)
     m = window.current_tab().table.model
     shown = {m.data(m.index(r, 0)): m.data(m.index(r, 1)) for r in range(m.rowCount())}
-    assert shown["a"] == "100" and shown["b"] == "20,30"
+    assert shown["a"] == "100" and shown["b"] == "20, 30"
     window.docs.edit_text("/a", "7")
     assert window.docs.doc.value["a"] == [7]
 
