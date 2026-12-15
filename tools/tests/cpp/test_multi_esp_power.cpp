@@ -51,6 +51,11 @@ string pathArqEntrada;
 string pathArqExtEntrada;
 string pathPrefixoArqSaida;
 
+// The engine lists the files it writes in resultado.log through the entry point.
+void registraArquivoRelatorio(const string &nome) {
+    arqRelatorioPerfis << nome << endl;
+}
+
 // The engine's readers resolve auxiliary file names with the entry point's resolver; the checks read none of them.
 string resolveArquivoEntrada(const string &nome) {
     const bool absoluto = !nome.empty() && (nome[0] == '/' || nome[0] == '\\' || (nome.size() > 1 && nome[1] == ':'));
