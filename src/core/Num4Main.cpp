@@ -2567,12 +2567,12 @@ void SolveRedeTrans(span<SProd> malha, Rede &arqRede,
     while ((*arqRede.vg1dSP).lixo5R < (*arqRede.vg1dSP).TmaxR) {
 
         for (int i = 0; i < narq; i++) {
-            if (malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*simulationContext).lixo5>0 && //chris - Hidratos
+            if (malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*vg1dSP).lixo5>0 && //chris - Hidratos
                 FA_Hidrato solverHidrato(malha[i]);
                 solverHidrato.solverHidrato();
             }
 
-            if (malha[i].arq.lingas > 0 && malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*simulationContext).lixo5>0 && //chris - Hidratos
+            if (malha[i].arq.lingas > 0 && malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*vg1dSP).lixo5>0 && //chris - Hidratos
                 FA_Hidrato_Servico solverHidratoG(malha[i]);
                 solverHidratoG.solverHidratoG();
             }
@@ -11091,12 +11091,12 @@ void SolveRedeParalelaTrans(span<SProd> malha, Rede &arqRede, int nrede) {
         }
 
         for (int i = 0; i < narq; i++) {
-            if (malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*simulationContext).lixo5>0 && //chris - Hidratos
+            if (malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*vg1dSP).lixo5>0 && //chris - Hidratos
                 FA_Hidrato solverHidrato(malha[i]);
                 solverHidrato.solverHidrato();
             }
 
-            if (malha[i].arq.lingas > 0 && malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*simulationContext).lixo5>0 && //chris - Hidratos
+            if (malha[i].arq.lingas > 0 && malha[i].arq.calculaEnvelope == 1 && (*arqRede.vg1dSP).lixo5 <= (*arqRede.vg1dSP).TmaxR) { //*vg1dSP).lixo5>0 && //chris - Hidratos
                 FA_Hidrato_Servico solverHidratoG(malha[i]);
                 solverHidratoG.solverHidratoG();
             }

@@ -22,21 +22,21 @@ struct SourceState {
     Cel *const &celula;
     /// Input deck -- SProd::arq. Read only.
     const Ler &arq;
-    /// Shared 1D globals -- SProd::simulationContext. Read only.
+    /// Shared 1D globals -- SProd::vg1dSP. Read only.
     const SimulationContext *const &vg1dSP;
     /// Index of the last production cell -- SProd::ncel.
     const int &ncel;
     /// Steady-state mode -- SProd::modoPerm. In it the porous media advance
     /// pseudo-transiently and the master valve adds no flow.
     const bool &modoPerm;
-    /// Secondary branch index in a parallel network -- SProd::networkCoupling.parallelSecondaryBranch.
+    /// Secondary branch index in a parallel network -- SProd::networkCoupling.redeParalelaS.
     const int &redeParalelaS;
     /// Boundary-condition type of the secondary parallel-network branch --
-    /// SProd::networkCoupling.parallelSecondaryBoundaryCondition.
+    /// SProd::networkCoupling.redeParalelaCCsecundario.
     const int &redeParalelaCCsecundario;
     /// Leak-source cells whose flows are recorded for the first iteration of a
-    /// parallel network, and those flows -- SProd::networkCoupling.parallelSourceCells,
-    /// parallelSourceProductionLiquid, parallelSourceComplementaryLiquid and parallelSourceGas.
+    /// parallel network, and those flows -- SProd::networkCoupling.indFonteRedeParalelaIni,
+    /// parallelSourceProductionLiquid, parallelSourceComplementaryLiquid and fonteMgRedeParalelaIni.
     const std::vector<int> &indFonteRedeParalelaIni;
     const std::vector<double> &parallelSourceProductionLiquid;
     const std::vector<double> &parallelSourceComplementaryLiquid;
@@ -44,11 +44,11 @@ struct SourceState {
 };
 
 /// Calculates the flow through Master1 while it operates as a choke, and adds
-/// it to the source terms of cell cellIndex (leaving) and of the next cell
+/// it to the source terms of cell ind (leaving) and of the next cell
 /// (arriving).
 void addMasterValveFlow(const SourceState &state, int ind);
 
-/// Renews the source terms of cell cellIndex: what its accessory delivers in
+/// Renews the source terms of cell ind: what its accessory delivers in
 /// the step (gas or liquid injection, IPR, master valve, volumetric pump, leak,
 /// multiple source, porous medium), less what hydrate formation consumed.
 /// The upstream leg of a recirculation evaluates the connection from the

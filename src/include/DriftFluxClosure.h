@@ -128,7 +128,7 @@ struct ClosureState {
     /// Index of the last cell -- SProd::ncel.
     const int &ncel;
     /// Shared 1D globals; only localtiny is read, plus the pointer handed to
-    /// the flow-pattern map -- SProd::simulationContext.
+    /// the flow-pattern map -- SProd::vg1dSP.
     SimulationContext *const &vg1dSP;
     /// Input deck -- SProd::arq. Read for mapaArranjo, escorregaTran,
     /// escorregaPerm and AceleraConvergPerm.
@@ -147,7 +147,7 @@ struct ClosureState {
     const double &presE;
     /// Inlet temperature -- SProd::tempE.
     const double &tempE;
-    /// Steady-state iteration counter -- SProd::steadyIteration.
+    /// Steady-state iteration counter -- SProd::iterperm.
     const int &iterperm;
 };
 

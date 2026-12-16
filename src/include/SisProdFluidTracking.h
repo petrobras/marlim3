@@ -12,7 +12,7 @@ namespace sisprod::fluidtracking {
 
 /// State shared by black-oil property tracking and phase molar-fraction transport.
 ///
-/// Each transport reads its time step from cells[1]; lastCell is the outlet index.
+/// Each transport reads its time step from celula[1]; ncel is the outlet index.
 ///
 /// Scalars are held by reference so each transport reads them only when its
 /// selected fluid model and tracking options require them.
@@ -20,7 +20,7 @@ struct FluidTrackingState {
     Cel *&celula;                          // celula
     int &ncel;                        // ncel
     Ler &arq;                           // arq
-    SimulationContext *&vg1dSP;                  // simulationContext
+    SimulationContext *&vg1dSP;                  // vg1dSP
     int &noextremo;                         // noextremo
     double &presE;                // presE
     double &tempE;             // tempE

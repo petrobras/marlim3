@@ -388,7 +388,7 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
                 double tit = alfE * leftCell.rgC / (leftCell.rgC * alfE + rholmix * (1. - alfE));
                 cpgF = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
                 cplF = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
-                double jtlM = (1. - betE) * leftCell.flui.JTL(leftCell.presini - hidroM, leftCell.tempini) - betE / rholcJ; //(1. - betE) * leftCell.flui.JTL(leftCell.pres - upstreamHydrostaticHead, leftCell.temp)
+                double jtlM = (1. - betE) * leftCell.flui.JTL(leftCell.presini - hidroM, leftCell.tempini) - betE / rholcJ; //(1. - betE) * leftCell.flui.JTL(leftCell.pres - hidroM, leftCell.temp)
                 double jtgM = leftCell.flui.JTG(leftCell.presini - hidroM, leftCell.tempini);
                 tfonte = tE + ((1. - tit) * jtlM / cplF + tit * jtgM / cpgF) *
                                                               (cell.pres + hidroJ - leftCell.pres - hidroM) * 98066.52;
@@ -1800,7 +1800,7 @@ double applySteadyAnnulusCoupling(const ThermalState &state, int i,
             // in the coupled model, the tubing has no casing+cement+formation wall definition;
             // to obtain this resistance, the heat-exchange model of the
             // annulus has to be used, which is done here:
-            // Note: done up to one cell before reaching the master, (cellIndex-1)<ColunaAnulaIni,
+            // Note: done up to one cell before reaching the master, (i-1)<ColunaAnulaIni,
             // At the ANM cell only the heat exchange with the gas is considered,
             // from the first iteration on
             state.celulaG[j].calor.Tint = tmedi;
@@ -3706,7 +3706,7 @@ void advanceSteadyTemperature(const ThermalState &state, int i, int RK) {
         double tmedi;
         if (state.iterperm != 0 && state.arq.AceleraConvergPerm == 0) // temperature at the cell's left interface
             // case in which one iteration is considered to have been
-            // done already, with the temperature of cell cellIndex known from the previous iteration;
+            // done already, with the temperature of cell i known from the previous iteration;
             // this can hinder convergence when convergence acceleration is wanted
             // the temperature at the left boundary is taken as that of the left cell
             tmedi = (cell.dx * cell.temp + cell.dxL * cell.tempL) / (cell.dx + cell.dxL);
@@ -3718,8 +3718,8 @@ void advanceSteadyTemperature(const ThermalState &state, int i, int RK) {
         double rhog = leftCell.flui.MasEspGas(pmed, tmed);
         double cpl = (1. - betmed) * leftCell.flui.CalorLiq(pmedi, tmedi) + betmed * leftCell.fluicol.CalorLiq(pmedi, tmedi);
         double cpg = leftCell.flui.CalorGas(pmedi, tmedi);
-        // liquidJouleThomson = liquid Joule-Thomson coefficient x cp
-        // gasJouleThomson = gas Joule-Thomson coefficient x cp
+        // jtl = liquid Joule-Thomson coefficient x cp
+        // jtg = gas Joule-Thomson coefficient x cp
         double jtl = (1. - betmed) * leftCell.flui.JTL(pmedi, tmedi) - betmed / rc;
         if (state.arq.pocinjec > 0 && state.arq.condpocinj.tipoFlui == 2) {
             jtl = -(1 + (tmedi + 273.14) * leftCell.fluicol.DrhoDtFlu(pmedi, tmedi) / rc) / rc;

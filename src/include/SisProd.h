@@ -126,9 +126,9 @@ struct GasLiftLine {
     int AnulaColunaIni = 0;
     /// Service-line index where column-annulus thermal coupling ends.
     int AnulaColunaFim = 0;
-    /// Production-column index aligned with annulusCouplingStart.
+    /// Production-column index aligned with AnulaColunaIni.
     int ColunaAnulaIni = 0;
-    /// Production-column index aligned with annulusCouplingEnd.
+    /// Production-column index aligned with AnulaColunaFim.
     int ColunaAnulaFim = 0;
     /// Indicates whether column-annulus thermal coupling is enabled.
     bool annulusThermalCoupling = false;
@@ -149,7 +149,7 @@ struct GasLiftLine {
     std::vector<double> dtDesc;
     /// Separator pressure or pressure at the inlet of the downstream network section.
     double pGSup = 0;
-    /// Index of the last control volume of the gas service line, which has cellCount + 1 of them; zero without a gas
+    /// Index of the last control volume of the gas service line, which has ncelGas + 1 of them; zero without a gas
     /// line.
     int ncelGas = 0;
     /// Gas-injection pressure. Zero until an injection-pressure condition or a sensitivity analysis case sets it; the
@@ -162,7 +162,7 @@ struct GasLiftLine {
     ChokeGas chokeInj;
     /// Gas service-line control volumes, held by gasCells.
     CelG *celulaG = nullptr;
-    /// The gas service-line control volumes that cells points at.
+    /// The gas service-line control volumes that celulaG points at.
     std::vector<CelG> gasCells;
     /// Current service-line cell containing the completion-fluid/gas interface.
     int celInter = kNoInterfaceCell;
@@ -224,9 +224,9 @@ struct TransientRun {
     bool timeStepRestricted = false;
     /// Number of remaining steps under the current time-step restriction.
     int kontarestriDt = 0;
-    /// Accumulated CFL time steps used to compute meanCflTimeStep.
+    /// Accumulated CFL time steps used to compute dtCFLMed.
     double dtCFLTotal = 0.;
-    /// Accumulated accepted time steps used to compute meanAcceptedTimeStep.
+    /// Accumulated accepted time steps used to compute dtSimMed.
     double dtSimTotal = 0.;
     /// Counts alternating liquid-flow oscillations near an active surface choke.
     int kontaGolfada = kInitialSlugCount;
@@ -260,7 +260,7 @@ struct TransientRun {
         kDefaultMasterCriticalRatio, kDefaultMasterCriticalRatio, kDefaultMasterCriticalRatio,
         kDefaultMasterCriticalRatio, kDefaultMasterCriticalRatio, kDefaultMasterCriticalRatio,
         kDefaultMasterCriticalRatio};
-    /// Previous-time-level value of gasLift.separatorPressure.
+    /// Previous-time-level value of gasLift.pGSup.
     double pGSupIni = 0.;
     /// Recorded in the restart file; nothing in the simulation reads it.
     double massfonte = 0.;
@@ -279,11 +279,11 @@ struct TransientRun {
     double tMedMov = 0;
     /// Duration of the moving-average window.
     double ktMedMov = 0.;
-    /// Accumulated pressure used to compute movingMeanPressure.
+    /// Accumulated pressure used to compute presMedMov.
     double pTotal = 0.;
-    /// Accumulated mixture flux used to compute movingMeanFlux.
+    /// Accumulated mixture flux used to compute jMedMov.
     double jTotal = 0.;
-    /// Accumulated void fraction used to compute movingMeanVoidFraction.
+    /// Accumulated void fraction used to compute alfMedMov.
     double alfTotal = 0.;
     /// Pressure samples used by the moving-average calculation.
     std::vector<double> presVet;
@@ -299,7 +299,7 @@ struct TransientRun {
     int abertoini = 0;
     /// Counter that delays transitions out of active-choke mode.
     int tempoaberto = 0;
-    /// Previous-time-level value of activeChokeDelay.
+    /// Previous-time-level value of tempoaberto.
     int tempoabertoini = 0;
     /// Signals a surface-choke operating-mode transition.
     bool chokeModeChanged = false;
@@ -308,7 +308,7 @@ struct TransientRun {
     int TransMassModel = 0;
     /// Number of pigs currently moving through the line.
     int indpigP = 0;
-    /// Previous-time-level value of movingPigCount.
+    /// Previous-time-level value of indpigP.
     int indpigPini = 0;
     /// Right-hand side and solution vector for the production-line pressure-velocity system, sized like systemMatrix.
     Vcr<double> rightHandSide{kProductionUnknownsPerCell};
@@ -420,16 +420,16 @@ struct TrendRecorder {
     int kontaTempoTransProfG = 0;
     /// For each single-cell output, the index of its next output time.
     std::vector<int> kontaTempoCelUni;
-    /// The production-line trends, read through productionTrendMatrices, productionTrendResetTimes,
-    /// productionTrendCounts and productionTrendBufferedCounts.
+    /// The production-line trends, read through MatTrendP, resettrend,
+    /// ntrend and ntrendB.
     TrendSet productionTrendSet;
-    /// The gas-line trends, read through gasTrendMatrices, gasTrendResetTimes, gasTrendCounts and
-    /// gasTrendBufferedCounts.
+    /// The gas-line trends, read through MatTrendG, resettrendg, ntrendg and
+    /// ntrendgB.
     TrendSet gasTrendSet;
-    /// The production-line wall-temperature trends, read through productionWallTrendMatrices,
-    /// productionWallTrendResetTimes, productionWallTrendCounts and productionWallTrendBufferedCounts.
+    /// The production-line wall-temperature trends, read through MatTrendTransP,
+    /// resettrendtrans, productionWallTrendCounts and productionWallTrendBufferedCounts.
     TrendSet productionWallTrendSet;
-    /// The gas-line wall-temperature trends, read through gasWallTrendMatrices, gasWallTrendResetTimes,
+    /// The gas-line wall-temperature trends, read through MatTrendTransG, resettrendtransg,
     /// gasWallTrendCounts and gasWallTrendBufferedCounts.
     TrendSet gasWallTrendSet;
     /// Buffered gas-line trend data.
@@ -461,12 +461,12 @@ struct NetworkCoupling {
     /// Gas mass fraction imposed during reverse flow at the last control volume. Used only by transient network
     /// simulations.
     double titRev = 1.;
-    /// Previous-time-level value of reverseQuality.
+    /// Previous-time-level value of titRev.
     double titRevini = 1.;
     /// Complementary-liquid fraction imposed during reverse flow at the last control volume. Used only by transient
     /// network simulations.
     double betaRev = 0.;
-    /// Previous-time-level value of reverseLiquidFraction.
+    /// Previous-time-level value of betaRev.
     double betaRevini = 1.;
     /// Previous-time-level downstream or separator temperature.
     double tGSupIni = 0.;
@@ -480,9 +480,9 @@ struct NetworkCoupling {
     int SecPrimIniRedeP = 0;
     /// Secondary-line index where parallel-network coupling with the primary line ends.
     int SecPrimFimRedeP = 0;
-    /// Primary-line index aligned with secondaryCouplingStart.
+    /// Primary-line index aligned with SecPrimIniRedeP.
     int PrimSecIniRedeP = 0;
-    /// Primary-line index aligned with secondaryCouplingEnd.
+    /// Primary-line index aligned with SecPrimFimRedeP.
     int PrimSecFimRedeP = 0;
     /// Indicates thermal coupling on the primary branch of a parallel network.
     bool primaryThermalCoupling = false;
@@ -827,7 +827,7 @@ class SProd {
 
     /// Assembles the system from arq: the property tables and the steady-state search as declared, the solution
     /// buffers sized for arq's cells, carried's place in the network, and the production section with the extra gas
-    /// sources at extraSourceLengths, whose cell indices it records in extraSourceCells.
+    /// sources at compfonte, whose cell indices it records in extraSourceCells.
     void assemble(const CarriedState &carried, double *compfonte = nullptr, int *extraSourceCells = nullptr,
                   int extraSourceCount = 0);
     /// Sizes the profile buffers and the pressure-velocity systems of both lines for arq's cells, all zero.
@@ -851,7 +851,7 @@ class SProd {
     /// has the IPR its boundary condition needs, builds the Cp and JTL tables,
     /// hands the fluid constants to every fluid, generates the pipe and the
     /// production cells, and places every source -- including the extra gas sources
-    /// at extraSourceLengths, whose cell indices it records in extraSourceCells.
+    /// at compfonte, whose cell indices it records in posicfonte.
     void buildProductionCells(double *compfonte, int *posicfonte, int extraSourceCount);
     /// Gives the inlet the sources its boundary condition needs (and the second
     /// cell, under a blockage), then places the accessories -- pumps, volumetric

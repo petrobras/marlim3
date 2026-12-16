@@ -208,9 +208,9 @@ TemperatureSourceTerms computeThermalMassTransferSourceTerms(
 MassTransferFaceState initializeDistributedMassTransferInlet(
     const ThermalState &state, const ThermalDependencies &dependencies, int i);
 
-/// Selects liquid-flow donors for a face with cellIndex >= 1 and prepares
+/// Selects liquid-flow donors for a face with i >= 1 and prepares
 /// water cuts, densities, and pressure/temperature solution-gas derivatives.
-/// Compositional pressure perturbation updates leftFaceFluid in place.
+/// Compositional pressure perturbation updates flud in place.
 DistributedMassTransferProperties prepareDistributedMassTransferProperties(
     const ThermalState &state, int i, double tmed, ProFlu &leftCellLeftFaceFluid,
     ProFlu &flud);

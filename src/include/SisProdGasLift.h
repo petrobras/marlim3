@@ -54,9 +54,9 @@ struct GasLiftState {
     BandMtx<double> &gasSystemMatrix;
     Vcr<double> &gasRightHandSide;
 
-    /// Bounds of the column-annulus thermal coupling: tubingCouplingStart and
-    /// tubingCouplingEnd are production-column cells, annulusCouplingStart and
-    /// annulusCouplingEnd gas-line cells.
+    /// Bounds of the column-annulus thermal coupling: ColunaAnulaIni and
+    /// ColunaAnulaFim are production-column cells, AnulaColunaIni and
+    /// AnulaColunaFim gas-line cells.
     const int &ColunaAnulaIni;
     const int &ColunaAnulaFim;
     const int &AnulaColunaIni;

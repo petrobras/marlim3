@@ -12,10 +12,10 @@ struct SteadyStateSearchState {
     /// Shared state passed to the selected steady march.
     SteadyStateState march;
 
-    /// Holdup guess carried between search attempts -- SProd::steadySearch.holdupGuess.
+    /// Holdup guess carried between search attempts -- SProd::steadySearch.chuteHol.
     /// Read only.
     const double &chuteHol;
-    /// Reverse-flow network fluid -- SProd::steadySearch.reverseNetworkFluid. Read only.
+    /// Reverse-flow network fluid -- SProd::steadySearch.fluiRevRede. Read only.
     const ProFlu &fluiRevRede;
     /// Whether this steady solve runs in reverse -- SProd::steadySearch.steadyReverseFlow. Written.
     bool &reverseSteady;
@@ -53,7 +53,7 @@ struct SteadyStateSearchState {
                                                                 double inletPressure);
 
 /// Searches the standard source flow rate in m3/day between fixed production pressures.
-/// Uses maximumFlowRate when positive and carries the network iteration count.
+/// Uses maxvaz when positive and carries the network iteration count.
 [[nodiscard]] double searchProductionPressureToPressure(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double massFlowRateGuess,
                                                         double maxvaz = 0., int iterationCount = 0);
 

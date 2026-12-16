@@ -55,97 +55,97 @@ struct TransientDependencies {
 /// Scalar and pointer references observe updates made by collaborating modules;
 /// array pointers address storage owned by the production system.
 struct TransientStepState {
-    /// SProd::transient.meanMaximumTemperatureRate -- written.
+    /// SProd::transient.DTMaxMed -- written.
     double &DTMaxMed;
 
-    /// SProd::transient.meanMaximumPressureRate -- written.
+    /// SProd::transient.DpMaxMed -- written.
     double &DpMaxMed;
 
-    /// SProd::transient.masterValveState -- written.
+    /// SProd::transient.EstadoMaster1 -- written.
     int &EstadoMaster1;
 
-    /// SProd::transient.surfaceChokeOpen -- written.
+    /// SProd::transient.aberto -- written.
     int &aberto;
 
-    /// SProd::transient.previousSurfaceChokeOpen -- written.
+    /// SProd::transient.abertoini -- written.
     int &abertoini;
 
-    /// SProd::transient.adjustTimeStep -- written.
+    /// SProd::transient.alteraTempo -- written.
     int &alteraTempo;
 
     /// SProd::betaE -- written.
     double &betaE;
 
-    /// SProd::gasLift.interfaceCell -- written.
+    /// SProd::gasLift.celInter -- written.
     int &celInter;
 
-    /// SProd::transient.masterValveCounter -- written.
+    /// SProd::transient.contaMaster1 -- written.
     int &contaMaster1;
 
-    /// SProd::tables.gasSpecificHeatTable -- bound storage, not accessed by this implementation.
+    /// SProd::tables.cpg -- bound storage, not accessed by this implementation.
     double **const &cpg;
 
     /// SProd::dt -- written.
     double &dt;
 
-    /// SProd::transient.meanCflTimeStep -- written.
+    /// SProd::transient.dtCFLMed -- written.
     double &dtCFLMed;
 
-    /// SProd::transient.totalCflTimeStep -- written.
+    /// SProd::transient.dtCFLTotal -- written.
     double &dtCFLTotal;
 
-    /// SProd::gasLift.interfaceTimeStep -- written.
+    /// SProd::gasLift.dtInter -- written.
     double &dtInter;
 
-    /// SProd::transient.meanAcceptedTimeStep -- written.
+    /// SProd::transient.dtSimMed -- written.
     double &dtSimMed;
 
-    /// SProd::transient.totalAcceptedTimeStep -- written.
+    /// SProd::transient.dtSimTotal -- written.
     double &dtSimTotal;
 
-    /// SProd::transient.bufferedComplementaryMassSource -- written.
+    /// SProd::transient.fontemassCRBuf -- written.
     double &fontemassCRBuf;
 
-    /// SProd::transient.bufferedGasMassSource -- written.
+    /// SProd::transient.fontemassGRBuf -- written.
     double &fontemassGRBuf;
 
-    /// SProd::transient.bufferedLiquidMassSource -- written.
+    /// SProd::transient.fontemassPRBuf -- written.
     double &fontemassPRBuf;
 
-    /// SProd::transient.eventIndex -- written.
+    /// SProd::transient.indevento -- written.
     int &indevento;
 
-    /// SProd::transient.slugCount -- written.
+    /// SProd::transient.kontaGolfada -- written.
     int &kontaGolfada;
 
-    /// SProd::transient.restrictedStepsLeft -- written.
+    /// SProd::transient.kontarestriDt -- written.
     int &kontarestriDt;
 
     /// SProd::masChkSup -- written.
     int &masChkSup;
 
-    /// SProd::transient.fullModel -- written.
+    /// SProd::transient.modeloCompleto -- written.
     int &modeloCompleto;
 
-    /// SProd::transient.artificialGasMultiplier -- written.
+    /// SProd::transient.momentoDesesp -- written.
     double &momentoDesesp;
 
     /// SProd::transient.chokeModeChanged -- written.
     bool &chokeModeChanged;
 
-    /// SProd::transient.cflSafetyFactor -- written.
+    /// SProd::transient.mult -- written.
     double &mult;
 
     /// SProd::presfim -- written.
     double &presfim;
 
-    /// SProd::transient.rollbackRequested -- written.
+    /// SProd::transient.reinicia -- written.
     int &reinicia;
 
     /// SProd::transient.timeStepRestricted -- written.
     bool &timeStepRestricted;
 
-    /// SProd::transient.activeChokeDelay -- written.
+    /// SProd::transient.tempoaberto -- written.
     int &tempoaberto;
 
     /// SProd::transient.rightHandSide -- written.
@@ -163,49 +163,49 @@ struct TransientStepState {
     /// SProd::transient.masterValveCriticalRatios -- written.
     double *masterCriticalRatio;
 
-    /// SProd::gasLift.interfaceVelocity -- written.
+    /// SProd::gasLift.velInter -- written.
     double &velInter;
 
-    /// SProd::transient.movingPigCount -- written.
+    /// SProd::transient.indpigP -- written.
     int &indpigP;
 
-    /// SProd::transient.previousMovingPigCount -- written.
+    /// SProd::transient.indpigPini -- written.
     int &indpigPini;
 
-    /// SProd::transient.masterValveOpenTimes -- read only.
+    /// SProd::transient.abreM1 -- read only.
     std::vector<double> &abreM1;
 
     /// SProd::arq -- mutable access.
     Ler &arq;
 
-    /// SProd::gasLift.previousInterfaceCell -- read only.
+    /// SProd::gasLift.celInterIni -- read only.
     const int &celInterIni;
 
     /// SProd::celula -- fixed pointer binding with mutable cell access.
     Cel *const &celula;
 
-    /// SProd::gasLift.cells -- fixed pointer binding with mutable cell access.
+    /// SProd::gasLift.celulaG -- fixed pointer binding with mutable cell access.
     CelG *const &celulaG;
 
     /// SProd::chokeSup -- mutable access.
     choke &chokeSup;
 
-    /// SProd::transient.cflTimeSteps -- mutable access.
+    /// SProd::transient.dtCFL -- mutable access.
     std::vector<double> &dtCFL;
 
-    /// SProd::gasLift.previousInterfaceTimeStep -- read only.
+    /// SProd::gasLift.dtInterIni -- read only.
     const double &dtInterIni;
 
-    /// SProd::transient.acceptedTimeSteps -- mutable access.
+    /// SProd::transient.dtSim -- mutable access.
     std::vector<double> &dtSim;
 
-    /// SProd::transient.auxiliaryCflTimeStep -- mutable access.
+    /// SProd::transient.dtauxCFL -- mutable access.
     double &dtauxCFL;
 
-    /// SProd::transient.auxiliaryAcceptedTimeStep -- mutable access.
+    /// SProd::transient.dtauxFinal -- mutable access.
     double &dtauxFinal;
 
-    /// SProd::transient.masterValveCloseTimes -- read only.
+    /// SProd::transient.fechaM1 -- read only.
     std::vector<double> &fechaM1;
 
     /// SProd::flut -- read only.
@@ -217,70 +217,70 @@ struct TransientStepState {
     /// SProd::indTramo -- read only.
     const int &indTramo;
 
-    /// SProd::transient.movingMeanFlux -- mutable access.
+    /// SProd::transient.jMedMov -- mutable access.
     double &jMedMov;
 
-    /// SProd::transient.stepCount -- mutable access.
+    /// SProd::transient.kSP -- mutable access.
     int &kSP;
 
     /// SProd::transient.systemMatrix -- mutable access.
     BandMtx<double> &productionMatrix;
 
-    /// SProd::transient.smallestCellLength -- read only.
+    /// SProd::transient.menorDx -- read only.
     const double &menorDx;
 
-    /// The number of scheduled Master1 opening events, SProd::transient.masterValveOpenTimes.size().
+    /// The number of scheduled Master1 opening events, SProd::transient.abreM1.size().
     int masterOpenCount;
 
     /// SProd::ncel -- read only.
     const int &ncel;
 
-    /// SProd::gasLift.cellCount -- read only.
+    /// SProd::gasLift.ncelGas -- read only.
     const int &ncelGas;
 
-    /// SProd::trends.productionWallProfileCells -- read only.
+    /// SProd::trends.ncelperftransp -- read only.
     std::vector<int> &ncelperftransp;
 
-    /// The number of scheduled Master1 closing events, SProd::transient.masterValveCloseTimes.size().
+    /// The number of scheduled Master1 closing events, SProd::transient.fechaM1.size().
     int masterCloseCount;
 
     /// SProd::noextremo -- read only.
     const int &noextremo;
 
-    /// SProd::gasLift.separatorPressure -- mutable access.
+    /// SProd::gasLift.pGSup -- mutable access.
     double &pGSup;
 
     /// SProd::presE -- mutable access.
     double &presE;
 
-    /// SProd::transient.movingMeanPressure -- mutable access.
+    /// SProd::transient.presMedMov -- mutable access.
     double &presMedMov;
 
-    /// SProd::transient.movingMeanStartTime -- read only.
+    /// SProd::transient.tMedMov -- read only.
     const double &tMedMov;
 
-    /// SProd::transient.maximumTemperatureRates -- mutable access.
+    /// SProd::transient.taxaDTMax -- mutable access.
     std::vector<double> &taxaDTMax;
 
-    /// SProd::transient.maximumPressureRates -- mutable access.
+    /// SProd::transient.taxaDpMax -- mutable access.
     std::vector<double> &taxaDpMax;
 
     /// SProd::tempE -- mutable access.
     double &tempE;
 
-    /// SProd::networkCoupling.reverseQuality -- read only.
+    /// SProd::networkCoupling.titRev -- read only.
     const double &titRev;
 
-    /// SProd::gasLift.previousInterfaceVelocity -- read only.
+    /// SProd::gasLift.velInterIni -- read only.
     const double &velInterIni;
 
-    /// SProd::transient.pigReceiverCells -- read only.
+    /// SProd::transient.receb -- read only.
     std::vector<int> &receb;
 
-    /// The number of pigs, each with its receiver cell: SProd::transient.pigReceiverCells.size().
+    /// The number of pigs, each with its receiver cell: SProd::transient.receb.size().
     int scheduledPigCount;
 
-    /// SProd::simulationContext -- fixed pointer binding with mutable global-state access.
+    /// SProd::vg1dSP -- fixed pointer binding with mutable global-state access.
     SimulationContext *const &vg1dSP;
 
 };
@@ -294,7 +294,7 @@ void updateInteriorCell(const TransientStepState &state, int i, int expli);
 /// Updates inlet state, snapshots, and flow properties; i is the inlet index zero.
 void updateFirstCell(const TransientStepState &state, int i, int expli);
 
-/// Updates outlet state, pressure correction, and flows; i equals lastCell.
+/// Updates outlet state, pressure correction, and flows; i equals ncel.
 void updateLastCell(const TransientStepState &state, int i, int expli);
 
 /// Refreshes phase flow rates and adjacent faces without taking full cell snapshots.
@@ -343,7 +343,7 @@ void evaluatePressureRateOfChange(const TransientStepState &state, int vexpli);
 void restrictTimeStepByValve(const TransientStepState &state);
 
 /// Captures the current master and accessory valve area ratios in destination,
-/// which must provide at least input.nvalv + 1 entries.
+/// which must provide at least arq.nvalv + 1 entries.
 void captureValveAreaRatios(const TransientStepState &state, double *destination);
 
 /// Advances interior void and complementary-liquid fractions in parallel, applying
@@ -417,16 +417,16 @@ struct TransientSolveState {
     /// SProd::saidaTextoSis -- read only.
     const char *const *closingTitles;
 
-    /// SProd::transient.compositionalRefreshCounter -- written or read by the solve; not promised const.
+    /// SProd::transient.kontaRenovaComp -- written or read by the solve; not promised const.
     int &kontaRenovaComp;
 
-    /// SProd::transient.fluxSamples -- written or read by the solve; not promised const.
+    /// SProd::transient.jVet -- written or read by the solve; not promised const.
     std::vector<double> &jVet;
 
-    /// SProd::trends.gasWallProfileCells -- written or read by the solve; not promised const.
+    /// SProd::trends.ncelperftransg -- written or read by the solve; not promised const.
     std::vector<int> &ncelperftransg;
 
-    /// SProd::trends.gasWallProfileTimeIndex -- written or read by the solve; not promised const.
+    /// SProd::trends.kontaTempoTransProfG -- written or read by the solve; not promised const.
     int &kontaTempoTransProfG;
 
     /// SProd::trends.gasWallTrendBufferedCounts -- written or read by the solve; not promised const.
@@ -435,76 +435,76 @@ struct TransientSolveState {
     /// SProd::trends.gasWallTrendCounts -- written or read by the solve; not promised const.
     int* &gasCrossSectionTrendCounts;
 
-    /// SProd::trends.gasWallTrendMatrices -- written or read by the solve; not promised const.
+    /// SProd::trends.MatTrendTransG -- written or read by the solve; not promised const.
     double*** &MatTrendTransG;
 
-    /// SProd::trends.gasWallTrendResetTimes -- written or read by the solve; not promised const.
+    /// SProd::trends.resettrendtransg -- written or read by the solve; not promised const.
     double* &resettrendtransg;
 
-    /// SProd::trends.gasProfileTimeIndex -- written or read by the solve; not promised const.
+    /// SProd::trends.kontaTempoProfG -- written or read by the solve; not promised const.
     int &kontaTempoProfG;
 
-    /// SProd::trends.gasTrendBufferedCounts -- written or read by the solve; not promised const.
+    /// SProd::trends.ntrendgB -- written or read by the solve; not promised const.
     int* &ntrendgB;
 
-    /// SProd::trends.gasTrendCounts -- written or read by the solve; not promised const.
+    /// SProd::trends.ntrendg -- written or read by the solve; not promised const.
     int* &ntrendg;
 
-    /// SProd::trends.gasTrendMatrices -- written or read by the solve; not promised const.
+    /// SProd::trends.MatTrendG -- written or read by the solve; not promised const.
     double*** &MatTrendG;
 
-    /// SProd::trends.gasTrendResetTimes -- written or read by the solve; not promised const.
+    /// SProd::trends.resettrendg -- written or read by the solve; not promised const.
     double* &resettrendg;
 
-    /// SProd::gasLift.injectionPressure -- written or read by the solve; not promised const.
+    /// SProd::gasLift.presiniG -- written or read by the solve; not promised const.
     double &presiniG;
 
-    /// SProd::transient.previousSeparatorPressure -- written or read by the solve; not promised const.
+    /// SProd::transient.pGSupIni -- written or read by the solve; not promised const.
     double &pGSupIni;
 
-    /// SProd::gasLift.injectionTemperature -- written or read by the solve; not promised const.
+    /// SProd::gasLift.tempiniG -- written or read by the solve; not promised const.
     double &tempiniG;
 
-    /// SProd::transient.previousActiveChokeDelay -- written or read by the solve; not promised const.
+    /// SProd::transient.tempoabertoini -- written or read by the solve; not promised const.
     int &tempoabertoini;
 
-    /// SProd::gasLift.injectionChoke -- written or read by the solve; not promised const.
+    /// SProd::gasLift.chokeInj -- written or read by the solve; not promised const.
     ChokeGas &chokeInj;
 
     /// SProd::tmpLog -- written or read by the solve; not promised const.
     std::string &tmpLog;
 
-    /// SProd::transient.eventLogCount -- written or read by the solve; not promised const.
+    /// SProd::transient.contaLog -- written or read by the solve; not promised const.
     int &contaLog;
 
-    /// SProd::transient.massTransferModel -- written or read by the solve; not promised const.
+    /// SProd::transient.TransMassModel -- written or read by the solve; not promised const.
     int &TransMassModel;
 
-    /// SProd::transient.minimumCycleTimeStep -- written or read by the solve; not promised const.
+    /// SProd::transient.dtCicMin -- written or read by the solve; not promised const.
     double &dtCicMin;
 
-    /// SProd::transient.movingMeanWindow -- written or read by the solve; not promised const.
+    /// SProd::transient.ktMedMov -- written or read by the solve; not promised const.
     double &ktMedMov;
 
-    /// SProd::transient.movingMeanVoidFraction -- written or read by the solve; not promised const.
+    /// SProd::transient.alfMedMov -- written or read by the solve; not promised const.
     double &alfMedMov;
 
     /// SProd::gasLift.annulusThermalCoupling -- written or read by the solve; not promised const.
     bool &networkCoupled;
 
-    /// SProd::coupling3D.poissonSolver3D -- written or read by the solve; not promised const.
+    /// SProd::coupling3D.poisson3D -- written or read by the solve; not promised const.
     solverP3D &poisson3D;
 
-    /// SProd::transient.pressureSamples -- written or read by the solve; not promised const.
+    /// SProd::transient.presVet -- written or read by the solve; not promised const.
     std::vector<double> &presVet;
 
-    /// SProd::transient.printCounter -- written or read by the solve; not promised const.
+    /// SProd::transient.KontaImprime -- written or read by the solve; not promised const.
     int &KontaImprime;
 
     /// SProd::trends.trendOutputCount -- written or read by the solve; not promised const.
     int &printPassCount;
 
-    /// SProd::trends.productionWallProfileTimeIndex -- written or read by the solve; not promised const.
+    /// SProd::trends.kontaTempoTransProf -- written or read by the solve; not promised const.
     int &kontaTempoTransProf;
 
     /// SProd::trends.productionWallTrendBufferedCounts -- written or read by the solve; not promised const.
@@ -513,52 +513,52 @@ struct TransientSolveState {
     /// SProd::trends.productionWallTrendCounts -- written or read by the solve; not promised const.
     int* &productionCrossSectionTrendCounts;
 
-    /// SProd::trends.productionWallTrendMatrices -- written or read by the solve; not promised const.
+    /// SProd::trends.MatTrendTransP -- written or read by the solve; not promised const.
     double*** &MatTrendTransP;
 
-    /// SProd::trends.productionWallTrendResetTimes -- written or read by the solve; not promised const.
+    /// SProd::trends.resettrendtrans -- written or read by the solve; not promised const.
     double* &resettrendtrans;
 
-    /// SProd::trends.productionProfileTimeIndex -- written or read by the solve; not promised const.
+    /// SProd::trends.kontaTempoProf -- written or read by the solve; not promised const.
     int &kontaTempoProf;
 
-    /// SProd::trends.productionTrendBufferedCounts -- written or read by the solve; not promised const.
+    /// SProd::trends.ntrendB -- written or read by the solve; not promised const.
     int* &ntrendB;
 
-    /// SProd::trends.productionTrendCounts -- written or read by the solve; not promised const.
+    /// SProd::trends.ntrend -- written or read by the solve; not promised const.
     int* &ntrend;
 
-    /// SProd::trends.productionTrendMatrices -- written or read by the solve; not promised const.
+    /// SProd::trends.MatTrendP -- written or read by the solve; not promised const.
     double*** &MatTrendP;
 
-    /// SProd::trends.productionTrendResetTimes -- written or read by the solve; not promised const.
+    /// SProd::trends.resettrend -- written or read by the solve; not promised const.
     double* &resettrend;
 
     /// SProd::noinicial -- written or read by the solve; not promised const.
     int &noinicial;
 
-    /// SProd::transient.timeSamples -- written or read by the solve; not promised const.
+    /// SProd::transient.tVet -- written or read by the solve; not promised const.
     std::vector<double> &tVet;
 
-    /// SProd::transient.accumulatedFlux -- written or read by the solve; not promised const.
+    /// SProd::transient.jTotal -- written or read by the solve; not promised const.
     double &jTotal;
 
-    /// SProd::transient.accumulatedPressure -- written or read by the solve; not promised const.
+    /// SProd::transient.pTotal -- written or read by the solve; not promised const.
     double &pTotal;
 
-    /// SProd::transient.accumulatedVoidFraction -- written or read by the solve; not promised const.
+    /// SProd::transient.alfTotal -- written or read by the solve; not promised const.
     double &alfTotal;
 
-    /// SProd::transient.trackGasGravity -- written or read by the solve; not promised const.
+    /// SProd::transient.trackDeng -- written or read by the solve; not promised const.
     int &trackDeng;
 
-    /// SProd::transient.trackGasOilRatio -- written or read by the solve; not promised const.
+    /// SProd::transient.trackRGO -- written or read by the solve; not promised const.
     int &trackRGO;
 
-    /// SProd::trends.singleCellOutputTimeIndices -- written or read by the solve; not promised const.
+    /// SProd::trends.kontaTempoCelUni -- written or read by the solve; not promised const.
     std::vector<int> &kontaTempoCelUni;
 
-    /// SProd::transient.voidFractionSamples -- written or read by the solve; not promised const.
+    /// SProd::transient.alfVet -- written or read by the solve; not promised const.
     std::vector<double> &alfVet;
 
 };
@@ -567,7 +567,7 @@ struct TransientSolveState {
 /// property, history, and output phases. Standalone lines advance their physics
 /// here; network callers supply an advanced state for the common finalization.
 /// Trend flushing is selected before synchronizing the network clock. Only
-/// standalone lines advance simulationTime at the end of this call.
+/// standalone lines advance lixo5 at the end of this call.
 void solveTransientStep(const TransientSolveState &state, const TransientDependencies &dependencies,
                         double titRev, double alfRev, double reverseLiquidFraction,
                         int nrede, const ProFlu *reverseFluid);

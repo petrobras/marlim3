@@ -486,7 +486,7 @@ double caixaValv::calcAbertura(){
 		transfer.kint=kpmix;
 		transfer.rhoint=rhomix;
 		transfer.dt=dt;
-		if((*simulationContext).simulationTime<1e-15)transfer.transperm();
+		if((*vg1dSP).lixo5<1e-15)transfer.transperm();
 		else transfer.transtrans();
 
 		massLiqP=rhop*(1.-alf)*(1.-bet)*lCaixa*secaoTrans.area;
@@ -584,7 +584,7 @@ double caixaValv::calcAbertura(){
 		massGas=rhog*alf*lCaixa*secaoTrans.area;
 	}
 	else{
-		if(tempoResIni==-1)tempoResIni=(*simulationContext).simulationTime;
+		if(tempoResIni==-1)tempoResIni=(*vg1dSP).lixo5;
 		vazMass=0.;
 		vazMassL=0.;
 

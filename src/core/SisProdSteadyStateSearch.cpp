@@ -90,25 +90,25 @@ SteadyMarch selectSteadyMarch(int injectorWell, int prod, int tipoCC, int revPer
 double bracketReverseRoot(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double aumenta, double reduz, double &chutelim, double &chutePos, double &chuteNeg, int &kontaiter, double &val, double &pchuteAux, double &pchute2, double pchute, double chute) {
     if (val < 0.) { // case where the upstream choke pressure < the pressure of the last cell computed by the
         // march: the pressure guess is high, so now look for
-        // a low pressure guess that makes marchResidual positive, to start the
+        // a low pressure guess that makes val positive, to start the
         // root finding
         chuteNeg = pchute; // storing the pressure guess that gives the negative value
-        // at each new search in which marchResidual gets closer to zero but is still negative
-        // negativeResidualGuess is updated with the last pressure guess
+        // at each new search in which val gets closer to zero but is still negative
+        // chuteNeg is updated with the last pressure guess
         while (val < 0) {
             if (fabs(pchute2 - pchute) / pchute < (1. - reduz) / 10. && kontaiter > 100) {
                 pchute2 *= 0.5;
             }
             pchuteAux = pchute2;
-            pchute2 *= reduz; // Lowering the pressure in search of marchResidual>0
+            pchute2 *= reduz; // Lowering the pressure in search of val>0
             if (pchute2 <= chutelim)
-                pchute2 = 0.5 * (pchuteAux + chutelim); // guessLowerBound is initially
-            // zero, but pchute2 may be lowered so far that marchResidual=-1e10
-            // (pressure below 0.5 somewhere in the march); then guessLowerBound becomes this value of
-            // pchute2, as it is then known that one cannot go below guessLowerBound
+                pchute2 = 0.5 * (pchuteAux + chutelim); // chutelim is initially
+            // zero, but pchute2 may be lowered so far that val=-1e10
+            // (pressure below 0.5 somewhere in the march); then chutelim becomes this value of
+            // pchute2, as it is then known that one cannot go below chutelim
             val = marchReverseProductionSteady(state.march, dependencies, pchute2);
             if (val < 0 && val > -kSteadyMarchSentinelThreshold)
-                chuteNeg = pchute2; // updating negativeResidualGuess
+                chuteNeg = pchute2; // updating chuteNeg
             kontaiter++;
             if (kontaiter > 100) { // iteration limit: failed to find the second guess
                 // end of the simulation or a failure warning
@@ -134,7 +134,7 @@ double bracketReverseRoot(const SteadyStateSearchState &state, const SteadyDepen
                 // the low pressure estimate must be raised
                 chutelim = pchute2;
                 pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the lowest pressure
-                // that gives marchResidual<0 and the pressure that is too low
+                // that gives val<0 and the pressure that is too low
                 val = marchReverseProductionSteady(state.march, dependencies, pchute2);
                 if (val < 0 && val > -kSteadyMarchSentinelThreshold)
                     chuteNeg = pchute2;
@@ -163,17 +163,17 @@ double bracketReverseRoot(const SteadyStateSearchState &state, const SteadyDepen
     } else if (val > 0.) { // case where the upstream choke pressure > the pressure of the last cell
         // computed by the
         // march: the pressure guess is low, so now look for
-        // a high pressure guess that makes marchResidual negative, to start the
+        // a high pressure guess that makes val negative, to start the
         // root finding
         chutePos = pchute; // storing the pressure guess that gives the positive value
-        // at each new search in which marchResidual gets closer to zero but is still positive
-        // positiveResidualGuess is updated with the last pressure guess
+        // at each new search in which val gets closer to zero but is still positive
+        // chutePos is updated with the last pressure guess
         while (val > 0) {
             pchuteAux = pchute2;
-            pchute2 *= aumenta; // Raising the pressure in search of marchResidual>0
+            pchute2 *= aumenta; // Raising the pressure in search of val>0
             val = marchReverseProductionSteady(state.march, dependencies, pchute2);
             if (val > 0 && val < kSteadyMarchSentinelThreshold)
-                chutePos = pchute2; // updating positiveResidualGuess
+                chutePos = pchute2; // updating chutePos
             kontaiter++;
             if (kontaiter > 100) { // iteration limit: failed to find the second guess
                 // end of the simulation or a failure warning
@@ -201,7 +201,7 @@ double bracketReverseRoot(const SteadyStateSearchState &state, const SteadyDepen
                 // the low pressure estimate must be lowered
                 chutelim = pchute2;
                 pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the highest pressure
-                // that gives marchResidual>0 and the pressure that is too high
+                // that gives val>0 and the pressure that is too high
                 val = marchReverseProductionSteady(state.march, dependencies, pchute2);
                 if (val > 0 && val < kSteadyMarchSentinelThreshold)
                     chutePos = pchute2;
@@ -512,7 +512,7 @@ bool raisePressureUntilMarchCompletes(const SteadyStateSearchState &state, const
     // of the PVTSim table, when there is one;
     // the low pressure estimate must be lowered
     pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the highest pressure
-    // that gives marchResidual>0 and the pressure that is too high
+    // that gives val>0 and the pressure that is too high
     val = marchProductionSteady(state.march, dependencies, pchute2);
     if (fabs(val) > kSteadyConvergenceFailureThreshold) {
         if (kontaTenta < 0)
@@ -581,15 +581,15 @@ bool raisePressureUntilMarchCompletes(const SteadyStateSearchState &state, const
 bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double &amplifica, double &reduz, int &reversao, double &val0, double &chutePos, double &chuteNeg, int &kontaiter, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, int kontaTenta, double &abortValue) {
     // computed by the
     // march: the pressure guess is low, so now look for
-    // a high pressure guess that makes marchResidual negative, to start the
+    // a high pressure guess that makes val negative, to start the
     // root finding
     chutePos = pchute; // storing the pressure guess that gives the positive value
-    // at each new search in which marchResidual gets closer to zero but is still positive
-    // positiveResidualGuess is updated with the last pressure guess
+    // at each new search in which val gets closer to zero but is still positive
+    // chutePos is updated with the last pressure guess
     int kontaReverso = 0;
     while (val > 0) {
         pchuteAux = pchute2;
-        pchute2 *= amplifica; // Raising the pressure in search of marchResidual>0
+        pchute2 *= amplifica; // Raising the pressure in search of val>0
         int limpres = 0;
         if (state.march.celula[0].acsr.tipo == kAccessoryInflowPerformance &&
             (state.march.celula[0].acsr.ipr.Pres - pchute2) < 0.001 * state.march.celula[0].acsr.ipr.Pres) {
@@ -655,7 +655,7 @@ bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDepend
             }
         }
         if (val > 0 && val < kSteadyMarchSentinelThreshold) {
-            chutePos = pchute2; // updating positiveResidualGuess
+            chutePos = pchute2; // updating chutePos
             if (val > val0 && state.march.celula[0].acsr.tipo == kAccessoryInflowPerformance && state.march.arq.lingas == 0) {
 
                 kontaReverso++;
@@ -724,23 +724,23 @@ bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDepend
 /// One arm of the sign split that ends searchProductionBottomHolePressure.
 bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double &amplifica, double &reduz, int &reversao, double &val0, double &chutelim, double &chuteNeg, int &kontaiter, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, int kontaTenta, double &abortValue) {
     // march: the pressure guess is high, so now look for
-    // a low pressure guess that makes marchResidual positive, to start the
+    // a low pressure guess that makes val positive, to start the
     // root finding
     chuteNeg = pchute; // storing the pressure guess that gives the negative value
-    // at each new search in which marchResidual gets closer to zero but is still negative
-    // negativeResidualGuess is updated with the last pressure guess
+    // at each new search in which val gets closer to zero but is still negative
+    // chuteNeg is updated with the last pressure guess
     int kontaReverso = 0;
     while (val < 0) {
         if (fabs(pchute2 - pchute) / pchute < (1. - reduz) / 10. && kontaiter > 50 * 0.1 / state.march.arq.buscaFC) {
             pchute2 *= 0.5;
         }
         pchuteAux = pchute2;
-        pchute2 *= reduz; // Lowering the pressure in search of marchResidual>0
+        pchute2 *= reduz; // Lowering the pressure in search of val>0
         if (pchute2 <= chutelim)
-            pchute2 = 0.5 * (pchuteAux + chutelim); // guessLowerBound is initially
-        // zero, but pchute2 may be lowered so far that marchResidual=-1e10
-        // (pressure below 0.5 somewhere in the march); then guessLowerBound becomes this value of
-        // pchute2, as it is then known that one cannot go below guessLowerBound
+            pchute2 = 0.5 * (pchuteAux + chutelim); // chutelim is initially
+        // zero, but pchute2 may be lowered so far that val=-1e10
+        // (pressure below 0.5 somewhere in the march); then chutelim becomes this value of
+        // pchute2, as it is then known that one cannot go below chutelim
         val = marchProductionSteady(state.march, dependencies, pchute2);
         if (fabs(val) > kSteadyConvergenceFailureThreshold) {
             if (kontaTenta < 0)
@@ -760,7 +760,7 @@ bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDepen
                 }
         }
         if (val < 0 && val > -kSteadyMarchSentinelThreshold) {
-            chuteNeg = pchute2; // updating negativeResidualGuess
+            chuteNeg = pchute2; // updating chuteNeg
             if (val < val0 && state.march.celula[0].acsr.tipo == kAccessoryInflowPerformance && state.march.arq.lingas == 0) {
 
                 kontaReverso++;
@@ -819,7 +819,7 @@ bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDepen
             // the low pressure estimate must be raised
             chutelim = pchute2;
             pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the lowest pressure
-            // that gives marchResidual<0 and the pressure that is too low
+            // that gives val<0 and the pressure that is too low
             val = marchProductionSteady(state.march, dependencies, pchute2);
             if (fabs(val) > kSteadyConvergenceFailureThreshold) {
                 if (kontaTenta < 0)
@@ -1250,17 +1250,17 @@ void estimateInitialBottomHolePressure(const SteadyStateSearchState &state, doub
 /// Brackets the root when the choke passes less than the column delivers.
 bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double amplifica, double &positiveResidualGuess, double &negativeResidualGuess, int &kontaiter, double mult2, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, double &abortValue) {
     // this means the pressure guess is low, so now look for
-    // a high pressure guess that makes marchResidual negative, to start the
+    // a high pressure guess that makes val negative, to start the
     // root finding
     positiveResidualGuess = pchute; // storing the pressure guess that gives the positive value
-    // at each new search in which marchResidual gets closer to zero but is still positive
+    // at each new search in which val gets closer to zero but is still positive
     // positiveResidualGuess is updated with the last pressure guess
     while (val > 0) {
         pchuteAux = pchute2;
         if ((*state.march.vg1dSP).chaverede == 0)
-            pchute2 *= amplifica; // Raising the pressure in search of marchResidual>0
+            pchute2 *= amplifica; // Raising the pressure in search of val>0
         else
-            pchute2 *= mult2; // Raising the pressure in search of marchResidual>0
+            pchute2 *= mult2; // Raising the pressure in search of val>0
         if (state.march.arq.usaTabela == 1 && (state.march.arq.tabent.pmax - pchute2) < (*state.march.vg1dSP).localtiny)
             pchute2 = 0.9 * state.march.arq.tabent.pmax;
         int limpres = 0;
@@ -1374,7 +1374,7 @@ bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const Ste
             // of the PVTSim table, when there is one;
             // the low pressure estimate must be lowered
             pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the highest pressure
-            // that gives marchResidual>0 and the pressure that is too high
+            // that gives val>0 and the pressure that is too high
             if (state.march.arq.usaTabela == 1 && (state.march.arq.tabent.pmax - pchute2) < (*state.march.vg1dSP).localtiny)
                 pchute2 = 0.9 * state.march.arq.tabent.pmax;
             if (state.march.celula[0].acsr.tipo == kAccessoryInflowPerformance &&
@@ -1442,10 +1442,10 @@ bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const Ste
 bool bracketFromHighGuessSecondary(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double reduz, double &negativeResidualGuess, double &guessLowerBound, int &kontaiter, double mult1, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, double &abortValue) {
     // choke flow rate > mixture flow rate in the pipe
     // computed by the march: the pressure guess is high, so now look for
-    // a low pressure guess that makes marchResidual positive, to start the
+    // a low pressure guess that makes val positive, to start the
     // root finding
     negativeResidualGuess = pchute; // storing the pressure guess that gives the negative value
-    // at each new search in which marchResidual gets closer to zero but is still negative
+    // at each new search in which val gets closer to zero but is still negative
     // negativeResidualGuess is updated with the last pressure guess
     while (val < 0) {
         if (fabs(pchute2 - pchute) / pchute < (1. - reduz) / 10. && kontaiter > 50) {
@@ -1453,12 +1453,12 @@ bool bracketFromHighGuessSecondary(const SteadyStateSearchState &state, const St
         }
         pchuteAux = pchute2;
         if ((*state.march.vg1dSP).chaverede == 0)
-            pchute2 *= reduz; // Lowering the pressure in search of marchResidual>0
+            pchute2 *= reduz; // Lowering the pressure in search of val>0
         else
-            pchute2 *= mult1; // Lowering the pressure in search of marchResidual>0
+            pchute2 *= mult1; // Lowering the pressure in search of val>0
         if (pchute2 <= guessLowerBound)
             pchute2 = 0.5 * (pchuteAux + guessLowerBound); // guessLowerBound is initially
-        // zero, but pchute2 may be lowered so far that marchResidual=-1e10
+        // zero, but pchute2 may be lowered so far that val=-1e10
         // (pressure below 0.5 somewhere in the march); then guessLowerBound becomes this value of
         // pchute2, as it is then known that one cannot go below guessLowerBound
         if (state.march.arq.usaTabela == 1 && (state.march.arq.tabent.pmax - pchute2) < (*state.march.vg1dSP).localtiny)
@@ -1522,7 +1522,7 @@ bool bracketFromHighGuessSecondary(const SteadyStateSearchState &state, const St
             // the low pressure estimate must be raised
             guessLowerBound = pchute2;
             pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the lowest pressure
-            // that gives marchResidual<0 and the pressure that is too low
+            // that gives val<0 and the pressure that is too low
             if (state.march.arq.usaTabela == 1 && (state.march.arq.tabent.pmax - pchute2) < (*state.march.vg1dSP).localtiny)
                 pchute2 = 0.9 * state.march.arq.tabent.pmax;
             if (state.march.celula[0].acsr.tipo == kAccessoryInflowPerformance &&
@@ -2531,7 +2531,7 @@ double searchReverseProductionBottomHolePressure(const SteadyStateSearchState &s
     double pchute2;        // second pressure guess of the search
     double pchuteAux = 0.; // helper in the search for the two pressure guesses
     // needed to start the root-finding method
-    double val; // marchResidual always receives the value the march returns
+    double val; // val always receives the value the march returns
     // here, the upstream choke pressure minus the pressure of the last cell computed by the
     // march
     val = marchReverseProductionSteady(state.march, dependencies, pchute);
@@ -2649,7 +2649,7 @@ double searchProductionBottomHolePressure(const SteadyStateSearchState &state, c
     double pchute2;        // second pressure guess of the search
     double pchuteAux = 0.; // helper in the search for the two pressure guesses
     // needed to start the root-finding method
-    double val; // marchResidual always receives the value the march returns
+    double val; // val always receives the value the march returns
     // here, the upstream choke pressure minus the pressure of the last cell computed by the
     // march
     val = marchProductionSteady(state.march, dependencies, pchute);
@@ -2803,7 +2803,7 @@ double searchProductionBottomHolePressureSecondary(const SteadyStateSearchState 
     double pchute2;        // second pressure guess of the search
     double pchuteAux = 0.; // helper in the search for the two pressure guesses
     // needed to start the root-finding method
-    double val; // marchResidual always receives the value the march returns
+    double val; // val always receives the value the march returns
     // here, the upstream choke pressure minus the pressure of the last cell computed by the
     // march
     val = marchProductionSteadySecondary(state.march, dependencies, pchute);

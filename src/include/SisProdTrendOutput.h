@@ -31,7 +31,7 @@ struct TrendState {
     /// Input deck, output settings and mesh geometry -- SProd::arq.
     const Ler &arq;
     const std::string &versao;
-    /// Shared globals; sequenciaAP is read only for an AP sequence column -- SProd::simulationContext.
+    /// Shared globals; sequenciaAP is read only for an AP sequence column -- SProd::vg1dSP.
     const SimulationContext *const &vg1dSP;
     /// Branch index; negative outside a network -- SProd::indTramo.
     const int &indTramo;
@@ -50,7 +50,7 @@ struct TrendState {
 
 /// Truncates the production-line file when production trends are enabled.
 /// Writes input-mesh metadata and selected captions only when printPassCount equals one.
-/// networkIndex is part of the file name only for a network branch.
+/// nrede is part of the file name only for a network branch.
 void writeProductionTrendHeader(const TrendState &state, int i, int nrede);
 
 /// Appends production time and data columns from countBase through count, stopping at the sentinel.

@@ -319,7 +319,7 @@ void SProdVap::montasistema() {
         (*vg1dSP).contador = 0;
         arq.atualiza(noinicial, noextremo, chokeSup, celula, pGSup, temperatura,
                      presE, tempE, titE, (*vg1dSP).lixo5);
-        // presiniG,tempiniG,presE,tempE,titE,betaE,(*simulationContext).lixo5);//alteracao7
+        // presiniG,tempiniG,presE,tempE,titE,betaE,(*vg1dSP).lixo5);//alteracao7
         if (chokeSup.AreaGarg >= 0.6 * celula[ncel - 1].duto.area)
             aberto = 1;
         else

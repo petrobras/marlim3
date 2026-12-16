@@ -37,33 +37,33 @@ struct SteadyDependencies {
 struct SteadyStateState {
     /// Production cells -- SProd::celula. Written.
     Cel *const &celula;
-    /// Gas-line cells -- SProd::gasLift.cells. Written.
+    /// Gas-line cells -- SProd::gasLift.celulaG. Written.
     CelG *const &celulaG;
     /// Input deck -- SProd::arq. NOT const: the march writes back into it.
     Ler &arq;
-    /// Shared simulation context -- SProd::simulationContext. Read only.
+    /// Shared simulation context -- SProd::vg1dSP. Read only.
     const SimulationContext *const &vg1dSP;
 
     /// Index of the last production cell -- SProd::ncel.
     const int &ncel;
-    /// Index of the last gas-line cell -- SProd::gasLift.cellCount.
+    /// Index of the last gas-line cell -- SProd::gasLift.ncelGas.
     const int &ncelGas;
 
-    /// Injection choke -- SProd::gasLift.injectionChoke. Written.
+    /// Injection choke -- SProd::gasLift.chokeInj. Written.
     ChokeGas &chokeInj;
     /// Surface choke -- SProd::chokeSup. Not const: marchProductionSteadySecondary
     /// calls vazmassSachd and vazmaxSachd on it, and neither is const-qualified.
     choke &chokeSup;
     /// Gas-line and production cell index of each gas-lift valve --
-    /// SProd::gasLift.gasValveCells and posicVGLP.
+    /// SProd::gasLift.posicVGLG and posicVGLP.
     const std::vector<int> &posicVGLG;
     const std::vector<int> &posicVGLP;
 
-    /// Steady-state iteration counter -- SProd::steadyIteration. Written.
+    /// Steady-state iteration counter -- SProd::iterperm. Written.
     int &iterperm;
     /// Which boundary the search started from -- SProd::steadySearch.initialEstimateSearch. Written.
     bool &searchOrigin;
-    /// Convergence monitors -- SProd::steadySearch.convergenceMonitor and convergenceMonitorReference.
+    /// Convergence monitors -- SProd::steadySearch.monitConvPerm and monitConvPermBase.
     /// Both written.
     double &monitConvPerm;
     double &monitConvPermBase;
@@ -76,12 +76,12 @@ struct SteadyStateState {
     const int &noextremo;
     /// Thermal source switch -- SProd::thermalSourceDisabled. Read only.
     const bool &thermalSourceDisabled;
-    /// Slow-heat-transfer switch -- SProd::steadySearch.slowHeatTransferThreshold. Written.
+    /// Slow-heat-transfer switch -- SProd::steadySearch.trocaTermicaLenta. Written.
     double &trocaTermicaLenta;
 
-    /// Surface gas pressure -- SProd::gasLift.separatorPressure. Written.
+    /// Surface gas pressure -- SProd::gasLift.pGSup. Written.
     double &pGSup;
-    /// Previous-step gas pressure and temperature -- SProd::gasLift.injectionPressure and
+    /// Previous-step gas pressure and temperature -- SProd::gasLift.presiniG and
     /// tempiniG. Read only here; the gas line owns them.
     const double &presiniG;
     const double &tempiniG;
@@ -90,11 +90,11 @@ struct SteadyStateState {
     /// Time step -- SProd::dt. Written: the pseudo-transient step shortens it.
     double &dt;
 
-    /// Casing temperature -- SProd::steadySearch.reverseFlowTemperature. Read only.
+    /// Casing temperature -- SProd::steadySearch.tempRev. Read only.
     const double &tempRev;
     /// Inlet quality -- SProd::titE. Read only.
     const double &titE;
-    /// Number of production fluids -- SProd::steadySearch.productionFluidCount. Read only.
+    /// Number of production fluids -- SProd::steadySearch.nfluP. Read only.
     const int &nfluP;
 
 };

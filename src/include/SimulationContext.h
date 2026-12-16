@@ -65,7 +65,7 @@ struct SimulationContext {
     double tAmb;
     double vAmb;
     int amb;
-    /// Production simulation time; synchronized with networkSimulationTime in network runs.
+    /// Production simulation time; synchronized with lixo5R in network runs.
     double lixo5;
     int contador;
     /// Small-value tolerance used by numerical and phase-boundary checks.

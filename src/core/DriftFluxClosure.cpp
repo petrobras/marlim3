@@ -111,8 +111,8 @@ double darcyFrictionFactor(double eps, double reynolds) {
 ///       fix: it drives the Froude radicand negative, and although the resulting
 ///       NaN never reaches c0 or ud, it makes both guards below permanently
 ///       false, so the duct shape term would stop being zeroed and
-///       downwardFlowSign would stop flipping for downward low Froude flow.
-///       Direction is handled by downwardFlowSign, factor C4 of the published
+///       C4 would stop flipping for downward low Froude flow.
+///       Direction is handled by C4, factor C4 of the published
 ///       model.
 void bhagwatGhajarCore(double rhol, double rhog, double tensup, double alf,
                        double reynolds, double gasFlowRate, double ul1, double diameter,
@@ -506,7 +506,7 @@ double horizontalDriftSignOf(const ClosureState &state, int ind, int accessoryCe
 /// the neighbouring cell's. Shared by CalcC0UdIni and CalcC0UdIniBuf.
 ///
 /// One guard mixes the two: the second condition of the else-if tests
-/// cells[cellIndex - 1].alfPigD while everything around it reads the inlet
+/// celula[ind - 1].alfPigD while everything around it reads the inlet
 /// fraction.
 template <typename Source>
 double inletLiquidHoldup(const ClosureState &state, int ind) {
@@ -660,7 +660,7 @@ struct FlowScales {
 /// apart from where the rates come from.
 ///
 /// The duct diameter is chosen INSIDE this function, not passed in, because
-/// cells[cellIndex - 1].duto.a is read only when cellIndex > 0 and the gas
+/// celula[ind - 1].duto.a is read only when ind > 0 and the gas
 /// volumetric flow rate is not negative. Taking it as an argument would make
 /// that read unconditional.
 template <typename Source>
@@ -694,9 +694,9 @@ void evaluateFlowPatternPair(const ClosureState &state, int i, const MixtureProp
 /// Blends the dispersed and stratified results by superficial velocity, with a
 /// linear ramp between the two limits.
 ///
-/// The ramp is written (1. - blendRatio) * stratified + blendRatio * dispersed
+/// The ramp is written (1. - raz) * stratified + raz * dispersed
 /// and MUST stay that way: the algebraically equal
-/// dispersed + (1. - blendRatio) * (stratified - dispersed) rounds differently.
+/// dispersed + (1. - raz) * (stratified - dispersed) rounds differently.
 void blendBySuperficialVelocity(const MixtureProperties &mix, const FlowPatternPair &pair,
                                 double &c0, double &ud) {
     double jmax = 0.05;

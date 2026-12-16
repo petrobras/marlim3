@@ -124,12 +124,12 @@ void solveUnloading(const GasLiftState &state, const thermal::ThermalState &depe
 
 /// Advances the unloading interface over the time step. When it crosses a face of its cell, the interface time step
 /// is shortened to the crossing and the interface moves to the next or the previous cell; at the end of the gas line
-/// it is handed over and the unloading ends (interfaceCell becomes kNoInterfaceCell, input.descarga 0).
+/// it is handed over and the unloading ends (celInter becomes kNoInterfaceCell, arq.descarga 0).
 void advanceInterface(const GasLiftState &state);
 
 /// Hands the interface over to the end of the gas line, once it is far enough into the last cell but one: that cell
 /// and the last one take the gas density, their faces the values that go with it, both ratios 1, and the unloading
-/// ends (interfaceCell becomes kNoInterfaceCell, input.descarga 0).
+/// ends (celInter becomes kNoInterfaceCell, arq.descarga 0).
 void handOverInterface(const GasLiftState &state);
 
 /// The pressure the unloading hydrostatics start the gas line from: the unloading's own initial pressure when the
@@ -280,7 +280,7 @@ template <ValveFluids fluids>
 /// The opening of a calibrated gas-lift valve as a fraction of its throat area, at most 1; a closed valve is not a
 /// special case. The correlation is imperial: the calibration pressure, the valve opening pressure (the casing's) and
 /// the tubing pressure are gauge pressures in psi, and the bottom-hole temperature is in degrees Fahrenheit; the
-/// calibration temperature comes in degrees Celsius and the external diameter in metres. valveRatio is the throat
+/// calibration temperature comes in degrees Celsius and the external diameter in metres. Rvalv is the throat
 /// area over the bellows area.
 [[nodiscard]] double calibratedValveOpeningFraction(double PCal, double TCal,
                                                     double PVO, double PT,
@@ -292,7 +292,7 @@ template <ValveFluids fluids>
 [[nodiscard]] double injectedGasTemperature(const GasLiftState &state, const thermal::ThermalState &dependencies, int valveIndex, const Cel &productionCell);
 
 /// Calls visit(productionCellIndex, gasCellIndex) for each pair of cells the column-annulus thermal coupling joins,
-/// from tubingCouplingStart down to tubingCouplingEnd.
+/// from ColunaAnulaIni down to ColunaAnulaFim.
 template <typename Visit>
 void forEachCoupledCellPair(const GasLiftState &state, Visit &&visit);
 

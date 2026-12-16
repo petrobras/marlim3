@@ -1332,7 +1332,7 @@ void solv2D::malhaRegular(double &dx, double &dy, malha2dVF &malha) {
     int iele = 0;
     double ylim[nvert];
     double xlim[nvert];
-    ////#pragma omp parallel for num_threads((*simulationContext).ntrd)
+    ////#pragma omp parallel for num_threads((*vg1dSP).ntrd)
     for (int ix = 0; ix < (*vg1dSP).nxMH; ix++) {
         ycoor = (*vg1dSP).ymin;
         for (int iy = 0; iy < (*vg1dSP).nyMH; iy++) {

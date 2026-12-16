@@ -18,16 +18,16 @@ concept ObjectiveFunction =
 template <typename Function>
 concept ResidualMonitor = ObjectiveFunction<Function>;
 
-/// Applies a positive sign when signSource >= 0, otherwise a negative sign.
+/// Applies a positive sign when b >= 0, otherwise a negative sign.
 /// \param a           Value whose absolute value is used.
 /// \param b           Sign selector; +0.0 and -0.0 select the positive sign.
-/// \return fabs(magnitude) with the selected sign.
+/// \return fabs(a) with the selected sign.
 [[nodiscard]] inline double SIGN(double a, double b) {
     return (b >= 0 ? 1.0 : -1.0) * fabs(a);
 }
 
 /// \param var    Value to inspect.
-/// \return -1 when value <= 0, otherwise 1, including NaN.
+/// \return -1 when var <= 0, otherwise 1, including NaN.
 [[nodiscard]] int sign(double var);
 
 /// Reports iteration exhaustion through NumError, which logs the message and
@@ -40,7 +40,7 @@ void reportIterationLimit(const char *message);
 /// \tparam Objective  Residual function; see the ObjectiveFunction concept.
 /// \param a            First interval endpoint.
 /// \param b            Second interval endpoint.
-/// \param objective    Residual callable, evaluated at bracketLow and each midpoint.
+/// \param objective    Residual callable, evaluated at a and each midpoint.
 /// \return Stopping midpoint, or the last midpoint when the iteration limit is reached.
 template <ObjectiveFunction Objective>
 [[nodiscard]] double bisect(double a, double b, Objective &&objective) {
