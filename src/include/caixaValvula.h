@@ -47,12 +47,12 @@ class caixaValv {
 	double* tempFonte;
 	double temperaturaFonte;
 	int nfonte;
-	SimulationContext *simulationContext;
+	SimulationContext *vg1dSP;
 	ProFlu FluidoPro;
 	ProFluCol fluidocol;
 
 	caixaValv(int vpos=0,double vlCaixa=0., int vnMon=0,
-			  int vnJus=0, int vnfonte=0, double vtempF=0, int vformac=0, int vlito=-1,DadosGeo vsecaoTrans=DadosGeo(),	TransCal vtransfer=TransCal(),SimulationContext *context = 0);
+			  int vnJus=0, int vnfonte=0, double vtempF=0, int vformac=0, int vlito=-1,DadosGeo vsecaoTrans=DadosGeo(),	TransCal vtransfer=TransCal(),SimulationContext *Vvg1dSP = 0);
 	caixaValv(const caixaValv& vcxV);
 	caixaValv(caixaValv&& vcxV) noexcept;
 

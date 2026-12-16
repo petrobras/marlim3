@@ -7,7 +7,7 @@
 #include "celRad-Simples.h"
 
 
-celradSimp::celradSimp(SimulationContext* context, int vncel,int vicel,double vr0, double vr1, double vrm,double vkXL,double vkXR,
+celradSimp::celradSimp(SimulationContext* Vvg1dSP, int vncel,int vicel,double vr0, double vr1, double vrm,double vkXL,double vkXR,
 		double vkYL,double vkYR,double vporo,double vcompresPoro,double vPcamada,double vPint,
 		double vpresRes2,double vpresRes,double vQL, double vQR, double vtRes, double vdt, double vzD0,
 		double vzD,
@@ -17,7 +17,7 @@ celradSimp::celradSimp(SimulationContext* context, int vncel,int vicel,double vr
 		ProFluCol vfluc, ProFlu vflup):
 		localvet(4),localmat(4,11){
 
-	simulationContext=context;
+	vg1dSP=Vvg1dSP;
 	tipoModelOleo=0;
 	compOleo=1e-5;
 	rhoRef=900;
@@ -220,7 +220,7 @@ celradSimp::celradSimp(SimulationContext* context, int vncel,int vicel,double vr
 celradSimp::celradSimp(const celradSimp& vcel):
 		localvet(4),localmat(4,11){
 
-	simulationContext=vcel.simulationContext;
+	vg1dSP=vcel.vg1dSP;
 	ncel=vcel.ncel;
 	icel=vcel.icel;
 
@@ -396,7 +396,7 @@ celradSimp::celradSimp(const celradSimp& vcel):
 
 celradSimp& celradSimp::operator =(const celradSimp& vcel){
 	if (this != &vcel){
-		simulationContext=vcel.simulationContext;
+		vg1dSP=vcel.vg1dSP;
 		ncel=vcel.ncel;
 		icel=vcel.icel;
 

@@ -17,9 +17,9 @@ using namespace std;
 
 arranjo::arranjo(double vdia, double vuls, double vugs,
                  double vrl, double vrg,   double vmil,
-				 double vmig,double vhol,double vang, double vdina, int vmap,SimulationContext* context){
+				 double vmig,double vhol,double vang, double vdina, int vmap,SimulationContext* Vvg1dSP){
 
-	simulationContext=context;
+	vg1dSP=Vvg1dSP;
 	dia=vdia;
 	uls=vuls;
 	ugs=vugs;
@@ -33,7 +33,7 @@ arranjo::arranjo(double vdia, double vuls, double vugs,
 	dina=vdina;
 
 	double localtinyTemp;
-	if(simulationContext!=0)localtinyTemp=(*simulationContext).smallValueTolerance;
+	if(vg1dSP!=0)localtinyTemp=(*vg1dSP).localtiny;
 	else localtinyTemp=1e-9;
 
 	if(hol>localtinyTemp) reyL=dia*rl*uls/mil;
@@ -75,7 +75,7 @@ arranjo::arranjo(const arranjo& varr){
 	dpl=varr.dpl;
 	hidro=varr.hidro;
 	map=varr.map;
-	simulationContext=varr.simulationContext;
+	vg1dSP=varr.vg1dSP;
 }
 
 arranjo& arranjo::operator =(const arranjo& varr){
@@ -100,7 +100,7 @@ arranjo& arranjo::operator =(const arranjo& varr){
 	dpl=varr.dpl;
 	hidro=varr.hidro;
 	map=varr.map;
-	simulationContext=varr.simulationContext;
+	vg1dSP=varr.vg1dSP;
 
 	return *this;
 

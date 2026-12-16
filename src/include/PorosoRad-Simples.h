@@ -163,12 +163,12 @@ class PorosRadSimp {
     int ntabDin;
 
     double BSW;
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
 
-    double outerRadius;
+    double raioFim;
 
     PorosRadSimp();
-    PorosRadSimp(string nomeArquivoEntrada, SimulationContext *context = 0);
+    PorosRadSimp(string nomeArquivoEntrada, SimulationContext *Vvg1dSP = 0);
     PorosRadSimp(const PorosRadSimp &); // Copy constructor
     PorosRadSimp &operator=(const PorosRadSimp &);
     ~PorosRadSimp() {

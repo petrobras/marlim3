@@ -19,107 +19,107 @@ using sisprod::kGravity;
 
 namespace {
 
-void consumeHydrateFormationMass(const SourceState &state, double &consumedGasMass, double &consumedWaterMass, int cellIndex) {
-    const bool hydrateModel2Active = state.input.calculaEnvelope == 1 && state.input.tipoHmodel == 2 && (*state.globals).simulationTime > 0.01;
-    const bool hydrateModel3Active = state.input.calculaEnvelope == 1 && state.input.tipoHmodel == 3 && (*state.globals).simulationTime > 0.01;
+void consumeHydrateFormationMass(const SourceState &state, double &gas_consumido_Mg, double &agua_consumida_Mw, int ind) {
+    const bool hydrateModel2Active = state.arq.calculaEnvelope == 1 && state.arq.tipoHmodel == 2 && (*state.vg1dSP).lixo5 > 0.01;
+    const bool hydrateModel3Active = state.arq.calculaEnvelope == 1 && state.arq.tipoHmodel == 3 && (*state.vg1dSP).lixo5 > 0.01;
     if (hydrateModel2Active || hydrateModel3Active) {
 
-        consumedWaterMass = state.cells[cellIndex].waterMassConsumedByHydratesThisStep;
+        agua_consumida_Mw = state.celula[ind].agua_consumida_massa_step;
 
-        consumedGasMass = state.cells[cellIndex].gasMassConsumedByHydratesThisStep;
+        gas_consumido_Mg = state.celula[ind].gas_consumido_massa_step;
 
         // Update the BSW
-        double crossSectionArea = state.cells[cellIndex].duto.area;
-        double cellLength = state.cells[cellIndex].dx;
-        double availableFluidVolume = std::max(crossSectionArea * cellLength -
-                                              (hydrateModel2Active ? state.cells[cellIndex].V_h : state.cells[cellIndex].V_h_total), 1e-12);
+        double crossSectionArea = state.celula[ind].duto.area;
+        double cellLength = state.celula[ind].dx;
+        double Vlivre = std::max(crossSectionArea * cellLength -
+                                              (hydrateModel2Active ? state.celula[ind].V_h : state.celula[ind].V_h_total), 1e-12);
 
-        double waterVolumeFraction = std::max((1-state.cells[cellIndex].alfR)*(1-state.cells[cellIndex].betR)*state.cells[cellIndex].FW, 1e-12);
-        double oilVolumeFraction = std::max((1-state.cells[cellIndex].alfR)*(1-state.cells[cellIndex].betR)*(1-state.cells[cellIndex].FW), 1e-12);
+        double frac_agua = std::max((1-state.celula[ind].alfR)*(1-state.celula[ind].betR)*state.celula[ind].FW, 1e-12);
+        double frac_oleo = std::max((1-state.celula[ind].alfR)*(1-state.celula[ind].betR)*(1-state.celula[ind].FW), 1e-12);
 
-        double waterVolume = waterVolumeFraction * availableFluidVolume;
-        double oilVolume = oilVolumeFraction * availableFluidVolume;
+        double Vagua = frac_agua * Vlivre;
+        double Voil = frac_oleo * Vlivre;
 
-        double waterDensity = std::max(state.cells[cellIndex].flui.MasEspAgua(state.cells[cellIndex].pres, state.cells[cellIndex].temp), 1e-12);
-        double remainingWaterVolume = waterVolume - consumedWaterMass / waterDensity;
-        if (remainingWaterVolume < 0.0) remainingWaterVolume = 0.0;
+        double rho_w = std::max(state.celula[ind].flui.MasEspAgua(state.celula[ind].pres, state.celula[ind].temp), 1e-12);
+        double Vagua_new = Vagua - agua_consumida_Mw / rho_w;
+        if (Vagua_new < 0.0) Vagua_new = 0.0;
 
-        const double previousWaterCut = state.cells[cellIndex].flui.BSW;
-        double remainingProducedLiquidVolume = oilVolume + remainingWaterVolume;
-        if (remainingProducedLiquidVolume > 1e-12) {
-            state.cells[cellIndex].flui.BSW = remainingWaterVolume / remainingProducedLiquidVolume;
+        const double previousWaterCut = state.celula[ind].flui.BSW;
+        double den = Voil + Vagua_new;
+        if (den > 1e-12) {
+            state.celula[ind].flui.BSW = Vagua_new / den;
         }
-        if (hydrateModel2Active && cellIndex == 3)
-            std::cout << " t [s]: " << (*state.globals).simulationTime << " BSW: " << previousWaterCut
-                      << " FW: " << state.cells[cellIndex].FW << " frac_agua: " << waterVolumeFraction
-                      << " BSW atualizada apos acoplamento " << state.cells[cellIndex].flui.BSW << std::endl;
+        if (hydrateModel2Active && ind == 3)
+            std::cout << " t [s]: " << (*state.vg1dSP).lixo5 << " BSW: " << previousWaterCut
+                      << " FW: " << state.celula[ind].FW << " frac_agua: " << frac_agua
+                      << " BSW atualizada apos acoplamento " << state.celula[ind].flui.BSW << std::endl;
 
     }
 }
 
 double inSituWaterFraction(const Cel &receivingCell, Cel &donorCell) {
-    double oilFormationVolumeFactor;
-    double waterFormationVolumeFactor;
+    double bo;
+    double ba;
     if (receivingCell.flui.RGO < 1e7) {
         double solutionGasOilRatio = donorCell.flui.RS(receivingCell.pres, receivingCell.temp);
-        oilFormationVolumeFactor = donorCell.flui.BOFunc(receivingCell.pres, receivingCell.temp, solutionGasOilRatio);
-        waterFormationVolumeFactor = donorCell.flui.BAFunc(receivingCell.pres, receivingCell.temp);
+        bo = donorCell.flui.BOFunc(receivingCell.pres, receivingCell.temp, solutionGasOilRatio);
+        ba = donorCell.flui.BAFunc(receivingCell.pres, receivingCell.temp);
     } else {
-        oilFormationVolumeFactor = 1;
-        waterFormationVolumeFactor = 0.;
+        bo = 1;
+        ba = 0.;
     }
-    return donorCell.flui.BSW * waterFormationVolumeFactor /
-           (oilFormationVolumeFactor + waterFormationVolumeFactor * donorCell.flui.BSW - donorCell.flui.BSW * oilFormationVolumeFactor);
+    return donorCell.flui.BSW * ba /
+           (bo + ba * donorCell.flui.BSW - donorCell.flui.BSW * bo);
 }
 
-void refreshLeakSource(const SourceState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+void refreshLeakSource(const SourceState &state, int ind) {
+    Cel &cell = state.celula[ind];
     auto &source = cell.acsr.fontechk;
     source.fluidoP = cell.flui;
     source.presT = cell.pres;
     source.tempT = cell.temp;
-    double cellPressure = cell.pres;
+    double pres = cell.pres;
     double cellTemperature = cell.temp;
-    double voidFraction = cell.alf;
-    double complementaryLiquidFraction = cell.bet;
-    double gasDensity = cell.flui.MasEspGas(cellPressure, cellTemperature);
-    double producedLiquidDensity = cell.flui.MasEspLiq(cellPressure, cellTemperature);
-    double complementaryLiquidDensity = cell.fluicol.MasEspFlu(cellPressure, cellTemperature);
-    source.titT = voidFraction * gasDensity /
-                  (voidFraction * gasDensity + (1 - voidFraction) *
-                   (complementaryLiquidFraction * complementaryLiquidDensity + (1 - complementaryLiquidFraction) * producedLiquidDensity));
-    source.betIST = complementaryLiquidFraction;
-    int parallelSourceIndex = -1;
-    if (!((*state.globals).parallelNetworkMode == 0 || (*state.globals).networkIteration > 0 || state.parallelSecondaryBranch == 1 || state.parallelSecondaryBoundaryCondition == 1)) {
-        int sourceCellCount = state.parallelSourceCells.size();
-        for (int sourceIndex = 0; sourceIndex < sourceCellCount; sourceIndex++) {
-            if (state.parallelSourceCells[sourceIndex] == cellIndex) {
-                parallelSourceIndex = sourceIndex;
+    double alf = cell.alf;
+    double betM = cell.bet;
+    double rhog = cell.flui.MasEspGas(pres, cellTemperature);
+    double producedLiquidDensity = cell.flui.MasEspLiq(pres, cellTemperature);
+    double complementaryLiquidDensity = cell.fluicol.MasEspFlu(pres, cellTemperature);
+    source.titT = alf * rhog /
+                  (alf * rhog + (1 - alf) *
+                   (betM * complementaryLiquidDensity + (1 - betM) * producedLiquidDensity));
+    source.betIST = betM;
+    int iconex = -1;
+    if (!((*state.vg1dSP).chaveRedeParalela == 0 || (*state.vg1dSP).iterRede > 0 || state.redeParalelaS == 1 || state.redeParalelaCCsecundario == 1)) {
+        int nfonte = state.indFonteRedeParalelaIni.size();
+        for (int ifonte = 0; ifonte < nfonte; ifonte++) {
+            if (state.indFonteRedeParalelaIni[ifonte] == ind) {
+                iconex = ifonte;
                 break;
             }
         }
     }
-    if (parallelSourceIndex < 0) {
+    if (iconex < 0) {
         source.VMas();
         cell.fontemassLR += source.masP;
         cell.fontemassCR += source.masC;
         cell.fontemassGR += source.masG;
     } else {
-        cell.fontemassLR += state.parallelSourceProductionLiquid[parallelSourceIndex];
-        cell.fontemassCR += state.parallelSourceComplementaryLiquid[parallelSourceIndex];
-        cell.fontemassGR += state.parallelSourceGas[parallelSourceIndex];
+        cell.fontemassLR += state.parallelSourceProductionLiquid[iconex];
+        cell.fontemassCR += state.parallelSourceComplementaryLiquid[iconex];
+        cell.fontemassGR += state.fonteMgRedeParalelaIni[iconex];
     }
 }
 
 void advanceRadialPorousSource(const SourceState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+    Cel &cell = state.celula[cellIndex];
     auto &source = cell.acsr.radialPoro;
     source.pW.val[0] = cell.pres;
     // Use the next array cell's fluid at this cell's pressure and temperature.
-    double waterVolumeFraction = inSituWaterFraction(cell, state.cells[cellIndex + 1]);
-    source.sWPoc = waterVolumeFraction * (1. - source.satAconat) + source.satAconat;
+    double vfw = inSituWaterFraction(cell, state.celula[cellIndex + 1]);
+    source.sWPoc = vfw * (1. - source.satAconat) + source.satAconat;
     source.Pint = cell.pres;
-    if (state.steadyMode == 0)
+    if (state.modoPerm == 0)
         source.avancoPressao();
     else
         source.pseudoTrans();
@@ -128,17 +128,17 @@ void advanceRadialPorousSource(const SourceState &state, int cellIndex) {
     cell.fontemassGR = source.fluxIniG;
 }
 
-void advancePorous2DSource(const SourceState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+void advancePorous2DSource(const SourceState &state, int ind) {
+    Cel &cell = state.celula[ind];
     auto &source = cell.acsr.poroso2D;
     source.dados.pW.val[0] = cell.pres;
     // Use the next array cell's fluid at this cell's pressure and temperature.
-    double waterVolumeFraction = inSituWaterFraction(cell, state.cells[cellIndex + 1]);
-    source.sWPoc = waterVolumeFraction * (1. - source.dados.satAconat) + source.dados.satAconat;
+    double vfw = inSituWaterFraction(cell, state.celula[ind + 1]);
+    source.sWPoc = vfw * (1. - source.dados.satAconat) + source.dados.satAconat;
     source.dados.transfer.sWPoc = source.sWPoc;
     source.dados.pInt = cell.pres;
     source.dados.transfer.Pint = cell.pres;
-    if (state.steadyMode == 0)
+    if (state.modoPerm == 0)
         source.avancoPressao();
     else
         source.pseudoTransientePoroso();
@@ -147,55 +147,55 @@ void advancePorous2DSource(const SourceState &state, int cellIndex) {
     cell.fontemassGR = source.dados.transfer.fluxIniG;
 }
 
-void refreshChokeMultipleAndPorousSources(const SourceState &state, int cellIndex) {
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryLeak) {
-        refreshLeakSource(state, cellIndex);
+void refreshChokeMultipleAndPorousSources(const SourceState &state, int ind) {
+    if (state.celula[ind].acsr.tipo == kAccessoryLeak) {
+        refreshLeakSource(state, ind);
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryMultipleSource) {
-        Cel &cell = state.cells[cellIndex];
+    if (state.celula[ind].acsr.tipo == kAccessoryMultipleSource) {
+        Cel &cell = state.celula[ind];
         if (cell.acsr.injm.condTermo == 1) {
             cell.fontemassLR = cell.acsr.injm.MassP;
             cell.fontemassCR = cell.acsr.injm.MassC;
             cell.fontemassGR = cell.acsr.injm.MassG;
         } else {
             cell.fontemassCR = cell.acsr.injm.MassC;
-            double productionFluidMassFlowRate = cell.acsr.injm.MassP + cell.acsr.injm.MassG;
-            double gasMassFraction = cell.acsr.injm.FluidoPro.FracMassHidra(cell.pres, cell.temp);
-            cell.acsr.injm.MassG = cell.fontemassGR = productionFluidMassFlowRate * gasMassFraction;
-            cell.acsr.injm.MassP = cell.fontemassLR = productionFluidMassFlowRate - cell.fontemassGR;
+            double masT = cell.acsr.injm.MassP + cell.acsr.injm.MassG;
+            double tit = cell.acsr.injm.FluidoPro.FracMassHidra(cell.pres, cell.temp);
+            cell.acsr.injm.MassG = cell.fontemassGR = masT * tit;
+            cell.acsr.injm.MassP = cell.fontemassLR = masT - cell.fontemassGR;
         }
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryRadialPorous) {
-        advanceRadialPorousSource(state, cellIndex);
+    if (state.celula[ind].acsr.tipo == kAccessoryRadialPorous) {
+        advanceRadialPorousSource(state, ind);
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryPorous2D) {
-        advancePorous2DSource(state, cellIndex);
+    if (state.celula[ind].acsr.tipo == kAccessoryPorous2D) {
+        advancePorous2DSource(state, ind);
     }
 }
 
-void applyGasInjectionSource(const SourceState &state, int cellIndex, double cellPressure, double cellTemperature) {
-    Cel &cell = state.cells[cellIndex];
+void applyGasInjectionSource(const SourceState &state, int ind, double cellPressure, double tr) {
+    Cel &cell = state.celula[ind];
     auto &source = cell.acsr.injg;
     if (source.tipoflu == 0) {
-        double gasMassFlowRate = source.VMas(cellPressure, cellTemperature);
-        if (fabs(gasMassFlowRate) < (*state.globals).smallValueTolerance)
-            gasMassFlowRate = 0.;
+        double masgas = source.VMas(cellPressure, tr);
+        if (fabs(masgas) < (*state.vg1dSP).localtiny)
+            masgas = 0.;
         if (source.seco == 1) {
-            cell.fontemassGR += gasMassFlowRate;
+            cell.fontemassGR += masgas;
             cell.fontemassLR = 0.;
             cell.fontemassCR = 0.;
         } else {
-            double gasMassFraction;
-            if (state.input.flashCompleto != 2)
-                gasMassFraction = source.FluidoPro.FracMassHidra(1., 20.);
+            double tit;
+            if (state.arq.flashCompleto != 2)
+                tit = source.FluidoPro.FracMassHidra(1., 20.);
             else
-                gasMassFraction = source.FluidoPro.dStockTankVaporMassFraction;
-            double productionFluidMassFlowRate = gasMassFlowRate / gasMassFraction;
-            gasMassFraction = source.FluidoPro.FracMassHidra(cellPressure, cellTemperature);
-            cell.fontemassGR += productionFluidMassFlowRate * gasMassFraction;
-            cell.fontemassLR += productionFluidMassFlowRate * (1. - gasMassFraction);
-            double complementaryFluidStandardDensity = source.fluidocol.MasEspFlu(1., 20.);
-            cell.fontemassCR += complementaryFluidStandardDensity * source.razCompGas * source.QGas / units::kSecondsPerDay;
+                tit = source.FluidoPro.dStockTankVaporMassFraction;
+            double masT = masgas / tit;
+            tit = source.FluidoPro.FracMassHidra(cellPressure, tr);
+            cell.fontemassGR += masT * tit;
+            cell.fontemassLR += masT * (1. - tit);
+            double rcomp = source.fluidocol.MasEspFlu(1., 20.);
+            cell.fontemassCR += rcomp * source.razCompGas * source.QGas / units::kSecondsPerDay;
         }
     } else {
         cell.fontemassGR += 0.;
@@ -205,242 +205,242 @@ void applyGasInjectionSource(const SourceState &state, int cellIndex, double cel
 }
 
 void applyLiquidInjectionSource(const SourceState &state, int cellIndex, double cellPressure, double cellTemperature) {
-    Cel &cell = state.cells[cellIndex];
+    Cel &cell = state.celula[cellIndex];
     auto &source = cell.acsr.injl;
     double complementaryFluidStandardDensity = source.fluidocol.MasEspFlu(1.001, 15.);
     cell.fontemassCR += complementaryFluidStandardDensity * source.QLiq * source.bet / units::kSecondsPerDay;
-    double standardProducedLiquidVolumeFlowRate = source.QLiq * (1. - source.bet) / units::kSecondsPerDay;
-    double standardGasDensity = source.FluidoPro.Deng * kAirDensityAtStandardConditions;
+    double massic = source.QLiq * (1. - source.bet) / units::kSecondsPerDay;
+    double Rhogs = source.FluidoPro.Deng * kAirDensityAtStandardConditions;
     double standardProducedLiquidDensity = (1000 * 141.5 / (131.5 + source.FluidoPro.API)) * (1 - source.FluidoPro.BSW) + 1000. * source.FluidoPro.Denag * source.FluidoPro.BSW;
-    double massPerStandardLiquidVolume = (standardProducedLiquidDensity + source.FluidoPro.RGO * standardGasDensity * (1 - source.FluidoPro.BSW));
-    double productionFluidMassFlowRate = standardProducedLiquidVolumeFlowRate * massPerStandardLiquidVolume;
+    double multiplicador = (standardProducedLiquidDensity + source.FluidoPro.RGO * Rhogs * (1 - source.FluidoPro.BSW));
+    double productionFluidMassFlowRate = massic * multiplicador;
     double gasMassFraction = source.FluidoPro.FracMassHidra(cellPressure, cellTemperature);
     cell.fontemassLR += (1. - gasMassFraction) * productionFluidMassFlowRate;
     cell.fontemassGR += gasMassFraction * productionFluidMassFlowRate;
 }
 
-void applyInflowPerformanceSource(const SourceState &state, int cellIndex, double cellPressure, double cellTemperature) {
-    Cel &cell = state.cells[cellIndex];
+void applyInflowPerformanceSource(const SourceState &state, int ind, double pr, double tr) {
+    Cel &cell = state.celula[ind];
     auto &source = cell.acsr.ipr;
     if (source.ICV != 0) {
         double annulusPressure = -1.;
-        if (state.globals->simulationTime > 0.)
+        if (state.vg1dSP->lixo5 > 0.)
             annulusPressure = source.presAnul;
-        source.VMasICV(cellPressure, cellTemperature, cell.alf, cell.bet,
+        source.VMasICV(pr, tr, cell.alf, cell.bet,
                        cell.flui, cell.fontemassGR, cell.fontemassLR, annulusPressure);
         return;
     }
-    if (cellPressure < source.Pres) {
-        cell.fontemassLR += source.MasL(cellPressure, cellTemperature);
+    if (pr < source.Pres) {
+        cell.fontemassLR += source.MasL(pr, tr);
         cell.fontemassCR = 0.;
-        cell.fontemassGR += source.MasG(cellPressure, cellTemperature);
+        cell.fontemassGR += source.MasG(pr, tr);
     } else {
-        double gasMassFraction;
-        gasMassFraction = cell.alf * cell.flui.MasEspGas(cellPressure, cellTemperature) /
-              (cell.alf * cell.flui.MasEspGas(cellPressure, cellTemperature) +
-               (1. - cell.alf) * (1. - cell.bet) * cell.flui.MasEspLiq(cellPressure, cellTemperature) +
-               (1. - cell.alf) * cell.bet * cell.fluicol.MasEspFlu(cellPressure, cellTemperature));
-        cell.fontemassLR += (1. - cell.alf) * (1. - cell.bet) * source.VMas(cellPressure, cellTemperature) * cell.flui.MasEspLiq(cellPressure, cellTemperature);
-        cell.fontemassCR += (1. - cell.alf) * cell.bet * source.VMas(cellPressure, cellTemperature) * cell.fluicol.MasEspFlu(cellPressure, cellTemperature);
-        cell.fontemassGR += 1 * cell.alf * source.VMas(cellPressure, cellTemperature) * cell.flui.MasEspGas(cellPressure, cellTemperature);
-        source.deriP *= (1. - cell.alf) * (1. - cell.bet) * cell.flui.MasEspLiq(cellPressure, cellTemperature);
-        source.deriC *= (1. - cell.alf) * cell.bet * cell.fluicol.MasEspFlu(cellPressure, cellTemperature);
-        source.deriG *= 1 * cell.alf * cell.flui.MasEspGas(cellPressure, cellTemperature);
+        double tit;
+        tit = cell.alf * cell.flui.MasEspGas(pr, tr) /
+              (cell.alf * cell.flui.MasEspGas(pr, tr) +
+               (1. - cell.alf) * (1. - cell.bet) * cell.flui.MasEspLiq(pr, tr) +
+               (1. - cell.alf) * cell.bet * cell.fluicol.MasEspFlu(pr, tr));
+        cell.fontemassLR += (1. - cell.alf) * (1. - cell.bet) * source.VMas(pr, tr) * cell.flui.MasEspLiq(pr, tr);
+        cell.fontemassCR += (1. - cell.alf) * cell.bet * source.VMas(pr, tr) * cell.fluicol.MasEspFlu(pr, tr);
+        cell.fontemassGR += 1 * cell.alf * source.VMas(pr, tr) * cell.flui.MasEspGas(pr, tr);
+        source.deriP *= (1. - cell.alf) * (1. - cell.bet) * cell.flui.MasEspLiq(pr, tr);
+        source.deriC *= (1. - cell.alf) * cell.bet * cell.fluicol.MasEspFlu(pr, tr);
+        source.deriG *= 1 * cell.alf * cell.flui.MasEspGas(pr, tr);
     }
 }
 
-void refreshRecirculationFlow(const SourceState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &downstream = state.cells[cell.acsr.indJusRecic];
+void refreshRecirculationFlow(const SourceState &state, int ind) {
+    Cel &cell = state.celula[ind];
+    Cel &downstream = state.celula[cell.acsr.indJusRecic];
     auto &source = downstream.acsr.fontechk;
     source.fluidoP = downstream.flui;
     source.presT = downstream.pres;
     source.tempT = downstream.temp;
-    double pressure = downstream.pres;
-    double temperature = downstream.temp;
-    double voidFraction = downstream.alf;
-    double complementaryFraction = downstream.bet;
-    double gasDensity = downstream.flui.MasEspGas(pressure, temperature);
-    double producedDensity = downstream.flui.MasEspLiq(pressure, temperature);
-    double complementaryDensity = downstream.fluicol.MasEspFlu(pressure, temperature);
+    double pres = downstream.pres;
+    double temp = downstream.temp;
+    double alf = downstream.alf;
+    double bet = downstream.bet;
+    double rhog = downstream.flui.MasEspGas(pres, temp);
+    double producedDensity = downstream.flui.MasEspLiq(pres, temp);
+    double rhoC = downstream.fluicol.MasEspFlu(pres, temp);
     source.pamb = cell.pres;
     source.tamb = cell.temp;
     source.fluidoPamb = cell.flui;
-    source.titT = voidFraction * gasDensity /
-                  (voidFraction * gasDensity + (1 - voidFraction) *
-                   (complementaryFraction * complementaryDensity + (1 - complementaryFraction) * producedDensity));
-    source.betIST = complementaryFraction;
-    pressure = cell.pres;
-    temperature = cell.temp;
-    voidFraction = cell.alf;
-    complementaryFraction = cell.bet;
-    gasDensity = cell.flui.MasEspGas(pressure, temperature);
-    producedDensity = cell.flui.MasEspLiq(pressure, temperature);
-    complementaryDensity = cell.fluicol.MasEspFlu(pressure, temperature);
-    source.titamb = voidFraction * gasDensity /
-                    (voidFraction * gasDensity + (1 - voidFraction) *
-                     (complementaryFraction * complementaryDensity + (1 - complementaryFraction) * producedDensity));
-    source.betISamb = complementaryFraction;
+    source.titT = alf * rhog /
+                  (alf * rhog + (1 - alf) *
+                   (bet * rhoC + (1 - bet) * producedDensity));
+    source.betIST = bet;
+    pres = cell.pres;
+    temp = cell.temp;
+    alf = cell.alf;
+    bet = cell.bet;
+    rhog = cell.flui.MasEspGas(pres, temp);
+    producedDensity = cell.flui.MasEspLiq(pres, temp);
+    rhoC = cell.fluicol.MasEspFlu(pres, temp);
+    source.titamb = alf * rhog /
+                    (alf * rhog + (1 - alf) *
+                     (bet * rhoC + (1 - bet) * producedDensity));
+    source.betISamb = bet;
     source.VMas();
 }
 
-void applyVolumetricPumpSource(const SourceState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+void applyVolumetricPumpSource(const SourceState &state, int ind) {
+    Cel &cell = state.celula[ind];
     auto &source = cell.acsr.bvol;
-    state.cells[cellIndex + 1].fontemassLR = 0.;
-    state.cells[cellIndex + 1].fontemassCR = 0.;
-    state.cells[cellIndex + 1].fontemassGR = 0.;
+    state.celula[ind + 1].fontemassLR = 0.;
+    state.celula[ind + 1].fontemassCR = 0.;
+    state.celula[ind + 1].fontemassGR = 0.;
     source.fluido = cell.flui;
     source.fluicol = cell.fluicol;
     if (fabs(source.freq) > 1) {
-        double voidFraction = cell.alf;
-        double complementaryLiquidFraction = cell.bet;
-        double cellPressure = cell.pres;
-        double cellTemperature = cell.temp;
-        double rightCellPressure = cell.presR;
-        double rightCellTemperature = cell.tempR;
-        source.vazmass(cellPressure, cellTemperature, rightCellPressure, rightCellTemperature, complementaryLiquidFraction, voidFraction);
+        double alfM = cell.alf;
+        double betM = cell.bet;
+        double presM = cell.pres;
+        double tempM = cell.temp;
+        double presM1 = cell.presR;
+        double tempM1 = cell.tempR;
+        source.vazmass(presM, tempM, presM1, tempM1, betM, alfM);
         cell.fontemassLR -= source.MLiqP;
         cell.fontemassCR -= source.MLiqC;
         cell.fontemassGR -= source.MGas;
-        state.cells[cellIndex + 1].fontemassLR += source.MLiqP;
-        state.cells[cellIndex + 1].fontemassCR += source.MLiqC;
-        state.cells[cellIndex + 1].fontemassGR += source.MGas;
+        state.celula[ind + 1].fontemassLR += source.MLiqP;
+        state.celula[ind + 1].fontemassCR += source.MLiqC;
+        state.celula[ind + 1].fontemassGR += source.MGas;
     }
 }
 
 }  // namespace
 
-void addMasterValveFlow(const SourceState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    if (cell.acsr.chk.AreaGarg < (1e-3 + state.input.master1.razareaativ) * cell.duto.area && cell.acsr.chk.AreaGarg > 1e-3 * cell.duto.area) {
-        Cel &nextCell = state.cells[cellIndex + 1];
-        const double cellTemperature = cell.temp;
-        const double cellVoidFraction = cell.alf;
-        const double cellComplementaryLiquidFraction = cell.bet;
-        const double flowDirectionSign = 1.;
+void addMasterValveFlow(const SourceState &state, int ind) {
+    Cel &cell = state.celula[ind];
+    if (cell.acsr.chk.AreaGarg < (1e-3 + state.arq.master1.razareaativ) * cell.duto.area && cell.acsr.chk.AreaGarg > 1e-3 * cell.duto.area) {
+        Cel &nextCell = state.celula[ind + 1];
+        const double tE = cell.temp;
+        const double alfE = cell.alf;
+        const double betE = cell.bet;
+        const double sense = 1.;
 
-        double cellProducedLiquidDensity = cell.flui.MasEspLiq(cell.pres, cell.temp);
-        double cellComplementaryLiquidDensity = cell.fluicol.MasEspFlu(cell.pres, cell.temp);
-        double cellMixedLiquidDensity = (1 - cellComplementaryLiquidFraction) * cellProducedLiquidDensity + cellComplementaryLiquidFraction * cellComplementaryLiquidDensity;
+        double rholp = cell.flui.MasEspLiq(cell.pres, cell.temp);
+        double rholc = cell.fluicol.MasEspFlu(cell.pres, cell.temp);
+        double rholmix = (1 - betE) * rholp + betE * rholc;
 
-        double nextCellVoidFraction = nextCell.alf;
-        double nextCellComplementaryLiquidFraction = nextCell.bet;
-        double nextCellProducedLiquidDensity = nextCell.flui.MasEspLiq(nextCell.pres, nextCell.temp);
-        double nextCellComplementaryLiquidDensity = nextCell.fluicol.MasEspFlu(nextCell.pres, nextCell.temp);
-        double nextCellMixedLiquidDensity = (1 - nextCellComplementaryLiquidFraction) * nextCellProducedLiquidDensity + nextCellComplementaryLiquidFraction * nextCellComplementaryLiquidDensity;
+        double alfJ = nextCell.alf;
+        double betJ = nextCell.bet;
+        double rholpJ = nextCell.flui.MasEspLiq(nextCell.pres, nextCell.temp);
+        double rholcJ = nextCell.fluicol.MasEspFlu(nextCell.pres, nextCell.temp);
+        double rholmixJ = (1 - betJ) * rholpJ + betJ * rholcJ;
 
         double cellHydrostaticPressureCorrection = sin(cell.duto.teta) * (0.5 * cell.dx) *
-            (cellMixedLiquidDensity * (1 - cellVoidFraction) + cellVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) *
+            (rholmix * (1 - alfE) + alfE * cell.flui.MasEspGas(cell.pres, cell.temp)) *
             kGravity / 98600.;
         double nextCellHydrostaticPressureCorrection = sin(nextCell.duto.teta) * (0.5 * nextCell.dx) *
-            (nextCellMixedLiquidDensity * (1 - nextCellVoidFraction) + nextCellVoidFraction * nextCell.flui.MasEspGas(nextCell.pres, nextCell.temp)) *
+            (rholmixJ * (1 - alfJ) + alfJ * nextCell.flui.MasEspGas(nextCell.pres, nextCell.temp)) *
             kGravity / 98600.;
 
-        double incomingTotalMassFlowRate = cell.MC;
-        double incomingGasMassFlowRate = cell.MC - cell.Mliqini;
-        double gasMassFraction;
-        if (fabs(incomingTotalMassFlowRate) < 1e-9 && fabs(incomingGasMassFlowRate) < 1e-9) {
-            gasMassFraction = cellVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp) / (cell.flui.MasEspGas(cell.pres, cell.temp) * cellVoidFraction + cellMixedLiquidDensity * (1. - cellVoidFraction));
+        double masentrada = cell.MC;
+        double massgas = cell.MC - cell.Mliqini;
+        double tit;
+        if (fabs(masentrada) < 1e-9 && fabs(massgas) < 1e-9) {
+            tit = alfE * cell.flui.MasEspGas(cell.pres, cell.temp) / (cell.flui.MasEspGas(cell.pres, cell.temp) * alfE + rholmix * (1. - alfE));
         } else {
-            if ((incomingGasMassFlowRate >= 0 && cell.Mliqini <= 0) || (incomingGasMassFlowRate < 0 && cell.Mliqini == 0))
-                gasMassFraction = 1.;
-            else if (incomingGasMassFlowRate <= 0 && cell.Mliqini > 0)
-                gasMassFraction = 0.;
-            else if (incomingTotalMassFlowRate < 0)
-                gasMassFraction = 1.;
+            if ((massgas >= 0 && cell.Mliqini <= 0) || (massgas < 0 && cell.Mliqini == 0))
+                tit = 1.;
+            else if (massgas <= 0 && cell.Mliqini > 0)
+                tit = 0.;
+            else if (masentrada < 0)
+                tit = 1.;
             else
-                gasMassFraction = fabs(incomingGasMassFlowRate / incomingTotalMassFlowRate);
-            if (gasMassFraction > 1)
-                gasMassFraction = 1;
+                tit = fabs(massgas / masentrada);
+            if (tit > 1)
+                tit = 1;
         }
 
-        const double pressureRatio = (nextCell.pres + nextCellHydrostaticPressureCorrection) / (cell.pres - cellHydrostaticPressureCorrection);
-        const double calculatedChokeMassFlowRate = cell.acsr.chk.vazmassSachd(
-            pressureRatio, cell.pres - cellHydrostaticPressureCorrection, cellTemperature, cellVoidFraction,
-            cellComplementaryLiquidFraction, gasMassFraction, cell.flui, cell.fluicol);
-        double chokeMassFlowRate = cell.acsr.chk.vazmaxSachd(
-            cell.pres - cellHydrostaticPressureCorrection, cellTemperature, cellVoidFraction,
-            cellComplementaryLiquidFraction, gasMassFraction, cell.flui, cell.fluicol);
+        const double ypres = (nextCell.pres + nextCellHydrostaticPressureCorrection) / (cell.pres - cellHydrostaticPressureCorrection);
+        const double masChk = cell.acsr.chk.vazmassSachd(
+            ypres, cell.pres - cellHydrostaticPressureCorrection, tE, alfE,
+            betE, tit, cell.flui, cell.fluicol);
+        double maxSup = cell.acsr.chk.vazmaxSachd(
+            cell.pres - cellHydrostaticPressureCorrection, tE, alfE,
+            betE, tit, cell.flui, cell.fluicol);
 
-        if (fabs(pressureRatio) > fabs(cell.acsr.chk.razpres))
-            chokeMassFlowRate = calculatedChokeMassFlowRate;
+        if (fabs(ypres) > fabs(cell.acsr.chk.razpres))
+            maxSup = masChk;
 
         if (cell.acsr.chk.AreaGarg < (1e-3) * cell.duto.area || (cell.pres < nextCell.pres))
-            chokeMassFlowRate = 0.;
+            maxSup = 0.;
 
-        const double chokeLiquidMassFlowRate = flowDirectionSign * chokeMassFlowRate * (1. - gasMassFraction);
-        const double chokeGasMassFlowRate = flowDirectionSign * chokeMassFlowRate * gasMassFraction;
+        const double masliq = sense * maxSup * (1. - tit);
+        const double masgas = sense * maxSup * tit;
 
-        cell.fontemassLR += (-1 * chokeLiquidMassFlowRate * (1 - cellComplementaryLiquidFraction) * cellProducedLiquidDensity / cellMixedLiquidDensity);
-        cell.fontemassCR += (-1 * chokeLiquidMassFlowRate * cellComplementaryLiquidFraction * cellComplementaryLiquidDensity / cellMixedLiquidDensity);
-        cell.fontemassGR += (-1 * chokeGasMassFlowRate);
+        cell.fontemassLR += (-1 * masliq * (1 - betE) * rholp / rholmix);
+        cell.fontemassCR += (-1 * masliq * betE * rholc / rholmix);
+        cell.fontemassGR += (-1 * masgas);
 
-        nextCell.fontemassLR += (chokeLiquidMassFlowRate * (1 - cellComplementaryLiquidFraction) * cellProducedLiquidDensity / cellMixedLiquidDensity);
-        nextCell.fontemassCR += (chokeLiquidMassFlowRate * cellComplementaryLiquidFraction * cellComplementaryLiquidDensity / cellMixedLiquidDensity);
-        nextCell.fontemassGR += (chokeGasMassFlowRate);
+        nextCell.fontemassLR += (masliq * (1 - betE) * rholp / rholmix);
+        nextCell.fontemassCR += (masliq * betE * rholc / rholmix);
+        nextCell.fontemassGR += (masgas);
     }
 }
 
-void renewSourceTerms(const SourceState &state, int cellIndex) {
+void renewSourceTerms(const SourceState &state, int ind) {
 
-    double cellPressure = state.cells[cellIndex].pres;
-    double cellTemperature = state.cells[cellIndex].temp;
-    if (cellIndex == 0 ||
-        (state.cells[cellIndex - 1].acsr.tipo != kAccessoryChoke &&
-         state.cells[cellIndex - 1].acsr.tipo != kAccessoryVolumetricPump &&
-         (cellIndex < state.lastCell || state.cells[state.lastCell].acsr.tipo == kAccessoryInflowPerformance))) {
-        state.cells[cellIndex].fontemassLR = 0.;
-        state.cells[cellIndex].fontemassCR = 0.;
-        state.cells[cellIndex].fontemassGR = 0.;
+    double cellPressure = state.celula[ind].pres;
+    double tr = state.celula[ind].temp;
+    if (ind == 0 ||
+        (state.celula[ind - 1].acsr.tipo != kAccessoryChoke &&
+         state.celula[ind - 1].acsr.tipo != kAccessoryVolumetricPump &&
+         (ind < state.ncel || state.celula[state.ncel].acsr.tipo == kAccessoryInflowPerformance))) {
+        state.celula[ind].fontemassLR = 0.;
+        state.celula[ind].fontemassCR = 0.;
+        state.celula[ind].fontemassGR = 0.;
     }
 
-    double consumedWaterMass = 0.;
-    double consumedGasMass = 0.;
+    double agua_consumida_Mw = 0.;
+    double gas_consumido_Mg = 0.;
 
-    consumeHydrateFormationMass(state, consumedGasMass, consumedWaterMass, cellIndex);
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryGasInjection) {
-        applyGasInjectionSource(state, cellIndex, cellPressure, cellTemperature);
+    consumeHydrateFormationMass(state, gas_consumido_Mg, agua_consumida_Mw, ind);
+    if (state.celula[ind].acsr.tipo == kAccessoryGasInjection) {
+        applyGasInjectionSource(state, ind, cellPressure, tr);
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryLiquidInjection) {
-        applyLiquidInjectionSource(state, cellIndex, cellPressure, cellTemperature);
+    if (state.celula[ind].acsr.tipo == kAccessoryLiquidInjection) {
+        applyLiquidInjectionSource(state, ind, cellPressure, tr);
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryInflowPerformance) {
-        applyInflowPerformanceSource(state, cellIndex, cellPressure, cellTemperature);
+    if (state.celula[ind].acsr.tipo == kAccessoryInflowPerformance) {
+        applyInflowPerformanceSource(state, ind, cellPressure, tr);
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryChoke) {
-        state.cells[cellIndex + 1].fontemassLR = 0.;
-        state.cells[cellIndex + 1].fontemassCR = 0.;
-        state.cells[cellIndex + 1].fontemassGR = 0.;
-        if (state.steadyMode == 0)
-            addMasterValveFlow(state, cellIndex);
+    if (state.celula[ind].acsr.tipo == kAccessoryChoke) {
+        state.celula[ind + 1].fontemassLR = 0.;
+        state.celula[ind + 1].fontemassCR = 0.;
+        state.celula[ind + 1].fontemassGR = 0.;
+        if (state.modoPerm == 0)
+            addMasterValveFlow(state, ind);
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryVolumetricPump) {
-        applyVolumetricPumpSource(state, cellIndex);
+    if (state.celula[ind].acsr.tipo == kAccessoryVolumetricPump) {
+        applyVolumetricPumpSource(state, ind);
     }
-    refreshChokeMultipleAndPorousSources(state, cellIndex);
+    refreshChokeMultipleAndPorousSources(state, ind);
 
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryRecirculationUpstream) {
-        refreshRecirculationFlow(state, cellIndex);
-        Cel &cell = state.cells[cellIndex];
-        const auto &source = state.cells[cell.acsr.indJusRecic].acsr.fontechk;
+    if (state.celula[ind].acsr.tipo == kAccessoryRecirculationUpstream) {
+        refreshRecirculationFlow(state, ind);
+        Cel &cell = state.celula[ind];
+        const auto &source = state.celula[cell.acsr.indJusRecic].acsr.fontechk;
         cell.fontemassLR -= source.masP;
         cell.fontemassCR -= source.masC;
         cell.fontemassGR -= source.masG;
     }
-    if (state.cells[cellIndex].acsr.tipo == kAccessoryRecirculationDownstream) {
-        Cel &cell = state.cells[cellIndex];
-        const Cel &upstreamLeg = state.cells[cell.acsr.indMonRecic];
+    if (state.celula[ind].acsr.tipo == kAccessoryRecirculationDownstream) {
+        Cel &cell = state.celula[ind];
+        const Cel &upstreamLeg = state.celula[cell.acsr.indMonRecic];
         cell.fontemassLR -= upstreamLeg.fontemassLR;
         cell.fontemassCR -= upstreamLeg.fontemassCR;
         cell.fontemassGR -= upstreamLeg.fontemassGR;
     }
 
-    const bool hydrateModel = state.input.calculaEnvelope == 1 && (state.input.tipoHmodel == 2 || state.input.tipoHmodel == 3);
-    const double minimumWaterCut = state.input.tipoHmodel == 3 ? 1e-14 : 1e-12;
-    if (hydrateModel && state.cells[cellIndex].flui.BSW > minimumWaterCut && (*state.globals).simulationTime > 0.01) {
-        state.cells[cellIndex].fontemassLR -= (consumedWaterMass / (*state.globals).simulationTime);
-        state.cells[cellIndex].fontemassGR -= (consumedGasMass / (*state.globals).simulationTime);
+    const bool hydrateModel = state.arq.calculaEnvelope == 1 && (state.arq.tipoHmodel == 2 || state.arq.tipoHmodel == 3);
+    const double minimumWaterCut = state.arq.tipoHmodel == 3 ? 1e-14 : 1e-12;
+    if (hydrateModel && state.celula[ind].flui.BSW > minimumWaterCut && (*state.vg1dSP).lixo5 > 0.01) {
+        state.celula[ind].fontemassLR -= (agua_consumida_Mw / (*state.vg1dSP).lixo5);
+        state.celula[ind].fontemassGR -= (gas_consumido_Mg / (*state.vg1dSP).lixo5);
     }
 }
 

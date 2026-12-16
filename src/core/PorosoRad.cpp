@@ -20,7 +20,7 @@ PorosRad::PorosRad(){
 		iniciaVariaveis();
 }
 
-PorosRad::PorosRad(const DadosGeoPoro vgeom,SimulationContext* context,const int vpermanente, const int* const vncamada,
+PorosRad::PorosRad(const DadosGeoPoro vgeom,SimulationContext* Vvg1dSP,const int vpermanente, const int* const vncamada,
 		                                const double* const vdrcamada,double** const vPcamada,const double vPint,
 		                                const double vpresRes,const double vtRes, const double vdt,
 		                                const double pres, const double vzD0, const double vzD1, const double vdh,
@@ -32,7 +32,7 @@ PorosRad::PorosRad(const DadosGeoPoro vgeom,SimulationContext* context,const int
 
 	iniciaVariaveis();
 
-	simulationContext=context;
+	vg1dSP=Vvg1dSP;
 	geom=vgeom;
 	permanente=vpermanente;
 	lenth=geom.ncamadas;
@@ -117,7 +117,7 @@ PorosRad::PorosRad(const DadosGeoPoro vgeom,SimulationContext* context,const int
 PorosRad::PorosRad(const PorosRad& vPorosRad){
 
 	iniciaVariaveis();
-	simulationContext=vPorosRad.simulationContext;
+	vg1dSP=vPorosRad.vg1dSP;
 	ncel=vPorosRad.ncel;
 	geom=vPorosRad.geom;
 	permanente=vPorosRad.permanente;
@@ -221,7 +221,7 @@ PorosRad& PorosRad::operator =(const PorosRad& vPorosRad){
 
 	if(lenth>0){
 	  if(this!=&vPorosRad){
-		 simulationContext=vPorosRad.simulationContext;
+		 vg1dSP=vPorosRad.vg1dSP;
 		 ncel=vPorosRad.ncel;
 	     geom=vPorosRad.geom;
 	     permanente=vPorosRad.permanente;
@@ -288,7 +288,7 @@ PorosRad& PorosRad::operator =(const PorosRad& vPorosRad){
 	}
 	else if(lenth==0){
 		if(this!=&vPorosRad){
-		  simulationContext=vPorosRad.simulationContext;
+		  vg1dSP=vPorosRad.vg1dSP;
 		  ncel=vPorosRad.ncel;
 		  geom=vPorosRad.geom;
 		  permanente=vPorosRad.permanente;
@@ -448,7 +448,7 @@ void PorosRad::iniciaVariaveis(){
 	compOleo=1e-5;
 	rhoRef=900;
 
-	simulationContext=0;
+	vg1dSP=0;
 
 }
 
@@ -543,7 +543,7 @@ void PorosRad::geraCel(double** const vPcamada,double** const vsL,double** const
 			presRes,ql, qr, tRes, dt,zdKm, zdK,zdK2,
 			dh,sL,sW,sLRes,sWRes,sWPoc,
 			satConata,ip,vkRelOA,vkRelOG,vpcOA,vpcGO,
-			fluc, flup,vcelL, vcelR,simulationContext);
+			fluc, flup,vcelL, vcelR,vg1dSP);
     konta++;
 	for(int icam=0;icam<geom.ncamadas;icam++){
 		 for(int idisc=1;idisc<=ncamada[icam];idisc++){
@@ -595,7 +595,7 @@ void PorosRad::geraCel(double** const vPcamada,double** const vsL,double** const
 						presRes,ql, qr, tRes, dt,zdKm, zdK,zdK2,
 						dh,sL,sW,sLRes,sWRes,sWPoc,
 						satConata,ip,vkRelOA,vkRelOG,vpcOA,vpcGO,
-						fluc, flup,vcelL, vcelR,simulationContext);
+						fluc, flup,vcelL, vcelR,vg1dSP);
 			    konta++;
 
 			  }

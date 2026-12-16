@@ -44,21 +44,21 @@ struct SProd::TransientCallState {
     }
 };
 
-SProd::SProd(string inputFile, string logFile, tipoValidacaoJson_t jsonValidation,
-             tipoSimulacao_t simulationType, SimulationContext *globals, int dynamicTableOverride, int blocking,
-             int reversedGeometry, double *extraSourceLengths, int *extraSourceCells, int extraSourceCount,
-             int steadyBranch)
-    : arq(inputFile, logFile, jsonValidation, simulationType, reversedGeometry, globals, steadyBranch),
-      simulationContext(globals) {
-    if (dynamicTableOverride >= 0)
-        arq.tabelaDinamica = dynamicTableOverride;
-    assemble({.bloq = blocking, .previousReverseLiquidFraction = 0.}, extraSourceLengths, extraSourceCells,
-             extraSourceCount);
+SProd::SProd(string nomeArquivoEntrada, string nomeArquivoLog, tipoValidacaoJson_t validacaoJson,
+             tipoSimulacao_t tipoSimulacao, SimulationContext *Vvg1dSP, int TD, int vbloq,
+             int reverso, double *compfonte, int *posicfonte, int nfontes,
+             int redeperm)
+    : arq(nomeArquivoEntrada, nomeArquivoLog, validacaoJson, tipoSimulacao, reverso, Vvg1dSP, redeperm),
+      vg1dSP(Vvg1dSP) {
+    if (TD >= 0)
+        arq.tabelaDinamica = TD;
+    assemble({.bloq = vbloq, .previousReverseLiquidFraction = 0.}, compfonte, posicfonte,
+             nfontes);
 }
 
 SProd::SProd() = default;
 
-SProd::SProd(Ler &parsedInput, const CarriedState &carried) : simulationContext(parsedInput.simulationContext) {
+SProd::SProd(Ler &parsedInput, const CarriedState &carried) : vg1dSP(parsedInput.vg1dSP) {
     arq.copiaSemJson(parsedInput);
     assemble(carried);
 }
@@ -67,7 +67,7 @@ void SProd::loadSection(const SProd &other) {
     if (celula != nullptr)
         throw std::logic_error("SProd::loadSection: this system was already assembled");
     arq = other.arq;
-    simulationContext = other.simulationContext;
+    vg1dSP = other.vg1dSP;
     networkCoupling.takeParallelRole(other.networkCoupling);
     assemble(other.carriedState());
 }
@@ -77,9 +77,9 @@ SProd::CarriedState SProd::carriedState() const {
             .noinicial = noinicial,
             .derivaAnel = derivaAnel,
             .bloq = bloq,
-            .previousReverseLiquidFraction = networkCoupling.previousReverseLiquidFraction,
-            .previousReverseQuality = networkCoupling.previousReverseQuality,
-            .minimumCycleTimeStep = transient.minimumCycleTimeStep};
+            .previousReverseLiquidFraction = networkCoupling.betaRevini,
+            .titRevini = networkCoupling.titRevini,
+            .dtCicMin = transient.dtCicMin};
 }
 
 void SProd::renova(int explicitScheme) {
@@ -105,12 +105,12 @@ void SProd::renovaTemp() {
     thermal::updateDistributedMassTransfer(state, dependencies);
 }
 
-void SProd::renovaterm(int inflowMode, int explicitMode) {
+void SProd::renovaterm(int inflowMode, int vexpl) {
     const auto state = thermalStateOf();
     const auto sources = sourceStateOf();
     const auto closure = closureStateOf();
     const thermal::ThermalDependencies dependencies{sources, closure};
-    thermal::updateFlowPartitionTerms(state, dependencies, inflowMode, explicitMode);
+    thermal::updateFlowPartitionTerms(state, dependencies, inflowMode, vexpl);
 }
 
 void SProd::renovatermAfluFim() {
@@ -129,21 +129,21 @@ void SProd::renovatermColIni() {
     thermal::updateInletFlowPartitionTerms(state, dependencies);
 }
 
-void SProd::calcCCpres(double reverseQuality, double reverseVoidFraction, double reverseLiquidFraction) {
+void SProd::calcCCpres(double titRev, double alfRev, double reverseLiquidFraction) {
     const auto transientStep = transientStateOf();
-    transient::applyOutletPressureCondition(transientStep, reverseQuality, reverseVoidFraction,
+    transient::applyOutletPressureCondition(transientStep, titRev, alfRev,
                                             reverseLiquidFraction);
 }
 
-void SProd::calcCCBuffer(double reverseQuality, double reverseVoidFraction, double reverseLiquidFraction) {
+void SProd::calcCCBuffer(double titRev, double alfRev, double betRev) {
     const auto transientStep = transientStateOf();
-    transient::applyOutletBufferCondition(transientStep, reverseQuality, reverseVoidFraction,
-                                          reverseLiquidFraction);
+    transient::applyOutletBufferCondition(transientStep, titRev, alfRev,
+                                          betRev);
 }
 
-void SProd::determinaDT(int explicitScheme) {
+void SProd::determinaDT(int vexpli) {
     const auto transientStep = transientStateOf();
-    transient::computeTimeStep(transientStep, explicitScheme);
+    transient::computeTimeStep(transientStep, vexpli);
 }
 
 void SProd::atenuaDtMax() {
@@ -175,9 +175,9 @@ void SProd::solveLinGas() {
     gaslift::solveGasLine(gasLift, thermal);
 }
 
-void SProd::EvoluiFrac(double reverseVoidFraction, double reverseLiquidFraction, int cycle) {
+void SProd::EvoluiFrac(double alfrev, double betrev, int ciclo) {
     const auto transientStep = transientStateOf();
-    transient::evolveFractions(transientStep, reverseVoidFraction, reverseLiquidFraction, cycle);
+    transient::evolveFractions(transientStep, alfrev, betrev, ciclo);
 }
 
 void SProd::ReiniEvolFrac0() {
@@ -202,10 +202,10 @@ void SProd::SolveAcopPV(int explicitScheme, int cycle) {
     transient::solvePressureVolumeCoupling(transientStep, explicitScheme, cycle);
 }
 
-void SProd::marchaEnergTrans(int cycle, int maximumCycle) {
+void SProd::marchaEnergTrans(int ciclo, int ciclomax) {
     const auto state = thermalStateOf();
     const auto step = transientStateOf();
-    thermal::advanceTransientEnergy(state, step, cycle, maximumCycle);
+    thermal::advanceTransientEnergy(state, step, ciclo, ciclomax);
 }
 
 void SProd::atualizaMiniTab() {
@@ -218,47 +218,47 @@ void SProd::atualizaCC1() {
     transient::refreshInletCondition(transientStep);
 }
 
-void SProd::SolveTrans(double reverseQuality, double reverseVoidFraction, double reverseLiquidFraction, int network,
+void SProd::SolveTrans(double titRev, double alfRev, double reverseLiquidFraction, int nrede,
                        const ProFlu *collectorFluid) {
     const auto models = transientCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies, transient::HydrateEnvelopeSolver{*this});
-    transient::solveTransientStep(models.solve, dependencies, reverseQuality, reverseVoidFraction, reverseLiquidFraction,
-                                  network, collectorFluid);
+    transient::solveTransientStep(models.solve, dependencies, titRev, alfRev, reverseLiquidFraction,
+                                  nrede, collectorFluid);
 }
 
-void SProd::ImprimeTrendP(int trend, int network) {
+void SProd::ImprimeTrendP(int i, int nrede) {
     const auto trends = trendStateOf();
-    trendoutput::writeProductionTrendRows(trends, trend, network);
+    trendoutput::writeProductionTrendRows(trends, i, nrede);
 }
 
-void SProd::ImprimeTrendPCab(int trend, int network) {
+void SProd::ImprimeTrendPCab(int i, int nrede) {
     const auto trends = trendStateOf();
-    trendoutput::writeProductionTrendHeader(trends, trend, network);
+    trendoutput::writeProductionTrendHeader(trends, i, nrede);
 }
 
-void SProd::ImprimeTrendG(int trend, int network) {
+void SProd::ImprimeTrendG(int i, int nrede) {
     const auto trends = trendStateOf();
-    trendoutput::writeGasLineTrendRows(trends, trend, network);
+    trendoutput::writeGasLineTrendRows(trends, i, nrede);
 }
 
-void SProd::ImprimeTrendGCab(int trend, int network) {
+void SProd::ImprimeTrendGCab(int i, int nrede) {
     const auto trends = trendStateOf();
-    trendoutput::writeGasLineTrendHeader(trends, trend, network);
+    trendoutput::writeGasLineTrendHeader(trends, i, nrede);
 }
 
-double SProd::marchaProdPerm1(double pressureGuess) {
+double SProd::marchaProdPerm1(double pchute) {
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
-    return steady::marchProductionSteady(models.search.march, dependencies, pressureGuess);
+    return steady::marchProductionSteady(models.search.march, dependencies, pchute);
 }
 
-double SProd::buscaProdPfundoPerm(double guess, int attemptCount) {
+double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
-    return steady::searchProductionBottomHolePressure(models.search, dependencies, guess, attemptCount);
+    return steady::searchProductionBottomHolePressure(models.search, dependencies, chute, kontaTenta);
 }
 
 double SProd::buscaProdPfundoPermRev(double guess) {
@@ -268,11 +268,11 @@ double SProd::buscaProdPfundoPermRev(double guess) {
     return steady::searchReverseProductionBottomHolePressure(models.search, dependencies, guess);
 }
 
-double SProd::buscaProdPfundoPerm2(double guess, int attemptCount) {
+double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
-    return steady::searchProductionBottomHolePressureSecondary(models.search, dependencies, guess, attemptCount);
+    return steady::searchProductionBottomHolePressureSecondary(models.search, dependencies, chute, kontaTenta);
 }
 
 double SProd::buscaProdPfundoPerm3(double inletPressure) {
@@ -282,27 +282,27 @@ double SProd::buscaProdPfundoPerm3(double inletPressure) {
     return steady::searchProductionBottomHolePressureTertiary(models.search, dependencies, inletPressure);
 }
 
-double SProd::marchaProdPresPres1(double massFlowRateGuess) {
+double SProd::marchaProdPresPres1(double mchute) {
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
-    return steady::marchProductionPressureToPressure(models.search.march, dependencies, massFlowRateGuess);
+    return steady::marchProductionPressureToPressure(models.search.march, dependencies, mchute);
 }
 
-double SProd::buscaProdPresPresPerm(double massFlowRateGuess, double maximumFlowRate, int iterationCount) {
+double SProd::buscaProdPresPresPerm(double chute, double maxvaz, int kontaiter) {
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
-    return steady::searchProductionPressureToPressure(models.search, dependencies, massFlowRateGuess, maximumFlowRate,
-                                                      iterationCount);
+    return steady::searchProductionPressureToPressure(models.search, dependencies, chute, maxvaz,
+                                                      kontaiter);
 }
 
-double SProd::buscaProdPresPresPermRev(double massFlowRateGuess, double maximumFlowRate, int iterationCount) {
+double SProd::buscaProdPresPresPermRev(double chute, double maxvaz, int kontaiter) {
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
-    return steady::searchReverseProductionPressureToPressure(models.search, dependencies, massFlowRateGuess, maximumFlowRate,
-                                                             iterationCount);
+    return steady::searchReverseProductionPressureToPressure(models.search, dependencies, chute, maxvaz,
+                                                             kontaiter);
 }
 
 double SProd::buscaProdPresPresPerm2(double massFlowRateGuess, double maximumFlowRate) {
@@ -312,11 +312,11 @@ double SProd::buscaProdPresPresPerm2(double massFlowRateGuess, double maximumFlo
     return steady::searchProductionPressureToPressureSecondary(models.search, dependencies, massFlowRateGuess, maximumFlowRate);
 }
 
-double SProd::buscaProdPresPresPerm3(double massFlowRateGuess, double maximumFlowRate) {
+double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
-    return steady::searchProductionPressureToPressureTertiary(models.search, dependencies, massFlowRateGuess, maximumFlowRate);
+    return steady::searchProductionPressureToPressureTertiary(models.search, dependencies, chute, maxvaz);
 }
 
 double SProd::buscaInjPfundoPerm1(double guess) {
@@ -354,19 +354,19 @@ double SProd::buscaInjPfundoPerm5(double guess) {
     return steady::searchInjectionBottomHolePressure5(models.search, dependencies, guess);
 }
 
-double SProd::hidroreverso(double liquidHoldup, double liquidFlowRate, double gasFlowRate) {
+double SProd::hidroreverso(double hol, double vaz, double vazG) {
     const auto steady = steadyStateOf();
-    return steady::reverseHydrostatic(steady, liquidHoldup, liquidFlowRate, gasFlowRate);
+    return steady::reverseHydrostatic(steady, hol, vaz, vazG);
 }
 
-double SProd::hidroreversoInj(double liquidHoldup, double liquidFlowRate) {
+double SProd::hidroreversoInj(double hol, double vaz) {
     const auto steady = steadyStateOf();
-    return steady::reverseInjectionHydrostatic(steady, liquidHoldup, liquidFlowRate);
+    return steady::reverseInjectionHydrostatic(steady, hol, vaz);
 }
 
-double SProd::hidroTramoSecundario(double quality) {
+double SProd::hidroTramoSecundario(double tit) {
     const auto steady = steadyStateOf();
-    return steady::secondaryBranchHydrostatic(steady, quality);
+    return steady::secondaryBranchHydrostatic(steady, tit);
 }
 
 double SProd::surfaceChokeOutletTemperature() {
@@ -378,13 +378,13 @@ void SProd::calcTempFim() {
     thermal::computeOutletTemperature(thermal);
 }
 
-void SProd::assemble(const CarriedState &carried, double *extraSourceLengths, int *extraSourceCells,
-                     int extraSourceCount) {
+void SProd::assemble(const CarriedState &carried, double *compfonte, int *posicfonte,
+                     int nfontes) {
     tables = PropertyTables();
     steadySearch = SteadySearch();
     allocateSolutionBuffers();
     applyCarriedState(carried);
-    montasistema(extraSourceLengths, extraSourceCells, extraSourceCount);
+    montasistema(compfonte, posicfonte, nfontes);
 }
 
 void SProd::allocateSolutionBuffers() {
@@ -402,9 +402,9 @@ void SProd::applyCarriedState(const CarriedState &carried) {
     noinicial = carried.noinicial;
     derivaAnel = carried.derivaAnel;
     bloq = carried.bloq;
-    networkCoupling.previousReverseLiquidFraction = carried.previousReverseLiquidFraction;
-    networkCoupling.previousReverseQuality = carried.previousReverseQuality;
-    transient.minimumCycleTimeStep = carried.minimumCycleTimeStep;
+    networkCoupling.betaRevini = carried.previousReverseLiquidFraction;
+    networkCoupling.titRevini = carried.titRevini;
+    transient.dtCicMin = carried.dtCicMin;
 }
 
 void SProd::HidroDescargaG() {
@@ -418,7 +418,7 @@ void SProd::HidroDescargaP() {
 }
 
 bool SProd::hydrateEnvelopeDue() const {
-    return arq.calculaEnvelope == 1 && simulationContext->simulationTime <= arq.tfinal;
+    return arq.calculaEnvelope == 1 && vg1dSP->lixo5 <= arq.tfinal;
 }
 
 void SProd::solveHydrateEnvelopes() {
@@ -444,336 +444,336 @@ static_assert(bindsToTheMember());
 
 sisprod::gaslift::GasLiftState SProd::gasLiftStateOf() {
     return sisprod::gaslift::GasLiftState{
-        .gasCells = gasLift.cells,
-        .cells = celula,
-        .input = arq,
-        .globals = simulationContext,
-        .lastGasCell = gasLift.cellCount,
-        .lastCell = ncel,
-        .gasLiftChokes = gasLift.valveChokes,
-        .injectionChoke = gasLift.injectionChoke,
-        .gasValveCellIndices = gasLift.gasValveCells,
-        .productionValveCellIndices = gasLift.productionValveCells,
+        .celulaG = gasLift.celulaG,
+        .celula = celula,
+        .arq = arq,
+        .vg1dSP = vg1dSP,
+        .ncelGas = gasLift.ncelGas,
+        .ncel = ncel,
+        .chokeVGL = gasLift.chokeVGL,
+        .chokeInj = gasLift.chokeInj,
+        .posicVGLG = gasLift.posicVGLG,
+        .posicVGLP = gasLift.posicVGLP,
         .gasSystemMatrix = gasLift.systemMatrix,
         .gasRightHandSide = gasLift.rightHandSide,
-        .tubingCouplingStart = gasLift.tubingCouplingStart,
-        .tubingCouplingEnd = gasLift.tubingCouplingEnd,
-        .annulusCouplingStart = gasLift.annulusCouplingStart,
-        .annulusCouplingEnd = gasLift.annulusCouplingEnd,
+        .ColunaAnulaIni = gasLift.ColunaAnulaIni,
+        .ColunaAnulaFim = gasLift.ColunaAnulaFim,
+        .AnulaColunaIni = gasLift.AnulaColunaIni,
+        .AnulaColunaFim = gasLift.AnulaColunaFim,
         .annulusThermalCoupling = gasLift.annulusThermalCoupling,
         .thermalSourceDisabled = thermalSourceDisabled,
-        .injectionPressure = gasLift.injectionPressure,
-        .injectionTemperature = gasLift.injectionTemperature,
-        .separatorPressure = gasLift.separatorPressure,
-        .timeStep = dt,
-        .interfaceCell = gasLift.interfaceCell,
-        .interfaceVelocity = gasLift.interfaceVelocity,
-        .interfaceTimeStep = gasLift.interfaceTimeStep,
-        .previousInterfaceCell = gasLift.previousInterfaceCell,
-        .previousInterfaceVelocity = gasLift.previousInterfaceVelocity,
-        .previousInterfaceTimeStep = gasLift.previousInterfaceTimeStep,
-        .accumulatedUnloadingVolume = gasLift.accumulatedUnloadingVolume,
-        .unloadingAveragingInterval = gasLift.unloadingAveragingInterval,
-        .maximumUnloadingFlowSamples = gasLift.maximumUnloadingFlowSamples,
-        .unloadingTimeStepSamples = gasLift.unloadingTimeStepSamples,
-        .unloadingAveragingWindow = gasLift.unloadingAveragingWindow,
+        .presiniG = gasLift.presiniG,
+        .tempiniG = gasLift.tempiniG,
+        .pGSup = gasLift.pGSup,
+        .dt = dt,
+        .celInter = gasLift.celInter,
+        .velInter = gasLift.velInter,
+        .dtInter = gasLift.dtInter,
+        .celInterIni = gasLift.celInterIni,
+        .velInterIni = gasLift.velInterIni,
+        .dtInterIni = gasLift.dtInterIni,
+        .vazmedDesc = gasLift.vazmedDesc,
+        .tempmedDEsc = gasLift.tempmedDEsc,
+        .vazmaxMedDesc = gasLift.vazmaxMedDesc,
+        .dtDesc = gasLift.dtDesc,
+        .tempMedContDesc = gasLift.tempMedContDesc,
         .unloadingSampleCapacity = gasLift.unloadingSampleCapacity,
     };
 }
 
 sisprod::steady::SteadyStateState SProd::steadyStateOf() {
     return sisprod::steady::SteadyStateState{
-        .cells = celula,
-        .gasCells = gasLift.cells,
-        .input = arq,
-        .globals = simulationContext,
-        .lastCell = ncel,
-        .lastGasCell = gasLift.cellCount,
-        .injectionChoke = gasLift.injectionChoke,
-        .surfaceChoke = chokeSup,
-        .gasValveCellIndices = gasLift.gasValveCells,
-        .productionValveCellIndices = gasLift.productionValveCells,
-        .steadyIteration = steadyIteration,
+        .celula = celula,
+        .celulaG = gasLift.celulaG,
+        .arq = arq,
+        .vg1dSP = vg1dSP,
+        .ncel = ncel,
+        .ncelGas = gasLift.ncelGas,
+        .chokeInj = gasLift.chokeInj,
+        .chokeSup = chokeSup,
+        .posicVGLG = gasLift.posicVGLG,
+        .posicVGLP = gasLift.posicVGLP,
+        .iterperm = iterperm,
         .searchOrigin = steadySearch.initialEstimateSearch,
-        .convergenceMonitor = steadySearch.convergenceMonitor,
-        .baseConvergenceMonitor = steadySearch.convergenceMonitorReference,
-        .annulusDrift = derivaAnel,
+        .monitConvPerm = steadySearch.monitConvPerm,
+        .monitConvPermBase = steadySearch.monitConvPermBase,
+        .derivaAnel = derivaAnel,
         .networkCoupled = gasLift.annulusThermalCoupling,
-        .endNode = noextremo,
+        .noextremo = noextremo,
         .thermalSourceDisabled = thermalSourceDisabled,
-        .slowHeatTransferThreshold = steadySearch.slowHeatTransferThreshold,
-        .gasSurfacePressure = gasLift.separatorPressure,
-        .initialGasPressure = gasLift.injectionPressure,
-        .initialGasTemperature = gasLift.injectionTemperature,
-        .outletPressure = presfim,
-        .timeStep = dt,
-        .casingTemperature = steadySearch.reverseFlowTemperature,
-        .inletQuality = titE,
-        .productionFluidCount = steadySearch.productionFluidCount,
+        .trocaTermicaLenta = steadySearch.trocaTermicaLenta,
+        .pGSup = gasLift.pGSup,
+        .presiniG = gasLift.presiniG,
+        .tempiniG = gasLift.tempiniG,
+        .presfim = presfim,
+        .dt = dt,
+        .tempRev = steadySearch.tempRev,
+        .titE = titE,
+        .nfluP = steadySearch.nfluP,
     };
 }
 
 sisprod::steady::SteadyStateSearchState SProd::searchStateOf() {
     return sisprod::steady::SteadyStateSearchState{
         .march = steadyStateOf(),
-        .holdupGuess = steadySearch.holdupGuess,
-        .reverseNetworkFluid = steadySearch.reverseNetworkFluid,
+        .chuteHol = steadySearch.chuteHol,
+        .fluiRevRede = steadySearch.fluiRevRede,
         .reverseSteady = steadySearch.steadyReverseFlow,
     };
 }
 
 sisprod::transient::TransientStepState SProd::transientStateOf() {
     return sisprod::transient::TransientStepState{
-        .meanMaximumTemperatureRate = transient.meanMaximumTemperatureRate,
-        .meanMaximumPressureRate = transient.meanMaximumPressureRate,
-        .masterState = transient.masterValveState,
-        .surfaceChokeOpen = transient.surfaceChokeOpen,
-        .initiallyOpen = transient.previousSurfaceChokeOpen,
-        .timeChanged = transient.adjustTimeStep,
-        .inletComplementaryFraction = betaE,
-        .interfaceCell = gasLift.interfaceCell,
-        .masterCounter = transient.masterValveCounter,
-        .gasSpecificHeatTable = tables.gasSpecificHeatTable,
-        .timeStep = dt,
-        .meanCflTimeStep = transient.meanCflTimeStep,
-        .totalCflTimeStep = transient.totalCflTimeStep,
-        .interfaceTimeStep = gasLift.interfaceTimeStep,
-        .meanSimulationTimeStep = transient.meanAcceptedTimeStep,
-        .totalSimulationTimeStep = transient.totalAcceptedTimeStep,
-        .bufferedComplementaryMassSource = transient.bufferedComplementaryMassSource,
-        .bufferedGasMassSource = transient.bufferedGasMassSource,
-        .bufferedLiquidMassSource = transient.bufferedLiquidMassSource,
-        .eventIndex = transient.eventIndex,
-        .slugCount = transient.slugCount,
-        .timeStepRestrictionCount = transient.restrictedStepsLeft,
-        .surfaceChokeMassFlag = masChkSup,
-        .fullModel = transient.fullModel,
-        .desperationMoment = transient.artificialGasMultiplier,
+        .DTMaxMed = transient.DTMaxMed,
+        .DpMaxMed = transient.DpMaxMed,
+        .EstadoMaster1 = transient.EstadoMaster1,
+        .aberto = transient.aberto,
+        .abertoini = transient.abertoini,
+        .alteraTempo = transient.alteraTempo,
+        .betaE = betaE,
+        .celInter = gasLift.celInter,
+        .contaMaster1 = transient.contaMaster1,
+        .cpg = tables.cpg,
+        .dt = dt,
+        .dtCFLMed = transient.dtCFLMed,
+        .dtCFLTotal = transient.dtCFLTotal,
+        .dtInter = gasLift.dtInter,
+        .dtSimMed = transient.dtSimMed,
+        .dtSimTotal = transient.dtSimTotal,
+        .fontemassCRBuf = transient.fontemassCRBuf,
+        .fontemassGRBuf = transient.fontemassGRBuf,
+        .fontemassPRBuf = transient.fontemassPRBuf,
+        .indevento = transient.indevento,
+        .kontaGolfada = transient.kontaGolfada,
+        .kontarestriDt = transient.kontarestriDt,
+        .masChkSup = masChkSup,
+        .modeloCompleto = transient.modeloCompleto,
+        .momentoDesesp = transient.momentoDesesp,
         .chokeModeChanged = transient.chokeModeChanged,
-        .multiplier = transient.cflSafetyFactor,
-        .outletPressure = presfim,
-        .restart = transient.rollbackRequested,
+        .mult = transient.mult,
+        .presfim = presfim,
+        .reinicia = transient.reinicia,
         .timeStepRestricted = transient.timeStepRestricted,
-        .openTime = transient.activeChokeDelay,
+        .tempoaberto = transient.tempoaberto,
         .productionSolution = transient.rightHandSide,
-        .inletQuality = titE,
+        .titE = titE,
         .valveAreaRatiosBeforeUpdate = transient.valveAreaRatiosBeforeUpdate.data(),
         .valveAreaRatiosAfterUpdate = transient.valveAreaRatiosAfterUpdate.data(),
         .masterCriticalRatio = transient.masterValveCriticalRatios.data(),
-        .interfaceVelocity = gasLift.interfaceVelocity,
-        .movingPigCount = transient.movingPigCount,
-        .previousMovingPigCount = transient.previousMovingPigCount,
-        .masterOpenSchedule = transient.masterValveOpenTimes,
-        .input = arq,
-        .initialInterfaceCell = gasLift.previousInterfaceCell,
-        .cells = celula,
-        .gasCells = gasLift.cells,
-        .surfaceChoke = chokeSup,
-        .cflTimeSteps = transient.cflTimeSteps,
-        .initialInterfaceTimeStep = gasLift.previousInterfaceTimeStep,
-        .simulationTimeSteps = transient.acceptedTimeSteps,
-        .auxiliaryCflTimeStep = transient.auxiliaryCflTimeStep,
-        .finalAuxiliaryTimeStep = transient.auxiliaryAcceptedTimeStep,
-        .masterCloseSchedule = transient.masterValveCloseTimes,
-        .productionFreeTerms = flut,
-        .gasFreeTerms = flutG,
-        .branchIndex = indTramo,
-        .movingMeanFlux = transient.movingMeanFlux,
-        .stepIndex = transient.stepCount,
+        .velInter = gasLift.velInter,
+        .indpigP = transient.indpigP,
+        .indpigPini = transient.indpigPini,
+        .abreM1 = transient.abreM1,
+        .arq = arq,
+        .celInterIni = gasLift.celInterIni,
+        .celula = celula,
+        .celulaG = gasLift.celulaG,
+        .chokeSup = chokeSup,
+        .dtCFL = transient.dtCFL,
+        .dtInterIni = gasLift.dtInterIni,
+        .dtSim = transient.dtSim,
+        .dtauxCFL = transient.dtauxCFL,
+        .dtauxFinal = transient.dtauxFinal,
+        .fechaM1 = transient.fechaM1,
+        .flut = flut,
+        .flutG = flutG,
+        .indTramo = indTramo,
+        .jMedMov = transient.jMedMov,
+        .kSP = transient.kSP,
         .productionMatrix = transient.systemMatrix,
-        .smallestCellLength = transient.smallestCellLength,
-        .masterOpenCount = static_cast<int>(transient.masterValveOpenTimes.size()),
-        .lastCell = ncel,
-        .lastGasCell = gasLift.cellCount,
-        .productionCrossSectionCount = trends.productionWallProfileCells,
-        .masterCloseCount = static_cast<int>(transient.masterValveCloseTimes.size()),
-        .endNode = noextremo,
-        .gasSurfacePressure = gasLift.separatorPressure,
-        .inletPressure = presE,
-        .movingMeanPressure = transient.movingMeanPressure,
-        .movingMeanStartTime = transient.movingMeanStartTime,
-        .maximumTemperatureRates = transient.maximumTemperatureRates,
-        .maximumPressureRates = transient.maximumPressureRates,
-        .inletTemperature = tempE,
-        .reverseQuality = networkCoupling.reverseQuality,
-        .initialInterfaceVelocity = gasLift.previousInterfaceVelocity,
-        .pigReceiverCells = transient.pigReceiverCells,
-        .scheduledPigCount = static_cast<int>(transient.pigReceiverCells.size()),
-        .globals = simulationContext,
+        .menorDx = transient.menorDx,
+        .masterOpenCount = static_cast<int>(transient.abreM1.size()),
+        .ncel = ncel,
+        .ncelGas = gasLift.ncelGas,
+        .ncelperftransp = trends.ncelperftransp,
+        .masterCloseCount = static_cast<int>(transient.fechaM1.size()),
+        .noextremo = noextremo,
+        .pGSup = gasLift.pGSup,
+        .presE = presE,
+        .presMedMov = transient.presMedMov,
+        .tMedMov = transient.tMedMov,
+        .taxaDTMax = transient.taxaDTMax,
+        .taxaDpMax = transient.taxaDpMax,
+        .tempE = tempE,
+        .titRev = networkCoupling.titRev,
+        .velInterIni = gasLift.velInterIni,
+        .receb = transient.receb,
+        .scheduledPigCount = static_cast<int>(transient.receb.size()),
+        .vg1dSP = vg1dSP,
     };
 }
 
 sisprod::fluidtracking::FluidTrackingState SProd::fluidTrackingStateOf() {
     return sisprod::fluidtracking::FluidTrackingState{
-        .cells = celula,
-        .lastCell = ncel,
-        .input = arq,
-        .globals = simulationContext,
-        .endNode = noextremo,
-        .inletPressure = presE,
-        .inletTemperature = tempE,
-        .inletComplementaryFraction = betaE,
-        .trackGasOilRatio = transient.trackGasOilRatio,
-        .trackGasGravity = transient.trackGasGravity,
-        .compositionalRefreshCounter = transient.compositionalRefreshCounter,
-        .steadyIteration = steadyIteration,
+        .celula = celula,
+        .ncel = ncel,
+        .arq = arq,
+        .vg1dSP = vg1dSP,
+        .noextremo = noextremo,
+        .presE = presE,
+        .tempE = tempE,
+        .betaE = betaE,
+        .trackRGO = transient.trackRGO,
+        .trackDeng = transient.trackDeng,
+        .kontaRenovaComp = transient.kontaRenovaComp,
+        .iterperm = iterperm,
     };
 }
 
 sisprod::transient::TransientSolveState SProd::transientSolveStateOf() {
     return sisprod::transient::TransientSolveState{
         .step = transientStateOf(),
-        .defaultInletTemperature = temperatura,
-        .annulusDrift = derivaAnel,
+        .temperatura = temperatura,
+        .derivaAnel = derivaAnel,
         .closingSubtitles = saidaSubTextoSis,
         .closingTitles = saidaTextoSis,
-        .compositionalRefreshCounter = transient.compositionalRefreshCounter,
-        .fluxHistory = transient.fluxSamples,
-        .gasCrossSectionCellCounts = trends.gasWallProfileCells,
-        .gasCrossSectionProfileTimeCounter = trends.gasWallProfileTimeIndex,
+        .kontaRenovaComp = transient.kontaRenovaComp,
+        .jVet = transient.jVet,
+        .ncelperftransg = trends.ncelperftransg,
+        .kontaTempoTransProfG = trends.kontaTempoTransProfG,
         .gasCrossSectionTrendBufferedCounts = trends.gasWallTrendBufferedCounts,
         .gasCrossSectionTrendCounts = trends.gasWallTrendCounts,
-        .gasCrossSectionTrendMatrix = trends.gasWallTrendMatrices,
-        .gasCrossSectionTrendResetTimers = trends.gasWallTrendResetTimes,
-        .gasProfileTimeCounter = trends.gasProfileTimeIndex,
-        .gasTrendBufferedCounts = trends.gasTrendBufferedCounts,
-        .gasTrendCounts = trends.gasTrendCounts,
-        .gasTrendMatrix = trends.gasTrendMatrices,
-        .gasTrendResetTimers = trends.gasTrendResetTimes,
-        .initialGasPressure = gasLift.injectionPressure,
-        .initialGasSurfacePressure = transient.previousSeparatorPressure,
-        .initialGasTemperature = gasLift.injectionTemperature,
-        .initialOpenTime = transient.previousActiveChokeDelay,
-        .injectionChoke = gasLift.injectionChoke,
-        .logBuffer = tmpLog,
-        .logCounter = transient.eventLogCount,
-        .massTransferModel = transient.massTransferModel,
-        .minimumCycleTimeStep = transient.minimumCycleTimeStep,
-        .movingMeanCounter = transient.movingMeanWindow,
-        .movingMeanVoidFraction = transient.movingMeanVoidFraction,
+        .MatTrendTransG = trends.MatTrendTransG,
+        .resettrendtransg = trends.resettrendtransg,
+        .kontaTempoProfG = trends.kontaTempoProfG,
+        .ntrendgB = trends.ntrendgB,
+        .ntrendg = trends.ntrendg,
+        .MatTrendG = trends.MatTrendG,
+        .resettrendg = trends.resettrendg,
+        .presiniG = gasLift.presiniG,
+        .pGSupIni = transient.pGSupIni,
+        .tempiniG = gasLift.tempiniG,
+        .tempoabertoini = transient.tempoabertoini,
+        .chokeInj = gasLift.chokeInj,
+        .tmpLog = tmpLog,
+        .contaLog = transient.contaLog,
+        .TransMassModel = transient.TransMassModel,
+        .dtCicMin = transient.dtCicMin,
+        .ktMedMov = transient.ktMedMov,
+        .alfMedMov = transient.alfMedMov,
         .networkCoupled = gasLift.annulusThermalCoupling,
-        .poissonSolver3D = coupling3D.poissonSolver3D,
-        .pressureHistory = transient.pressureSamples,
-        .printCounter = transient.printCounter,
+        .poisson3D = coupling3D.poisson3D,
+        .presVet = transient.presVet,
+        .KontaImprime = transient.KontaImprime,
         .printPassCount = trends.trendOutputCount,
-        .productionCrossSectionProfileTimeCounter = trends.productionWallProfileTimeIndex,
+        .kontaTempoTransProf = trends.kontaTempoTransProf,
         .productionCrossSectionTrendBufferedCounts = trends.productionWallTrendBufferedCounts,
         .productionCrossSectionTrendCounts = trends.productionWallTrendCounts,
-        .productionCrossSectionTrendMatrix = trends.productionWallTrendMatrices,
-        .productionCrossSectionTrendResetTimers = trends.productionWallTrendResetTimes,
-        .productionProfileTimeCounter = trends.productionProfileTimeIndex,
-        .productionTrendBufferedCounts = trends.productionTrendBufferedCounts,
-        .productionTrendCounts = trends.productionTrendCounts,
-        .productionTrendMatrix = trends.productionTrendMatrices,
-        .productionTrendResetTimers = trends.productionTrendResetTimes,
-        .startNode = noinicial,
-        .timeStepHistory = transient.timeSamples,
-        .totalFlux = transient.accumulatedFlux,
-        .totalPressure = transient.accumulatedPressure,
-        .totalVoidFraction = transient.accumulatedVoidFraction,
-        .trackGasGravity = transient.trackGasGravity,
-        .trackGasOilRatio = transient.trackGasOilRatio,
-        .unitCellTimeCounters = trends.singleCellOutputTimeIndices,
-        .voidFractionHistory = transient.voidFractionSamples,
+        .MatTrendTransP = trends.MatTrendTransP,
+        .resettrendtrans = trends.resettrendtrans,
+        .kontaTempoProf = trends.kontaTempoProf,
+        .ntrendB = trends.ntrendB,
+        .ntrend = trends.ntrend,
+        .MatTrendP = trends.MatTrendP,
+        .resettrend = trends.resettrend,
+        .noinicial = noinicial,
+        .tVet = transient.tVet,
+        .jTotal = transient.jTotal,
+        .pTotal = transient.pTotal,
+        .alfTotal = transient.alfTotal,
+        .trackDeng = transient.trackDeng,
+        .trackRGO = transient.trackRGO,
+        .kontaTempoCelUni = trends.kontaTempoCelUni,
+        .alfVet = transient.alfVet,
     };
 }
 
 driftflux::coefficient::ClosureState SProd::closureStateOf() {
     return driftflux::coefficient::ClosureState{
-        .cells = celula,
-        .lastCell = ncel,
-        .globals = simulationContext,
-        .input = arq,
+        .celula = celula,
+        .ncel = ncel,
+        .vg1dSP = vg1dSP,
+        .arq = arq,
         .selectors = {arq.CorreDisper, arq.CorreAnular, arq.CorreEstrat},
-        .gasSurfaceTemperature = tGSup,
-        .inletVoidFraction = alfE,
-        .inletComplementaryFraction = betaE,
-        .inletPressure = presE,
-        .inletTemperature = tempE,
-        .steadyIteration = steadyIteration,
+        .tGSup = tGSup,
+        .alfE = alfE,
+        .betaE = betaE,
+        .presE = presE,
+        .tempE = tempE,
+        .iterperm = iterperm,
     };
 }
 
 sisprod::sources::SourceState SProd::sourceStateOf() {
     return sisprod::sources::SourceState{
-        .cells = celula,
-        .input = arq,
-        .globals = simulationContext,
-        .lastCell = ncel,
-        .steadyMode = modoPerm,
-        .parallelSecondaryBranch = networkCoupling.parallelSecondaryBranch,
-        .parallelSecondaryBoundaryCondition = networkCoupling.parallelSecondaryBoundaryCondition,
-        .parallelSourceCells = networkCoupling.parallelSourceCells,
+        .celula = celula,
+        .arq = arq,
+        .vg1dSP = vg1dSP,
+        .ncel = ncel,
+        .modoPerm = modoPerm,
+        .redeParalelaS = networkCoupling.redeParalelaS,
+        .redeParalelaCCsecundario = networkCoupling.redeParalelaCCsecundario,
+        .indFonteRedeParalelaIni = networkCoupling.indFonteRedeParalelaIni,
         .parallelSourceProductionLiquid = networkCoupling.parallelSourceProductionLiquid,
         .parallelSourceComplementaryLiquid = networkCoupling.parallelSourceComplementaryLiquid,
-        .parallelSourceGas = networkCoupling.parallelSourceGas,
+        .fonteMgRedeParalelaIni = networkCoupling.fonteMgRedeParalelaIni,
     };
 }
 
 sisprod::thermal::ThermalState SProd::thermalStateOf() {
     return sisprod::thermal::ThermalState{
-        .cells = celula,
-        .gasCells = gasLift.cells,
-        .input = arq,
+        .celula = celula,
+        .celulaG = gasLift.celulaG,
+        .arq = arq,
         .latentHeatTable = tables.latentHeatTable.rowPointers,
-        .globals = simulationContext,
+        .vg1dSP = vg1dSP,
         .thermalSourceDisabled = thermalSourceDisabled,
         .productionNetworkCoupled = networkCoupling.secondaryThermalCoupling,
-        .primarySectionStart = networkCoupling.secondaryCouplingStart,
-        .primarySectionEnd = networkCoupling.secondaryCouplingEnd,
-        .coupledCellIndices = coupling3D.coupledIndexCorrections,
-        .poissonSolver3D = coupling3D.poissonSolver3D,
+        .SecPrimIniRedeP = networkCoupling.SecPrimIniRedeP,
+        .SecPrimFimRedeP = networkCoupling.SecPrimFimRedeP,
+        .acertaIndAcop = coupling3D.acertaIndAcop,
+        .poisson3D = coupling3D.poisson3D,
         .axisymmetricSolver = axisymmetricThermalSolver,
-        .lastCell = ncel,
-        .surfaceChoke = chokeSup,
-        .surfaceChokeMassFlag = masChkSup,
-        .endNode = noextremo,
-        .gasSurfaceTemperature = tGSup,
-        .latentHeatEnabled = CalcLat,
-        .fullModel = transient.fullModel,
-        .massTransferModel = transient.massTransferModel,
-        .inletPressure = presE,
-        .inletTemperature = tempE,
-        .inletQuality = titE,
-        .inletVoidFraction = alfE,
-        .inletComplementaryFraction = betaE,
-        .surfaceChokeOpen = transient.surfaceChokeOpen,
-        .defaultInletTemperature = temperatura,
-        .timeStep = dt,
-        .minimumCycleTimeStep = transient.minimumCycleTimeStep,
-        .poisson2DCellIndices = transient.poisson2DCells,
-        .poisson2DCellCount = static_cast<int>(transient.poisson2DCells.size()),
-        .steadyIteration = steadyIteration,
-        .slowHeatTransferThreshold = steadySearch.slowHeatTransferThreshold,
-        .annulusTubingStart = gasLift.tubingCouplingStart,
-        .annulusTubingEnd = gasLift.tubingCouplingEnd,
-        .tubingAnnulusStart = gasLift.annulusCouplingStart,
+        .ncel = ncel,
+        .chokeSup = chokeSup,
+        .masChkSup = masChkSup,
+        .noextremo = noextremo,
+        .tGSup = tGSup,
+        .CalcLat = CalcLat,
+        .modeloCompleto = transient.modeloCompleto,
+        .TransMassModel = transient.TransMassModel,
+        .presE = presE,
+        .tempE = tempE,
+        .titE = titE,
+        .alfE = alfE,
+        .betaE = betaE,
+        .aberto = transient.aberto,
+        .temperatura = temperatura,
+        .dt = dt,
+        .dtCicMin = transient.dtCicMin,
+        .indCelPoisson2D = transient.indCelPoisson2D,
+        .poisson2DCellCount = static_cast<int>(transient.indCelPoisson2D.size()),
+        .iterperm = iterperm,
+        .trocaTermicaLenta = steadySearch.trocaTermicaLenta,
+        .ColunaAnulaIni = gasLift.ColunaAnulaIni,
+        .ColunaAnulaFim = gasLift.ColunaAnulaFim,
+        .AnulaColunaIni = gasLift.AnulaColunaIni,
         .productionNetworkHeatCoupled = networkCoupling.primaryThermalCoupling,
-        .primaryNetworkSectionEnd = networkCoupling.primaryCouplingEnd,
-        .primaryNetworkSectionStart = networkCoupling.primaryCouplingStart,
-        .lastGasCell = gasLift.cellCount,
-        .gasLiftChokes = gasLift.valveChokes,
-        .gasSurfacePressure = gasLift.separatorPressure,
-        .outletPressure = presfim,
-        .surfaceTemperature = networkCoupling.chokeOutletTemperature,
+        .PrimSecFimRedeP = networkCoupling.PrimSecFimRedeP,
+        .PrimSecIniRedeP = networkCoupling.PrimSecIniRedeP,
+        .ncelGas = gasLift.ncelGas,
+        .chokeVGL = gasLift.chokeVGL,
+        .pGSup = gasLift.pGSup,
+        .presfim = presfim,
+        .tempSup = networkCoupling.tempSup,
         .networkCoupled = gasLift.annulusThermalCoupling,
-        .tubingAnnulusEnd = gasLift.annulusCouplingEnd,
+        .AnulaColunaFim = gasLift.AnulaColunaFim,
     };
 }
 
 trendoutput::TrendState SProd::trendStateOf() const {
     return trendoutput::TrendState{
-        .input = arq,
-        .engineVersion = versao,
-        .globals = simulationContext,
-        .branchIndex = indTramo,
+        .arq = arq,
+        .versao = versao,
+        .vg1dSP = vg1dSP,
+        .indTramo = indTramo,
         .printPassCount = trends.trendOutputCount,
-        .production = {trends.productionTrendMatrices, trends.productionTrendCounts,
-                       trends.productionTrendBufferedCounts},
-        .gasLine = {trends.gasTrendMatrices, trends.gasTrendCounts, trends.gasTrendBufferedCounts},
-        .productionCrossSection = {trends.productionWallTrendMatrices, trends.productionWallTrendCounts,
+        .production = {trends.MatTrendP, trends.ntrend,
+                       trends.ntrendB},
+        .gasLine = {trends.MatTrendG, trends.ntrendg, trends.ntrendgB},
+        .productionCrossSection = {trends.MatTrendTransP, trends.productionWallTrendCounts,
                                    trends.productionWallTrendBufferedCounts},
-        .gasLineCrossSection = {trends.gasWallTrendMatrices, trends.productionWallTrendCounts,
+        .gasLineCrossSection = {trends.MatTrendTransG, trends.productionWallTrendCounts,
                                 trends.productionWallTrendBufferedCounts}};
 }
 

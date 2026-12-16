@@ -424,7 +424,7 @@ class APara {
     int *vecParSerie = nullptr;
     int varSeq[23];
     int vfp;
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
     int ncel;
     detcelp *celp;
     ProFlu *flup;
@@ -434,7 +434,7 @@ class APara {
 
     int imprimePerfil;
 
-    APara(SimulationContext *context, const string IMPFILE, int vncel, detcelp *vcelp, ProFlu *vflup = 0, detBCS *vbcs = 0,
+    APara(SimulationContext *Vvg1dSP, const string IMPFILE, int vncel, detcelp *vcelp, ProFlu *vflup = 0, detBCS *vbcs = 0,
     		detMultiBCS *vmbcs = 0, detFONGAS *vfonteg = 0);
     APara(const APara &); // Copy constructor
     APara &operator=(const APara &);

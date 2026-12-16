@@ -30,7 +30,7 @@ public:
 	int nele;
 	Vcr<double> vecSolv;
 	vector<elem3dPoisson> mlh3d;
-	SimulationContext* simulationContext;
+	SimulationContext* DGP3D;
 	malha3d(SimulationContext* DGP3DV=0,eleOBJ* velementoUNV=0, double** xcoor=0, int** noEle=0, int* tipo=0,
 			double* atributo=0,int nVert=0, int neleV=0, int nno=0);
 	malha3d(const malha3d&);

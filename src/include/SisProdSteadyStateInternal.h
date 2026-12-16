@@ -19,7 +19,7 @@ enum class DryGasFlashTarget { sourceFluid, cellFluid };
 
 /// Refreshes the cell flash when untabulated, then the source flash, in compositional mode.
 /// The gas-mode flag goes to the fluid named by target.
-void refreshSeedCompositionalProperties(const SteadyStateState &state, double pressureGuess,
+void refreshSeedCompositionalProperties(const SteadyStateState &state, double pchute,
                                         ProFlu &sourceFluid, int gasMode = 0,
                                         DryGasFlashTarget target = DryGasFlashTarget::sourceFluid);
 
@@ -30,7 +30,7 @@ InitialPhaseFractions wetGasSeedFractions(const SteadyStateState &state, double 
 /// Porous sources publish their water cut after their flow rates have been evaluated.
 InitialPhaseFractions seedFirstCellVoidFraction(const SteadyStateState &state,
                                                 const SteadyDependencies &dependencies,
-                                                double pressureGuess,
+                                                double pchute,
                                                 DryGasFlashTarget dryGasFlashTarget = DryGasFlashTarget::sourceFluid);
 
 /// Initializes temperature fields and zero upstream flow rates for a source in a closed first cell.

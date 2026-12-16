@@ -191,33 +191,33 @@ void transportBlackOilBalances(const FluidTrackingState &state, const BlackOilFa
 /// Prepares a source carried by a local or upstream choke or volumetric pump.
 /// The inlet and upstream paths retain their individual property expressions.
 void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &source, int i,
-                             double temperatureHigh, double temperatureLow);
+                             double temperatureHigh, double tL);
 
 /// Prepares the 2D porous source using its transfer BSW and the selected
 /// radialPoro.flup or cell fluid; selection follows the signed source mass rate.
 void blackOilSourcePorous2D(const FluidTrackingState &state, BlackOilSource &source, ProFlu &fluF, int i,
-                            double temperatureHigh, double temperatureLow);
+                            double temperatureHigh, double tL);
 
 /// Prepares the radial porous source from its reservoir or cell fluid and BSW.
 void blackOilSourceRadialPorous(const FluidTrackingState &state, BlackOilSource &source, ProFlu &fluF, int i,
-                                double temperatureHigh, double temperatureLow);
+                                double temperatureHigh, double tL);
 
 /// Prepares an annulus leak from the higher-pressure side using a local working
 /// fluid. The ambient-gas rule controls the dissolved-gas source.
 void blackOilSourceLeak(const FluidTrackingState &state, BlackOilSource &source, int i,
-                        double temperatureHigh, double temperatureLow);
+                        double temperatureHigh, double tL);
 
 /// Prepares an IPR source using the reservoir fluid only above cell pressure.
 void blackOilSourceInflowPerformance(const FluidTrackingState &state, BlackOilSource &source, ProFlu &fluF,
-                                     int i, double temperatureHigh, double temperatureLow);
+                                     int i, double temperatureHigh, double tL);
 
 /// Prepares a multiple source from the accessory fluid when its mass sum is positive.
 void blackOilSourceMultipleSource(const FluidTrackingState &state, BlackOilSource &source, ProFlu &fluF,
-                                  int i, double temperatureHigh, double temperatureLow);
+                                  int i, double temperatureHigh, double tL);
 
 /// Prepares a liquid injection from the accessory fluid only for positive injection.
 void blackOilSourceLiquidInjection(const FluidTrackingState &state, BlackOilSource &source, ProFlu &fluF,
-                                   int i, double temperatureHigh, double temperatureLow);
+                                   int i, double temperatureHigh, double tL);
 
 /// Prepares a wet gas injection with its selected fluid. The configured injection
 /// fluid supplies the water-presence test and source water density.
@@ -230,12 +230,12 @@ void upwindLeftFaceGasProperties(const FluidTrackingState &state, BlackOilFace &
 
 /// Replaces the right-face black-oil liquid properties for strictly negative liquid flow.
 void upwindRightFaceLiquidProperties(const FluidTrackingState &state, BlackOilFace &right, int i,
-                                     double temperatureHigh, double temperatureLow);
+                                     double tH, double temperatureLow);
 
 /// Prepares left-face liquid properties with independent inlet/pig fraction rules.
 /// Solution gas ratio is converted after evaluating the formation volume factors.
 void upwindLeftFaceBlackOilLiquid(const FluidTrackingState &state, BlackOilFace &left, int i,
-                                  double temperatureHigh, double temperatureLow);
+                                  double tH, double temperatureLow);
 
 /// Prepares face and source properties, transports black-oil properties,
 /// and publishes this cell's three stock-tank volumes.
@@ -261,7 +261,7 @@ void transportPhaseVolumesAndViscosities(const FluidTrackingState &state, const 
 /// accessory-specific liquid properties. Configured and selected fluid donors differ
 /// for some accessories and retain their separate roles.
 void phaseSourceStandardRatesByAccessory(const FluidTrackingState &state, PhaseSource &source, ProFlu &fluF,
-                                         int i, double temperatureHigh, double temperatureLow);
+                                         int i, double tH, double tL);
 
 /// Advances mixture molar fractions through limCorrige ordered corrections,
 /// shifts negative trial fractions, normalizes, and refreshes enabled flash properties.
@@ -292,7 +292,7 @@ void upwindLiquidFractions(const FluidTrackingState &state, PhaseFace &left, Pha
 /// Prepares left-face liquid volume factors, water cut, and liquid properties
 /// from the liquid-flow donor, preserving the independent inlet/pig fraction rule.
 void upwindLeftFacePhaseLiquidProperties(const FluidTrackingState &state, PhaseFace &left, int i,
-                                         double temperatureHigh, double temperatureLow);
+                                         double tH, double tL);
 
 /// Prepares phase and mixture donors, updates source flash state, advances trial
 /// mixture composition and mole inventory, then transports the liquid volume properties.
@@ -300,40 +300,40 @@ void transportCellPhaseMolarFractions(const FluidTrackingState &state, int i, Vc
                                       Vcr<double> &denag, Vcr<double> &VISCL, Vcr<double> &VISCH,
                                       Vcr<double> &fracMol0, Vcr<double> &fracMol1, Vcr<double> &fracMol0O,
                                       Vcr<double> &fracMol1O, Vcr<double> &fracMol0G, Vcr<double> &fracMol1G,
-                                      double temperatureHigh, double temperatureLow, double dt, ProFlu *fluC,
+                                      double temperatureHigh, double tL, double dt, ProFlu *fluC,
                                       int ncomp);
 
 /// Converts porous/IPR oil and water sources with the <= tiny and positive-oil-fraction rules.
 /// The source water cut is a live reference to its model-specific storage.
 void convertBlackOilPorousRates(const FluidTrackingState &state, BlackOilSource &source, const ProFlu &fluF,
-                                const double &sourceWaterCut, double solutionGasRatioSource,
-                                double temperatureHigh, double temperatureLow);
+                                const double &sourceWaterCut, double rsF,
+                                double tH, double tL);
 
 /// Converts multiple-source and liquid-injection rates with the strict water-cut threshold.
 void convertBlackOilInjectionRates(const FluidTrackingState &state, BlackOilSource &source,
-                                   const ProFlu &fluF, double solutionGasRatioSource, double temperatureHigh,
+                                   const ProFlu &fluF, double rsF, double tH,
                                    double temperatureLow);
 
 /// Evaluates black-oil liquid face properties in RS, volume-factor, and viscosity order.
 /// The caller selects the donor and complementary fraction independently.
 void prepareBlackOilLiquidFace(BlackOilFace &face, const ProFlu &fluid, const double &pressure,
-                               const double &temperature, double temperatureHigh, double temperatureLow);
+                               const double &temperature, double tH, double tL);
 
 /// Evaluates compositional liquid-face volume factors, water cut and viscosities.
 /// RS is working storage used only by the formation-volume-factor evaluation.
 void preparePhaseLiquidFace(PhaseFace &face, const ProFlu &fluid, const double &pressure,
-                            const double &temperature, double temperatureHigh, double temperatureLow);
+                            const double &temperature, double tH, double tL);
 
 /// Converts configured liquid-injection and multiple-source oil/water rates.
 /// The configured fluid is used even when the working source donor is the cell.
 void convertPhaseInjectionRates(const FluidTrackingState &state, PhaseSource &source, const ProFlu &fluid,
-                                double solutionGasRatioSource, double temperatureHigh, double temperatureLow);
+                                double rsF, double tH, double tL);
 
 /// Converts configured IPR and porous oil/water rates with their positive-oil-fraction rule.
 /// The water cut remains a live reference to the configured source or transfer storage.
 void convertPhasePorousRates(const FluidTrackingState &state, PhaseSource &source, const ProFlu &fluid,
-                             const double &sourceWaterCut, double solutionGasRatioSource,
-                             double temperatureHigh, double temperatureLow);
+                             const double &sourceWaterCut, double rsF,
+                             double tH, double tL);
 
 /// Tests whether more than one production fluid or a network enables liquid-property transport.
 bool hasMultipleFluidsOrNetwork(const FluidTrackingState &state);
@@ -376,14 +376,14 @@ void prepareBlackOilStockTankBalances(const FluidTrackingState &state, const Bla
 void publishBlackOilCellProperties(const FluidTrackingState &state, int i, Vcr<double> &rgo, Vcr<double> &dg,
                                    Vcr<double> &yco2, Vcr<double> &API, Vcr<double> &BSW, Vcr<double> &denag,
                                    Vcr<double> &VISCL, Vcr<double> &VISCH, double temperatureHigh,
-                                   double temperatureLow);
+                                   double tL);
 
 /// Applies the outlet donor and enabled property rules in transport order.
 /// The reverse-flow fluid is owned by the public transport caller.
 void updateBlackOilOutletProperties(const FluidTrackingState &state, const ProFlu &fluiRev, Vcr<double> &rgo,
                                     Vcr<double> &dg, Vcr<double> &yco2, Vcr<double> &API, Vcr<double> &BSW,
                                     Vcr<double> &denag, Vcr<double> &VISCL, Vcr<double> &VISCH,
-                                    double temperatureHigh, double temperatureLow);
+                                    double temperatureHigh, double tL);
 
 /// Publishes one trial compositional fluid and the enabled liquid properties in cell order.
 void publishPhaseCellProperties(const FluidTrackingState &state, ProFlu *fluC, int i, Vcr<double> &BSW,
@@ -394,7 +394,7 @@ void publishPhaseCellProperties(const FluidTrackingState &state, ProFlu *fluC, i
 /// The reverse-flow fluid is owned by the public transport caller.
 void updatePhaseOutletProperties(const FluidTrackingState &state, const ProFlu &fluiRev, Vcr<double> &BSW,
                                  Vcr<double> &denag, Vcr<double> &VISCL, Vcr<double> &VISCH,
-                                 double temperatureHigh, double temperatureLow);
+                                 double temperatureHigh, double tL);
 
 /// Refreshes one source composition with its current valid beta/compositions or the unknown-phase seed.
 /// Pressure, temperature, and the source fluid are read through their existing bindings.
@@ -408,7 +408,7 @@ void readPhaseSourceLiquidQuality(const FluidTrackingState &state, PhaseSource &
 
 /// Prepares liquid properties, original phase mass flows, and the cell mixture molecular weight.
 void preparePhaseFacesAndCellWeight(const FluidTrackingState &state, PhaseFace &left, PhaseFace &right,
-                                    PhaseCell &cell, int i, double temperatureHigh, double temperatureLow,
+                                    PhaseCell &cell, int i, double tH, double tL,
                                     int ncomp);
 
 /// Initializes signed source masses, refreshes and selects its working fluid, and computes its molecular
@@ -425,8 +425,8 @@ void updatePhaseMoleInventory(const FluidTrackingState &state, const PhaseCell &
 void transportPhaseLiquidProperties(const FluidTrackingState &state, const PhaseFace &left,
                                     const PhaseFace &right, PhaseCell &cell, PhaseSource &source,
                                     ProFlu &fluF, int i, Vcr<double> &BSW, Vcr<double> &denag,
-                                    Vcr<double> &VISCL, Vcr<double> &VISCH, double temperatureHigh,
-                                    double temperatureLow, double dx, double flowArea, double dt);
+                                    Vcr<double> &VISCL, Vcr<double> &VISCH, double tH,
+                                    double tL, double dx, double at, double dt);
 
 /// Adjusts one liquid mass rate and prepares its phase composition with mixture fallback.
 /// Liquid volume flow and complementary-fluid donor are independent of the phase-composition donor.

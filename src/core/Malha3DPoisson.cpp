@@ -10,13 +10,13 @@
 malha3d::malha3d(SimulationContext* DGP3DV,eleOBJ* velementoUNV, double** xcoor, int** noEle,int* tipo,
 		double* atributo,int nVert, int neleV, int nno):
 	vecSolv(neleV){
-	simulationContext=DGP3DV;
+	DGP3D=DGP3DV;
 	nele=neleV;
 	double voltot=0.;
 	double areatot=0.;
 	if(nele>0){
 	    for(int i=0; i<neleV;i++){
-            elem3dPoisson temp(simulationContext,velementoUNV[i],xcoor, noEle, tipo, atributo, nVert, nele, nno, i);
+            elem3dPoisson temp(DGP3D,velementoUNV[i],xcoor, noEle, tipo, atributo, nVert, nele, nno, i);
 	    	mlh3d.push_back(temp);
 	    	voltot+=mlh3d[i].cel3D.vElem;
 	    	for(int j=0; j<mlh3d[i].cel3D.nvert;j++){
@@ -67,7 +67,7 @@ malha3d::malha3d(SimulationContext* DGP3DV,eleOBJ* velementoUNV, double** xcoor,
 
 malha3d::malha3d(const malha3d& vmalha):vecSolv(vmalha.nele){
 	nele=vmalha.nele;
-	simulationContext=vmalha.simulationContext;
+	DGP3D=vmalha.DGP3D;
 	if(nele>0){
 		vecSolv=vmalha.vecSolv;
 	    for(int i=0; i<nele;i++){
@@ -119,7 +119,7 @@ malha3d::malha3d(const malha3d& vmalha):vecSolv(vmalha.nele){
 malha3d& malha3d::operator =(const malha3d& vmalha) {
 	if (this != &vmalha) {
 		if(mlh3d.size()>0)mlh3d.clear();
-		simulationContext=vmalha.simulationContext;
+		DGP3D=vmalha.DGP3D;
 		nele=vmalha.nele;
 		if(nele>0){
 			vecSolv=vmalha.vecSolv;

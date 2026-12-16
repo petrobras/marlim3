@@ -54,10 +54,10 @@ class solverPoro {
     double lAcopTot;
     double dt;
     double posicMarlim;
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
     int precn;
     solverPoro();
-    solverPoro(SimulationContext *context, string nomeArquivoEntrada);
+    solverPoro(SimulationContext *Vvg1dSP, string nomeArquivoEntrada);
     solverPoro(const solverPoro &);
     solverPoro &operator=(const solverPoro &);
     ~solverPoro() {

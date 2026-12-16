@@ -27,54 +27,54 @@ struct ThermalDependencies {
 
 /// Live data read and updated by the thermal and phase-transfer steps.
 struct ThermalState {
-    Cel *const &cells;
-    CelG *const &gasCells;
-    const Ler &input;
+    Cel *const &celula;
+    CelG *const &celulaG;
+    const Ler &arq;
     /// The latent heat table's row pointers -- SProd::tables.latentHeatTable.
     const std::vector<double *> &latentHeatTable;
-    SimulationContext *const &globals;
+    SimulationContext *const &vg1dSP;
     const bool &thermalSourceDisabled;
     const bool &productionNetworkCoupled;
-    const int &primarySectionStart;
-    const int &primarySectionEnd;
-    const std::vector<int> &coupledCellIndices;
-    solverP3D &poissonSolver3D;
+    const int &SecPrimIniRedeP;
+    const int &SecPrimFimRedeP;
+    const std::vector<int> &acertaIndAcop;
+    solverP3D &poisson3D;
     solverPAxiSim &axisymmetricSolver;
-    const int &lastCell;
-    const choke &surfaceChoke;
-    const int &surfaceChokeMassFlag;
-    const int &endNode;
-    const double &gasSurfaceTemperature;
-    const int &latentHeatEnabled;
-    const int &fullModel;
-    const int &massTransferModel;
-    const double &inletPressure;
-    const double &inletTemperature;
-    const double &inletQuality;
-    double &inletVoidFraction;
-    const double &inletComplementaryFraction;
-    const int &surfaceChokeOpen;
-    const double &defaultInletTemperature;
-    const double &timeStep;
-    const double &minimumCycleTimeStep;
-    const std::vector<int> &poisson2DCellIndices;
+    const int &ncel;
+    const choke &chokeSup;
+    const int &masChkSup;
+    const int &noextremo;
+    const double &tGSup;
+    const int &CalcLat;
+    const int &modeloCompleto;
+    const int &TransMassModel;
+    const double &presE;
+    const double &tempE;
+    const double &titE;
+    double &alfE;
+    const double &betaE;
+    const int &aberto;
+    const double &temperatura;
+    const double &dt;
+    const double &dtCicMin;
+    const std::vector<int> &indCelPoisson2D;
     int poisson2DCellCount;
-    const int &steadyIteration;
-    const double &slowHeatTransferThreshold;
-    const int &annulusTubingStart;
-    const int &annulusTubingEnd;
-    const int &tubingAnnulusStart;
+    const int &iterperm;
+    const double &trocaTermicaLenta;
+    const int &ColunaAnulaIni;
+    const int &ColunaAnulaFim;
+    const int &AnulaColunaIni;
     const bool &productionNetworkHeatCoupled;
-    const int &primaryNetworkSectionEnd;
-    const int &primaryNetworkSectionStart;
-    const int &lastGasCell;
-    std::vector<ChokeGas> &gasLiftChokes;
-    const double &gasSurfacePressure;
-    const double &outletPressure;
+    const int &PrimSecFimRedeP;
+    const int &PrimSecIniRedeP;
+    const int &ncelGas;
+    std::vector<ChokeGas> &chokeVGL;
+    const double &pGSup;
+    const double &presfim;
     /// Written, not just read -- computeOutletTemperature assigns it.
-    double &surfaceTemperature;
+    double &tempSup;
     const bool &networkCoupled;
-    const int &tubingAnnulusEnd;
+    const int &AnulaColunaFim;
 };
 
 /// Advances the axisymmetric well field from the production or annulus interface state.
@@ -88,22 +88,22 @@ void restartAxisymmetricThermalField(const ThermalState &state);
 void finalizeAxisymmetricThermalField(const ThermalState &state, int branchIndex);
 
 /// Interpolates latent heat in the pressure-temperature table.
-double interpolateLatentHeat(const ThermalState &state, double pressure,
-                             double temperature);
+double interpolateLatentHeat(const ThermalState &state, double pres,
+                             double temp);
 
 /// Computes the mixture enthalpy balance for one control volume.
-double computeMixtureEnthalpy(const ThermalState &state, int cellIndex);
+double computeMixtureEnthalpy(const ThermalState &state, int i);
 
 /// Interpolates mixture energy between two pressure rows of a property table.
-double interpolateMixtureEnergy(const ThermalState &state, int cellIndex,
-                                int pressureIndex, int temperatureIndex,
-                                double pressureRatio);
+double interpolateMixtureEnergy(const ThermalState &state, int i,
+                                int jp0, int jt,
+                                double razp);
 
 /// Updates one control-volume temperature from tabulated mixture enthalpy.
-void updateTemperatureFromEnthalpy(const ThermalState &state, int cellIndex);
+void updateTemperatureFromEnthalpy(const ThermalState &state, int i);
 
 /// Computes the thermal phase-change mass source for one cell.
-void computeThermalMassTransfer(const ThermalState &state, int cellIndex);
+void computeThermalMassTransfer(const ThermalState &state, int i);
 
 /// Updates one control-volume temperature from the thermal energy balance.
 /// previousTemperature does not participate in the calculation.
@@ -130,29 +130,29 @@ void prepareNonDimensionalHeatDiffusion(const ThermalState &state,
                                         int cellIndex);
 
 /// Advances the transient thermal-energy solution by one coupling cycle.
-void advanceTransientEnergy(const ThermalState &state, const transient::TransientStepState &transientStep, int cycle,
-                            int maximumCycle);
+void advanceTransientEnergy(const ThermalState &state, const transient::TransientStepState &transientStep, int ciclo,
+                            int ciclomax);
 
 /// Advances the steady-state temperature march in the direct direction.
-void advanceSteadyTemperature(const ThermalState &state, int cellIndex,
-                              int rungeKuttaStage);
+void advanceSteadyTemperature(const ThermalState &state, int i,
+                              int RK);
 
 /// Advances the reverse steady temperature march with its directional source
 /// and coupling rules.
-void advanceReverseSteadyTemperature(const ThermalState &state, int cellIndex,
-                                     int rungeKuttaStage);
+void advanceReverseSteadyTemperature(const ThermalState &state, int i,
+                                     int RK);
 
 /// Solves the gas-line temperature for one cell and publishes face temperatures.
 /// previousTemperature does not participate in the calculation.
 void computeGasTemperature(const ThermalState &state, int cellIndex,
-                           double previousTemperature, int steadyMode);
+                           double previousTemperature, int modoPerm);
 
 /// Temperature at the discharge of an accessory.
-void computeDischargeTemperature(const ThermalState &state, int cellIndex);
+void computeDischargeTemperature(const ThermalState &state, int i);
 
 /// Discharge temperature of a gas-lift valve.
 double computeGasLiftDischargeTemperature(const ThermalState &state,
-                                          int valveIndex);
+                                          int igl);
 
 /// Propagates the cell temperature to its neighbours' interface fields.
 void updateProductionTemperaturePeriphery(const ThermalState &state,

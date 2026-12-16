@@ -188,7 +188,7 @@ class dadosPoro {
     double rhoRef;     // Reference density.
     double pBolha;     // Bubble-point pressure.
     double BSW;        // Basic sediment and water fraction.
-    SimulationContext *simulationContext; // Pointer to shared one-dimensional global variables.
+    SimulationContext *vg1dSP; // Pointer to shared one-dimensional global variables.
     int nthrdLocal;    // Number of threads used by the local computation.
 
     int rankLU;    // Rank or configuration value used by the LU solver.
@@ -199,7 +199,7 @@ class dadosPoro {
      * Construct the porous-medium data from the shared global variables and
      * the specified input file.
      */
-    dadosPoro(SimulationContext *context, string nomeArquivoEntrada);
+    dadosPoro(SimulationContext *Vvg1dSP, string nomeArquivoEntrada);
 
     //! Construct an empty porous-medium data object.
     dadosPoro();

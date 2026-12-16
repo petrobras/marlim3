@@ -12,11 +12,11 @@ namespace {
 
 template <typename Apply>
 void forEachSourceFluid(Cel &cell, Apply &&apply) {
-    auto visit = [&](ProFlu &fluid, const double &pressure, const double &temperature) {
+    auto visit = [&](ProFlu &fluid, const double &pres, const double &temp) {
         if constexpr (std::invocable<Apply &, ProFlu &>)
             apply(fluid);
         else
-            apply(fluid, pressure, temperature);
+            apply(fluid, pres, temp);
     };
     acessorio &source = cell.acsr;
     if (source.tipo == kAccessoryLiquidInjection) {
@@ -59,8 +59,8 @@ void writeTable(const string &path, const FullMtx<double> &table) {
     file << table;
 }
 
-double reducedSolutionGasRatio(double pressure, double temperature, double bubblePressure, const ProFlu &fluid) {
-    double TFa = 1.8 * temperature + 32;
+double reducedSolutionGasRatio(double pres, double temp, double bubblePressure, const ProFlu &fluid) {
+    double TFa = 1.8 * temp + 32;
 
     constexpr double A0 = 6542.69213 * 1e-11;
     constexpr double A1 = 2.60464618;
@@ -87,7 +87,7 @@ double reducedSolutionGasRatio(double pressure, double temperature, double bubbl
     double multCor = (D0 + D1 * yco2 * pow(TFa, D2));
     double pbtemp = bubblePressure;
 
-    double pcor = (pressure * 0.9678411) * 14.69595 * multCor;
+    double pcor = (pres * 0.9678411) * 14.69595 * multCor;
     double pr = pcor / pbtemp;
 
     double a1 = A0 * pow(Deng, A1) * pow(API, A2) * pow(TFa, A3) * pow(pbtemp, A4);
@@ -95,7 +95,7 @@ double reducedSolutionGasRatio(double pressure, double temperature, double bubbl
     double a3 = C0 * pow(Deng, C1) * pow(API, C2) * pow(TFa, C3) * pow(pbtemp, C4);
 
     double Rsr = a1 * pow(pr, a2) + (1. - a1) * pow(pr, a3);
-    if ((pressure * 0.9678411) * 14.69595 > pbtemp)
+    if ((pres * 0.9678411) * 14.69595 > pbtemp)
         return 1.;
     return Rsr;
 }
@@ -118,9 +118,9 @@ void attachEmptySources(Cel &cell, Cel &inlet) {
 
 void SProd::assignPvtSimBubbleTablesToCells() {
     auto assignTables = [&](ProFlu &fluid) {
-        fluid.PBPVTSim = tables.pvtSimBubblePressures.data();
-        fluid.TBPVTSim = tables.pvtSimBubbleTemperatures.data();
-        fluid.npontosB = static_cast<int>(tables.pvtSimBubbleTemperatures.size());
+        fluid.PBPVTSim = tables.PBPVTSim.data();
+        fluid.TBPVTSim = tables.TBPVTSim.data();
+        fluid.npontosB = static_cast<int>(tables.TBPVTSim.size());
         fluid.corrSat = 4;
         fluid.awaitingSaturationTable = false;
     };
@@ -132,8 +132,8 @@ void SProd::assignPvtSimBubbleTablesToCells() {
 
 void SProd::loadPvtSimSaturationTables() {
     int ndiv = arq.tabent.npont - 1;
-    tables.pvtSimBubblePressures = vector<double>(ndiv + 1);
-    tables.pvtSimBubbleTemperatures = vector<double>(ndiv + 1);
+    tables.PBPVTSim = vector<double>(ndiv + 1);
+    tables.TBPVTSim = vector<double>(ndiv + 1);
     vector<double> PresPVTSim(ndiv + 1);
 
     const string dadosMR = arq.pvtsimarq;
@@ -144,16 +144,16 @@ void SProd::loadPvtSimSaturationTables() {
     lendoPVTSim >> chave;
     readPvtSimRow(lendoPVTSim, chave, "PRESSURE", PresPVTSim, ndiv,
                   [](double value) { return value / 98068.059233; });
-    readPvtSimRow(lendoPVTSim, chave, "BUBBLEPRESSURES", tables.pvtSimBubblePressures, ndiv,
+    readPvtSimRow(lendoPVTSim, chave, "BUBBLEPRESSURES", tables.PBPVTSim, ndiv,
                   [](double value) { return value * 0.00014503773800722; });
-    readPvtSimRow(lendoPVTSim, chave, "BUBBLETEMPERATURES", tables.pvtSimBubbleTemperatures, ndiv,
+    readPvtSimRow(lendoPVTSim, chave, "BUBBLETEMPERATURES", tables.TBPVTSim, ndiv,
                   [](double value) { return value; });
     assignPvtSimBubbleTablesToCells();
 
     FullMtx<double> BolhaTemp(ndiv + 2, 2);
     for (int i = 0; i <= ndiv; i++) {
-        BolhaTemp[i][0] = tables.pvtSimBubbleTemperatures[i];
-        BolhaTemp[i][1] = tables.pvtSimBubblePressures[i];
+        BolhaTemp[i][0] = tables.TBPVTSim[i];
+        BolhaTemp[i][1] = tables.PBPVTSim[i];
     }
     writeTable(pathPrefixoArqSaida + "perfilBolha", BolhaTemp);
 
@@ -161,13 +161,13 @@ void SProd::loadPvtSimSaturationTables() {
         tables.liviaSolutionGasRatioTable.allocate(ndiv + 2);
         for (int i = 1; i <= ndiv + 1; i++) {
             tables.liviaSolutionGasRatioTable[i][0] = PresPVTSim[i - 1];
-            tables.liviaSolutionGasRatioTable[0][i] = tables.pvtSimBubbleTemperatures[i - 1];
+            tables.liviaSolutionGasRatioTable[0][i] = tables.TBPVTSim[i - 1];
             for (int j = 1; j <= ndiv + 1; j++) {
-                if (tables.pvtSimBubbleTemperatures[j - 1] > -10) {
+                if (tables.TBPVTSim[j - 1] > -10) {
                     tables.liviaSolutionGasRatioTable[i][j] =
                         reducedSolutionGasRatio(tables.liviaSolutionGasRatioTable[i][0],
-                                                tables.pvtSimBubbleTemperatures[j - 1],
-                                                tables.pvtSimBubblePressures[j - 1], celula[0].flui);
+                                                tables.TBPVTSim[j - 1],
+                                                tables.PBPVTSim[j - 1], celula[0].flui);
                 } else
                     tables.liviaSolutionGasRatioTable[i][j] = 0;
             }
@@ -200,15 +200,15 @@ void SProd::generateSaturationTablesFromCorrelations() {
     double dtteste = (arq.tabent.tmax - tteste) / ndiv;
     FullMtx<double> RSTemp(ndiv + 2, ndiv + 2);
     FullMtx<double> PBTemp(ndiv + 2, 2);
-    tables.pvtSimBubbleTemperatures = vector<double>(ndiv + 1);
-    tables.pvtSimBubblePressures = vector<double>(ndiv + 1);
+    tables.TBPVTSim = vector<double>(ndiv + 1);
+    tables.PBPVTSim = vector<double>(ndiv + 1);
     tables.liviaSolutionGasRatioTable.allocate(ndiv + 2);
     double ttestepb = tteste;
     for (int i = 0; i <= ndiv; i++) {
-        tables.pvtSimBubbleTemperatures[i] = ttestepb;
-        tables.pvtSimBubblePressures[i] = arq.flup[0].PB(pteste, ttestepb);
-        PBTemp[i][0] = tables.pvtSimBubbleTemperatures[i];
-        PBTemp[i][1] = tables.pvtSimBubblePressures[i];
+        tables.TBPVTSim[i] = ttestepb;
+        tables.PBPVTSim[i] = arq.flup[0].PB(pteste, ttestepb);
+        PBTemp[i][0] = tables.TBPVTSim[i];
+        PBTemp[i][1] = tables.PBPVTSim[i];
         ttestepb += dtteste;
     }
 
@@ -231,9 +231,9 @@ void SProd::generateSaturationTablesFromCorrelations() {
     writeTable(pathPrefixoArqSaida + "perfilRSLivia", RSTemp);
 
     auto pointAtTables = [&](ProFlu &fluid) {
-        fluid.PBPVTSim = tables.pvtSimBubblePressures.data();
-        fluid.TBPVTSim = tables.pvtSimBubbleTemperatures.data();
-        fluid.npontosB = static_cast<int>(tables.pvtSimBubbleTemperatures.size());
+        fluid.PBPVTSim = tables.PBPVTSim.data();
+        fluid.TBPVTSim = tables.TBPVTSim.data();
+        fluid.npontosB = static_cast<int>(tables.TBPVTSim.size());
         fluid.TabRSLivia = tables.liviaSolutionGasRatioTable.data();
         fluid.tabRSPB = 1;
     };
@@ -244,36 +244,36 @@ void SProd::generateSaturationTablesFromCorrelations() {
 
 }
 
-void SProd::buildProductionCells(double *extraSourceLengths, int *extraSourceCells, int extraSourceCount) {
+void SProd::buildProductionCells(double *compfonte, int *posicfonte, int nfontes) {
     indTramo = -1;
-    transient.printCounter = 0;
-    transient.activeChokeDelay = 0.;
-    transient.previousActiveChokeDelay = 0.;
+    transient.KontaImprime = 0;
+    transient.tempoaberto = 0.;
+    transient.tempoabertoini = 0.;
     modoPerm = 0;
-    steadyIteration = 0;
+    iterperm = 0;
     masChkSup = 0;
     dt = arq.dtmax;
-    gasLift.interfaceTimeStep = arq.dtmax;
-    transient.finalTime = arq.tfinal;
-    transient.massTransferModel = 0;
-    transient.movingPigCount = 0;
-    transient.previousMovingPigCount = transient.movingPigCount;
-    transient.rollbackRequested = 0;
-    networkCoupling.previousSurfaceChokeActive = 0;
-    networkCoupling.reverseLiquidFraction = 0.;
-    transient.trackGasGravity = arq.trackDeng;
-    steadySearch.productionFluidCount = arq.nfluP;
+    gasLift.dtInter = arq.dtmax;
+    transient.tfinal = arq.tfinal;
+    transient.TransMassModel = 0;
+    transient.indpigP = 0;
+    transient.indpigPini = transient.indpigP;
+    transient.reinicia = 0;
+    networkCoupling.masChkSupini = 0;
+    networkCoupling.betaRev = 0.;
+    transient.trackDeng = arq.trackDeng;
+    steadySearch.nfluP = arq.nfluP;
     CalcLat = arq.latente;
     if (arq.flashCompleto == 1)
         arq.trackRGO = 1;
-    transient.trackGasOilRatio = arq.trackRGO;
+    transient.trackRGO = arq.trackRGO;
     const int injPoc = arq.pocinjec + arq.condpocinj.tipoFlui;
     arq.fluc.injPoc = injPoc;
     if (arq.flashCompleto == 1)
         arq.fluc.injPoc = 0;
-    (*simulationContext).smallValueTolerance = arq.mono;
-    (*simulationContext).condensationVoidFractionThreshold = arq.critcond;
-    networkCoupling.reverseQuality = -1;
+    (*vg1dSP).localtiny = arq.mono;
+    (*vg1dSP).CritCond = arq.critcond;
+    networkCoupling.titRev = -1;
     const bool requiresLastCellIpr = injPoc >= 1 && arq.condpocinj.CC != 3 &&
                                      arq.condpocinj.CC != 4 && arq.condpocinj.CC != 5;
     if (requiresLastCellIpr && arq.nipr == 0)
@@ -293,22 +293,22 @@ void SProd::buildProductionCells(double *extraSourceLengths, int *extraSourceCel
         arq.geraTabCp();
     if (arq.modelJTL == 1)
         arq.geraTabDrholDt();
-    tables.gasSpecificHeatTable = arq.cpg;
-    tables.liquidSpecificHeatTable = arq.cpl;
-    tables.liquidDensityTemperatureDerivative = arq.drholdT;
+    tables.cpg = arq.cpg;
+    tables.cpl = arq.cpl;
+    tables.drholdT = arq.drholdT;
 
-    tables.gasCompressibilityTable = arq.zdranP;
-    tables.gasCompressibilityPressureDerivative = arq.dzdpP;
-    tables.gasCompressibilityTemperatureDerivative = arq.dzdtP;
-    steadySearch.reverseNetworkFluid = arq.flup[0];
+    tables.zdranP = arq.zdranP;
+    tables.dzdpP = arq.dzdpP;
+    tables.dzdtP = arq.dzdtP;
+    steadySearch.fluiRevRede = arq.flup[0];
     if (arq.flashCompleto == 2)
-        steadySearch.reverseNetworkFluid.atualizaPropCompStandard();
+        steadySearch.fluiRevRede.atualizaPropCompStandard();
     auto bindThermalTables = [&](ProFlu &fluid) {
         fluid.npontos = arq.tabent.npont;
-        fluid.cpg = tables.gasSpecificHeatTable;
-        fluid.cpl = tables.liquidSpecificHeatTable;
-        fluid.drholdT = tables.liquidDensityTemperatureDerivative;
-        fluid.nfluP = steadySearch.productionFluidCount;
+        fluid.cpg = tables.cpg;
+        fluid.cpl = tables.cpl;
+        fluid.drholdT = tables.drholdT;
+        fluid.nfluP = steadySearch.nfluP;
     };
     for (int i = 0; i < arq.nfluP; i++)
         bindThermalTables(arq.flup[i]);
@@ -322,11 +322,11 @@ void SProd::buildProductionCells(double *extraSourceLengths, int *extraSourceCel
     arq.fluc.DrhoDtInj = arq.DrhoDtInj;
 
     if (arq.modelcp > 0 || arq.modelJTL == 1 || arq.latente > 0 || (arq.pocinjec == 1 && (arq.condpocinj.tipoFlui == 2 || arq.condpocinj.tipoFlui == 3)))
-        transient.massTransferModel = arq.transmass;
+        transient.TransMassModel = arq.transmass;
     arq.geraduto();
     ncel = arq.ncelp - 1;
     temperatura = arq.celp[0].textern;
-    steadySearch.reverseFlowTemperature = arq.tempReves;
+    steadySearch.tempRev = arq.tempReves;
     productionCells = vector<Cel>(ncel + 1);
     celula = productionCells.data();
     arq.geracelp(celula);
@@ -336,9 +336,9 @@ void SProd::buildProductionCells(double *extraSourceLengths, int *extraSourceCel
         arq.gerafgasVGL(celula);
     if (arq.ninjgas > 0)
         arq.gerafgasFonte(celula);
-    for (int i = arq.ninjgas; i < arq.ninjgas + extraSourceCount; i++) {
-        int iposp = arq.buscaIndiceMeioP(extraSourceLengths[i - arq.ninjgas]);
-        extraSourceCells[i - arq.ninjgas] = iposp;
+    for (int i = arq.ninjgas; i < arq.ninjgas + nfontes; i++) {
+        int iposp = arq.buscaIndiceMeioP(compfonte[i - arq.ninjgas]);
+        posicfonte[i - arq.ninjgas] = iposp;
         InjGas injgasMRT(0, 0, arq.flug);
         celula[iposp].acsr.tipo = kAccessoryGasInjection;
         celula[iposp].acsr.injg = injgasMRT;
@@ -355,33 +355,33 @@ void SProd::buildProductionCells(double *extraSourceLengths, int *extraSourceCel
         arq.gerafPoro2DFonte(celula);
 }
 
-void SProd::configureInletSourcesAndAccessories(int extraSourceCount) {
+void SProd::configureInletSourcesAndAccessories(int nfontes) {
     if (celula[0].acsr.tipo != kAccessoryNone && arq.ConContEntrada == 1) {
         // RN-302: The inlet has both a pressure boundary condition and a mass source. Report a warning.
         logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
                    "Foi escolhida uma condicao de contorno de pressao no inicio da tubulacao e foi colocada uma fonte de massa neste inicio, isto pode causar inconsistencias",
                    "", "");
     }
-    const bool needsInletSource = (arq.perm == 1 || (*simulationContext).networkMode > 0) &&
+    const bool needsInletSource = (arq.perm == 1 || (*vg1dSP).chaverede > 0) &&
                                   celula[0].acsr.tipo == kAccessoryNone;
     if (needsInletSource) {
-        if ((arq.ConContEntrada == 0 && extraSourceCount == 0 && (*simulationContext).networkMode == 0)) {
+        if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede == 0)) {
             NumError("O simulador pede calculo de permanente com condicao de vazao na entrada, mas sem nenhuma fonte na entrada");
         }
-        if ((arq.ConContEntrada == 0 && extraSourceCount == 0 && (*simulationContext).networkMode > 0) ||
-            arq.CCPres.tit[0] < (1 - (*simulationContext).smallValueTolerance)) {
+        if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede > 0) ||
+            arq.CCPres.tit[0] < (1 - (*vg1dSP).localtiny)) {
             celula[0].acsr.tipo = inletSourceKind(arq.tipoFluido);
             attachEmptySources(celula[0], celula[0]);
-        } else if (extraSourceCount == 0 || arq.ConContEntrada == 1) {
+        } else if (nfontes == 0 || arq.ConContEntrada == 1) {
             attachEmptySources(celula[0], celula[0]);
             celula[0].acsr.injg.seco = 0;
             celula[0].acsr.tipo = inletSourceKind(arq.tipoFluido);
         }
     }
     if (bloq == 1 && celula[1].acsr.tipo == kAccessoryNone) {
-        if ((*simulationContext).networkFluidMode == 1)
+        if ((*vg1dSP).fluidoRede == 1)
             celula[1].acsr.tipo = kAccessoryLiquidInjection;
-        else if ((*simulationContext).networkFluidMode == 0)
+        else if ((*vg1dSP).fluidoRede == 0)
             celula[1].acsr.tipo = kAccessoryGasInjection;
         else
             celula[1].acsr.tipo = kAccessoryMultipleSource;
@@ -417,50 +417,50 @@ void SProd::configureInletSourcesAndAccessories(int extraSourceCount) {
     }
     if (arq.nvalv > 0)
         arq.geraValv(celula);
-    arq.gerapresfim(presfim, gasLift.separatorPressure);
-    transient.previousSeparatorPressure = gasLift.separatorPressure;
+    arq.gerapresfim(presfim, gasLift.pGSup);
+    transient.pGSupIni = gasLift.pGSup;
     chokeSup = choke(1., 1.);
-    gasLift.injectionChoke = ChokeGas();
+    gasLift.chokeInj = ChokeGas();
     arq.gerachokesup(chokeSup);
     if (arq.npig > 0) {
-        transient.pigReceiverCells = vector<int>(arq.npig);
+        transient.receb = vector<int>(arq.npig);
         for (int i = 0; i < arq.npig; i++)
-            transient.pigReceiverCells[i] = arq.pig[i].receb;
+            transient.receb[i] = arq.pig[i].receb;
     }
 }
 
 void SProd::buildGasLiftLine() {
     if (arq.lingas == 0)
-        gasLift.cellCount = 0;
+        gasLift.ncelGas = 0;
     else if (arq.lingas > 0) {
-        gasLift.cellCount = arq.ncelg - 1;
-        gasLift.interfaceCell = arq.celdescarga;
-        gasLift.gasCells = vector<CelG>(gasLift.cellCount + 1);
-        gasLift.cells = gasLift.gasCells.data();
-        arq.geracelg(gasLift.cells);
-        arq.geraMaster2(gasLift.cells);
-        arq.gerachokeinj(gasLift.injectionChoke);
+        gasLift.ncelGas = arq.ncelg - 1;
+        gasLift.celInter = arq.celdescarga;
+        gasLift.gasCells = vector<CelG>(gasLift.ncelGas + 1);
+        gasLift.celulaG = gasLift.gasCells.data();
+        arq.geracelg(gasLift.celulaG);
+        arq.geraMaster2(gasLift.celulaG);
+        arq.gerachokeinj(gasLift.chokeInj);
         if (arq.nvalvgas > 0) {
-            gasLift.valveChokes = vector<ChokeGas>(arq.nvalvgas);
-            gasLift.productionValveCells = vector<int>(arq.nvalvgas);
-            gasLift.gasValveCells = vector<int>(arq.nvalvgas);
+            gasLift.chokeVGL = vector<ChokeGas>(arq.nvalvgas);
+            gasLift.posicVGLP = vector<int>(arq.nvalvgas);
+            gasLift.posicVGLG = vector<int>(arq.nvalvgas);
         }
         for (int i = 0; i < arq.nvalvgas; i++) {
             auto &valve = arq.valvgl[i];
             double diaG = valve.diagarg;
-            double presEstag = gasLift.cells[valve.posicG].pres;
-            double tempEstag = gasLift.cells[valve.posicG].temp;
+            double presEstag = gasLift.celulaG[valve.posicG].pres;
+            double tempEstag = gasLift.celulaG[valve.posicG].temp;
             double presGarg = celula[valve.posicP].pres;
-            gasLift.productionValveCells[i] = valve.posicP;
-            gasLift.gasValveCells[i] = valve.posicG;
-            auto &gasCell = gasLift.cells[gasLift.gasValveCells[i]];
+            gasLift.posicVGLP[i] = valve.posicP;
+            gasLift.posicVGLG[i] = valve.posicG;
+            auto &gasCell = gasLift.celulaG[gasLift.posicVGLG[i]];
             gasCell.vgl = 1;
             if (valve.tipo == 2) {
                 valve.frec = 0.;
                 valve.cd = 1.;
             }
             double throatArea = std::numbers::pi * diaG * diaG / 4.;
-            auto &valveChoke = gasLift.valveChokes[i];
+            auto &valveChoke = gasLift.chokeVGL[i];
             valveChoke = ChokeGas(arq.flug, throatArea,
                                   valve.diaexter, valve.cd, presEstag, presGarg,
                                   tempEstag, valve.frec, valve.tipo,
@@ -473,13 +473,13 @@ void SProd::buildGasLiftLine() {
             gasCell.qGarg = valveChoke.qGarg;
             gasCell.areaGarg = valveChoke.areagarg;
         }
-        for (int i = 0; i <= gasLift.cellCount; i++) {
-            gasLift.cells[i].celInter = &gasLift.interfaceCell;
-            gasLift.cells[i].razInter = 1.;
-            gasLift.cells[i].razInterIni = 1.;
-            if (i >= gasLift.interfaceCell) {
-                gasLift.cells[i].razInter = 0.;
-                gasLift.cells[i].razInterIni = 0.;
+        for (int i = 0; i <= gasLift.ncelGas; i++) {
+            gasLift.celulaG[i].celInter = &gasLift.celInter;
+            gasLift.celulaG[i].razInter = 1.;
+            gasLift.celulaG[i].razInterIni = 1.;
+            if (i >= gasLift.celInter) {
+                gasLift.celulaG[i].razInter = 0.;
+                gasLift.celulaG[i].razInterIni = 0.;
             }
         }
     }
@@ -515,7 +515,7 @@ void SProd::validateSetupAndApplyInitialState() {
     }
 
     arq.geraevento(noinicial, noextremo);
-    if (arq.saidaClassica == 1 && (arq.transiente == 1 || (*simulationContext).networkTransientEnabled == 1)) {
+    if (arq.saidaClassica == 1 && (arq.transiente == 1 || (*vg1dSP).chaveredeT == 1)) {
         cout << "------------------------------------------   Eventos no Tramo -------------------------------------------" << endl;
         int contaImp = 0;
         for (const auto &event : arq.logevento)
@@ -525,7 +525,7 @@ void SProd::validateSetupAndApplyInitialState() {
             }
     }
 
-    if (arq.pocinjec == 0 && arq.perm == 1 && ((*simulationContext).networkMode == 0 || noextremo == 1) && arq.ConContEntrada != 2 && arq.psep.pres[0] < -1e6) {
+    if (arq.pocinjec == 0 && arq.perm == 1 && ((*vg1dSP).chaverede == 0 || noextremo == 1) && arq.ConContEntrada != 2 && arq.psep.pres[0] < -1e6) {
         NumError("sem pressao a jusante como condição de contorno para um tramo onde esta condicao é necessaria ");
     }
 
@@ -533,29 +533,29 @@ void SProd::validateSetupAndApplyInitialState() {
         NumError("As duas celulas finais não devem ter acessorios, estas duas celulas devem ser preservadas, principalmente para simulacoes transientes ");
     }
 
-    (*simulationContext).simulationTime = 0.;
-    (*simulationContext).timeStepIndex = 0;
+    (*vg1dSP).lixo5 = 0.;
+    (*vg1dSP).contador = 0;
     if (arq.pocinjec == 0) {
-        arq.atualiza(noinicial, noextremo, derivaAnel, chokeSup, gasLift.injectionChoke, celula, gasLift.cells,
-                     gasLift.separatorPressure, temperatura, gasLift.injectionPressure, gasLift.injectionTemperature,
-                     presE, tempE, titE, betaE, (*simulationContext).simulationTime, dt);
-        transient.previousSeparatorPressure = gasLift.separatorPressure;
+        arq.atualiza(noinicial, noextremo, derivaAnel, chokeSup, gasLift.chokeInj, celula, gasLift.celulaG,
+                     gasLift.pGSup, temperatura, gasLift.presiniG, gasLift.tempiniG,
+                     presE, tempE, titE, betaE, (*vg1dSP).lixo5, dt);
+        transient.pGSupIni = gasLift.pGSup;
         if (chokeSup.AreaGarg >= 0.6 * celula[ncel - 1].duto.area) {
-            transient.surfaceChokeOpen = 1;
+            transient.aberto = 1;
         } else {
-            transient.surfaceChokeOpen = 0;
+            transient.aberto = 0;
         }
-        transient.previousSurfaceChokeOpen = 1;
+        transient.abertoini = 1;
     }
 
-    networkCoupling.chokeOutletTemperature = celula[ncel].temp;
+    networkCoupling.tempSup = celula[ncel].temp;
 
     tGSup = celula[ncel].calor.Textern1;
 }
 
 void SProd::buildDynamicTablesAndInclinations() {
     if (arq.tabelaDinamica == 1) {
-        tables.dynamicTables.push_back(tabelaDinamica());
+        tables.tabDin.push_back(tabelaDinamica());
         for (int i = 1; i < ncel; i++) {
             const bool startsTableSegment = celula[i].acsr.tipo == kAccessoryGasInjection ||
                                             celula[i].acsr.tipo == kAccessoryLiquidInjection ||
@@ -567,11 +567,11 @@ void SProd::buildDynamicTablesAndInclinations() {
             if (startsTableSegment) {
                 tabelaDinamica temp;
                 temp.celIni = i + 1;
-                tables.dynamicTables.back().celFim = i;
-                tables.dynamicTables.push_back(temp);
+                tables.tabDin.back().celFim = i;
+                tables.tabDin.push_back(temp);
             }
         }
-        tables.dynamicTables.back().celFim = ncel;
+        tables.tabDin.back().celFim = ncel;
     }
 
     celula[0].angEsq = celula[0].duto.teta;
@@ -691,9 +691,9 @@ void SProd::applyDensityCorrectionsAndInletFluid() {
             celula[i].flui.razDegD(celula[i].pres, celula[i].temp);
             celula[i].flui.rzDegL(celula[i].pres, celula[i].temp);
             celula[i].flui.PcTcIS();
-            forEachSourceFluid(celula[i], [](ProFlu &fluid, double pressure, double temperature) {
-                fluid.razDegD(pressure, temperature);
-                fluid.rzDegL(pressure, temperature);
+            forEachSourceFluid(celula[i], [](ProFlu &fluid, double pres, double temp) {
+                fluid.razDegD(pres, temp);
+                fluid.rzDegL(pres, temp);
             });
         }
     }
@@ -716,59 +716,59 @@ void SProd::applyDensityCorrectionsAndInletFluid() {
 void SProd::allocateEventProfileAndTrendArrays() {
     for (int i = 0; i < ncel; i++) {
         if (celula[i].calor.difus2D == 1) {
-            transient.poisson2DCells.push_back(i);
+            transient.indCelPoisson2D.push_back(i);
         }
     }
 
-    transient.masterValveOpenTimes = vector<double>(arq.eventoabre);
-    transient.masterValveCloseTimes = vector<double>(arq.eventofecha);
+    transient.abreM1 = vector<double>(arq.eventoabre);
+    transient.fechaM1 = vector<double>(arq.eventofecha);
     for (int i = 0; i < arq.eventoabre; i++)
-        transient.masterValveOpenTimes[i] = arq.Tevento[i];
+        transient.abreM1[i] = arq.Tevento[i];
     for (int i = 0; i < arq.eventofecha; i++)
-        transient.masterValveCloseTimes[i] = arq.Teventof[i];
+        transient.fechaM1[i] = arq.Teventof[i];
 
     if (arq.nperfistransp > 0) {
-        trends.productionWallProfileCells = vector<int>(arq.nperfistransp);
+        trends.ncelperftransp = vector<int>(arq.nperfistransp);
         for (int i = 0; i < arq.nperfistransp; i++) {
             int posiccel = arq.proftransp.posic[i];
-            trends.productionWallProfileCells[i] = celula[posiccel].calor.nglobal;
+            trends.ncelperftransp[i] = celula[posiccel].calor.nglobal;
         }
     }
     if (arq.nperfistransg > 0 && arq.lingas > 0) {
-        trends.gasWallProfileCells = vector<int>(arq.nperfistransg);
+        trends.ncelperftransg = vector<int>(arq.nperfistransg);
         for (int i = 0; i < arq.nperfistransg; i++) {
             int posiccel = arq.proftransg.posic[i];
-            trends.gasWallProfileCells[i] = gasLift.cells[posiccel].calor.nglobal;
+            trends.ncelperftransg[i] = gasLift.celulaG[posiccel].calor.nglobal;
         }
     }
 
-    if ((*simulationContext).networkMode == 0)
-        (*simulationContext).networkFinalTime = arq.tfinal;
+    if ((*vg1dSP).chaverede == 0)
+        (*vg1dSP).TmaxR = arq.tfinal;
     if (arq.ntendp > 0) {
         trends.productionTrendSet.allocate(
             arq.ntendp,
-            [&](int i) -> int { return 1 + 1 + ceil((*simulationContext).networkFinalTime / arq.trendp[i].dt); },
+            [&](int i) -> int { return 1 + 1 + ceil((*vg1dSP).TmaxR / arq.trendp[i].dt); },
             [&](int i) { return arq.nvartrendp[i] + 2; }, [&](int i) { return arq.nvartrendp[i] + 1; },
-            trends.productionTrendMatrices, trends.productionTrendResetTimes, trends.productionTrendCounts,
-            trends.productionTrendBufferedCounts);
+            trends.MatTrendP, trends.resettrend, trends.ntrend,
+            trends.ntrendB);
     }
     if (arq.ntendg > 0) {
         trends.gasTrendSet.allocate(
-            arq.ntendg, [&](int i) -> int { return 1 + 1 + ceil((*simulationContext).networkFinalTime / arq.trendg[i].dt); },
+            arq.ntendg, [&](int i) -> int { return 1 + 1 + ceil((*vg1dSP).TmaxR / arq.trendg[i].dt); },
             [&](int i) { return arq.nvartrendg[i] + 2; }, [&](int i) { return arq.nvartrendg[i] + 1; },
-            trends.gasTrendMatrices, trends.gasTrendResetTimes, trends.gasTrendCounts, trends.gasTrendBufferedCounts);
+            trends.MatTrendG, trends.resettrendg, trends.ntrendg, trends.ntrendgB);
     }
     if (arq.ntendtransp > 0) {
         trends.productionWallTrendSet.allocate(
-            arq.ntendtransp, [&](int i) -> int { return 1 + 1 + ceil((*simulationContext).networkFinalTime / arq.trendtransp[i].dt); },
-            [](int) { return 2; }, [](int) { return 2; }, trends.productionWallTrendMatrices,
-            trends.productionWallTrendResetTimes, trends.productionWallTrendCounts,
+            arq.ntendtransp, [&](int i) -> int { return 1 + 1 + ceil((*vg1dSP).TmaxR / arq.trendtransp[i].dt); },
+            [](int) { return 2; }, [](int) { return 2; }, trends.MatTrendTransP,
+            trends.resettrendtrans, trends.productionWallTrendCounts,
             trends.productionWallTrendBufferedCounts);
     }
     if (arq.ntendtransg > 0) {
         trends.gasWallTrendSet.allocate(
-            arq.ntendtransg, [&](int i) -> int { return 1 + 1 + ceil((*simulationContext).networkFinalTime / arq.trendtransg[i].dt); },
-            [](int) { return 2; }, [](int) { return 2; }, trends.gasWallTrendMatrices, trends.gasWallTrendResetTimes,
+            arq.ntendtransg, [&](int i) -> int { return 1 + 1 + ceil((*vg1dSP).TmaxR / arq.trendtransg[i].dt); },
+            [](int) { return 2; }, [](int) { return 2; }, trends.MatTrendTransG, trends.resettrendtransg,
             trends.gasWallTrendCounts, trends.gasWallTrendBufferedCounts);
     }
 }
@@ -776,37 +776,37 @@ void SProd::allocateEventProfileAndTrendArrays() {
 void SProd::initializeProfileOutputState() {
     if (arq.AP == 0) {
         if (arq.nperfisp > 0) {
-            arq.imprimeProfile(celula, flut, (*simulationContext).simulationTime, indTramo);
+            arq.imprimeProfile(celula, flut, (*vg1dSP).lixo5, indTramo);
         }
         if (arq.nperfisg > 0 && arq.lingas > 0) {
-            arq.imprimeProfileG(gasLift.cells, flutG, (*simulationContext).simulationTime, indTramo);
+            arq.imprimeProfileG(gasLift.celulaG, flutG, (*vg1dSP).lixo5, indTramo);
         }
         if (arq.nperfistransp > 0) {
-            arq.imprimeProfileTrans(celula, trends.productionWallProfileCells.data(), (*simulationContext).simulationTime, indTramo);
+            arq.imprimeProfileTrans(celula, trends.ncelperftransp.data(), (*vg1dSP).lixo5, indTramo);
         }
         if (arq.nperfistransg > 0 && arq.lingas > 0) {
-            arq.imprimeProfileTransG(gasLift.cells, trends.gasWallProfileCells.data(), (*simulationContext).simulationTime, indTramo);
+            arq.imprimeProfileTransG(gasLift.celulaG, trends.ncelperftransg.data(), (*vg1dSP).lixo5, indTramo);
         }
     }
-    trends.productionProfileTimeIndex = 0;
-    trends.gasProfileTimeIndex = 0;
+    trends.kontaTempoProf = 0;
+    trends.kontaTempoProfG = 0;
     if (arq.nperfisp > 0) {
-        if (arq.profp.tempo[0] <= 0 + (*simulationContext).smallValueTolerance)
-            trends.productionProfileTimeIndex++;
+        if (arq.profp.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            trends.kontaTempoProf++;
     }
     if (arq.nperfisg > 0 && arq.lingas > 0) {
-        if (arq.profg.tempo[0] <= 0 + (*simulationContext).smallValueTolerance)
-            trends.gasProfileTimeIndex++;
+        if (arq.profg.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            trends.kontaTempoProfG++;
     }
-    trends.productionWallProfileTimeIndex = 0;
-    trends.gasWallProfileTimeIndex = 0;
+    trends.kontaTempoTransProf = 0;
+    trends.kontaTempoTransProfG = 0;
     if (arq.nperfistransp > 0) {
-        if (arq.proftransp.tempo[0] <= 0 + (*simulationContext).smallValueTolerance)
-            trends.productionWallProfileTimeIndex++;
+        if (arq.proftransp.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            trends.kontaTempoTransProf++;
     }
     if (arq.nperfistransg > 0 && arq.lingas > 0) {
-        if (arq.proftransg.tempo[0] <= 0 + (*simulationContext).smallValueTolerance)
-            trends.gasWallProfileTimeIndex++;
+        if (arq.proftransg.tempo[0] <= 0 + (*vg1dSP).localtiny)
+            trends.kontaTempoTransProfG++;
     }
 }
 
@@ -816,17 +816,17 @@ void SProd::writeInitialEventLog() {
     tmpLog = saidaLog.str();
     // if it's not a simulation POCO_INJETOR
     if (arq.tipoSimulacao != tipoSimulacao_t::poco_injetor) {
-        transient.eventLogCount = 0;
+        transient.contaLog = 0;
         int nevent = arq.logevento.size();
-        while (fabs(arq.logevento[transient.eventLogCount].instante - (*simulationContext).simulationTime) < dt &&
-               transient.eventLogCount < nevent) {
+        while (fabs(arq.logevento[transient.contaLog].instante - (*vg1dSP).lixo5) < dt &&
+               transient.contaLog < nevent) {
             time_t now = time(0);
             tm *ltm = localtime(&now);
             ofstream escreveIni(tmpLog.c_str(), ios_base::app);
             escreveIni << "Evento Externo = ";
-            escreveIni << arq.logevento[transient.eventLogCount].instante << " ; ";
-            escreveIni << arq.logevento[transient.eventLogCount].duracao << " ; ";
-            escreveIni << arq.logevento[transient.eventLogCount].descricao << " ; ";
+            escreveIni << arq.logevento[transient.contaLog].instante << " ; ";
+            escreveIni << arq.logevento[transient.contaLog].duracao << " ; ";
+            escreveIni << arq.logevento[transient.contaLog].descricao << " ; ";
             escreveIni << "datahora = ";
             escreveIni << ltm->tm_mday << "/";
             escreveIni << 1 + ltm->tm_mon << "/";
@@ -835,7 +835,7 @@ void SProd::writeInitialEventLog() {
             escreveIni << 0 + ltm->tm_min << ":";
             escreveIni << 0 + ltm->tm_sec;
             escreveIni << endl;
-            transient.eventLogCount++;
+            transient.contaLog++;
             escreveIni.close();
         }
     }
@@ -845,33 +845,33 @@ void SProd::resetCouplingAndOutputState() {
     gasLift.annulusThermalCoupling = 0;
 
     if (arq.lingas > 0) {
-        gasLift.annulusCouplingStart = arq.anulcoluini();
-        gasLift.annulusCouplingEnd = arq.anulcolufim();
-        gasLift.tubingCouplingStart = arq.coluanulini();
-        gasLift.tubingCouplingEnd = arq.coluanulfim();
-        if (gasLift.tubingCouplingEnd == -1) {
-            gasLift.tubingCouplingEnd = 0;
-            gasLift.annulusCouplingEnd--;
+        gasLift.AnulaColunaIni = arq.anulcoluini();
+        gasLift.AnulaColunaFim = arq.anulcolufim();
+        gasLift.ColunaAnulaIni = arq.coluanulini();
+        gasLift.ColunaAnulaFim = arq.coluanulfim();
+        if (gasLift.ColunaAnulaFim == -1) {
+            gasLift.ColunaAnulaFim = 0;
+            gasLift.AnulaColunaFim--;
         }
-        if (gasLift.annulusCouplingStart >= 0 && gasLift.annulusCouplingEnd >= 0 && gasLift.tubingCouplingStart >= 0 &&
-            gasLift.tubingCouplingEnd >= 0)
+        if (gasLift.AnulaColunaIni >= 0 && gasLift.AnulaColunaFim >= 0 && gasLift.ColunaAnulaIni >= 0 &&
+            gasLift.ColunaAnulaFim >= 0)
             gasLift.annulusThermalCoupling = 1;
     }
 
     networkCoupling.primaryThermalCoupling = 0;
     networkCoupling.secondaryThermalCoupling = 0;
-    networkCoupling.secondaryCouplingStart = 0;
-    networkCoupling.secondaryCouplingEnd = 0;
-    networkCoupling.primaryCouplingStart = 0;
-    networkCoupling.primaryCouplingEnd = 0;
+    networkCoupling.SecPrimIniRedeP = 0;
+    networkCoupling.SecPrimFimRedeP = 0;
+    networkCoupling.PrimSecIniRedeP = 0;
+    networkCoupling.PrimSecFimRedeP = 0;
 
     initializeProfileOutputState();
     writeInitialEventLog();
 
-    transient.smallestCellLength = 1e10;
+    transient.menorDx = 1e10;
     for (int i = 0; i <= ncel; i++) {
-        if (celula[i].dx < transient.smallestCellLength)
-            transient.smallestCellLength = celula[i].dx;
+        if (celula[i].dx < transient.menorDx)
+            transient.menorDx = celula[i].dx;
         if (i > 0)
             celula[i].razdxTM = celula[i - 1].dx / (celula[i - 1].dx + celula[i].dx);
         if (i > 1)
@@ -880,20 +880,20 @@ void SProd::resetCouplingAndOutputState() {
 
     if (arq.nCelUnit>0) {
     	for(int iCelU=0;iCelU<arq.nCelUnit;iCelU++){
-    		trends.singleCellOutputTimeIndices.push_back(0);
+    		trends.kontaTempoCelUni.push_back(0);
     	}
     }
 
-    transient.stepCount = 0;
-    transient.eventIndex = 1;
-    transient.cflSafetyFactor = 0.8;
-    transient.movingMeanPressure = 0.;
-    transient.movingMeanFlux = 0.;
-    transient.movingMeanStartTime = 60.;
-    transient.movingMeanWindow = 0.;
-    transient.accumulatedPressure = 0.;
-    transient.accumulatedFlux = 0.;
-    transient.accumulatedVoidFraction = 0.;
+    transient.kSP = 0;
+    transient.indevento = 1;
+    transient.mult = 0.8;
+    transient.presMedMov = 0.;
+    transient.jMedMov = 0.;
+    transient.tMedMov = 60.;
+    transient.ktMedMov = 0.;
+    transient.pTotal = 0.;
+    transient.jTotal = 0.;
+    transient.alfTotal = 0.;
 }
 
 void SProd::buildAxisymmetricThermalCoupling() {
@@ -904,31 +904,31 @@ void SProd::buildAxisymmetricThermalCoupling() {
     vector<double> geothermalTemperatures(arq.nAxiSim);
     vector<double> innerDiameters(arq.nAxiSim);
     vector<double> interfaceTemperatures(arq.nAxiSim);
-    for (int index = 0; index < arq.nAxiSim; index++) {
-        cellLengths[index] = arq.dxAxiSim[index];
-        geothermalTemperatures[index] = arq.geoTermAxiSim[index];
-        innerDiameters[index] = arq.diamAxiSim[index];
+    for (int iAxiSim = 0; iAxiSim < arq.nAxiSim; iAxiSim++) {
+        cellLengths[iAxiSim] = arq.dxAxiSim[iAxiSim];
+        geothermalTemperatures[iAxiSim] = arq.geoTermAxiSim[iAxiSim];
+        innerDiameters[iAxiSim] = arq.diamAxiSim[iAxiSim];
         if (arq.anulAxiSim == 0) {
-            auto &cell = celula[arq.indAxiSim[index]];
+            auto &cell = celula[arq.indAxiSim[iAxiSim]];
             cell.calor.calcResGlobAxiSim();
-            arq.resGlobAxiSim[index] = cell.calor.resGlobAxiSim;
+            arq.resGlobAxiSim[iAxiSim] = cell.calor.resGlobAxiSim;
         } else {
-            auto &cell = gasLift.cells[arq.indAxiSim[index]];
+            auto &cell = gasLift.celulaG[arq.indAxiSim[iAxiSim]];
             cell.calor.calcResGlobAxiSim();
-            arq.resGlobAxiSim[index] = cell.calor.resGlobAxiSim;
+            arq.resGlobAxiSim[iAxiSim] = cell.calor.resGlobAxiSim;
         }
-        interfaceTemperatures[index] = celula[arq.indAxiSim[index]].temp;
+        interfaceTemperatures[iAxiSim] = celula[arq.indAxiSim[iAxiSim]].temp;
     }
     axisymmetricThermalSolver = solverPAxiSim(
-        simulationContext, arq.pocoAxiSimJson, arq.resGlobAxiSim,
+        vg1dSP, arq.pocoAxiSimJson, arq.resGlobAxiSim,
         interfaceTemperatures.data(), innerDiameters.data(), cellLengths.data(),
         arq.nAxiSim, geothermalTemperatures.data(), arq.formacPoc[0].tempo);
 }
 
-void SProd::montasistema(double *extraSourceLengths, int *extraSourceCells, int extraSourceCount) {
+void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
     try {
-        buildProductionCells(extraSourceLengths, extraSourceCells, extraSourceCount);
-        configureInletSourcesAndAccessories(extraSourceCount);
+        buildProductionCells(compfonte, posicfonte, nfontes);
+        configureInletSourcesAndAccessories(nfontes);
         buildGasLiftLine();
         buildAxisymmetricThermalCoupling();
         validateSetupAndApplyInitialState();

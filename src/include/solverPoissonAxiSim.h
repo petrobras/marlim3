@@ -43,9 +43,9 @@ class solverPAxiSim {
     malha2dAxiSim malha;
     int kontaTempo;
     double tempProd;
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
     int precn;
-    solverPAxiSim(SimulationContext *context, string nomeArquivoEntrada, double* vresGlob = 0,
+    solverPAxiSim(SimulationContext *Vvg1dSP, string nomeArquivoEntrada, double* vresGlob = 0,
             double* vTint = 0, double* vdiamI = 0
 			, double* dxCel=0, int vncel=0, double* vgeoterm=0, double vtempProd=0.);
     solverPAxiSim();

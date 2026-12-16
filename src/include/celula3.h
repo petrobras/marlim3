@@ -117,8 +117,8 @@ class Cel {
     double agua_consumida_massa;
     double gas_consumido_massa;
 
-    double waterMassConsumedByHydratesThisStep;
-    double gasMassConsumedByHydratesThisStep;
+    double agua_consumida_massa_step;
+    double gas_consumido_massa_step;
 
     double massa_hidrato;
 
@@ -464,7 +464,7 @@ class Cel {
 
     int miniTabAtraso;
 
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
 
     int modoParafina;
     int hidratado; //alteracao hidratos modelo 3
@@ -532,7 +532,7 @@ class Cel {
     double pExpli;
     double MCExpli;
 
-    Cel(SimulationContext *context = 0, const DadosGeo vdutoL = DadosGeo(),
+    Cel(SimulationContext *Vvg1dSP = 0, const DadosGeo vdutoL = DadosGeo(),
         const DadosGeo vduto = DadosGeo(),
         const DadosGeo vdutoR = DadosGeo(),
         const ProFlu vflui = ProFlu(),

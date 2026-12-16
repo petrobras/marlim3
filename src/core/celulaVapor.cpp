@@ -7,7 +7,7 @@
 #include "celulaVapor.h"
 #include "UnitConversions.h"
 
-CelVap::CelVap(SimulationContext *context, const DadosGeo vdutoL, const DadosGeo vduto,
+CelVap::CelVap(SimulationContext *Vvg1dSP, const DadosGeo vdutoL, const DadosGeo vduto,
                const DadosGeo vdutoR,
                const ProVap vflui,
                const double vtempL, const double vtemp,
@@ -22,7 +22,7 @@ CelVap::CelVap(SimulationContext *context, const DadosGeo vdutoL, const DadosGeo
                const acessorio vacsr,
                acessorio *vacsrL) : TL(2), local(2, 5) { // construtor default
 
-    simulationContext = context;
+    vg1dSP = Vvg1dSP;
     dutoL = vdutoL;
     duto = vduto;
     dutoR = vdutoR;
@@ -110,8 +110,8 @@ CelVap::CelVap(SimulationContext *context, const DadosGeo vdutoL, const DadosGeo
         term2R = 0.;
     }
     double localtinyTemp;
-    if (simulationContext != 0)
-        localtinyTemp = (*simulationContext).smallValueTolerance;
+    if (vg1dSP != 0)
+        localtinyTemp = (*vg1dSP).localtiny;
     else
         localtinyTemp = 1e-9;
     if (fabs(alf) >= localtinyTemp && fabs(alf) <= 1 - localtinyTemp)
@@ -187,7 +187,7 @@ CelVap::CelVap(SimulationContext *context, const DadosGeo vdutoL, const DadosGeo
 }
 
 CelVap::CelVap(const CelVap &vcel) : TL(2), local(2, 5) { // construtor por copia
-    simulationContext = vcel.simulationContext;
+    vg1dSP = vcel.vg1dSP;
     dutoL = vcel.dutoL;
     duto = vcel.duto;
     dutoR = vcel.dutoR;
@@ -322,7 +322,7 @@ CelVap::CelVap(const CelVap &vcel) : TL(2), local(2, 5) { // construtor por copi
 
 CelVap &CelVap::operator=(const CelVap &vcel) {
     if (this != &vcel) {
-        simulationContext = vcel.simulationContext;
+        vg1dSP = vcel.vg1dSP;
         dutoL = vcel.dutoL;
         duto = vcel.duto;
         dutoR = vcel.dutoR;
@@ -498,7 +498,7 @@ void CelVap::avancalf(int &reinicia, int ncel) {
 
     double rlm = rpC;
     double fator1 = 1.;
-    if (alf <= (*simulationContext).condensationVoidFractionThreshold && transmassR < 0.) {
+    if (alf <= (*vg1dSP).CritCond && transmassR < 0.) {
         transmassR = 0.;
         FonteMudaFase = 0.;
     }
@@ -511,35 +511,35 @@ void CelVap::avancalf(int &reinicia, int ncel) {
         CoefDTR = 0.;
         CoefDTL = 0.;
     }
-    if (term1Mass > 0 && alfini > 1 - (*simulationContext).smallValueTolerance)
+    if (term1Mass > 0 && alfini > 1 - (*vg1dSP).localtiny)
         term1Mass = 0.;
-    if (term1Mass < 0 && alfini < (*simulationContext).smallValueTolerance)
+    if (term1Mass < 0 && alfini < (*vg1dSP).localtiny)
         term1Mass = 0.;
     alf = (1 - CoefDTL / (rpC * duto.area)) * alfini / (1 + CoefDTR / (rpC * duto.area)) +
           ((CoefDTR + CoefDTL) / (rpC * duto.area)) / (1 + CoefDTR / (rpC * duto.area)) +
           (term1Mass / (1 + CoefDTR / (rpC * duto.area))) * dt;
 
-    if (((alf <= (*simulationContext).smallValueTolerance) && (alf >= -(*simulationContext).smallValueTolerance))) {
+    if (((alf <= (*vg1dSP).localtiny) && (alf >= -(*vg1dSP).localtiny))) {
         alf = fabs(0.);
-    } else if (alf < -(*simulationContext).smallValueTolerance) {
+    } else if (alf < -(*vg1dSP).localtiny) {
         double dtaux;
         dtaux = -((1 - CoefDTL * fator1 / (rlm * duto.area)) * alfini / (1 + CoefDTR * fator1 / (rlm * duto.area)) +
                   ((CoefDTR * fator1 + CoefDTL * fator1) / (rlm * duto.area)) / (1 + CoefDTR * fator1 / (rlm * duto.area))) /
                 (term1Mass / (1 + CoefDTR * fator1 / (rlm * duto.area)));
-        if (dtaux > (*simulationContext).smallValueTolerance) {
+        if (dtaux > (*vg1dSP).localtiny) {
             dt = dtaux;
             reinicia = -1;
             alf = fabs(0.);
         } else
             alf = fabs(0.);
-    } else if ((alf >= (1. - (*simulationContext).smallValueTolerance) && alf <= (1. + (*simulationContext).smallValueTolerance))) {
+    } else if ((alf >= (1. - (*vg1dSP).localtiny) && alf <= (1. + (*vg1dSP).localtiny))) {
         alf = 1.;
-    } else if (alf > (1. + (*simulationContext).smallValueTolerance)) {
+    } else if (alf > (1. + (*vg1dSP).localtiny)) {
         double dtaux;
         dtaux = (1. - ((1 - CoefDTL * fator1 / (rlm * duto.area)) * alfini / (1 + CoefDTR * fator1 / (rlm * duto.area)) +
                        ((CoefDTR * fator1 + CoefDTL * fator1) / (rlm * duto.area)) / (1 + CoefDTR * fator1 / (rlm * duto.area)))) /
                 (term1Mass / (1 + CoefDTR * fator1 / (rlm * duto.area)));
-        if (dtaux > (*simulationContext).smallValueTolerance) {
+        if (dtaux > (*vg1dSP).localtiny) {
             dt = dtaux;
             reinicia = -1;
             alf = 1.;
@@ -582,7 +582,7 @@ void CelVap::GeraLocal(double presfim, int masChkSup, int ncel, double razareati
             dpdrho = rhogL * (1 / (presL * units::kPascalPerKgfPerCm2) - (1 / compres) * dzdp);
             dpdrho = 1. / dpdrho;
 
-            if (alfLini <= (*simulationContext).condensationVoidFractionThreshold && transmassL < 0.)
+            if (alfLini <= (*vg1dSP).CritCond && transmassL < 0.)
                 transmassL = 0.;
 
             local[0][0] = -((1. / rhogL) * (1. - term1L) + multL * term1L) - dxL * (1 / rhogL - 1 / rpL) * term1L * DTransDxL;
@@ -628,12 +628,12 @@ void CelVap::GeraLocal(double presfim, int masChkSup, int ncel, double razareati
             double Amed = (dx * AC + dxR * AR) / (dx + dxR);
 
             double ugL = 0 * ((MC - Mliqini) / (rhogC)) / AC;
-            if (alf > (*simulationContext).smallValueTolerance)
+            if (alf > (*vg1dSP).localtiny)
                 ugL /= alf;
             else
                 ugL = 0.;
             double ugR = 0 * ((MR - MliqiniR) / (rhogR)) / AR;
-            if (alfR > (*simulationContext).smallValueTolerance)
+            if (alfR > (*vg1dSP).localtiny)
                 ugR /= alfR;
             else
                 ugR = 0.;
@@ -969,23 +969,23 @@ void CelVap::GeraLocal(double presfim, int masChkSup, int ncel, double razareati
 void CelVap::avancPig(int &reinicia) {
     razPig = (razPigini * dx + velPig * dt) / dx;
 
-    if (((razPig <= (*simulationContext).smallValueTolerance) && (razPig >= -(*simulationContext).smallValueTolerance)))
+    if (((razPig <= (*vg1dSP).localtiny) && (razPig >= -(*vg1dSP).localtiny)))
         razPig = 0;
-    else if (razPig < -(*simulationContext).smallValueTolerance) {
+    else if (razPig < -(*vg1dSP).localtiny) {
         double dtaux;
         dtaux = -razPigini * dx / velPig;
-        if (dtaux > (*simulationContext).smallValueTolerance) {
+        if (dtaux > (*vg1dSP).localtiny) {
             dtPig = dtaux;
             reinicia = -1;
             razPig = fabs(0.);
         } else
             razPig = fabs(0.);
-    } else if ((razPig >= (1. - (*simulationContext).smallValueTolerance) && razPig <= (1. + (*simulationContext).smallValueTolerance))) {
+    } else if ((razPig >= (1. - (*vg1dSP).localtiny) && razPig <= (1. + (*vg1dSP).localtiny))) {
         razPig = 1.;
-    } else if (razPig > (1. + (*simulationContext).smallValueTolerance)) {
+    } else if (razPig > (1. + (*vg1dSP).localtiny)) {
         double dtaux;
         dtaux = (1. - razPigini) * dx / velPig;
-        if (dtaux > (*simulationContext).smallValueTolerance) {
+        if (dtaux > (*vg1dSP).localtiny) {
             dtPig = dtaux;
             reinicia = -1;
             razPig = 1.;
@@ -996,16 +996,16 @@ void CelVap::avancPig(int &reinicia) {
 
 void CelVap::avancalfPig() {
     double term1Mass = 0.;
-    if (alf <= (*simulationContext).smallValueTolerance) {
+    if (alf <= (*vg1dSP).localtiny) {
         alfPigD = 0.;
         alfPigE = 0.;
-    } else if (alf >= (1. - (*simulationContext).smallValueTolerance)) {
+    } else if (alf >= (1. - (*vg1dSP).localtiny)) {
         alfPigD = 1.;
         alfPigE = 1.;
     } else {
         if (velPig >= 0.) {
 
-            if (RazAreaPig > (*simulationContext).smallValueTolerance) {
+            if (RazAreaPig > (*vg1dSP).localtiny) {
                 double areagarg = RazAreaPig * duto.area;
                 double rlm = (1. - alfPigEini) * (rpC) +
                              alfPigEini * flui.MasEspGas(pres, temp, TEMP);
@@ -1016,7 +1016,7 @@ void CelVap::avancalfPig() {
                 VazaPig = 0.;
             double fontepigL = VazaPig * (1. - alfPigEini) * rpC;
 
-            if (razPig <= (1. - (*simulationContext).smallValueTolerance)) {
+            if (razPig <= (1. - (*vg1dSP).localtiny)) {
                 double rlm = rpC;
 
                 double fator1 = 1.;
@@ -1044,7 +1044,7 @@ void CelVap::avancalfPig() {
             }
         } else {
 
-            if (RazAreaPig > (*simulationContext).smallValueTolerance) {
+            if (RazAreaPig > (*vg1dSP).localtiny) {
                 double areagarg = RazAreaPig * duto.area;
                 double rlm = (alfPigDini) * (rpC) +
                              alfPigDini * flui.MasEspGas(pres, temp, TEMP);
@@ -1055,7 +1055,7 @@ void CelVap::avancalfPig() {
                 VazaPig = 0.;
             double fontepigL = -VazaPig * (1. - alfPigDini) * rpC;
 
-            if (razPig >= (*simulationContext).smallValueTolerance) {
+            if (razPig >= (*vg1dSP).localtiny) {
 
                 double rlm = rpC;
 

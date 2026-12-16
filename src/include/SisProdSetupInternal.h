@@ -30,7 +30,7 @@ void writeTable(const std::string &path, const FullMtx<double> &table);
 
 /// Evaluates reduced Rs/Rsb at a grid point above the temperature cutoff,
 /// with pressure in kgf/cm2, temperature in Celsius and bubble pressure in psi.
-double reducedSolutionGasRatio(double pressure, double temperature, double bubblePressure, const ProFlu &fluid);
+double reducedSolutionGasRatio(double pres, double temp, double bubblePressure, const ProFlu &fluid);
 
 /// Selects the inlet accessory from the production-fluid code.
 sisprod::AccessoryKind inletSourceKind(int fluidType);

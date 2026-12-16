@@ -12,70 +12,70 @@ namespace {
 
 /// Fluid properties and transport coefficients held fixed during one steady cell advance.
 struct SteadyTemperatureStep {
-    double meanPressure;
-    double meanVoidFraction;
+    double pmed;
+    double alfmed;
     double betmed;
-    double liquidDensity;
-    double gasDensity;
-    double liquidSpecificHeat;
-    double gasSpecificHeat;
-    double meanSuperficialGasVelocity;
-    double meanSuperficialLiquidVelocity;
-    double meanCellLength;
-    double meanTemperatureGradientCorrection;
-    double temperatureSpatialCoefficient;
-    double annulusResistance;
-    double mixtureFluxSign;
-    double sourceTemperatureGradient;
+    double rhol;
+    double rhog;
+    double cpl;
+    double cpg;
+    double ugsmed;
+    double ulsmed;
+    double dxmed;
+    double dTdLmed;
+    double coefdxT;
+    double resanul;
+    double sinalJ;
+    double parcenerg1;
 };
 
 struct SourceEnthalpy {
-    double gasEnthalpy;
-    double liquidEnthalpy;
+    double hgF;
+    double hlF;
     /// Complementary-fluid enthalpy approximated as cp(P, T) * T.
     double hcF;
 };
 struct CellFlowBasis {
-    double flowArea;
-    double voidFraction;
+    double area;
+    double alfmed;
     double betmed;
-    double gasSuperficialVelocity;
-    double liquidSuperficialVelocity;
+    double ugsmed;
+    double ulsmed;
 };
 
 /// Phase heat capacities and advection coefficients evaluated without advancing the wall.
 struct TemperatureTransport {
     CellFlowBasis flow;
     double liquidDensity;
-    double liquidSpecificHeat;
-    double gasSpecificHeat;
-    double timeCoefficient;
+    double cpl;
+    double cpg;
+    double coefTempo;
     double spatialCoefficient;
 };
 
 struct TemperatureBalance {
-    double cellLength;
-    double meanCellLength;
-    double flowArea;
-    double voidFraction;
-    double bet;
-    double gasSuperficialVelocity;
-    double liquidSuperficialVelocity;
-    double referenceMixtureVelocity;
+    double dx;
+    double dxmed;
+    double area;
+    double alfmed;
+    double betmed;
+    double ugsmed;
+    double ulsmed;
+    double JmixRef;
     double rp;
     double rc;
-    double liquidDensity;
-    double hydrostaticPower;
-    double heatFlux;
-    double timeCoefficient;
-    double pressureTimeCoefficient;
+    double rhol;
+    double hidro;
+    double fluxcal;
+    double coefTempo;
+    double coefPresTempo;
     double temperatureSpatialCoefficient;
-    double pressureSpatialCoefficient;
+    double coefdxP;
 };
 
 struct TemperatureSourceTerms {
-    double gas;
-    double liquid;
+    double fontemassG;
+    double fontemassL;
 };
 
 /// Water cuts evaluated while copying the two liquid-flow donors.
@@ -86,21 +86,21 @@ struct MassTransferWaterCuts {
 };
 
 struct DistributedMassTransferProperties {
-    double leftFaceWaterCut;
-    double leftCellLeftFaceWaterCut;
-    double leftCellWaterCut;
-    double liquidDensity;
-    double gasDensity;
-    double leftFaceComposition;
-    double leftCellLeftFaceComposition;
-    double mixtureLiquidDensity;
-    double leftFaceOilVolumeFactor;
-    double leftFaceSolutionGasRatio;
-    double leftFaceSolutionGasPressureDerivative;
-    double leftCellOilVolumeFactor;
-    double leftCellSolutionGasRatio;
-    double leftCellSolutionGasPressureDerivative;
-    double leftCellSolutionGasTemperatureDerivative;
+    double fwd;
+    double fwe;
+    double fwC;
+    double rl;
+    double rg;
+    double betI;
+    double betL;
+    double rhol;
+    double boR;
+    double rsR;
+    double DRsBoR;
+    double boM;
+    double rsM;
+    double DRsBoM;
+    double DRsBoMT;
 };
 /// Mixture liquid density and solution-gas state carried from the previous face.
 struct MassTransferFaceState {
@@ -111,20 +111,20 @@ struct MassTransferFaceState {
 };
 
 struct DistributedMassTransferCoefficients {
-    double activeDerivative;
-    double spatialCoupling;
-    double flowArea;
+    double ativa;
+    double acop;
+    double A1;
 };
 struct UpstreamFaceBasis {
     double gasDensity;
-    double flowArea;
+    double amed;
 };
 
 /// Inlet closure policy for the instantaneous pass.
 struct InletBoundaryRegime {
     static constexpr bool recordsInterfaceFraction = true;
     /// Applies the two ordered inlet boundary overrides.
-    static void applyInletOverrides(const ThermalState &state, int cellIndex,
+    static void applyInletOverrides(const ThermalState &state, int i,
                                     int &branchFlag, double superficialGasVelocity,
                                     double superficialLiquidVelocity);
 
@@ -148,16 +148,16 @@ struct BufferedInletRegime {
 /// The probe offset is 0 for pressure and -1 for temperature; equality and
 /// endpoint tests select the table interval, and an unsuccessful search returns 0.
 template <typename Axis>
-[[nodiscard]] int bracketingIndex(double value, int divisionCount, Axis &&axis,
+[[nodiscard]] int bracketingIndex(double value, int ndiv, Axis &&axis,
                                   int descendProbeOffset);
 
 /// Evaluates the enthalpies carried by the cell accessory or its upstream accessory.
 /// Property evaluations use the corresponding source fluid and pressure.
-[[nodiscard]] SourceEnthalpy sourceEnthalpyOf(const ThermalState &state, int cellIndex);
+[[nodiscard]] SourceEnthalpy sourceEnthalpyOf(const ThermalState &state, int i);
 
 /// Tests whether the accessory requires extrapolating the downstream pressure.
 [[nodiscard]] bool accessoryImposesPressureJump(const ThermalState &state,
-                                                int cellIndex);
+                                                int i);
 
 /// Selects this cell or its downstream neighbour as the flow donor.
 /// Phase presence and flow area always belong to this cell.
@@ -172,7 +172,7 @@ template <typename Axis>
 /// and current temperature, reusing transport properties at that temperature.
 /// Advances the wall heat-transfer state once and publishes the mean cell heat flux.
 TemperatureBalance prepareTemperatureBalance(const ThermalState &state,
-                                             int cellIndex,
+                                             int i,
                                              int steadyStateMode,
                                              const TemperatureTransport &transport);
 
@@ -187,50 +187,50 @@ double computeKineticTemperatureTerm(const ThermalState &state, int cellIndex,
                                      TemperatureBalance &balance);
 
 /// Sets inert source properties: zero specific heats and unit adiabatic ratio.
-void clearSourceSpecificHeats(double &sourceGasSpecificHeat,
-                              double &sourceSpecificHeatRatio,
-                              double &sourceLiquidSpecificHeat);
+void clearSourceSpecificHeats(double &cpgF,
+                              double &razcpF,
+                              double &cplF);
 
 /// Computes incoming enthalpy differences, linearized with cp at previous
 /// pressure and the source-specific temperature and accessory rules. Withdrawals
 /// carry the local fluid enthalpy and do not add a temperature relaxation term.
 TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
                                                      int cellIndex,
-                                                     double cellLength);
+                                                     double dx);
 
 /// Computes source heating for thermal mass transfer at current pressure.
 /// The volumetric-pump path retains a zero source specific-heat ratio.
 TemperatureSourceTerms computeThermalMassTransferSourceTerms(
-    const ThermalState &state, int cellIndex, double cellLength);
+    const ThermalState &state, int i, double dx);
 
 /// Refreshes inlet sources, saves their previous face values, and seeds the
 /// liquid density and solution-gas properties for the distributed sweep.
 MassTransferFaceState initializeDistributedMassTransferInlet(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i);
 
 /// Selects liquid-flow donors for a face with cellIndex >= 1 and prepares
 /// water cuts, densities, and pressure/temperature solution-gas derivatives.
 /// Compositional pressure perturbation updates leftFaceFluid in place.
 DistributedMassTransferProperties prepareDistributedMassTransferProperties(
-    const ThermalState &state, int cellIndex, double meanTemperature, ProFlu &leftCellLeftFaceFluid,
-    ProFlu &leftFaceFluid);
+    const ThermalState &state, int i, double tmed, ProFlu &leftCellLeftFaceFluid,
+    ProFlu &flud);
 
 /// Evaluates the last cell pressure derivative using its fluid and, when needed,
 /// a compositional copy. Fluid-property calls and copy lifetime are significant.
 [[nodiscard]] double lastCellSolutionGasPressureDerivative(const ThermalState &state,
-                                                           int cellIndex);
+                                                           int i);
 
 /// Publishes pressure and temperature derivatives on both sides of a face.
 /// At the last cell the thermal path also evaluates the pressure derivative,
 /// then uses the supplied temperature derivative in DTransDtT.
 DistributedMassTransferCoefficients updateDistributedMassTransferDerivatives(
-    const ThermalState &state, int cellIndex, double leftCellWaterCut, const ProFlu &leftFaceFluid,
+    const ThermalState &state, int i, double leftCellWaterCut, const ProFlu &leftFaceFluid,
     double leftCellSolutionGasPressureDerivative, double leftCellSolutionGasTemperatureDerivative);
 
 /// Applies ordered model overrides for the upstream cell and clears the
 /// last cell phase-change source.
 void selectDistributedMassTransferModel(
-    const ThermalState &state, int cellIndex, double leftAbsoluteSuperficialVelocity);
+    const ThermalState &state, int i, double ABSjL);
 
 /// Saves face mass-transfer terms and derivatives in their previous-iteration fields.
 void snapshotMassTransferState(const ThermalState &state, int cellIndex);
@@ -238,43 +238,43 @@ void snapshotMassTransferState(const ThermalState &state, int cellIndex);
 /// Selects and applies the upstream cell phase-change model with its
 /// model-specific derivative resets and previous-face dependencies.
 void applyDistributedMassTransferModel(
-    const ThermalState &state, int cellIndex, double leftAbsoluteSuperficialVelocity, const ProFlu &leftCellLeftFaceFluid, const ProFlu &leftFaceFluid,
+    const ThermalState &state, int i, double leftAbsoluteSuperficialVelocity, const ProFlu &leftCellLeftFaceFluid, const ProFlu &leftFaceFluid,
     const DistributedMassTransferProperties &properties,
     const DistributedMassTransferCoefficients &coefficients, const MassTransferFaceState &previousFace);
 
 /// Zeros face mass-transfer derivatives. Temperature derivatives are reset
 /// only when their disabling flag is active; the mass source is left to the caller.
-void clearMassTransferDerivatives(const ThermalState &state, int cellIndex);
+void clearMassTransferDerivatives(const ThermalState &state, int i);
 
 /// Selects upstream gas density and area by the sign of the gas flow rate.
-[[nodiscard]] UpstreamFaceBasis upstreamFaceBasisOf(const ThermalState &state, int cellIndex);
+[[nodiscard]] UpstreamFaceBasis upstreamFaceBasisOf(const ThermalState &state, int i);
 
 /// Sets the liquid partition, zeros its drift term, and assigns the branch flag.
-void setFlowPartitionTerms(const ThermalState &state, int cellIndex, double term1,
+void setFlowPartitionTerms(const ThermalState &state, int i, double term1,
                            int &branchFlag, int flagValue, bool recordInterfaceFraction = false);
 
 /// Sets unit distribution, zero drift velocity, and no flow-pattern label.
-void clearDriftClosure(const ThermalState &state, int cellIndex);
+void clearDriftClosure(const ThermalState &state, int i);
 
 /// Classifies an interior face, applies ordered regime overrides, then computes
 /// the closure and partition terms for the surviving branch.
 void selectAndApplyInteriorFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, double superficialGasVelocity,
-    double superficialLiquidVelocity, double leftSuperficialGasVelocity, double leftSuperficialLiquidVelocity, double rightSuperficialGasVelocity, double rightSuperficialLiquidVelocity,
-    double gasDensity, double liquidDensity, double flowArea, int explicitMode = 0);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, double ugs,
+    double uls, double ugs0, double uls0, double ugs1, double uls1,
+    double gasDensity, double rl, double amed, int vexpl = 0);
 
 /// Prepares both face properties, propagates left-face state, and applies
 /// the interior regime unless the valve flag blocks it.
 void updateInteriorFlowPartitionCell(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, Vcr<int> &valv, int explicitMode = 0);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, Vcr<int> &valv, int explicitMode = 0);
 
 /// Applies outlet-specific regime rules and propagates its closure to the left face.
 void updateOutletBoundaryFlowPartition(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, int explicitMode = 0);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, int explicitMode = 0);
 
 /// Blends closure values into the supplied buffers according to inclination
 /// and flow-pattern differences; blendIndex identifies the destination entry.
-void blendNeighbourDriftClosure(const ThermalState &state, int cellIndex,
+void blendNeighbourDriftClosure(const ThermalState &state, int i,
                                 int neighbourIndex, int blendIndex,
                                 const Vcr<int> &bif,
                                 Vcr<double> &c0V, Vcr<double> &udV);
@@ -286,33 +286,33 @@ void finalizeFlowPartitionTerms(
 
 /// Applies the no-slip partition while retaining zero products with the supplied
 /// closure values, including their non-finite floating-point behavior.
-void applyNoSlipClosure(const ThermalState &state, int cellIndex, double term1,
-                        int &branchFlag, double distributionCoefficient,
-                        double driftVelocity, bool recordInterfaceFraction = false);
+void applyNoSlipClosure(const ThermalState &state, int i, double term1,
+                        int &branchFlag, double xc0,
+                        double xud, bool recordInterfaceFraction = false);
 
 /// Classifies the inlet, applies the selected inlet policy, and computes
 /// the partition after all branch-flag overrides.
 template <typename Regime>
 void selectAndApplyInletRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, int &branchFlag, double distributionCoefficient,
-    double driftVelocity, double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea, int explicitMode = 0);
+    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, int &bif, double xc0,
+    double xud, double ugs, double uls, double uls1, double gasDensity, double rl, double amed, int explicitMode = 0);
 
 /// Applies the instantaneous inlet policy using the cell branch-flag entry.
 void selectAndApplyInletBoundaryFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, double distributionCoefficient,
-    double driftVelocity, double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea, int explicitMode = 0);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, double distributionCoefficient,
+    double driftVelocity, double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double area, int explicitMode = 0);
 
 /// Applies the buffered outlet rules, closure, and final choke override.
 void selectAndApplyBufferedOutletFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, double distributionCoefficient, double driftVelocity,
-    double superficialGasVelocity, double superficialLiquidVelocity, double leftSuperficialGasVelocity, double leftSuperficialLiquidVelocity, double rightSuperficialGasVelocity,
-    double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity,
-    double flowArea);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, double xc0, double driftVelocity,
+    double ugs, double uls, double ugs0, double uls0, double ugs1,
+    double uls1, double rg, double rl,
+    double amed);
 
 /// Applies the buffered inlet policy with a local branch flag.
 void selectAndApplyBufferedInletFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, double distributionCoefficient, double driftVelocity,
-    double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, double distributionCoefficient, double driftVelocity,
+    double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double rholp, double flowArea);
 
 /// Prepares Poisson-2D cells and the remaining column using one outer team.
 /// A single 2D wall runs on the caller so its solver can distribute its own mesh.
@@ -320,55 +320,55 @@ void refreshTemperatureField(const ThermalState &state);
 
 /// Computes steady source heating from the left cell accessory.
 TemperatureSourceTerms computeSteadySourceTerms(const ThermalState &state,
-                                                int cellIndex,
-                                                double meanPressure,
-                                                double meanTemperature,
-                                                double cellLength);
+                                                int i,
+                                                double pmed,
+                                                double tmed,
+                                                double dx);
 
 /// Prepares the left cell external thermal state and returns annulus wall
 /// resistance, including casing and formation on the initial steady iteration.
-double applySteadyAnnulusCoupling(const ThermalState &state, int cellIndex,
-                                  double interfaceMeanPressure,
-                                  double interfaceMeanTemperature,
-                                  double gasSpecificHeat,
-                                  double gasDensity);
+double applySteadyAnnulusCoupling(const ThermalState &state, int i,
+                                  double pmedi,
+                                  double tmedi,
+                                  double cpg,
+                                  double rhog);
 
 /// Computes the direct steady kinetic term with its phase and cell-length guards.
-double computeSteadyKineticTerm(const ThermalState &state, int cellIndex,
-                                double meanSuperficialGasVelocity,
-                                double meanSuperficialLiquidVelocity);
+double computeSteadyKineticTerm(const ThermalState &state, int i,
+                                double ugsmed,
+                                double ulsmed);
 
 /// Sanitizes and limits the left cell phase-change source, clears it at
 /// pressure-jump accessories, and evaluates its latent-heat contribution.
-double computeSteadyLatentHeatTerm(const ThermalState &state, int cellIndex,
-                                   double meanPressure, double meanTemperature);
+double computeSteadyLatentHeatTerm(const ThermalState &state, int i,
+                                   double pmed, double tmed);
 
 /// Computes reverse steady source heating from the right cell accessory.
 TemperatureSourceTerms computeReverseSteadySourceTerms(
-    const ThermalState &state, int cellIndex, double meanPressure,
-    double meanTemperature, double cellLength);
+    const ThermalState &state, int i, double pmed,
+    double tmed, double dx);
 
 /// Computes the reverse kinetic term using absolute phase velocities.
 double computeReverseSteadyKineticTerm(
-    const ThermalState &state, int cellIndex,
-    double meanSuperficialGasVelocity,
-    double meanSuperficialLiquidVelocity);
+    const ThermalState &state, int i,
+    double ugsmed,
+    double ulsmed);
 
 /// Evaluates reverse latent heat from the right cell source without applying
 /// the direct march source sanitation or mass-transfer limit.
-double computeReverseSteadyLatentHeatTerm(const ThermalState &state, int cellIndex,
-                                          double meanPressure, double meanTemperature);
+double computeReverseSteadyLatentHeatTerm(const ThermalState &state, int i,
+                                          double pmed, double tmed);
 
 /// Prepares the right cell external thermal state and returns annulus wall
 /// resistance using reverse-march coupling bounds.
 double applyReverseSteadyAnnulusCoupling(
-    const ThermalState &state, int cellIndex,
-    double interfaceMeanPressure, double interfaceMeanTemperature,
-    double gasSpecificHeat, double gasDensity);
+    const ThermalState &state, int i,
+    double pmedi, double tmedi,
+    double cpg, double rhog);
 
 /// Evaluates source enthalpy for a non-null upstream accessory, including
 /// choke expansion and volumetric-pump heating.
-[[nodiscard]] SourceEnthalpy upstreamSourceEnthalpyOf(const ThermalState &state, int cellIndex);
+[[nodiscard]] SourceEnthalpy upstreamSourceEnthalpyOf(const ThermalState &state, int i);
 
 /// Returns the first configured 3D thermal coupling for a cell, or -1.
 /// The linear search preserves the order of repeated cell entries.
@@ -381,17 +381,17 @@ void updateInletBoundaryFlowPartition(
 
 /// Evaluates transient, steady, or 3D-coupled heat flux after the cell heat-transfer
 /// state is prepared. Unsupported diffusion modes retain zero heat flux.
-double temperatureHeatFluxOf(const ThermalState &state, int cellIndex, int steadyStateMode);
+double temperatureHeatFluxOf(const ThermalState &state, int i, int steadyStateMode);
 
 /// Computes the temperature-balance pressure gradient with ordered boundary
 /// and pressure-jump accessory overrides.
-double temperaturePressureGradientOf(const ThermalState &state, int cellIndex,
+double temperaturePressureGradientOf(const ThermalState &state, int i,
                                      const TemperatureBalance &balance);
 
 /// Computes the upwind temperature gradient and the subsequent volumetric-pump
 /// pressure override. Negative transport uses the saved right temperature,
 /// including at cells zero and one. Choke and outlet rules take precedence.
-double temperatureSpatialGradientOf(const ThermalState &state, int cellIndex,
+double temperatureSpatialGradientOf(const ThermalState &state, int i,
                                     const TemperatureBalance &balance, double &pressureGradient);
 
 /// Limits the phase-change mass rate locally and evaluates the temperature
@@ -401,20 +401,20 @@ double computeTemperatureLatentHeatTerm(const ThermalState &state, int cellIndex
 /// Computes thermal mass-transfer kinetic work using the left cell face velocities.
 /// This calculation uses current-pressure mass-transfer data.
 double computeThermalMassTransferKineticTerm(
-    const ThermalState &state, int cellIndex, double meanSuperficialGasVelocity,
-    double meanSuperficialLiquidVelocity);
+    const ThermalState &state, int i, double ugsmed,
+    double ulsmed);
 
 /// Advances the direct march over thermally stable substeps, recalculating
 /// heat flow and the leftCell external annulus temperature at each step.
 /// Publishes the cell temperature and average wall heat flux in evaluation order.
-void advanceSteadyTemperatureSubsteps(const ThermalState &state, int cellIndex,
-                                      const SteadyTemperatureStep &step, double heatFluxTemperatureGradient);
+void advanceSteadyTemperatureSubsteps(const ThermalState &state, int i,
+                                      const SteadyTemperatureStep &step, double parcenerg2);
 
 /// Advances the reverse march over thermally stable substeps, recalculating
 /// heat flow and the rightCell external annulus temperature at each step.
 /// Publishes the cell temperature and average wall heat flux in evaluation order.
-void advanceReverseSteadyTemperatureSubsteps(const ThermalState &state, int cellIndex,
-                                             const SteadyTemperatureStep &step, double heatFluxTemperatureGradient);
+void advanceReverseSteadyTemperatureSubsteps(const ThermalState &state, int i,
+                                             const SteadyTemperatureStep &step, double parcenerg2);
 
 /// Applies outlet backflow rules before advancing thermal state.
 /// The two boundary modes retain their distinct mixture mass-flow assignments.
@@ -428,14 +428,14 @@ void advanceCoupledThermalField(const ThermalState &state, int cycle, int maximu
 /// Copies the two donors selected by liquid-flow direction and evaluates their
 /// water cuts and the upstream cell water cut in property-call order.
 MassTransferWaterCuts prepareMassTransferDonors(
-    const ThermalState &state, int cellIndex, bool leftCellHasNegativeLiquidMassFlowRate,
-    ProFlu &leftCellLeftFaceFluid, ProFlu &leftFaceFluid);
+    const ThermalState &state, int i, bool leftCellHasNegativeLiquidMassFlowRate,
+    ProFlu &flue, ProFlu &flud);
 
 /// Updates model-0 spatial and time derivatives and its corrected left mass source.
 /// Model-1 and hydrate derivative resets are handled by their own branches.
 void updateEquilibriumMassTransferDerivatives(
-    const ThermalState &state, int cellIndex,
-    const ProFlu &leftCellLeftFaceFluid, const ProFlu &leftFaceFluid,
+    const ThermalState &state, int i,
+    const ProFlu &flue, const ProFlu &flud,
     const DistributedMassTransferProperties &properties,
     const DistributedMassTransferCoefficients &coefficients, const MassTransferFaceState &previousFace);
 
@@ -447,20 +447,20 @@ void updateDistributedMassTransferCell(
 /// Applies the hydrate model, disabled-model reset, and ordered phase-availability
 /// limits without sharing reset sets between distinct models.
 void finalizeDistributedMassTransferFace(
-    const ThermalState &state, int cellIndex, const DistributedMassTransferProperties &properties,
+    const ThermalState &state, int i, const DistributedMassTransferProperties &properties,
     const DistributedMassTransferCoefficients &coefficients);
 
 /// Evaluates the interior drift closure after regime selection and applies
 /// its velocity cap and outlet-only partition corrections in their evaluation order.
 void applyInteriorDriftPartition(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, double superficialGasVelocity,
-    double superficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea, int explicitMode = 0);
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, double ugs,
+    double uls, double gasDensity, double rl, double amed, int vexpl = 0);
 
 /// Corrects one interior partition using cell closure values. Candidate phase
 /// masses are evaluated before drift and shut-in corrections and retain that
 /// time level throughout the ordered tests.
 void finalizeFlowPartitionCell(
-    const ThermalState &state, int cellIndex, int isShutIn,
+    const ThermalState &state, int cellIndex, int parada,
     const Vcr<int> &bif, const Vcr<int> &valv);
 
 } // namespace

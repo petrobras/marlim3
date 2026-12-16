@@ -33,11 +33,11 @@ extern string pathPrefixoArqSaida;
 class malha2dPoro{
 public:
 	int nele;
-	SimulationContext* simulationContext;
+	SimulationContext* vg1dSP;
 	Vcr<double> vecSolv;
 	vector<elem2dPoroso> mlh2d;
 	malha2dPoro();
-	malha2dPoro(SimulationContext* context,double** xcoor, int** noEle, int* tipo,double* atributo,int nVert, int neleV, int nno,
+	malha2dPoro(SimulationContext* Vvg1dSP,double** xcoor, int** noEle, int* tipo,double* atributo,int nVert, int neleV, int nno,
 			int vperm, int vtrans,ProFlu vflup,tabelaPemRelOA vkRelOA,tabelaPemRelOG vkRelOG,
 			tabelaPresCapOA vpcOA,tabelaPresCapGO vpcGO);
 	malha2dPoro(const malha2dPoro&);

@@ -89,9 +89,9 @@ class Rede {
     double limConverge;
     int tramoPrimario;
     int tramoSecundario;
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
     Rede();
-    Rede(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, SimulationContext *context);
+    Rede(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, SimulationContext *Vvg1dSP);
     Rede(const Rede &); // Copy constructor
     Rede &operator=(const Rede &);
     ~Rede() { // Destructor

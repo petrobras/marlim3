@@ -8,295 +8,295 @@
 /// Shared numerical settings and runtime state used by a simulation and its coupled solvers.
 struct SimulationContext {
     /// Finite-volume startup mode used by face-pressure initialization.
-    int finiteVolumeStartupMode;
+    int partidaVF;
     /// Relaxation factor for finite-volume velocity and mass-flow updates.
-    double finiteVolumeRelaxationFactor;
+    double relaxVF;
     /// Relaxation factor used in the additional velocity-correction step.
-    double velocityCorrectionRelaxationFactor;
+    double relaxVFExpli;
     /// Relaxation factor applied to pressure corrections.
-    double pressureCorrectionRelaxationFactor;
-    double gravitationalAcceleration;
+    double relaxVFPcor;
+    double gravVF;
     /// Vertical Y parameter.
-    double verticalY;
+    double vertY;
     /// Pressure-correction iteration index.
-    int pressureCorrectionIteration;
+    int iterPresCor;
     /// Time used by the finite-volume, porous and conduction solvers.
-    double solverTime;
+    double tempo;
     /// High-resolution convection scheme selector.
-    int highResolutionScheme;
+    int nvfHR;
     /// Holdup-advection scheme selector: 0 for upwind, 1 for CICSAM.
-    int holdupAdvectionScheme;
+    int nvfHRHol;
     /// Selects deferred rather than implicit high-resolution corrections.
-    int deferredHighResolutionCorrection;
-    int regularGridCellCountX;
-    int regularGridCellCountY;
-    int pressureVelocityCouplingMethod;
-    double gravityAngleY;
-    double gravityAngleX;
+    int atrasaHR;
+    int nxMH;
+    int nyMH;
+    int metodoAcopPV;
+    double angY;
+    double angX;
     double xmin;
     double xmax;
     double ymin;
     double ymax;
     /// Index of the cell with the largest centroid Y coordinate.
-    int maxYCellIndex;
+    int eleYmaxWall;
     /// Factor on the reference-density contribution to body forces.
-    double bodyForceDensityFactor;
+    double mulFC;
     /// Weight of mesh-distortion corrections in face interpolation.
-    double meshDistortionCorrectionFactor;
+    double corrigeDistor;
     /// Residual aggregation selector: 0 for maximum, 1 for mean.
-    int residualAggregationMode;
-    double targetCflNumber;
-    int hasPhaseInterface;
+    int tipoRes;
+    double cflG;
+    int temInterface;
     /// Finite-volume restart request flag.
-    int finiteVolumeRestartRequested;
-    int volumeOfFluidEnabled;
+    int reiniciaVF;
+    int aplicaVOF;
     /// Selects the body-force correction used in pressure interpolation.
-    int bodyForceCorrectionMode;
-    int liquidPhaseIndex;
-    int gasPhaseIndex;
-    double centerX;
-    double centerY;
-    int finiteVolumeMaterialCount;
-    int thermalCouplingEnabled;
+    int correcForcCorp;
+    int iliq;
+    int igas;
+    double centroX;
+    double centroY;
+    int nmaterialVF;
+    int acop;
     /// Angular parameter for model coupling.
     double couplingAngle;
     /// Wall-temperature parameter.
     double wallTemperature;
-    double ambientTemperature;
-    double ambientVelocity;
-    int ambientModel;
+    double tAmb;
+    double vAmb;
+    int amb;
     /// Production simulation time; synchronized with networkSimulationTime in network runs.
-    double simulationTime;
-    int timeStepIndex;
+    double lixo5;
+    int contador;
     /// Small-value tolerance used by numerical and phase-boundary checks.
-    double smallValueTolerance;
+    double localtiny;
     /// Void-fraction threshold used by condensation and mass-transfer controls.
-    double condensationVoidFractionThreshold;
+    double CritCond;
     /// Superficial-velocity threshold for restarting fraction evolution.
-    double fractionRestartVelocityThreshold;
+    double CritDTMin;
     /// Number of property root solves that exhausted their iteration limit.
-    int propertyIterationLimitCount;
+    int contaExit;
     /// Simulation time advanced by the network time-stepping loop.
-    double networkSimulationTime;
-    double networkFinalTime;
-    double maximumGasOilRatio;
+    double lixo5R;
+    double TmaxR;
+    double RGOMax;
     /// Selects an isolated system or network execution.
-    int networkMode;
+    int chaverede;
     /// Network fluid-mode selector from the input configuration.
-    int networkFluidMode;
+    int fluidoRede;
     /// Gas-lift ring-network mode flag.
-    int gasLiftRingNetworkEnabled;
+    int chaveAnelGL;
     /// Parallel-branch network configuration flag.
-    int parallelNetworkMode;
-    int networkIteration;
+    int chaveRedeParalela;
+    int iterRede;
     /// Network restart request flag.
-    int networkRestartRequested;
-    double networkTimeStep;
-    double totalInletArea;
+    int restartRede;
+    double dtrede;
+    double somaarea;
     /// Estimated total standard liquid flow used for initial branch-flow distribution.
-    double estimatedStandardLiquidFlowRate;
+    double somavaz;
     /// Estimated total standard gas flow used for initial branch-flow distribution.
-    double estimatedStandardGasFlowRate;
-    double networkRelaxationFactor;
+    double somavazG;
+    double relax;
     /// Enables transient network simulation.
-    int networkTransientEnabled;
-    int transientNetworkIteration;
-    int networkIndex;
-    int branchIndex;
-    int branchCheckEnabled;
+    int chaveredeT;
+    int iterRedeT;
+    int qualRede;
+    int qualTramo;
+    int verificaTramo;
     /// Selects the network gas-liquid balance formulation.
-    int networkFluidBalanceMode;
+    int tipoFluidoRedeGlob;
     /// Relative change of the network norm since its preceding evaluation.
-    double networkNormRelativeChange;
+    double erroRede;
     /// Network norm retained from its preceding evaluation.
-    double previousNetworkNorm;
+    double norma0;
     /// Reference area used to scale network flow rates.
-    double referenceFlowArea;
+    double arearef;
     /// General thread-count parameter.
-    int threadCount;
+    int numthreads;
     /// Thread count used within the simulation solvers.
-    int solverThreadCount;
+    int ntrd;
     /// Thread count used across internal networks.
-    int networkThreadCount;
+    int ntrdGlob;
     /// Thread count used by the three-dimensional Poisson solver.
-    int poisson3DThreadCount;
+    int ntrd3DP;
     /// Property-evaluation mode; disabled while generating fluid minitables.
-    int transientPropertyMode;
+    int modoTransiente;
     /// Indicates that the configured simulation is transient.
-    int transientSimulationEnabled;
+    int simulaTransiente;
     /// Index of the active parametric-analysis case.
-    int parametricCaseIndex;
+    int sequenciaAP;
     /// Number of branches represented by the context.
-    int branchCount;
+    int narq;
     /// Drift-flux model selector.
-    int driftFluxModel;
+    int tipoModeloDrift;
     /// Selects the temporary Black-Oil formulation used by compositional network initialization.
-    int temporaryBlackOilMode;
+    int blackOilTemp;
     /// Initializes the numerical controls and simulation state.
     SimulationContext() {
-        finiteVolumeStartupMode = 0;
-        finiteVolumeRelaxationFactor = 0.7;
-        velocityCorrectionRelaxationFactor = 0.9;
-        pressureCorrectionRelaxationFactor = 0.1;
-        gravitationalAcceleration = 9.82;
-        verticalY = 0;
-        pressureCorrectionIteration = 0;
-        solverTime = 0;
-        highResolutionScheme = 0;
-        holdupAdvectionScheme = 1;
-        deferredHighResolutionCorrection = 1;
-        regularGridCellCountX = 0;
-        regularGridCellCountY = 0;
-        pressureVelocityCouplingMethod = 0;
-        gravityAngleY = 0.;
-        gravityAngleX = 0.;
+        partidaVF = 0;
+        relaxVF = 0.7;
+        relaxVFExpli = 0.9;
+        relaxVFPcor = 0.1;
+        gravVF = 9.82;
+        vertY = 0;
+        iterPresCor = 0;
+        tempo = 0;
+        nvfHR = 0;
+        nvfHRHol = 1;
+        atrasaHR = 1;
+        nxMH = 0;
+        nyMH = 0;
+        metodoAcopPV = 0;
+        angY = 0.;
+        angX = 0.;
         xmin = 0;
         xmax = 0;
         ymin = 0;
         ymax = 0;
-        maxYCellIndex = 0;
-        bodyForceDensityFactor = 1.;
-        meshDistortionCorrectionFactor = 0.;
-        residualAggregationMode = 0;
-        targetCflNumber = 0.5;
-        hasPhaseInterface = 0;
-        finiteVolumeRestartRequested = 0;
-        volumeOfFluidEnabled = 1;
-        bodyForceCorrectionMode = 1;
-        liquidPhaseIndex = 0;
-        gasPhaseIndex = 0;
-        centerX = 0;
-        centerY = 0;
-        finiteVolumeMaterialCount = 0;
-        thermalCouplingEnabled = 0;
+        eleYmaxWall = 0;
+        mulFC = 1.;
+        corrigeDistor = 0.;
+        tipoRes = 0;
+        cflG = 0.5;
+        temInterface = 0;
+        reiniciaVF = 0;
+        aplicaVOF = 1;
+        correcForcCorp = 1;
+        iliq = 0;
+        igas = 0;
+        centroX = 0;
+        centroY = 0;
+        nmaterialVF = 0;
+        acop = 0;
         couplingAngle = 0;
         wallTemperature = 0;
-        ambientTemperature = 0;
-        ambientVelocity = 0;
-        ambientModel = 0;
-        simulationTime = 0;
-        timeStepIndex = 0;
-        smallValueTolerance = 1e-9;
-        condensationVoidFractionThreshold = 1e-9;
-        fractionRestartVelocityThreshold = 1e-5;
-        propertyIterationLimitCount = 0;
-        networkSimulationTime = 0;
-        networkFinalTime = 0;
-        maximumGasOilRatio = 9400000.;
-        networkMode = 0;
-        networkFluidMode = 1;
-        gasLiftRingNetworkEnabled = 0;
-        parallelNetworkMode = 0;
-        networkIteration = 0;
-        networkRestartRequested = 1;
-        networkTimeStep = 0;
-        totalInletArea = 0;
-        estimatedStandardLiquidFlowRate = 0;
-        estimatedStandardGasFlowRate = 0;
-        networkRelaxationFactor = 0.5;
-        networkTransientEnabled = 0;
-        transientNetworkIteration = 0;
-        networkIndex = -1;
-        branchIndex = -1;
-        branchCheckEnabled = 0;
-        networkFluidBalanceMode = 0;
-        networkNormRelativeChange = 1000;
-        previousNetworkNorm = 10000;
+        tAmb = 0;
+        vAmb = 0;
+        amb = 0;
+        lixo5 = 0;
+        contador = 0;
+        localtiny = 1e-9;
+        CritCond = 1e-9;
+        CritDTMin = 1e-5;
+        contaExit = 0;
+        lixo5R = 0;
+        TmaxR = 0;
+        RGOMax = 9400000.;
+        chaverede = 0;
+        fluidoRede = 1;
+        chaveAnelGL = 0;
+        chaveRedeParalela = 0;
+        iterRede = 0;
+        restartRede = 1;
+        dtrede = 0;
+        somaarea = 0;
+        somavaz = 0;
+        somavazG = 0;
+        relax = 0.5;
+        chaveredeT = 0;
+        iterRedeT = 0;
+        qualRede = -1;
+        qualTramo = -1;
+        verificaTramo = 0;
+        tipoFluidoRedeGlob = 0;
+        erroRede = 1000;
+        norma0 = 10000;
         double MPI = 3.14159265359;
-        referenceFlowArea = 0.25 * MPI * (4 * 4) * 2.54 * 2.54 / 10000;
-        threadCount = 1;
-        solverThreadCount = 1;
-        networkThreadCount = 1;
-        poisson3DThreadCount = 1;
-        transientPropertyMode = 0;
-        transientSimulationEnabled = 0;
-        parametricCaseIndex = 0;
-        branchCount = 1;
-        driftFluxModel = 1;
-        temporaryBlackOilMode = 0;
+        arearef = 0.25 * MPI * (4 * 4) * 2.54 * 2.54 / 10000;
+        numthreads = 1;
+        ntrd = 1;
+        ntrdGlob = 1;
+        ntrd3DP = 1;
+        modoTransiente = 0;
+        simulaTransiente = 0;
+        sequenciaAP = 0;
+        narq = 1;
+        tipoModeloDrift = 1;
+        blackOilTemp = 0;
     }
     /// Assigns shared settings and runtime state from other.
-    SimulationContext &operator=(SimulationContext &other) {
-        if (this != &other) {
-            finiteVolumeStartupMode = other.finiteVolumeStartupMode;
-            finiteVolumeRelaxationFactor = other.finiteVolumeRelaxationFactor;
-            velocityCorrectionRelaxationFactor = other.velocityCorrectionRelaxationFactor;
-            pressureCorrectionRelaxationFactor = other.pressureCorrectionRelaxationFactor;
-            gravitationalAcceleration = other.gravitationalAcceleration;
-            verticalY = other.verticalY;
-            pressureCorrectionIteration = other.pressureCorrectionIteration;
-            solverTime = other.solverTime;
-            highResolutionScheme = other.highResolutionScheme;
-            holdupAdvectionScheme = other.holdupAdvectionScheme;
-            deferredHighResolutionCorrection = other.deferredHighResolutionCorrection;
-            regularGridCellCountX = other.regularGridCellCountX;
-            regularGridCellCountY = other.regularGridCellCountY;
-            pressureVelocityCouplingMethod = other.pressureVelocityCouplingMethod;
-            gravityAngleY = other.gravityAngleY;
-            gravityAngleX = other.gravityAngleX;
-            xmin = other.xmin;
-            xmax = other.xmax;
-            ymin = other.ymin;
-            ymax = other.ymax;
-            maxYCellIndex = other.maxYCellIndex;
-            bodyForceDensityFactor = other.bodyForceDensityFactor;
-            meshDistortionCorrectionFactor = other.meshDistortionCorrectionFactor;
-            residualAggregationMode = other.residualAggregationMode;
-            targetCflNumber = other.targetCflNumber;
-            hasPhaseInterface = other.hasPhaseInterface;
-            finiteVolumeRestartRequested = other.finiteVolumeRestartRequested;
-            volumeOfFluidEnabled = other.volumeOfFluidEnabled;
-            bodyForceCorrectionMode = other.bodyForceCorrectionMode;
-            liquidPhaseIndex = other.liquidPhaseIndex;
-            gasPhaseIndex = other.gasPhaseIndex;
-            centerX = other.centerX;
-            centerY = other.centerY;
-            finiteVolumeMaterialCount = other.finiteVolumeMaterialCount;
-            thermalCouplingEnabled = other.thermalCouplingEnabled;
-            couplingAngle = other.couplingAngle;
-            wallTemperature = other.wallTemperature;
-            ambientTemperature = other.ambientTemperature;
-            ambientVelocity = other.ambientVelocity;
-            ambientModel = other.ambientModel;
-            simulationTime = other.simulationTime;
-            timeStepIndex = other.timeStepIndex;
-            smallValueTolerance = other.smallValueTolerance;
-            condensationVoidFractionThreshold = other.condensationVoidFractionThreshold;
-            fractionRestartVelocityThreshold = other.fractionRestartVelocityThreshold;
-            propertyIterationLimitCount = other.propertyIterationLimitCount;
-            networkSimulationTime = other.networkSimulationTime;
-            networkFinalTime = other.networkFinalTime;
-            maximumGasOilRatio = other.maximumGasOilRatio;
-            networkMode = other.networkMode;
-            networkFluidMode = other.networkFluidMode;
-            gasLiftRingNetworkEnabled = other.gasLiftRingNetworkEnabled;
-            parallelNetworkMode = other.parallelNetworkMode;
-            networkIteration = other.networkIteration;
-            networkRestartRequested = other.networkRestartRequested;
-            networkTimeStep = other.networkTimeStep;
-            totalInletArea = other.totalInletArea;
-            estimatedStandardLiquidFlowRate = other.estimatedStandardLiquidFlowRate;
-            estimatedStandardGasFlowRate = other.estimatedStandardGasFlowRate;
-            networkRelaxationFactor = other.networkRelaxationFactor;
-            networkTransientEnabled = other.networkTransientEnabled;
-            transientNetworkIteration = other.networkIteration;
-            networkIndex = other.networkIndex;
-            branchIndex = other.branchIndex;
-            branchCheckEnabled = other.branchCheckEnabled;
-            networkFluidBalanceMode = other.networkFluidBalanceMode;
-            networkNormRelativeChange = other.networkNormRelativeChange;
-            previousNetworkNorm = other.previousNetworkNorm;
-            referenceFlowArea = other.referenceFlowArea;
-            threadCount = other.threadCount;
-            solverThreadCount = other.solverThreadCount;
-            networkThreadCount = other.networkThreadCount;
-            poisson3DThreadCount = other.poisson3DThreadCount;
-            transientPropertyMode = other.transientPropertyMode;
-            transientSimulationEnabled = other.transientSimulationEnabled;
-            parametricCaseIndex = other.parametricCaseIndex;
-            branchCount = other.branchCount;
-            driftFluxModel = other.driftFluxModel;
-            temporaryBlackOilMode = other.temporaryBlackOilMode;
+    SimulationContext &operator=(SimulationContext &vtemp) {
+        if (this != &vtemp) {
+            partidaVF = vtemp.partidaVF;
+            relaxVF = vtemp.relaxVF;
+            relaxVFExpli = vtemp.relaxVFExpli;
+            relaxVFPcor = vtemp.relaxVFPcor;
+            gravVF = vtemp.gravVF;
+            vertY = vtemp.vertY;
+            iterPresCor = vtemp.iterPresCor;
+            tempo = vtemp.tempo;
+            nvfHR = vtemp.nvfHR;
+            nvfHRHol = vtemp.nvfHRHol;
+            atrasaHR = vtemp.atrasaHR;
+            nxMH = vtemp.nxMH;
+            nyMH = vtemp.nyMH;
+            metodoAcopPV = vtemp.metodoAcopPV;
+            angY = vtemp.angY;
+            angX = vtemp.angX;
+            xmin = vtemp.xmin;
+            xmax = vtemp.xmax;
+            ymin = vtemp.ymin;
+            ymax = vtemp.ymax;
+            eleYmaxWall = vtemp.eleYmaxWall;
+            mulFC = vtemp.mulFC;
+            corrigeDistor = vtemp.corrigeDistor;
+            tipoRes = vtemp.tipoRes;
+            cflG = vtemp.cflG;
+            temInterface = vtemp.temInterface;
+            reiniciaVF = vtemp.reiniciaVF;
+            aplicaVOF = vtemp.aplicaVOF;
+            correcForcCorp = vtemp.correcForcCorp;
+            iliq = vtemp.iliq;
+            igas = vtemp.igas;
+            centroX = vtemp.centroX;
+            centroY = vtemp.centroY;
+            nmaterialVF = vtemp.nmaterialVF;
+            acop = vtemp.acop;
+            couplingAngle = vtemp.couplingAngle;
+            wallTemperature = vtemp.wallTemperature;
+            tAmb = vtemp.tAmb;
+            vAmb = vtemp.vAmb;
+            amb = vtemp.amb;
+            lixo5 = vtemp.lixo5;
+            contador = vtemp.contador;
+            localtiny = vtemp.localtiny;
+            CritCond = vtemp.CritCond;
+            CritDTMin = vtemp.CritDTMin;
+            contaExit = vtemp.contaExit;
+            lixo5R = vtemp.lixo5R;
+            TmaxR = vtemp.TmaxR;
+            RGOMax = vtemp.RGOMax;
+            chaverede = vtemp.chaverede;
+            fluidoRede = vtemp.fluidoRede;
+            chaveAnelGL = vtemp.chaveAnelGL;
+            chaveRedeParalela = vtemp.chaveRedeParalela;
+            iterRede = vtemp.iterRede;
+            restartRede = vtemp.restartRede;
+            dtrede = vtemp.dtrede;
+            somaarea = vtemp.somaarea;
+            somavaz = vtemp.somavaz;
+            somavazG = vtemp.somavazG;
+            relax = vtemp.relax;
+            chaveredeT = vtemp.chaveredeT;
+            iterRedeT = vtemp.iterRede;
+            qualRede = vtemp.qualRede;
+            qualTramo = vtemp.qualTramo;
+            verificaTramo = vtemp.verificaTramo;
+            tipoFluidoRedeGlob = vtemp.tipoFluidoRedeGlob;
+            erroRede = vtemp.erroRede;
+            norma0 = vtemp.norma0;
+            arearef = vtemp.arearef;
+            numthreads = vtemp.numthreads;
+            ntrd = vtemp.ntrd;
+            ntrdGlob = vtemp.ntrdGlob;
+            ntrd3DP = vtemp.ntrd3DP;
+            modoTransiente = vtemp.modoTransiente;
+            simulaTransiente = vtemp.simulaTransiente;
+            sequenciaAP = vtemp.sequenciaAP;
+            narq = vtemp.narq;
+            tipoModeloDrift = vtemp.tipoModeloDrift;
+            blackOilTemp = vtemp.blackOilTemp;
         }
         return *this;
     }

@@ -49,7 +49,7 @@ class solverP3D {
     int kontaTempo;
     int itera;
     int penalizaDt;
-    SimulationContext *simulationContext;
+    SimulationContext *DGP3D;
     int rank;
     int precn;
     SparseMtx<double> matglob;

@@ -19,8 +19,8 @@ struct CaptionTranslator {
     int languageCode;
 
     /// Returns the Portuguese or English caption without copying its text.
-    const char *operator()(const char *ptBrText, const char *enText) const {
-        return output_i18n::tr(languageCode, ptBrText, enText);
+    const char *operator()(const char *pt, const char *en) const {
+        return output_i18n::tr(languageCode, pt, en);
     }
 };
 
@@ -94,7 +94,7 @@ void writeCrossSectionCaptions(std::ostream &trendFile, const CaptionTranslator 
 /// Uses the output-path prefix and either the AP suffix or the branch and network indices.
 /// Outside a network, a rounded position is written as a double (exponent form at or above 1e6).
 std::string lineTrendFileName(const TrendState &state, const char *prefix,
-                         int position, int networkIndex, bool roundedPosition);
+                         int position, int nrede, bool roundedPosition);
 
 /// Returns the file-name position in metres and the zero-based layer and discretization indices.
 /// The position is trend.comp; trend.posic is the separate mesh-cell index.
@@ -106,35 +106,35 @@ std::string crossSectionTrendFileName(const TrendState &state, const char *prefi
 
 /// Records the file name in arqRelatorioPerfis unless this is an injection-well simulation.
 /// Emits a line terminator and synchronizes the report stream.
-void reportProducedFile(const TrendState &state, const std::string &fileName);
+void reportProducedFile(const TrendState &state, const std::string &tmp);
 
 /// Opens the file with the supplied mode, calls writeContent, optionally emits a blank line,
 /// closes the file, and records its name in the profile report. The report operation follows
 /// normal completion of writing and closing, including stream failures that do not throw.
 template <typename WriteContent>
-void produceTrendFile(const TrendState &state, const std::string &fileName,
+void produceTrendFile(const TrendState &state, const std::string &tmp,
                       std::ios_base::openmode mode, bool blankLineBeforeClose,
                       WriteContent writeContent);
 
 /// Returns count minus countBase plus one: the number of candidate rows to inspect,
 /// including the recording position where the trailing sentinel is expected.
-int pendingRowCount(const TrendSeries &series, int trendIndex);
+int pendingRowCount(const TrendSeries &series, int i);
 
 /// Returns the selected trend buffer, first scan row, inclusive scan size and column count.
-SampleWindow windowOf(const TrendSeries &series, int trendIndex, int columnCount);
+SampleWindow windowOf(const TrendSeries &series, int i, int columnCount);
 
 /// Truncates the file and calls writeCaptions only when printPassCount equals one.
 /// The optional final blank line is emitted independently of the caption guard.
 /// Closes the file before recording its name in the profile report.
 template <typename WriteCaptions>
-void writeTrendHeaderFile(const TrendState &state, const std::string &fileName,
+void writeTrendHeaderFile(const TrendState &state, const std::string &tmp,
                           WriteCaptions writeCaptions, bool blankLineBeforeClose);
 
 /// Appends candidate rows until their scan limit or a column-zero value at or below the end marker.
 /// When supported, AP outside a network prefixes each row with sequenciaAP. Values retain the
 /// configured width and precision. The optional final blank line is emitted after the scan,
 /// even when no sample row is written. Closes the file before reporting its name.
-void writeTrendRowsFile(const TrendState &state, const std::string &fileName,
+void writeTrendRowsFile(const TrendState &state, const std::string &tmp,
                         const SampleWindow &window, bool supportsApSequence,
                         bool blankLineBeforeClose);
 

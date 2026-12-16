@@ -104,8 +104,8 @@ class TransCal {
     // Buried-pipeline heat transfer model
     solverP poisson2D;
     int indCel;
-    SimulationContext *simulationContext;
-    TransCal(SimulationContext *context = 0, const DadosGeo vgeom = DadosGeo(), const int vpermanente = -1, const int *const vncamada = 0,
+    SimulationContext *vg1dSP;
+    TransCal(SimulationContext *Vvg1dSP = 0, const DadosGeo vgeom = DadosGeo(), const int vpermanente = -1, const int *const vncamada = 0,
              const double *const vdrcamada = 0, double **const vTcamada = 0, const double vTint = 0.,
              const double vTextern1 = 0., const double vTextern2 = 0., const double vVint = 0.,
              const double vVextern1 = 0.,

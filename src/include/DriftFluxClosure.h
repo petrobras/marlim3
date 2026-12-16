@@ -17,34 +17,34 @@ namespace driftflux {
 namespace correlations {
 
 /// Evaluates C0 and Ud using the Bhagwat-Ghajar drift-flux correlation.
-void BhagwatGhajar(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                   double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                   double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                   double horizontalDriftSign);
+void BhagwatGhajar(double rhol, double gasDensity, double tensup, double voidFraction,
+                   double mixtureReynolds, double reymixL, double gasFlowRate, double ul1,
+                   double diameter, double rug, double tet, double &c0, double &ud,
+                   double correcHor);
 
 /// Evaluates C0 and Ud using the Bhagwat-Ghajar drift-flux correlation.
-void BhagwatGhajarMod(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                      double mixtureReynolds, double liquidReynolds, double gasFlowRate,
-                      double liquidFlowRate, double diameter, double roughness, double inclinationAngle,
-                      double &c0, double &ud, double horizontalDriftSign);
+void BhagwatGhajarMod(double rhol, double gasDensity, double tensup, double voidFraction,
+                      double reymix, double liquidReynolds, double gasFlowRate,
+                      double ul1, double diameter, double rug, double tet,
+                      double &c0, double &ud, double correcHor);
 
 /// Evaluates C0 and Ud using the Choi drift-flux correlation.
-void Choi(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-          double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-          double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-          double horizontalDriftSign);
+void Choi(double rhol, double rhog, double tensup, double alf,
+          double reymix, double reymixL, double ug1, double ul1,
+          double dia, double rug, double tet, double &c0, double &ud,
+          double correcHor);
 
 /// Evaluates C0 and Ud using the Hibiki-Ishii drift-flux correlation.
-void HibikiIshii(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                 double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                 double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                 double horizontalDriftSign);
+void HibikiIshii(double rhol, double rhog, double tensup, double alf,
+                 double reymix, double reymixL, double ug1, double ul1,
+                 double dia, double rug, double tet, double &c0, double &ud,
+                 double correcHor);
 
 /// Evaluates C0 and Ud using the Franca-Lahey drift-flux correlation.
-void FrancaLahey(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                 double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                 double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                 double horizontalDriftSign);
+void FrancaLahey(double rhol, double rhog, double tensup, double alf,
+                 double reymix, double reymixL, double ug1, double ul1,
+                 double dia, double rug, double tet, double &c0, double &ud,
+                 double correcHor);
 
 /// Correlation selected by the aggregators below, resolved from the integer
 /// configuration field before the call.
@@ -69,32 +69,32 @@ void FrancaLahey(double liquidDensity, double gasDensity, double surfaceTension,
 /// The values are the ones documented above. Each regime accepts its own subset
 /// and ignores the rest, so the fields are not interchangeable.
 struct RegimeSelectors {
-    int dispersed;    ///< arq.CorreDisper, accepts 0, 1, 4 and 5.
-    int annularChurn; ///< arq.CorreAnular, accepts 3 as well.
+    int CorreDisper;    ///< arq.CorreDisper, accepts 0, 1, 4 and 5.
+    int CorreAnular; ///< arq.CorreAnular, accepts 3 as well.
     int stratified;   ///< arq.CorreEstrat, accepts 2 as well.
 };
 
 /// Evaluates C0 and Ud for dispersed flow, using the already-resolved
 /// correlationIndex (arq.CorreDisper at the call site) instead of reading the
 /// configuration itself.
-void C0UdDisperso(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
+void C0UdDisperso(double rhol, double gasDensity, double tensup, double voidFraction,
                   double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                  double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                  double horizontalDriftSign, int estabCol, int correlationIndex);
+                  double diameter, double rug, double tet, double &c0, double &ud,
+                  double correcHor, int estabCol, int correlationIndex);
 
 /// Evaluates C0 and Ud for annular or churn flow, using the already-resolved
 /// correlationIndex (arq.CorreAnular at the call site).
-void C0UdAnularChurn(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
+void C0UdAnularChurn(double rhol, double gasDensity, double tensup, double voidFraction,
                      double mixtureReynolds, double liquidReynolds, double gasFlowRate,
-                     double liquidFlowRate, double diameter, double roughness, double inclinationAngle,
-                     double &c0, double &ud, double horizontalDriftSign, int estabCol, int correlationIndex);
+                     double liquidFlowRate, double diameter, double rug, double tet,
+                     double &c0, double &ud, double correcHor, int estabCol, int correlationIndex);
 
 /// Evaluates C0 and Ud for stratified flow, using the already-resolved
 /// correlationIndex (arq.CorreEstrat at the call site).
-void C0UdEstratificado(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
+void C0UdEstratificado(double rhol, double gasDensity, double tensup, double voidFraction,
                        double mixtureReynolds, double liquidReynolds, double gasFlowRate,
-                       double liquidFlowRate, double diameter, double roughness, double inclinationAngle,
-                       double &c0, double &ud, double horizontalDriftSign, int estabCol,
+                       double liquidFlowRate, double diameter, double rug, double tet,
+                       double &c0, double &ud, double correcHor, int estabCol,
                        int correlationIndex);
 
 }  // namespace correlations
@@ -124,49 +124,49 @@ namespace coefficient {
 /// at all.
 struct ClosureState {
     /// The cell array -- SProd::celula. Written as well as read.
-    Cel *const &cells;
+    Cel *const &celula;
     /// Index of the last cell -- SProd::ncel.
-    const int &lastCell;
+    const int &ncel;
     /// Shared 1D globals; only localtiny is read, plus the pointer handed to
     /// the flow-pattern map -- SProd::simulationContext.
-    SimulationContext *const &globals;
+    SimulationContext *const &vg1dSP;
     /// Input deck -- SProd::arq. Read for mapaArranjo, escorregaTran,
     /// escorregaPerm and AceleraConvergPerm.
-    const Ler &input;
+    const Ler &arq;
     /// Correlation choice per regime -- SProd::arq's CorreDisper, CorreAnular
     /// and CorreEstrat. Held by value: the input never changes them once read.
     correlations::RegimeSelectors selectors;
 
     /// Gas temperature at the surface -- SProd::tGSup.
-    const double &gasSurfaceTemperature;
+    const double &tGSup;
     /// Inlet void fraction -- SProd::alfE. Read by the initialisation variants.
-    const double &inletVoidFraction;
+    const double &alfE;
     /// Inlet column fraction -- SProd::betaE.
-    const double &inletComplementaryFraction;
+    const double &betaE;
     /// Inlet pressure -- SProd::presE.
-    const double &inletPressure;
+    const double &presE;
     /// Inlet temperature -- SProd::tempE.
-    const double &inletTemperature;
+    const double &tempE;
     /// Steady-state iteration counter -- SProd::steadyIteration.
-    const int &steadyIteration;
+    const int &iterperm;
 };
 
 /// Slip parameters at a production-line face, from the instantaneous state.
-void instantaneous(const ClosureState &state, int cellIndex, double &c0, double &ud);
+void instantaneous(const ClosureState &state, int ind, double &c0, double &ud);
 
 /// Slip parameters for the intermediate network state, from the buffered
 /// fields.
-void buffered(const ClosureState &state, int cellIndex, double &c0, double &ud);
+void buffered(const ClosureState &state, int ind, double &c0, double &ud);
 
 /// Slip parameters at the inlet of an internal network section.
-void initialization(const ClosureState &state, int cellIndex, double &c0, double &ud);
+void initialization(const ClosureState &state, int ind, double &c0, double &ud);
 
 /// Slip parameters at the inlet of an internal network section, from the
 /// buffered fields.
-void bufferedInitialization(const ClosureState &state, int cellIndex, double &c0, double &ud);
+void bufferedInitialization(const ClosureState &state, int ind, double &c0, double &ud);
 
 /// Steady-state slip parameters at a downstream face.
-void steadyState(const ClosureState &state, int cellIndex, double &c0, double &ud);
+void steadyState(const ClosureState &state, int ind, double &c0, double &ud);
 
 }  // namespace coefficient
 }  // namespace driftflux

@@ -41,9 +41,9 @@ class solverP {
     malha2d malha;
     int kontaTempo;
     int indCel;
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
     int precn;
-    solverP(SimulationContext *context, string nomeArquivoEntrada, double vCondGlob = 0., double vCondLoc = 0., double vhE = 0., double vhInt = 0.,
+    solverP(SimulationContext *Vvg1dSP, string nomeArquivoEntrada, double vCondGlob = 0., double vCondLoc = 0., double vhE = 0., double vhInt = 0.,
             double vTint = 0., double vTamb = 0., double vdiamI = 0., double vdiamE = 0., int indcel = 0);
     solverP();
     solverP(const solverP &);

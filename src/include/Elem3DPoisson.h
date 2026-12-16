@@ -110,7 +110,7 @@ class elem3dPoisson {
     double *v2;
     double *v3;
 
-    SimulationContext *simulationContext; // Pointer to shared global data used by the three-dimensional model.
+    SimulationContext *DGP3D; // Pointer to shared global data used by the three-dimensional model.
 
     Vcr<double> TL;        // Right-hand-side vector of the local system.
     FullMtx<double> local; // Local system matrix.

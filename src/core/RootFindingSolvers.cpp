@@ -4,8 +4,8 @@
 
 namespace rootfinding {
 
-int sign(double value) {
-    if (value <= 0.)
+int sign(double var) {
+    if (var <= 0.)
         return -1;
     else
         return 1;

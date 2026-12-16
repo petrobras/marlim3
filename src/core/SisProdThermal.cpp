@@ -21,71 +21,71 @@ namespace sisprod::thermal {
 namespace {
 
 template <typename Axis>
-[[nodiscard]] int bracketingIndex(double value, int divisionCount, Axis &&axis,
+[[nodiscard]] int bracketingIndex(double value, int ndiv, Axis &&axis,
                                   int descendProbeOffset) {
     int index = 0;
-    int searchLow = 1;
-    int searchHigh = divisionCount + 1;
-    while (searchLow <= searchHigh) {
-        const int searchMiddle = (searchLow + searchHigh) / 2;
-        if (searchMiddle == 1) {
-            index = searchMiddle;
+    int e = 1;
+    int d = ndiv + 1;
+    while (e <= d) {
+        const int m = (e + d) / 2;
+        if (m == 1) {
+            index = m;
             break;
-        } else if (searchMiddle == divisionCount + 1 && axis(searchMiddle) == value) {
-            index = searchMiddle - 1;
-            break;
-        }
-        if (axis(searchMiddle) > value && axis(searchMiddle - 1) <= value) {
-            index = searchMiddle - 1;
+        } else if (m == ndiv + 1 && axis(m) == value) {
+            index = m - 1;
             break;
         }
-        if (axis(searchMiddle + descendProbeOffset) < value)
-            searchLow = searchMiddle + 1;
+        if (axis(m) > value && axis(m - 1) <= value) {
+            index = m - 1;
+            break;
+        }
+        if (axis(m + descendProbeOffset) < value)
+            e = m + 1;
         else
-            searchHigh = searchMiddle - 1;
+            d = m - 1;
     }
     return index;
 }
 
-[[nodiscard]] SourceEnthalpy sourceEnthalpyOf(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    double sourceTemperature = cell.temp;
-    double sourceGasEnthalpy;
-    double sourceLiquidEnthalpy;
+[[nodiscard]] SourceEnthalpy sourceEnthalpyOf(const ThermalState &state, int i) {
+    Cel &cell = state.celula[i];
+    double tfonte = cell.temp;
+    double hgF;
+    double hlF;
     double hcF = 0.;
 
     if (cell.acsr.tipo == kAccessoryGasInjection) {
-        sourceTemperature = cell.acsr.injg.temp;
-        sourceGasEnthalpy = cell.acsr.injg.FluidoPro.EntalpGas(cell.pres, sourceTemperature);
-        sourceLiquidEnthalpy = 0;
+        tfonte = cell.acsr.injg.temp;
+        hgF = cell.acsr.injg.FluidoPro.EntalpGas(cell.pres, tfonte);
+        hlF = 0;
         hcF = 0;
     } else if (cell.acsr.tipo == kAccessoryLiquidInjection) {
-        sourceTemperature = cell.acsr.injl.temp;
-        sourceGasEnthalpy = cell.acsr.injl.FluidoPro.EntalpGas(cell.pres, sourceTemperature);
-        sourceLiquidEnthalpy = cell.acsr.injl.FluidoPro.EntalpLiq(cell.pres, sourceTemperature);
-        hcF = cell.acsr.injl.fluidocol.CalorLiq(cell.pres, sourceTemperature) * sourceTemperature;
+        tfonte = cell.acsr.injl.temp;
+        hgF = cell.acsr.injl.FluidoPro.EntalpGas(cell.pres, tfonte);
+        hlF = cell.acsr.injl.FluidoPro.EntalpLiq(cell.pres, tfonte);
+        hcF = cell.acsr.injl.fluidocol.CalorLiq(cell.pres, tfonte) * tfonte;
     } else if (cell.acsr.tipo == kAccessoryInflowPerformance) {
-        sourceTemperature = cell.acsr.ipr.Tres;
-        sourceGasEnthalpy = cell.acsr.ipr.FluidoPro.EntalpGas(cell.pres, sourceTemperature);
-        sourceLiquidEnthalpy = cell.acsr.ipr.FluidoPro.EntalpLiq(cell.pres, sourceTemperature);
+        tfonte = cell.acsr.ipr.Tres;
+        hgF = cell.acsr.ipr.FluidoPro.EntalpGas(cell.pres, tfonte);
+        hlF = cell.acsr.ipr.FluidoPro.EntalpLiq(cell.pres, tfonte);
         hcF = 0;
     } else if (cell.acsrL != 0) {
-        return upstreamSourceEnthalpyOf(state, cellIndex);
+        return upstreamSourceEnthalpyOf(state, i);
     } else {
-        sourceGasEnthalpy = 0.;
-        sourceLiquidEnthalpy = 0.;
+        hgF = 0.;
+        hlF = 0.;
     }
-    return SourceEnthalpy{.gasEnthalpy = sourceGasEnthalpy,
-                          .liquidEnthalpy = sourceLiquidEnthalpy,
+    return SourceEnthalpy{.hgF = hgF,
+                          .hlF = hlF,
                           .hcF = hcF};
 }
 
 [[nodiscard]] bool accessoryImposesPressureJump(const ThermalState &state,
-                                                int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+                                                int i) {
+    Cel &cell = state.celula[i];
     return (cell.acsr.tipo == kAccessoryChoke &&
             cell.acsr.chk.AreaGarg <=
-                (1e-3 + state.input.master1.razareaativ) *
+                (1e-3 + state.arq.master1.razareaativ) *
                     cell.duto.area) ||
            (cell.acsr.tipo == kAccessoryPump &&
             cell.acsr.bcs.freq > 0) ||
@@ -98,467 +98,467 @@ template <typename Axis>
 }
 
 [[nodiscard]] CellFlowBasis cellFlowBasisOf(const ThermalState &state, int cellIndex) {
-    SimulationContext &globals = *state.globals;
-    Cel &cell = state.cells[cellIndex];
-    const bool cellHasGas = cell.alf > globals.smallValueTolerance;
-    const bool cellHasLiquid = cell.alf < 1. - globals.smallValueTolerance;
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &cell = state.celula[cellIndex];
+    const bool cellHasGas = cell.alf > globals.localtiny;
+    const bool cellHasLiquid = cell.alf < 1. - globals.localtiny;
     double diameter = cell.duto.a;
     double flowArea = 0.25 * std::numbers::pi * diameter * diameter;
     double meanVoidFraction = cell.alf;
     double betmed = cell.bet;
     const bool useCellFlow =
         cellIndex > 0 &&
-        (state.cells[cellIndex - 1].acsr.tipo != kAccessoryChoke ||
-         state.cells[cellIndex - 1].acsr.chk.AreaGarg >
-             (1e-3 + state.input.master1.razareaativ) * state.cells[cellIndex - 1].duto.area);
-    const Cel &donor = useCellFlow || cellIndex == state.lastCell
+        (state.celula[cellIndex - 1].acsr.tipo != kAccessoryChoke ||
+         state.celula[cellIndex - 1].acsr.chk.AreaGarg >
+             (1e-3 + state.arq.master1.razareaativ) * state.celula[cellIndex - 1].duto.area);
+    const Cel &donor = useCellFlow || cellIndex == state.ncel
                            ? cell
-                           : state.cells[cellIndex + 1];
+                           : state.celula[cellIndex + 1];
     const double meanSuperficialGasVelocity = cellHasGas ? donor.QG / flowArea : 0.;
     const double meanSuperficialLiquidVelocity = cellHasLiquid ? donor.QL / flowArea : 0.;
-    return CellFlowBasis{.flowArea = flowArea,
-                         .voidFraction = meanVoidFraction,
+    return CellFlowBasis{.area = flowArea,
+                         .alfmed = meanVoidFraction,
                          .betmed = betmed,
-                         .gasSuperficialVelocity = meanSuperficialGasVelocity,
-                         .liquidSuperficialVelocity = meanSuperficialLiquidVelocity};
+                         .ugsmed = meanSuperficialGasVelocity,
+                         .ulsmed = meanSuperficialLiquidVelocity};
 }
 
 [[nodiscard]] TemperatureTransport temperatureTransportOf(const ThermalState &state,
                                                           int cellIndex) {
-    const Cel &cell = state.cells[cellIndex];
+    const Cel &cell = state.celula[cellIndex];
     const CellFlowBasis flow = cellFlowBasisOf(state, cellIndex);
     const double liquidDensity = (1. - flow.betmed) * cell.rpC + flow.betmed * cell.rcC;
-    const double liquidSpecificHeat = (1. - flow.betmed) * cell.flui.CalorLiq(cell.presini, cell.temp) +
+    const double cpl = (1. - flow.betmed) * cell.flui.CalorLiq(cell.presini, cell.temp) +
                                       flow.betmed * cell.fluicol.CalorLiq(cell.presini, cell.temp);
     const double gasSpecificHeat = cell.flui.CalorGas(cell.presini, cell.temp);
-    const double gasSpecificHeatConstantVolume = cell.flui.CalorGasVolMod(cell.presini, cell.temp, cell.rgC);
-    const double timeCoefficient = (liquidDensity * (1 - flow.voidFraction) * liquidSpecificHeat +
-                                    cell.rgC * flow.voidFraction * gasSpecificHeatConstantVolume) * flow.flowArea;
-    const double spatialCoefficient = (liquidDensity * flow.liquidSuperficialVelocity * liquidSpecificHeat +
-                                       cell.rgC * flow.gasSuperficialVelocity * gasSpecificHeat) * flow.flowArea;
+    const double cvg = cell.flui.CalorGasVolMod(cell.presini, cell.temp, cell.rgC);
+    const double coefTempo = (liquidDensity * (1 - flow.alfmed) * cpl +
+                                    cell.rgC * flow.alfmed * cvg) * flow.area;
+    const double spatialCoefficient = (liquidDensity * flow.ulsmed * cpl +
+                                       cell.rgC * flow.ugsmed * gasSpecificHeat) * flow.area;
     return TemperatureTransport{.flow = flow,
                                 .liquidDensity = liquidDensity,
-                                .liquidSpecificHeat = liquidSpecificHeat,
-                                .gasSpecificHeat = gasSpecificHeat,
-                                .timeCoefficient = timeCoefficient,
+                                .cpl = cpl,
+                                .cpg = gasSpecificHeat,
+                                .coefTempo = coefTempo,
                                 .spatialCoefficient = spatialCoefficient};
 }
 
 
 TemperatureBalance prepareTemperatureBalance(const ThermalState &state,
-                                             int cellIndex,
+                                             int i,
                                              int steadyStateMode,
                                              const TemperatureTransport &transport) {
-    Cel &cell = state.cells[cellIndex];
-    double cellLength = cell.dx;
-    double meanCellLength;
-    if (cellIndex > 0)
-        meanCellLength = 0.5 * (cell.dx + state.cells[cellIndex - 1].dx);
+    Cel &cell = state.celula[i];
+    double dx = cell.dx;
+    double dxmed;
+    if (i > 0)
+        dxmed = 0.5 * (cell.dx + state.celula[i - 1].dx);
     else
-        meanCellLength = 0.5 * cell.dx;
+        dxmed = 0.5 * cell.dx;
     const CellFlowBasis &basis = transport.flow;
-    const double flowArea = basis.flowArea;
-    const double meanVoidFraction = basis.voidFraction;
+    const double area = basis.area;
+    const double alfmed = basis.alfmed;
     const double betmed = basis.betmed;
-    const double meanSuperficialGasVelocity = basis.gasSuperficialVelocity;
-    const double meanSuperficialLiquidVelocity = basis.liquidSuperficialVelocity;
-    double referenceMixtureVelocity = fabs(meanSuperficialGasVelocity) + fabs(meanSuperficialLiquidVelocity);
-    double producedLiquidDensity = cell.rpC;
-    double complementaryDensity = cell.rcC;
-    double liquidDensity = transport.liquidDensity;
-    double gasDensity = cell.rgC;
-    double liquidSpecificHeat = transport.liquidSpecificHeat;
-    double gasSpecificHeat = transport.gasSpecificHeat;
-    double liquidJouleThomson = (1. - betmed) * cell.flui.JTL(cell.presini, cell.temp) - betmed / complementaryDensity;
+    const double ugsmed = basis.ugsmed;
+    const double ulsmed = basis.ulsmed;
+    double JmixRef = fabs(ugsmed) + fabs(ulsmed);
+    double rp = cell.rpC;
+    double rc = cell.rcC;
+    double rhol = transport.liquidDensity;
+    double rhog = cell.rgC;
+    double cpl = transport.cpl;
+    double cpg = transport.cpg;
+    double liquidJouleThomson = (1. - betmed) * cell.flui.JTL(cell.presini, cell.temp) - betmed / rc;
     double gasJouleThomson = cell.flui.JTG(cell.presini, cell.temp, cell.rgC);
-    double hydrostaticPower = (liquidDensity * meanSuperficialLiquidVelocity + gasDensity * meanSuperficialGasVelocity) * flowArea * kGravity * sin(cell.duto.teta);
+    double hidro = (rhol * ulsmed + rhog * ugsmed) * area * kGravity * sin(cell.duto.teta);
 
     cell.calor.Tint = cell.temp;
-    if (cellIndex > 0)
-        cell.calor.dtL = cell.temp - state.cells[cellIndex - 1].tempini;
+    if (i > 0)
+        cell.calor.dtL = cell.temp - state.celula[i - 1].tempini;
     else
         cell.calor.dtL = 0;
-    cell.calor.Vint = meanSuperficialGasVelocity + meanSuperficialLiquidVelocity;
+    cell.calor.Vint = ugsmed + ulsmed;
     cell.calor.dt = cell.dt;
-    double liquidConductivity = (1. - betmed) * cell.flui.CondLiq(cell.presini, cell.temp) + betmed * cell.fluicol.CondLiq(cell.presini, cell.temp);
-    cell.calor.kint = liquidConductivity * (1 - meanVoidFraction) + cell.flui.CondGas(cell.presini, cell.temp) * meanVoidFraction;
-    cell.calor.cpint = liquidSpecificHeat * (1 - meanVoidFraction) + gasSpecificHeat * meanVoidFraction;
-    cell.calor.rhoint = liquidDensity * (1 - meanVoidFraction) + gasDensity * meanVoidFraction;
-    double liquidViscosity = (1. - betmed) * cell.mipC + betmed * cell.micC;
-    cell.calor.viscint = liquidViscosity * (1 - meanVoidFraction) * units::kPascalSecondPerCentipoise + cell.migC * meanVoidFraction * units::kPascalSecondPerCentipoise;
-    double temperaturePerturbation = cell.temp * 0.01;
+    double condliq = (1. - betmed) * cell.flui.CondLiq(cell.presini, cell.temp) + betmed * cell.fluicol.CondLiq(cell.presini, cell.temp);
+    cell.calor.kint = condliq * (1 - alfmed) + cell.flui.CondGas(cell.presini, cell.temp) * alfmed;
+    cell.calor.cpint = cpl * (1 - alfmed) + cpg * alfmed;
+    cell.calor.rhoint = rhol * (1 - alfmed) + rhog * alfmed;
+    double viscliq = (1. - betmed) * cell.mipC + betmed * cell.micC;
+    cell.calor.viscint = viscliq * (1 - alfmed) * units::kPascalSecondPerCentipoise + cell.migC * alfmed * units::kPascalSecondPerCentipoise;
+    double dtemp = cell.temp * 0.01;
     if (fabs(cell.temp) < 1e-15)
-        temperaturePerturbation = 0.1;
-    double liquidDensityChange = (1. - betmed) * cell.flui.MasEspLiq(cell.presini, cell.temp + temperaturePerturbation) +
-                                 betmed * cell.fluicol.MasEspFlu(cell.presini, cell.temp + temperaturePerturbation) - liquidDensity;
-    double gasDensityChange = cell.flui.MasEspGas(cell.presini, cell.temp + temperaturePerturbation) - gasDensity;
-    cell.calor.betint = -(1 / cell.calor.rhoint) * (liquidDensityChange * (1 - meanVoidFraction) + gasDensityChange * meanVoidFraction) / (temperaturePerturbation);
-    const double heatFlux = temperatureHeatFluxOf(state, cellIndex, steadyStateMode);
+        dtemp = 0.1;
+    double rholdT = (1. - betmed) * cell.flui.MasEspLiq(cell.presini, cell.temp + dtemp) +
+                                 betmed * cell.fluicol.MasEspFlu(cell.presini, cell.temp + dtemp) - rhol;
+    double rhogdT = cell.flui.MasEspGas(cell.presini, cell.temp + dtemp) - rhog;
+    cell.calor.betint = -(1 / cell.calor.rhoint) * (rholdT * (1 - alfmed) + rhogdT * alfmed) / (dtemp);
+    const double fluxcal = temperatureHeatFluxOf(state, i, steadyStateMode);
 
-    cell.fluxcalmed = heatFlux;
+    cell.fluxcalmed = fluxcal;
 
-    double pressureTimeCoefficient;
-    pressureTimeCoefficient = -cell.flui.CalorGasPresMod(cell.presini, cell.temp) * (gasDensity * meanVoidFraction * flowArea);
-    double pressureSpatialCoefficient = (liquidDensity * meanSuperficialLiquidVelocity * liquidJouleThomson + gasDensity * meanSuperficialGasVelocity * gasJouleThomson) * flowArea;
+    double coefPresTempo;
+    coefPresTempo = -cell.flui.CalorGasPresMod(cell.presini, cell.temp) * (rhog * alfmed * area);
+    double coefdxP = (rhol * ulsmed * liquidJouleThomson + rhog * ugsmed * gasJouleThomson) * area;
 
     return TemperatureBalance{
-        .cellLength = cellLength,
-        .meanCellLength = meanCellLength,
-        .flowArea = flowArea,
-        .voidFraction = meanVoidFraction,
-        .bet = betmed,
-        .gasSuperficialVelocity = meanSuperficialGasVelocity,
-        .liquidSuperficialVelocity = meanSuperficialLiquidVelocity,
-        .referenceMixtureVelocity = referenceMixtureVelocity,
-        .rp = producedLiquidDensity,
-        .rc = complementaryDensity,
-        .liquidDensity = liquidDensity,
-        .hydrostaticPower = hydrostaticPower,
-        .heatFlux = heatFlux,
-        .timeCoefficient = transport.timeCoefficient,
-        .pressureTimeCoefficient = pressureTimeCoefficient,
+        .dx = dx,
+        .dxmed = dxmed,
+        .area = area,
+        .alfmed = alfmed,
+        .betmed = betmed,
+        .ugsmed = ugsmed,
+        .ulsmed = ulsmed,
+        .JmixRef = JmixRef,
+        .rp = rp,
+        .rc = rc,
+        .rhol = rhol,
+        .hidro = hidro,
+        .fluxcal = fluxcal,
+        .coefTempo = transport.coefTempo,
+        .coefPresTempo = coefPresTempo,
         .temperatureSpatialCoefficient = transport.spatialCoefficient,
-        .pressureSpatialCoefficient = pressureSpatialCoefficient,
+        .coefdxP = coefdxP,
     };
 }
 
 double computeKineticTemperatureTerm(const ThermalState &state, int cellIndex,
                                      TemperatureBalance &balance) {
-    Cel &cell = state.cells[cellIndex];
-    double kineticTerm = 0;
+    Cel &cell = state.celula[cellIndex];
+    double cinetico = 0;
     double leftFaceMeanGasVelocity = 0;
     double leftFaceMeanLiquidVelocity = 0;
-    double rightFaceMeanGasVelocity = 0;
-    double rightFaceMeanLiquidVelocity = 0;
-    double previousRightFaceMeanGasVelocity = 0;
-    double previousRightFaceMeanLiquidVelocity = 0;
-    const bool ordinaryAccessories = cellIndex < state.lastCell - 1 &&
+    double ugmed = 0;
+    double ulmed = 0;
+    double ugmedini = 0;
+    double ulmedini = 0;
+    const bool ordinaryAccessories = cellIndex < state.ncel - 1 &&
                                      cell.acsr.tipo == kAccessoryNone &&
-                                     state.cells[cellIndex + 1].acsr.tipo == kAccessoryNone;
-    if (!detail::includesTransientKineticWork(cellIndex, state.lastCell, ordinaryAccessories,
-                                            state.surfaceChoke.AreaGarg, state.surfaceChoke.AreaTub))
-        return kineticTerm;
-    Cel &rightCell = state.cells[cellIndex + 1];
+                                     state.celula[cellIndex + 1].acsr.tipo == kAccessoryNone;
+    if (!detail::includesTransientKineticWork(cellIndex, state.ncel, ordinaryAccessories,
+                                            state.chokeSup.AreaGarg, state.chokeSup.AreaTub))
+        return cinetico;
+    Cel &rightCell = state.celula[cellIndex + 1];
 
-    double kineticCellLength = cell.dx;
-    double cellDiameter = cell.duto.a;
-    double cellFlowArea = 0.25 * std::numbers::pi * cellDiameter * cellDiameter;
+    double dxCin = cell.dx;
+    double diaaux = cell.duto.a;
+    double areaaux = 0.25 * std::numbers::pi * diaaux * diaaux;
 
     double rpcin = rightCell.rpCi;
     double rccin = rightCell.rcCi;
-    double kineticLiquidDensity = (1. - balance.bet) * rpcin + balance.bet * rccin;
-    double kineticGasDensity = rightCell.rgCi;
+    double rholcin = (1. - balance.betmed) * rpcin + balance.betmed * rccin;
+    double rhogcin = rightCell.rgCi;
 
-    double rightFaceVoidFraction;
-    double previousRightFaceVoidFraction;
+    double alf;
+    double alfini;
 
-    balance.gasSuperficialVelocity = rightCell.QG / balance.flowArea;
-    balance.liquidSuperficialVelocity = rightCell.QL / balance.flowArea;
+    balance.ugsmed = rightCell.QG / balance.area;
+    balance.ulsmed = rightCell.QL / balance.area;
 
     if (rightCell.QG > 0)
-        rightFaceVoidFraction = cell.alf;
+        alf = cell.alf;
     else
-        rightFaceVoidFraction = rightCell.alf;
+        alf = rightCell.alf;
 
     if (rightCell.QGini > 0)
-        previousRightFaceVoidFraction = cell.alfini;
+        alfini = cell.alfini;
     else
-        previousRightFaceVoidFraction = rightCell.alfini;
+        alfini = rightCell.alfini;
 
-    double leftFaceVoidFraction;
+    double alf0;
     if (cell.QG > 0)
-        leftFaceVoidFraction = cellIndex > 0 ? state.cells[cellIndex - 1].alf : cell.alfL;
+        alf0 = cellIndex > 0 ? state.celula[cellIndex - 1].alf : cell.alfL;
     else
-        leftFaceVoidFraction = cell.alf;
+        alf0 = cell.alf;
 
-    if (leftFaceVoidFraction > 1e-3) {
-        leftFaceMeanGasVelocity = cell.QG / (cellFlowArea);
-        leftFaceMeanGasVelocity /= leftFaceVoidFraction;
+    if (alf0 > 1e-3) {
+        leftFaceMeanGasVelocity = cell.QG / (areaaux);
+        leftFaceMeanGasVelocity /= alf0;
     }
 
-    if (leftFaceVoidFraction < 1. - 1e-3) {
-        leftFaceMeanLiquidVelocity = cell.QL / (cellFlowArea);
-        leftFaceMeanLiquidVelocity /= (1. - leftFaceVoidFraction);
+    if (alf0 < 1. - 1e-3) {
+        leftFaceMeanLiquidVelocity = cell.QL / (areaaux);
+        leftFaceMeanLiquidVelocity /= (1. - alf0);
     }
 
-    if (rightFaceVoidFraction > 1e-3) {
-        rightFaceMeanGasVelocity = balance.gasSuperficialVelocity;
-        rightFaceMeanGasVelocity /= rightFaceVoidFraction;
+    if (alf > 1e-3) {
+        ugmed = balance.ugsmed;
+        ugmed /= alf;
     }
 
-    if (rightFaceVoidFraction < 1. - 1e-3) {
-        rightFaceMeanLiquidVelocity = balance.liquidSuperficialVelocity;
-        rightFaceMeanLiquidVelocity /= (1. - rightFaceVoidFraction);
+    if (alf < 1. - 1e-3) {
+        ulmed = balance.ulsmed;
+        ulmed /= (1. - alf);
     }
 
-    if (previousRightFaceVoidFraction > 1e-3) {
+    if (alfini > 1e-3) {
 
-        previousRightFaceMeanGasVelocity = rightCell.QGini / (cellFlowArea);
-        previousRightFaceMeanGasVelocity /= previousRightFaceVoidFraction;
+        ugmedini = rightCell.QGini / (areaaux);
+        ugmedini /= alfini;
     }
 
-    if (previousRightFaceVoidFraction < 1. - 1e-3) {
+    if (alfini < 1. - 1e-3) {
 
-        previousRightFaceMeanLiquidVelocity = rightCell.QLini / (cellFlowArea);
-        previousRightFaceMeanLiquidVelocity /= (1. - previousRightFaceVoidFraction);
+        ulmedini = rightCell.QLini / (areaaux);
+        ulmedini /= (1. - alfini);
     }
 
-    kineticTerm = kineticLiquidDensity * (1. - rightFaceVoidFraction) * cellFlowArea * (0.5 * (rightFaceMeanLiquidVelocity * rightFaceMeanLiquidVelocity - previousRightFaceMeanLiquidVelocity * previousRightFaceMeanLiquidVelocity)) / cell.dt +
-                  kineticGasDensity * rightFaceVoidFraction * cellFlowArea * (0.5 * (rightFaceMeanGasVelocity * rightFaceMeanGasVelocity - previousRightFaceMeanGasVelocity * previousRightFaceMeanGasVelocity)) / cell.dt +
-                  ((rightCell.MC - rightCell.Mliqini) * rightFaceMeanGasVelocity * (rightFaceMeanGasVelocity - leftFaceMeanGasVelocity) / kineticCellLength +
-                   rightCell.Mliqini * rightFaceMeanLiquidVelocity * (rightFaceMeanLiquidVelocity - leftFaceMeanLiquidVelocity) / kineticCellLength);
+    cinetico = rholcin * (1. - alf) * areaaux * (0.5 * (ulmed * ulmed - ulmedini * ulmedini)) / cell.dt +
+                  rhogcin * alf * areaaux * (0.5 * (ugmed * ugmed - ugmedini * ugmedini)) / cell.dt +
+                  ((rightCell.MC - rightCell.Mliqini) * ugmed * (ugmed - leftFaceMeanGasVelocity) / dxCin +
+                   rightCell.Mliqini * ulmed * (ulmed - leftFaceMeanLiquidVelocity) / dxCin);
 
-    return kineticTerm;
+    return cinetico;
 }
 
-void clearSourceSpecificHeats(double &sourceGasSpecificHeat,
-                              double &sourceSpecificHeatRatio,
-                              double &sourceLiquidSpecificHeat) {
-    sourceGasSpecificHeat = 0.;
-    sourceSpecificHeatRatio = 1.;
-    sourceLiquidSpecificHeat = 0.;
+void clearSourceSpecificHeats(double &cpgF,
+                              double &razcpF,
+                              double &cplF) {
+    cpgF = 0.;
+    razcpF = 1.;
+    cplF = 0.;
 }
 
 TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
                                                      int cellIndex,
-                                                     double cellLength) {
-    Cel &cell = state.cells[cellIndex];
-    double sourceTemperature = cell.temp;
-    double sourceGasSpecificHeat;
-    double sourceSpecificHeatRatio;
-    double sourceLiquidSpecificHeat;
+                                                     double dx) {
+    Cel &cell = state.celula[cellIndex];
+    double tfonte = cell.temp;
+    double cpgF;
+    double razcpF;
+    double cplF;
     if (cell.acsr.tipo == kAccessoryGasInjection) {
-        sourceTemperature = cell.acsr.injg.temp;
-        sourceGasSpecificHeat = cell.acsr.injg.FluidoPro.CalorGas(cell.presini, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.injg.FluidoPro.ConstAdG(cell.presini, cell.temp);
-        sourceLiquidSpecificHeat = 0.;
+        tfonte = cell.acsr.injg.temp;
+        cpgF = cell.acsr.injg.FluidoPro.CalorGas(cell.presini, cell.temp);
+        razcpF = cell.acsr.injg.FluidoPro.ConstAdG(cell.presini, cell.temp);
+        cplF = 0.;
     } else if (cell.acsr.tipo == kAccessoryLiquidInjection) {
-        sourceTemperature = cell.acsr.injl.temp;
-        sourceGasSpecificHeat = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
-        sourceLiquidSpecificHeat = (1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.presini, cell.temp) + cell.acsr.injl.bet * cell.acsr.injl.fluidocol.CalorLiq(cell.presini, cell.temp); //(1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.pres, cell.temp)
+        tfonte = cell.acsr.injl.temp;
+        cpgF = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
+        razcpF = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
+        cplF = (1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.presini, cell.temp) + cell.acsr.injl.bet * cell.acsr.injl.fluidocol.CalorLiq(cell.presini, cell.temp); //(1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.pres, cell.temp)
     } else if (cell.acsr.tipo == kAccessoryMultipleSource) {
-        sourceTemperature = cell.acsr.injm.temp;
-        sourceGasSpecificHeat = cell.acsr.injm.FluidoPro.CalorGas(cell.presini, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.injm.FluidoPro.ConstAdG(cell.presini, cell.temp);
+        tfonte = cell.acsr.injm.temp;
+        cpgF = cell.acsr.injm.FluidoPro.CalorGas(cell.presini, cell.temp);
+        razcpF = cell.acsr.injm.FluidoPro.ConstAdG(cell.presini, cell.temp);
         if ((cell.fontemassLR + cell.fontemassCR) > 0.) {
             double titbet = cell.fontemassCR / (cell.fontemassLR + cell.fontemassCR);
-            sourceLiquidSpecificHeat = (1. - titbet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.presini, cell.temp) +
+            cplF = (1. - titbet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.presini, cell.temp) +
                                        titbet * cell.acsr.injl.fluidocol.CalorLiq(cell.presini, cell.temp);
         } else
-            sourceLiquidSpecificHeat = 0.;
+            cplF = 0.;
     } else if (cell.acsr.tipo == kAccessoryInflowPerformance) {
-        sourceTemperature = cell.acsr.ipr.Tres;
-        sourceGasSpecificHeat = cell.acsr.ipr.FluidoPro.CalorGas(cell.presini, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.ipr.FluidoPro.ConstAdG(cell.presini, cell.temp);
-        sourceLiquidSpecificHeat = cell.acsr.ipr.FluidoPro.CalorLiq(cell.presini, cell.temp);
+        tfonte = cell.acsr.ipr.Tres;
+        cpgF = cell.acsr.ipr.FluidoPro.CalorGas(cell.presini, cell.temp);
+        razcpF = cell.acsr.ipr.FluidoPro.ConstAdG(cell.presini, cell.temp);
+        cplF = cell.acsr.ipr.FluidoPro.CalorLiq(cell.presini, cell.temp);
     } else if (cell.acsr.tipo == kAccessoryRadialPorous) {
-        sourceTemperature = cell.acsr.radialPoro.tRes;
-        sourceGasSpecificHeat = cell.acsr.radialPoro.flup.CalorGas(cell.presini, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.radialPoro.flup.ConstAdG(cell.presini, cell.temp);
-        sourceLiquidSpecificHeat = cell.acsr.radialPoro.flup.CalorLiq(cell.presini, cell.temp);
+        tfonte = cell.acsr.radialPoro.tRes;
+        cpgF = cell.acsr.radialPoro.flup.CalorGas(cell.presini, cell.temp);
+        razcpF = cell.acsr.radialPoro.flup.ConstAdG(cell.presini, cell.temp);
+        cplF = cell.acsr.radialPoro.flup.CalorLiq(cell.presini, cell.temp);
     } else if (cell.acsr.tipo == kAccessoryLeak) {
         double betM = cell.acsr.fontechk.betISamb;
-        double ambientPressure = cell.acsr.fontechk.pamb;
-        double ambientTemperature = cell.acsr.fontechk.tamb;
-        sourceGasSpecificHeat = cell.acsr.fontechk.fluidoPamb.CalorGas(ambientPressure, ambientTemperature);
-        sourceLiquidSpecificHeat = (1. - betM) * cell.acsr.fontechk.fluidoPamb.CalorLiq(ambientPressure, ambientTemperature) + betM * cell.acsr.fontechk.fluidocol.CalorLiq(ambientPressure, ambientTemperature);
-        sourceSpecificHeatRatio = cell.acsr.fontechk.fluidoPamb.ConstAdG(ambientPressure, ambientTemperature);
-        sourceTemperature = cell.acsr.fontechk.tamb;
-    } else if (cellIndex > 0 && cell.acsrL != 0 && cellIndex < state.lastCell) {
-        Cel &leftCell = state.cells[cellIndex - 1];
+        double pamb = cell.acsr.fontechk.pamb;
+        double tamb = cell.acsr.fontechk.tamb;
+        cpgF = cell.acsr.fontechk.fluidoPamb.CalorGas(pamb, tamb);
+        cplF = (1. - betM) * cell.acsr.fontechk.fluidoPamb.CalorLiq(pamb, tamb) + betM * cell.acsr.fontechk.fluidocol.CalorLiq(pamb, tamb);
+        razcpF = cell.acsr.fontechk.fluidoPamb.ConstAdG(pamb, tamb);
+        tfonte = cell.acsr.fontechk.tamb;
+    } else if (cellIndex > 0 && cell.acsrL != 0 && cellIndex < state.ncel) {
+        Cel &leftCell = state.celula[cellIndex - 1];
         if ((*cell.acsrL).tipo == kAccessoryChoke && (cell.fontemassLR + cell.fontemassCR + cell.fontemassGR) > 0.) {
-            if ((*cell.acsrL).chk.AreaGarg < state.input.master1.razareaativ * cell.dutoL.area && (*cell.acsrL).chk.AreaGarg > 1e-5 * cell.dutoL.area) {
-                double upstreamTemperature = leftCell.tempini;
-                double chokeUpstreamVoidFraction = leftCell.alf;
+            if ((*cell.acsrL).chk.AreaGarg < state.arq.master1.razareaativ * cell.dutoL.area && (*cell.acsrL).chk.AreaGarg > 1e-5 * cell.dutoL.area) {
+                double tE = leftCell.tempini;
+                double alfE = leftCell.alf;
                 double betE = leftCell.bet;
 
-                double upstreamLiquidDensity = leftCell.rpC;
+                double rholp = leftCell.rpC;
                 double rholc = leftCell.rcC;
-                double upstreamMixtureLiquidDensity = (1 - betE) * upstreamLiquidDensity + betE * rholc;
+                double rholmix = (1 - betE) * rholp + betE * rholc;
 
-                double chokeDownstreamVoidFraction = cell.alf;
+                double alfJ = cell.alf;
                 double betJ = cell.bet;
-                double downstreamLiquidDensity = cell.rpC;
+                double rholpJ = cell.rpC;
                 double rholcJ = cell.rcC;
-                double downstreamMixtureLiquidDensity = (1 - betJ) * downstreamLiquidDensity + betJ * rholcJ;
+                double rholmixJ = (1 - betJ) * rholpJ + betJ * rholcJ;
 
-                double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * leftCell.rgC) * kGravity / 98600.;
-                double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.rgC) * kGravity / 98600.;
-                double upstreamGasMassFraction = chokeUpstreamVoidFraction * leftCell.rgC / (leftCell.rgC * chokeUpstreamVoidFraction + upstreamMixtureLiquidDensity * (1. - chokeUpstreamVoidFraction));
-                sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
-                sourceLiquidSpecificHeat = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
-                double upstreamLiquidJouleThomson = (1. - betE) * leftCell.flui.JTL(leftCell.presini - upstreamHydrostaticHead, leftCell.tempini) - betE / rholcJ; //(1. - betE) * leftCell.flui.JTL(leftCell.pres - upstreamHydrostaticHead, leftCell.temp)
-                double upstreamGasJouleThomson = leftCell.flui.JTG(leftCell.presini - upstreamHydrostaticHead, leftCell.tempini);
-                sourceTemperature = upstreamTemperature + ((1. - upstreamGasMassFraction) * upstreamLiquidJouleThomson / sourceLiquidSpecificHeat + upstreamGasMassFraction * upstreamGasJouleThomson / sourceGasSpecificHeat) *
-                                                              (cell.pres + downstreamHydrostaticHead - leftCell.pres - upstreamHydrostaticHead) * 98066.52;
+                double hidroM = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (rholmix * (1 - alfE) + alfE * leftCell.rgC) * kGravity / 98600.;
+                double hidroJ = sin(cell.duto.teta) * (0.5 * cell.dx) * (rholmixJ * (1 - alfJ) + alfJ * cell.rgC) * kGravity / 98600.;
+                double tit = alfE * leftCell.rgC / (leftCell.rgC * alfE + rholmix * (1. - alfE));
+                cpgF = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
+                cplF = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
+                double jtlM = (1. - betE) * leftCell.flui.JTL(leftCell.presini - hidroM, leftCell.tempini) - betE / rholcJ; //(1. - betE) * leftCell.flui.JTL(leftCell.pres - upstreamHydrostaticHead, leftCell.temp)
+                double jtgM = leftCell.flui.JTG(leftCell.presini - hidroM, leftCell.tempini);
+                tfonte = tE + ((1. - tit) * jtlM / cplF + tit * jtgM / cpgF) *
+                                                              (cell.pres + hidroJ - leftCell.pres - hidroM) * 98066.52;
 
-                sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
+                razcpF = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
 
             } else {
-                sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
-                sourceLiquidSpecificHeat = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
-                sourceTemperature = cell.temp;
-                sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
+                cpgF = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
+                cplF = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
+                tfonte = cell.temp;
+                razcpF = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
             }
         } else if ((*cell.acsrL).tipo == kAccessoryVolumetricPump) {
             double betM = leftCell.bet;
-            sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
-            sourceLiquidSpecificHeat = (1. - betM) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + betM * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
-            sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
-            double polytropicExponent = (*cell.acsrL).bvol.npoli;
-            double pumpPressureRatio = (cell.pres) / (leftCell.pres);
-            sourceTemperature = leftCell.tempini * pow(pumpPressureRatio, (polytropicExponent - 1) / polytropicExponent);
+            cpgF = leftCell.flui.CalorGas(leftCell.presini, leftCell.tempini);
+            cplF = (1. - betM) * leftCell.flui.CalorLiq(leftCell.presini, leftCell.tempini) + betM * leftCell.fluicol.CalorLiq(leftCell.presini, leftCell.tempini);
+            razcpF = leftCell.flui.ConstAdG(leftCell.presini, leftCell.tempini);
+            double n = (*cell.acsrL).bvol.npoli;
+            double ypres = (cell.pres) / (leftCell.pres);
+            tfonte = leftCell.tempini * pow(ypres, (n - 1) / n);
         } else {
-            clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
-                                     sourceLiquidSpecificHeat);
+            clearSourceSpecificHeats(cpgF, razcpF,
+                                     cplF);
         }
-    } else if (cellIndex == state.lastCell && (cell.fontemassLR + cell.fontemassCR + cell.fontemassGR) > 0.) {
-        if ((*state.globals).networkMode == 0 || state.endNode == 1 || (*state.globals).parallelNetworkMode == 1)
-            sourceTemperature = cell.calor.Textern1;
+    } else if (cellIndex == state.ncel && (cell.fontemassLR + cell.fontemassCR + cell.fontemassGR) > 0.) {
+        if ((*state.vg1dSP).chaverede == 0 || state.noextremo == 1 || (*state.vg1dSP).chaveRedeParalela == 1)
+            tfonte = cell.calor.Textern1;
         else
-            sourceTemperature = state.gasSurfaceTemperature;
-        sourceGasSpecificHeat = cell.flui.CalorGas(cell.presini, sourceTemperature);
+            tfonte = state.tGSup;
+        cpgF = cell.flui.CalorGas(cell.presini, tfonte);
         double betM = 0.;
         if (fabs(cell.fontemassCR) > 1e-15)
             betM = cell.fontemassCR /
                    (cell.fontemassCR + cell.fontemassLR);
-        sourceLiquidSpecificHeat = (1. - betM) * cell.flui.CalorLiq(cell.presini, sourceTemperature) + betM * cell.fluicol.CalorLiq(cell.presini, sourceTemperature);
-        sourceSpecificHeatRatio = cell.flui.ConstAdG(cell.pres, sourceTemperature);
+        cplF = (1. - betM) * cell.flui.CalorLiq(cell.presini, tfonte) + betM * cell.fluicol.CalorLiq(cell.presini, tfonte);
+        razcpF = cell.flui.ConstAdG(cell.pres, tfonte);
     } else {
-        clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
-                                 sourceLiquidSpecificHeat);
+        clearSourceSpecificHeats(cpgF, razcpF,
+                                 cplF);
     }
 
-    double liquidMassSourceTerm = 0;
+    double fontemassL = 0;
     if (cell.fontemassLR > 0.)
-        liquidMassSourceTerm = cell.fontemassLR / cellLength;
+        fontemassL = cell.fontemassLR / dx;
     if (cell.fontemassCR > 0.)
-        liquidMassSourceTerm += cell.fontemassCR / cellLength;
-    liquidMassSourceTerm *= (sourceLiquidSpecificHeat) * (sourceTemperature - cell.temp);
+        fontemassL += cell.fontemassCR / dx;
+    fontemassL *= (cplF) * (tfonte - cell.temp);
 
-    double gasMassSourceTerm = cell.fontemassGR / cellLength;
-    if (gasMassSourceTerm > 0.)
-        gasMassSourceTerm *= (sourceGasSpecificHeat / sourceSpecificHeatRatio) * (sourceTemperature - cell.temp);
+    double fontemassG = cell.fontemassGR / dx;
+    if (fontemassG > 0.)
+        fontemassG *= (cpgF / razcpF) * (tfonte - cell.temp);
     else
-        gasMassSourceTerm = 0;
+        fontemassG = 0;
 
     return TemperatureSourceTerms{
-        .gas = gasMassSourceTerm,
-        .liquid = liquidMassSourceTerm,
+        .fontemassG = fontemassG,
+        .fontemassL = fontemassL,
     };
 }
 
 TemperatureSourceTerms computeThermalMassTransferSourceTerms(
-    const ThermalState &state, int cellIndex, double cellLength) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    double sourceTemperature = cell.temp;
-    double sourceGasSpecificHeat;
-    double sourceSpecificHeatRatio = 0.;
-    double sourceLiquidSpecificHeat;
+    const ThermalState &state, int i, double dx) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    double tfonte = cell.temp;
+    double cpgF;
+    double razcpF = 0.;
+    double cplF;
     if (cell.acsr.tipo == kAccessoryGasInjection) {
-        sourceTemperature = cell.acsr.injg.temp;
-        sourceGasSpecificHeat = cell.acsr.injg.FluidoPro.CalorGas(cell.pres, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.injg.FluidoPro.ConstAdG(cell.pres, cell.temp);
-        sourceLiquidSpecificHeat = 0.;
+        tfonte = cell.acsr.injg.temp;
+        cpgF = cell.acsr.injg.FluidoPro.CalorGas(cell.pres, cell.temp);
+        razcpF = cell.acsr.injg.FluidoPro.ConstAdG(cell.pres, cell.temp);
+        cplF = 0.;
     } else if (cell.acsr.tipo == kAccessoryLiquidInjection) {
-        sourceTemperature = cell.acsr.injl.temp;
-        sourceGasSpecificHeat = cell.acsr.injl.FluidoPro.CalorGas(cell.pres, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.injl.FluidoPro.ConstAdG(cell.pres, cell.temp);
-        sourceLiquidSpecificHeat = (1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.pres, cell.temp) + cell.acsr.injl.bet * cell.acsr.injl.fluidocol.CalorLiq(cell.pres, cell.temp);
+        tfonte = cell.acsr.injl.temp;
+        cpgF = cell.acsr.injl.FluidoPro.CalorGas(cell.pres, cell.temp);
+        razcpF = cell.acsr.injl.FluidoPro.ConstAdG(cell.pres, cell.temp);
+        cplF = (1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.pres, cell.temp) + cell.acsr.injl.bet * cell.acsr.injl.fluidocol.CalorLiq(cell.pres, cell.temp);
     } else if (cell.acsr.tipo == kAccessoryInflowPerformance) {
-        sourceTemperature = cell.acsr.ipr.Tres;
-        sourceGasSpecificHeat = cell.acsr.ipr.FluidoPro.CalorGas(cell.pres, cell.temp);
-        sourceSpecificHeatRatio = cell.acsr.ipr.FluidoPro.ConstAdG(cell.pres, cell.temp);
-        sourceLiquidSpecificHeat = cell.acsr.ipr.FluidoPro.CalorLiq(cell.pres, cell.temp);
+        tfonte = cell.acsr.ipr.Tres;
+        cpgF = cell.acsr.ipr.FluidoPro.CalorGas(cell.pres, cell.temp);
+        razcpF = cell.acsr.ipr.FluidoPro.ConstAdG(cell.pres, cell.temp);
+        cplF = cell.acsr.ipr.FluidoPro.CalorLiq(cell.pres, cell.temp);
     } else if (cell.acsrL != 0) {
         if ((*cell.acsrL).tipo == kAccessoryChoke) {
-            if ((*cell.acsrL).chk.AreaGarg < state.input.master1.razareaativ * cell.dutoL.area && (*cell.acsrL).chk.AreaGarg > 1e-5 * cell.dutoL.area) {
-                double upstreamTemperature = leftCell.temp;
-                double chokeUpstreamVoidFraction = leftCell.alf;
+            if ((*cell.acsrL).chk.AreaGarg < state.arq.master1.razareaativ * cell.dutoL.area && (*cell.acsrL).chk.AreaGarg > 1e-5 * cell.dutoL.area) {
+                double tE = leftCell.temp;
+                double alfE = leftCell.alf;
                 double betE = leftCell.bet;
 
-                double upstreamLiquidDensity = leftCell.flui.MasEspLiq(leftCell.pres, leftCell.temp);
+                double rholp = leftCell.flui.MasEspLiq(leftCell.pres, leftCell.temp);
                 double rholc = leftCell.fluicol.MasEspFlu(leftCell.pres, leftCell.temp);
-                double upstreamMixtureLiquidDensity = (1 - betE) * upstreamLiquidDensity + betE * rholc;
+                double rholmix = (1 - betE) * rholp + betE * rholc;
 
-                double chokeDownstreamVoidFraction = cell.alf;
+                double alfJ = cell.alf;
                 double betJ = cell.bet;
-                double downstreamLiquidDensity = cell.flui.MasEspLiq(cell.pres, cell.temp);
+                double rholpJ = cell.flui.MasEspLiq(cell.pres, cell.temp);
                 double rholcJ = cell.fluicol.MasEspFlu(cell.pres, cell.temp);
-                double downstreamMixtureLiquidDensity = (1 - betJ) * downstreamLiquidDensity + betJ * rholcJ;
+                double rholmixJ = (1 - betJ) * rholpJ + betJ * rholcJ;
 
-                double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp)) * kGravity / 98600.;
-                double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / 98600.;
+                double hidroM = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (rholmix * (1 - alfE) + alfE * leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp)) * kGravity / 98600.;
+                double hidroJ = sin(cell.duto.teta) * (0.5 * cell.dx) * (rholmixJ * (1 - alfJ) + alfJ * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / 98600.;
 
-                double upstreamGasMassFraction = chokeUpstreamVoidFraction * leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp) / (leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp) * chokeUpstreamVoidFraction + upstreamMixtureLiquidDensity * (1. - chokeUpstreamVoidFraction));
+                double tit = alfE * leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp) / (leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp) * alfE + rholmix * (1. - alfE));
 
-                double upstreamLiquidJouleThomson = (1. - betE) * leftCell.flui.JTL(leftCell.pres - upstreamHydrostaticHead, leftCell.temp) - betE / rholcJ;
-                double upstreamGasJouleThomson = leftCell.flui.JTG(leftCell.pres - upstreamHydrostaticHead, leftCell.temp);
-                sourceTemperature = upstreamTemperature + ((1. - upstreamGasMassFraction) * upstreamLiquidJouleThomson + upstreamGasMassFraction * upstreamGasJouleThomson) * (cell.pres + downstreamHydrostaticHead - leftCell.pres - upstreamHydrostaticHead);
+                double jtlM = (1. - betE) * leftCell.flui.JTL(leftCell.pres - hidroM, leftCell.temp) - betE / rholcJ;
+                double jtgM = leftCell.flui.JTG(leftCell.pres - hidroM, leftCell.temp);
+                tfonte = tE + ((1. - tit) * jtlM + tit * jtgM) * (cell.pres + hidroJ - leftCell.pres - hidroM);
 
-                sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.pres, leftCell.temp);
-                sourceLiquidSpecificHeat = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.pres, leftCell.temp) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp);
-                sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.pres, leftCell.temp);
+                cpgF = leftCell.flui.CalorGas(leftCell.pres, leftCell.temp);
+                cplF = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.pres, leftCell.temp) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp);
+                razcpF = leftCell.flui.ConstAdG(leftCell.pres, leftCell.temp);
 
             } else {
-                sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.pres, leftCell.temp);
-                sourceLiquidSpecificHeat = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.pres, leftCell.temp) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp);
-                sourceTemperature = cell.temp;
-                sourceSpecificHeatRatio = leftCell.flui.ConstAdG(leftCell.pres, leftCell.temp);
+                cpgF = leftCell.flui.CalorGas(leftCell.pres, leftCell.temp);
+                cplF = (1 - leftCell.bet) * leftCell.flui.CalorLiq(leftCell.pres, leftCell.temp) + leftCell.bet * leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp);
+                tfonte = cell.temp;
+                razcpF = leftCell.flui.ConstAdG(leftCell.pres, leftCell.temp);
             }
         } else if ((*cell.acsrL).tipo == kAccessoryVolumetricPump) {
             double betM = leftCell.bet;
-            sourceGasSpecificHeat = leftCell.flui.CalorGas(leftCell.pres, leftCell.temp);
-            sourceLiquidSpecificHeat = (1. - betM) * leftCell.flui.CalorLiq(leftCell.pres, leftCell.temp) + betM * leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp);
-            double polytropicExponent = (*cell.acsrL).bvol.npoli;
-            double pumpPressureRatio = (cell.pres) / (leftCell.pres);
-            sourceTemperature = leftCell.temp * pow(pumpPressureRatio, (polytropicExponent - 1) / polytropicExponent);
+            cpgF = leftCell.flui.CalorGas(leftCell.pres, leftCell.temp);
+            cplF = (1. - betM) * leftCell.flui.CalorLiq(leftCell.pres, leftCell.temp) + betM * leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp);
+            double n = (*cell.acsrL).bvol.npoli;
+            double ypres = (cell.pres) / (leftCell.pres);
+            tfonte = leftCell.temp * pow(ypres, (n - 1) / n);
         } else {
-            clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
-                                     sourceLiquidSpecificHeat);
+            clearSourceSpecificHeats(cpgF, razcpF,
+                                     cplF);
         }
     } else {
-        clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
-                                 sourceLiquidSpecificHeat);
+        clearSourceSpecificHeats(cpgF, razcpF,
+                                 cplF);
     }
 
-    double liquidMassSourceTerm = 0;
+    double fontemassL = 0;
     if (cell.fontemassLR > 0.)
-        liquidMassSourceTerm = cell.fontemassLR / cellLength;
+        fontemassL = cell.fontemassLR / dx;
     if (cell.fontemassCR > 0.)
-        liquidMassSourceTerm += cell.fontemassCR / cellLength;
-    liquidMassSourceTerm *= (sourceLiquidSpecificHeat) * (sourceTemperature - cell.temp);
+        fontemassL += cell.fontemassCR / dx;
+    fontemassL *= (cplF) * (tfonte - cell.temp);
 
-    double gasMassSourceTerm = cell.fontemassGR / cellLength;
-    if (gasMassSourceTerm > 0.)
-        gasMassSourceTerm *= (sourceGasSpecificHeat / sourceSpecificHeatRatio) * (sourceTemperature - cell.temp);
+    double fontemassG = cell.fontemassGR / dx;
+    if (fontemassG > 0.)
+        fontemassG *= (cpgF / razcpF) * (tfonte - cell.temp);
     else
-        gasMassSourceTerm = 0;
+        fontemassG = 0;
 
     return TemperatureSourceTerms{
-        .gas = gasMassSourceTerm,
-        .liquid = liquidMassSourceTerm,
+        .fontemassG = fontemassG,
+        .fontemassL = fontemassL,
     };
 }
 
 MassTransferFaceState initializeDistributedMassTransferInlet(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex) {
+    const ThermalState &state, const ThermalDependencies &dependencies, int i) {
     double inletLiquidDensity;
     double inletOilVolumeFactor;
     double inletSolutionGasRatio;
     double inletSolutionGasPressureDerivative;
-    Cel &cell = state.cells[cellIndex];
-    state.cells[0].transmassLini = state.cells[0].transmassL;
-    state.cells[0].transmassL = 0.;
-    sources::renewSourceTerms(dependencies.sources, cellIndex);
-    state.cells[1].fontemassLLini = state.cells[1].fontemassLL;
-    state.cells[1].fontemassLL = state.cells[0].fontemassLR;
-    state.cells[1].fontemassCLini = state.cells[1].fontemassCL;
-    state.cells[1].fontemassCL = state.cells[0].fontemassCR;
-    state.cells[1].fontemassGLini = state.cells[1].fontemassGL;
-    state.cells[1].fontemassGL = state.cells[0].fontemassGR;
+    Cel &cell = state.celula[i];
+    state.celula[0].transmassLini = state.celula[0].transmassL;
+    state.celula[0].transmassL = 0.;
+    sources::renewSourceTerms(dependencies.sources, i);
+    state.celula[1].fontemassLLini = state.celula[1].fontemassLL;
+    state.celula[1].fontemassLL = state.celula[0].fontemassLR;
+    state.celula[1].fontemassCLini = state.celula[1].fontemassCL;
+    state.celula[1].fontemassCL = state.celula[0].fontemassCR;
+    state.celula[1].fontemassGLini = state.celula[1].fontemassGL;
+    state.celula[1].fontemassGL = state.celula[0].fontemassGR;
     inletLiquidDensity =
         (1 - cell.bet) *
             cell.flui.MasEspLiq(
@@ -570,16 +570,16 @@ MassTransferFaceState initializeDistributedMassTransferInlet(
         cell.pres, cell.temp);
     inletSolutionGasRatio = cell.flui.RS(
         cell.pres, cell.temp);
-    if (state.input.flashCompleto != 2 || state.input.miniTabAtraso > 0) {
-        double inletOilVolumeFactorAtPerturbedPressure = cell.flui.BOFunc(
+    if (state.arq.flashCompleto != 2 || state.arq.miniTabAtraso > 0) {
+        double boL0 = cell.flui.BOFunc(
             cell.pres * kDerivativePerturbationFactor,
             cell.temp);
-        double inletSolutionGasRatioAtPerturbedPressure = cell.flui.RS(
+        double rsL0 = cell.flui.RS(
             cell.pres * kDerivativePerturbationFactor,
             cell.temp);
         inletSolutionGasPressureDerivative =
             (inletSolutionGasRatio / inletOilVolumeFactor -
-             inletSolutionGasRatioAtPerturbedPressure / inletOilVolumeFactorAtPerturbedPressure) /
+             rsL0 / boL0) /
             (cell.pres * 0.001);
     } else {
         ProFlu flutemp = cell.flui;
@@ -587,16 +587,16 @@ MassTransferFaceState initializeDistributedMassTransferInlet(
             cell.pres * kDerivativePerturbationFactor,
             cell.temp, flutemp.dCalculatedBeta,
             flutemp.oCalculatedLiqComposition,
-            flutemp.oCalculatedVapComposition, state.input.pocinjec);
-        double inletOilVolumeFactorAtPerturbedPressure = flutemp.BOFunc(
+            flutemp.oCalculatedVapComposition, state.arq.pocinjec);
+        double boL0 = flutemp.BOFunc(
             cell.pres * kDerivativePerturbationFactor,
             cell.temp);
-        double inletSolutionGasRatioAtPerturbedPressure = flutemp.RS(
+        double rsL0 = flutemp.RS(
             cell.pres * kDerivativePerturbationFactor,
             cell.temp);
         inletSolutionGasPressureDerivative =
             (inletSolutionGasRatio / inletOilVolumeFactor -
-             inletSolutionGasRatioAtPerturbedPressure / inletOilVolumeFactorAtPerturbedPressure) /
+             rsL0 / boL0) /
             (cell.pres * 0.001);
     }
     ProFlu flutemp = cell.flui;
@@ -608,103 +608,103 @@ MassTransferFaceState initializeDistributedMassTransferInlet(
 }
 
 DistributedMassTransferProperties prepareDistributedMassTransferProperties(
-    const ThermalState &state, int cellIndex, double meanTemperature, ProFlu &leftCellLeftFaceFluid,
-    ProFlu &leftFaceFluid) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    const ThermalState &state, int i, double tmed, ProFlu &leftCellLeftFaceFluid,
+    ProFlu &flud) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     const bool useTabulatedPvt =
-        state.input.flashCompleto != 2 || state.input.miniTabAtraso > 0;
+        state.arq.flashCompleto != 2 || state.arq.miniTabAtraso > 0;
     const bool cellHasNegativeLiquidMassFlowRate = cell.Mliqini < 0;
     const bool leftCellHasNegativeLiquidMassFlowRate = leftCell.Mliqini < 0;
     const MassTransferWaterCuts waterCuts = prepareMassTransferDonors(
-        state, cellIndex, leftCellHasNegativeLiquidMassFlowRate, leftCellLeftFaceFluid, leftFaceFluid);
-    const double leftFaceWaterCut = waterCuts.leftFaceWaterCut;
-    const double leftCellLeftFaceWaterCut = waterCuts.leftCellLeftFaceWaterCut;
-    const double leftCellWaterCut = waterCuts.leftCellWaterCut;
+        state, i, leftCellHasNegativeLiquidMassFlowRate, leftCellLeftFaceFluid, flud);
+    const double fwd = waterCuts.leftFaceWaterCut;
+    const double fwe = waterCuts.leftCellLeftFaceWaterCut;
+    const double fwC = waterCuts.leftCellWaterCut;
 
-    double liquidDensity;
-    double gasDensity;
+    double rl;
+    double rg;
 
     // compositional case
 
-    liquidDensity = leftFaceFluid.MasEspLiq(cell.presaux, meanTemperature);
+    rl = flud.MasEspLiq(cell.presaux, tmed);
 
-    gasDensity = leftFaceFluid.MasEspGas(cell.presaux, meanTemperature);
+    rg = flud.MasEspGas(cell.presaux, tmed);
 
     double betL = leftCell.betL;
 
     double betI = leftCell.betPigD;
     if (cellHasNegativeLiquidMassFlowRate)
         betI = cell.betPigE;
-    if (cellIndex > 1)
-        betL = state.cells[cellIndex - 2].betPigD;
+    if (i > 1)
+        betL = state.celula[i - 2].betPigD;
     if (leftCellHasNegativeLiquidMassFlowRate)
         betL = leftCell.betPigE;
 
-    double mixtureLiquidDensity = (1 - betI) * liquidDensity +
+    double rhol = (1 - betI) * rl +
                                   betI * cell.fluicol.MasEspFlu(
-                                             cell.presaux, meanTemperature);
-    double leftFaceOilVolumeFactor;
-    double leftFaceSolutionGasRatio;
-    double leftFaceOilVolumeFactorAtPerturbedPressure;
-    double leftFaceSolutionGasRatioAtPerturbedPressure;
+                                             cell.presaux, tmed);
+    double boR;
+    double rsR;
+    double boR0;
+    double rsR0;
     if (useTabulatedPvt) {
-        leftFaceOilVolumeFactor = leftFaceFluid.BOFunc(cell.presaux, meanTemperature);
-        leftFaceSolutionGasRatio = leftFaceFluid.RS(cell.presaux, meanTemperature);
-        leftFaceOilVolumeFactorAtPerturbedPressure = leftFaceFluid.BOFunc(cell.presaux * kDerivativePerturbationFactor, meanTemperature);
-        leftFaceSolutionGasRatioAtPerturbedPressure = leftFaceFluid.RS(cell.presaux * kDerivativePerturbationFactor, meanTemperature);
+        boR = flud.BOFunc(cell.presaux, tmed);
+        rsR = flud.RS(cell.presaux, tmed);
+        boR0 = flud.BOFunc(cell.presaux * kDerivativePerturbationFactor, tmed);
+        rsR0 = flud.RS(cell.presaux * kDerivativePerturbationFactor, tmed);
     } else {
-        leftFaceOilVolumeFactor = leftFaceFluid.BOFunc(cell.presaux, meanTemperature);
-        leftFaceSolutionGasRatio = leftFaceFluid.RS(cell.presaux, meanTemperature);
-        leftFaceFluid.atualizaPropComp(
-            cell.presaux * kDerivativePerturbationFactor, meanTemperature, leftFaceFluid.dCalculatedBeta,
-            leftFaceFluid.oCalculatedLiqComposition,
-            leftFaceFluid.oCalculatedVapComposition, state.input.pocinjec);
-        leftFaceOilVolumeFactorAtPerturbedPressure = leftFaceFluid.BOFunc(cell.presaux * kDerivativePerturbationFactor, meanTemperature);
-        leftFaceSolutionGasRatioAtPerturbedPressure = leftFaceFluid.RS(cell.presaux * kDerivativePerturbationFactor, meanTemperature);
+        boR = flud.BOFunc(cell.presaux, tmed);
+        rsR = flud.RS(cell.presaux, tmed);
+        flud.atualizaPropComp(
+            cell.presaux * kDerivativePerturbationFactor, tmed, flud.dCalculatedBeta,
+            flud.oCalculatedLiqComposition,
+            flud.oCalculatedVapComposition, state.arq.pocinjec);
+        boR0 = flud.BOFunc(cell.presaux * kDerivativePerturbationFactor, tmed);
+        rsR0 = flud.RS(cell.presaux * kDerivativePerturbationFactor, tmed);
     } // compositional case
-    double leftFaceSolutionGasPressureDerivative =
-        (leftFaceSolutionGasRatio / leftFaceOilVolumeFactor - leftFaceSolutionGasRatioAtPerturbedPressure / leftFaceOilVolumeFactorAtPerturbedPressure) / (cell.presaux * 0.001);
-    double leftCellOilVolumeFactor;
-    double leftCellSolutionGasRatio;
-    double leftCellOilVolumeFactorAtPerturbedPressure;
-    double leftCellSolutionGasRatioAtPerturbedPressure;
+    double DRsBoR =
+        (rsR / boR - rsR0 / boR0) / (cell.presaux * 0.001);
+    double boM;
+    double rsM;
+    double boM0;
+    double rsM0;
     if (useTabulatedPvt) {
-        leftCellOilVolumeFactor = leftCell.flui.BOFunc(
+        boM = leftCell.flui.BOFunc(
             leftCell.pres, leftCell.temp);
-        leftCellSolutionGasRatio = leftCell.flui.RS(
+        rsM = leftCell.flui.RS(
             leftCell.pres, leftCell.temp);
-        leftCellOilVolumeFactorAtPerturbedPressure = leftCell.flui.BOFunc(
+        boM0 = leftCell.flui.BOFunc(
             leftCell.pres * kDerivativePerturbationFactor, leftCell.temp);
-        leftCellSolutionGasRatioAtPerturbedPressure = leftCell.flui.RS(
+        rsM0 = leftCell.flui.RS(
             leftCell.pres * kDerivativePerturbationFactor, leftCell.temp);
     } else {
-        leftCellOilVolumeFactor = leftCell.flui.BOFunc(
+        boM = leftCell.flui.BOFunc(
             leftCell.pres, leftCell.temp);
-        leftCellSolutionGasRatio = leftCell.flui.RS(
+        rsM = leftCell.flui.RS(
             leftCell.pres, leftCell.temp);
         ProFlu flutemp = leftCell.flui;
         flutemp.atualizaPropComp(
             leftCell.pres * kDerivativePerturbationFactor,
             leftCell.temp, flutemp.dCalculatedBeta,
             flutemp.oCalculatedLiqComposition,
-            flutemp.oCalculatedVapComposition, state.input.pocinjec);
-        leftCellOilVolumeFactorAtPerturbedPressure = flutemp.BOFunc(
+            flutemp.oCalculatedVapComposition, state.arq.pocinjec);
+        boM0 = flutemp.BOFunc(
             leftCell.pres * kDerivativePerturbationFactor, leftCell.temp);
-        leftCellSolutionGasRatioAtPerturbedPressure = flutemp.RS(
+        rsM0 = flutemp.RS(
             leftCell.pres * kDerivativePerturbationFactor, leftCell.temp);
     } // compositional case
-    double leftCellSolutionGasPressureDerivative =
-        (leftCellSolutionGasRatio / leftCellOilVolumeFactor - leftCellSolutionGasRatioAtPerturbedPressure / leftCellOilVolumeFactorAtPerturbedPressure) / (leftCell.pres * 0.001);
-    double leftCellSolutionGasTemperatureDerivative = 0;
-    if (state.input.cicloAcopTerm == 1) {
-        double leftCellOilVolumeFactorAtPerturbedTemperature;
-        double leftCellSolutionGasRatioAtPerturbedTemperature;
+    double DRsBoM =
+        (rsM / boM - rsM0 / boM0) / (leftCell.pres * 0.001);
+    double DRsBoMT = 0;
+    if (state.arq.cicloAcopTerm == 1) {
+        double boM0T;
+        double rsM0T;
         if (useTabulatedPvt) {
-            leftCellOilVolumeFactorAtPerturbedTemperature = leftCell.flui.BOFunc(
+            boM0T = leftCell.flui.BOFunc(
                 leftCell.pres,
                 leftCell.temp * kDerivativePerturbationFactor);
-            leftCellSolutionGasRatioAtPerturbedTemperature = leftCell.flui.RS(
+            rsM0T = leftCell.flui.RS(
                 leftCell.pres,
                 leftCell.temp * kDerivativePerturbationFactor);
         } else {
@@ -714,143 +714,143 @@ DistributedMassTransferProperties prepareDistributedMassTransferProperties(
                 leftCell.temp * kDerivativePerturbationFactor,
                 flutemp.dCalculatedBeta,
                 flutemp.oCalculatedLiqComposition,
-                flutemp.oCalculatedVapComposition, state.input.pocinjec);
-            leftCellOilVolumeFactorAtPerturbedTemperature = flutemp.BOFunc(
+                flutemp.oCalculatedVapComposition, state.arq.pocinjec);
+            boM0T = flutemp.BOFunc(
                 leftCell.pres,
                 leftCell.temp * kDerivativePerturbationFactor);
-            leftCellSolutionGasRatioAtPerturbedTemperature = flutemp.RS(
+            rsM0T = flutemp.RS(
                 leftCell.pres,
                 leftCell.temp * kDerivativePerturbationFactor);
         } // compositional case
-        leftCellSolutionGasTemperatureDerivative = (leftCellSolutionGasRatio / leftCellOilVolumeFactor - leftCellSolutionGasRatioAtPerturbedTemperature / leftCellOilVolumeFactorAtPerturbedTemperature) /
+        DRsBoMT = (rsM / boM - rsM0T / boM0T) /
                                                    (leftCell.temp * 0.001);
     }
 
     return DistributedMassTransferProperties{
-        .leftFaceWaterCut = leftFaceWaterCut,
-        .leftCellLeftFaceWaterCut = leftCellLeftFaceWaterCut,
-        .leftCellWaterCut = leftCellWaterCut,
-        .liquidDensity = liquidDensity,
-        .gasDensity = gasDensity,
-        .leftFaceComposition = betI,
-        .leftCellLeftFaceComposition = betL,
-        .mixtureLiquidDensity = mixtureLiquidDensity,
-        .leftFaceOilVolumeFactor = leftFaceOilVolumeFactor,
-        .leftFaceSolutionGasRatio = leftFaceSolutionGasRatio,
-        .leftFaceSolutionGasPressureDerivative = leftFaceSolutionGasPressureDerivative,
-        .leftCellOilVolumeFactor = leftCellOilVolumeFactor,
-        .leftCellSolutionGasRatio = leftCellSolutionGasRatio,
-        .leftCellSolutionGasPressureDerivative = leftCellSolutionGasPressureDerivative,
-        .leftCellSolutionGasTemperatureDerivative = leftCellSolutionGasTemperatureDerivative,
+        .fwd = fwd,
+        .fwe = fwe,
+        .fwC = fwC,
+        .rl = rl,
+        .rg = rg,
+        .betI = betI,
+        .betL = betL,
+        .rhol = rhol,
+        .boR = boR,
+        .rsR = rsR,
+        .DRsBoR = DRsBoR,
+        .boM = boM,
+        .rsM = rsM,
+        .DRsBoM = DRsBoM,
+        .DRsBoMT = DRsBoMT,
     };
 }
 
 [[nodiscard]] double lastCellSolutionGasPressureDerivative(const ThermalState &state,
-                                                           int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    double cellOilVolumeFactor;
-    double cellSolutionGasRatio;
-    double cellOilVolumeFactorAtPerturbedPressure;
-    double cellSolutionGasRatioAtPerturbedPressure;
-    if (state.input.flashCompleto != 2 ||
-        state.input.miniTabAtraso > 0) {
-        cellOilVolumeFactor = cell.flui.BOFunc(
+                                                           int i) {
+    Cel &cell = state.celula[i];
+    double boM;
+    double rsM;
+    double boM0;
+    double rsM0;
+    if (state.arq.flashCompleto != 2 ||
+        state.arq.miniTabAtraso > 0) {
+        boM = cell.flui.BOFunc(
             cell.pres, cell.temp);
-        cellSolutionGasRatio = cell.flui.RS(
+        rsM = cell.flui.RS(
             cell.pres, cell.temp);
-        cellOilVolumeFactorAtPerturbedPressure = cell.flui.BOFunc(
+        boM0 = cell.flui.BOFunc(
             cell.pres * kDerivativePerturbationFactor, cell.temp);
-        cellSolutionGasRatioAtPerturbedPressure = cell.flui.RS(
+        rsM0 = cell.flui.RS(
             cell.pres * kDerivativePerturbationFactor, cell.temp);
     } else {
-        cellOilVolumeFactor = cell.flui.BOFunc(
+        boM = cell.flui.BOFunc(
             cell.pres, cell.temp);
-        cellSolutionGasRatio = cell.flui.RS(
+        rsM = cell.flui.RS(
             cell.pres, cell.temp);
         ProFlu flutemp = cell.flui;
         flutemp.atualizaPropComp(
             cell.pres * kDerivativePerturbationFactor, cell.temp,
             flutemp.dCalculatedBeta,
             flutemp.oCalculatedLiqComposition,
-            flutemp.oCalculatedVapComposition, state.input.pocinjec);
-        cellOilVolumeFactorAtPerturbedPressure = flutemp.BOFunc(
+            flutemp.oCalculatedVapComposition, state.arq.pocinjec);
+        boM0 = flutemp.BOFunc(
             cell.pres * kDerivativePerturbationFactor, cell.temp);
-        cellSolutionGasRatioAtPerturbedPressure = flutemp.RS(
+        rsM0 = flutemp.RS(
             cell.pres * kDerivativePerturbationFactor, cell.temp);
     } // compositional case
-    double cellSolutionGasPressureDerivative =
-        (cellSolutionGasRatio / cellOilVolumeFactor - cellSolutionGasRatioAtPerturbedPressure / cellOilVolumeFactorAtPerturbedPressure) / (cell.pres * 0.001);
-    return cellSolutionGasPressureDerivative;
+    double DRsBoM =
+        (rsM / boM - rsM0 / boM0) / (cell.pres * 0.001);
+    return DRsBoM;
 }
 
 DistributedMassTransferCoefficients updateDistributedMassTransferDerivatives(
-    const ThermalState &state, int cellIndex, double leftCellWaterCut, const ProFlu &leftFaceFluid,
+    const ThermalState &state, int i, double leftCellWaterCut, const ProFlu &leftFaceFluid,
     double leftCellSolutionGasPressureDerivative, double leftCellSolutionGasTemperatureDerivative) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    const bool isLastCell = cellIndex == state.lastCell;
-    double activeDerivative = 1.;
-    double pressureLimit = 10;
-    if (state.fullModel == 1)
-        pressureLimit = 0;
-    if (leftCell.pres < pressureLimit ||
-        state.massTransferModel != 0)
-        activeDerivative = 0.;
-    double spatialCoupling = 1.;
-    if (cellIndex < 2 || isLastCell)
-        spatialCoupling = 0;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    const bool isLastCell = i == state.ncel;
+    double ativa = 1.;
+    double limipres = 10;
+    if (state.modeloCompleto == 1)
+        limipres = 0;
+    if (leftCell.pres < limipres ||
+        state.TransMassModel != 0)
+        ativa = 0.;
+    double acop = 1.;
+    if (i < 2 || isLastCell)
+        acop = 0;
 
-    double coefficientFlowArea = cell.dutoL.area;
-    leftCell.ativaDeri = activeDerivative;
+    double A1 = cell.dutoL.area;
+    leftCell.ativaDeri = ativa;
     leftCell.DTransDtp =
-        activeDerivative * coefficientFlowArea * (1. - leftCell.alf) *
+        ativa * A1 * (1. - leftCell.alf) *
         (1. - leftCell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
         kAirDensityAtStandardConditions * leftCellSolutionGasPressureDerivative * (6.29 / 35.31467);
     cell.DTransDtpL = leftCell.DTransDtp;
     if (isLastCell) {
-        const double cellSolutionGasPressureDerivative =
-            lastCellSolutionGasPressureDerivative(state, cellIndex);
+        const double DRsBoM =
+            lastCellSolutionGasPressureDerivative(state, i);
         cell.DTransDtp =
-            activeDerivative * coefficientFlowArea * (1. - cell.alf) *
+            ativa * A1 * (1. - cell.alf) *
             (1. - cell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
-            kAirDensityAtStandardConditions * cellSolutionGasPressureDerivative * (6.29 / 35.31467);
+            kAirDensityAtStandardConditions * DRsBoM * (6.29 / 35.31467);
     }
-    if (state.input.cicloAcopTerm == 1) {
+    if (state.arq.cicloAcopTerm == 1) {
         leftCell.DTransDtT =
-            activeDerivative * coefficientFlowArea * (1. - leftCell.alf) *
+            ativa * A1 * (1. - leftCell.alf) *
             (1. - leftCell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
             kAirDensityAtStandardConditions * leftCellSolutionGasTemperatureDerivative * (6.29 / 35.31467);
         cell.DTransDtTL = leftCell.DTransDtT;
         if (isLastCell) {
 
-            (void)lastCellSolutionGasPressureDerivative(state, cellIndex);
+            (void)lastCellSolutionGasPressureDerivative(state, i);
             cell.DTransDtT =
-                activeDerivative * coefficientFlowArea * (1. - cell.alf) *
+                ativa * A1 * (1. - cell.alf) *
                 (1. - cell.bet) * (1. - leftCellWaterCut) * leftFaceFluid.Deng *
                 kAirDensityAtStandardConditions * leftCellSolutionGasTemperatureDerivative * (6.29 / 35.31467);
         }
     }
 
     return DistributedMassTransferCoefficients{
-        .activeDerivative = activeDerivative,
-        .spatialCoupling = spatialCoupling,
-        .flowArea = coefficientFlowArea,
+        .ativa = ativa,
+        .acop = acop,
+        .A1 = A1,
     };
 }
 
 void selectDistributedMassTransferModel(
-    const ThermalState &state, int cellIndex, double leftAbsoluteSuperficialVelocity) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    const ThermalState &state, int i, double ABSjL) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
 
-    leftCell.TMModel = state.massTransferModel;
-    if (state.massTransferModel != 3) {
+    leftCell.TMModel = state.TransMassModel;
+    if (state.TransMassModel != 3) {
         if ((((leftCell.alf < 0.001) ||
               (leftCell.alf > kDerivativePerturbationFactor) ||
               (leftCell.bet > kDerivativePerturbationFactor &&
                leftCell.alf < kDerivativePerturbationFactor)) &&
-             leftAbsoluteSuperficialVelocity < 0.1) ||
-            leftCell.flui.RGO >= (*state.globals).maximumGasOilRatio)
+             ABSjL < 0.1) ||
+            leftCell.flui.RGO >= (*state.vg1dSP).RGOMax)
             leftCell.TMModel = 3;
         else if (leftCell.estadoPig == 1)
             leftCell.TMModel = 3;
@@ -860,36 +860,36 @@ void selectDistributedMassTransferModel(
                  leftCell.acsr.tipo == kAccessoryRadialPorous ||
                  leftCell.acsr.tipo == kAccessoryPorous2D)
             leftCell.TMModel = 3;
-        else if (cellIndex >= 2) {
-            if (state.cells[cellIndex - 2].acsr.tipo == kAccessoryChoke &&
-                (state.cells[cellIndex - 2].acsr.chk.AreaGarg <
-                 (1e-3 + state.input.master1.razareaativ) *
-                     state.cells[cellIndex - 2].duto.area))
+        else if (i >= 2) {
+            if (state.celula[i - 2].acsr.tipo == kAccessoryChoke &&
+                (state.celula[i - 2].acsr.chk.AreaGarg <
+                 (1e-3 + state.arq.master1.razareaativ) *
+                     state.celula[i - 2].duto.area))
                 leftCell.TMModel = 3;
-            else if (state.cells[cellIndex - 2].acsr.tipo == kAccessoryPump ||
-                     state.cells[cellIndex - 2].acsr.tipo == 7 ||
-                     state.cells[cellIndex - 2].acsr.tipo == kAccessoryMultiPump)
+            else if (state.celula[i - 2].acsr.tipo == kAccessoryPump ||
+                     state.celula[i - 2].acsr.tipo == 7 ||
+                     state.celula[i - 2].acsr.tipo == kAccessoryMultiPump)
                 leftCell.TMModel = 0;
         }
-        if (state.input.flashCompleto == 2) {
-            double candidateMassFraction = leftCell.flui.FracMass(
+        if (state.arq.flashCompleto == 2) {
+            double titTeste = leftCell.flui.FracMass(
                 leftCell.pres, leftCell.temp);
-            if (candidateMassFraction > 1.0 - 1e-2 || candidateMassFraction < 1e-2)
+            if (titTeste > 1.0 - 1e-2 || titTeste < 1e-2)
                 leftCell.TMModel = 3;
         }
     }
     if (leftCell.TMModel == 0 &&
-        leftCell.alf <= (*state.globals).condensationVoidFractionThreshold)
+        leftCell.alf <= (*state.vg1dSP).CritCond)
         leftCell.TMModel = 1;
-    if (leftCell.TMModel == 0 && cellIndex == state.lastCell)
+    if (leftCell.TMModel == 0 && i == state.ncel)
         leftCell.TMModel = 1;
-    if (cellIndex == state.lastCell)
+    if (i == state.ncel)
         cell.FonteMudaFase = 0.;
 }
 
 void snapshotMassTransferState(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    Cel &cell = state.celula[cellIndex];
+    Cel &leftCell = state.celula[cellIndex - 1];
     leftCell.transmassRini = leftCell.transmassR;
     leftCell.FonteMudaFaseini =
         leftCell.FonteMudaFase;
@@ -906,29 +906,29 @@ void snapshotMassTransferState(const ThermalState &state, int cellIndex) {
 }
 
 void applyDistributedMassTransferModel(
-    const ThermalState &state, int cellIndex, double leftAbsoluteSuperficialVelocity, const ProFlu &leftCellLeftFaceFluid, const ProFlu &leftFaceFluid,
+    const ThermalState &state, int i, double leftAbsoluteSuperficialVelocity, const ProFlu &leftCellLeftFaceFluid, const ProFlu &leftFaceFluid,
     const DistributedMassTransferProperties &properties,
     const DistributedMassTransferCoefficients &coefficients, const MassTransferFaceState &previousFace) {
-    const double activeDerivative = coefficients.activeDerivative;
-    const double coefficientFlowArea = coefficients.flowArea;
-    const double leftCellLeftFaceOilVolumeFactor = previousFace.oilVolumeFactor;
-    const double leftCellLeftFaceSolutionGasRatio = previousFace.solutionGasRatio;
-    const double leftFaceWaterCut = properties.leftFaceWaterCut;
-    const double leftCellLeftFaceWaterCut = properties.leftCellLeftFaceWaterCut;
-    const double leftCellWaterCut = properties.leftCellWaterCut;
-    const double betI = properties.leftFaceComposition;
-    const double betL = properties.leftCellLeftFaceComposition;
-    const double leftFaceOilVolumeFactor = properties.leftFaceOilVolumeFactor;
-    const double leftFaceSolutionGasRatio = properties.leftFaceSolutionGasRatio;
-    const double leftCellOilVolumeFactor = properties.leftCellOilVolumeFactor;
-    const double leftCellSolutionGasRatio = properties.leftCellSolutionGasRatio;
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    selectDistributedMassTransferModel(state, cellIndex, leftAbsoluteSuperficialVelocity);
+    const double ativa = coefficients.ativa;
+    const double A1 = coefficients.A1;
+    const double boL = previousFace.oilVolumeFactor;
+    const double rsL = previousFace.solutionGasRatio;
+    const double fwd = properties.fwd;
+    const double fwe = properties.fwe;
+    const double fwC = properties.fwC;
+    const double betI = properties.betI;
+    const double betL = properties.betL;
+    const double boR = properties.boR;
+    const double rsR = properties.rsR;
+    const double boM = properties.boM;
+    const double rsM = properties.rsM;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    selectDistributedMassTransferModel(state, i, leftAbsoluteSuperficialVelocity);
 
     leftCell.fontedissolv = 0.;
 
-    snapshotMassTransferState(state, cellIndex);
+    snapshotMassTransferState(state, i);
 
     cell.TMModelL = leftCell.TMModel;
     leftCell.FonteMudaFase = 0.;
@@ -937,10 +937,10 @@ void applyDistributedMassTransferModel(
 
     leftCell.transmassR =
         -(cell.QL * (1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng *
-          kAirDensityAtStandardConditions * (1. - leftFaceWaterCut) * leftFaceSolutionGasRatio * (6.29 / 35.31467) / leftFaceOilVolumeFactor) +
+          kAirDensityAtStandardConditions * (1. - fwd) * rsR * (6.29 / 35.31467) / boR) +
         (leftCell.QL * (1 - betL) * (leftCellLeftFaceFluid.rDgD) *
-         leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions * (1. - leftCellLeftFaceWaterCut) * leftCellLeftFaceSolutionGasRatio * (6.29 / 35.31467) /
-         leftCellLeftFaceOilVolumeFactor);
+         leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions * (1. - fwe) * rsL * (6.29 / 35.31467) /
+         boL);
 
     leftCell.transmassR /= leftCell.dx;
     leftCell.transmassR += leftCell.fontedissolv;
@@ -951,10 +951,10 @@ void applyDistributedMassTransferModel(
         leftCell.DTransDtT * leftCell.dTdtIni;
     if (leftCell.TMModel == 1) {
         leftCell.transmassR -=
-            activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
+            ativa * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - fwC) * A1 * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM * (6.29 / 35.31467) / boM) /
             leftCell.dt;
         leftCell.transmassR +=
-            activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
+            ativa * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - fwC) * A1 * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM * (6.29 / 35.31467) / boM) /
             leftCell.dt;
 
         cell.transmassL = leftCell.transmassR;
@@ -963,23 +963,23 @@ void applyDistributedMassTransferModel(
     }
     if (leftCell.TMModel == 0) {
         leftCell.FonteMudaFase -=
-            activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
+            ativa * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - fwC) * A1 * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM * (6.29 / 35.31467) / boM) /
             leftCell.dt;
         leftCell.FonteMudaFase +=
-            activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
+            ativa * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - fwC) * A1 * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM * (6.29 / 35.31467) / boM) /
             leftCell.dt;
     }
 
     if (leftCell.TMModel == 0) {
         updateEquilibriumMassTransferDerivatives(
-            state, cellIndex, leftCellLeftFaceFluid, leftFaceFluid, properties, coefficients, previousFace);
+            state, i, leftCellLeftFaceFluid, leftFaceFluid, properties, coefficients, previousFace);
     } else {
         cell.DTransDxR = 0.;
         cell.DTransDxL = 0.;
         cell.DTransDt1 = 0.;
         cell.DTransDxRp = 0.;
         cell.DTransDxLp = 0.;
-        if (state.input.desligaDeriTransMassDTemp == 1) {
+        if (state.arq.desligaDeriTransMassDTemp == 1) {
             leftCell.DTransDtT = 0;
             cell.DTransDtTL = 0.;
         }
@@ -989,9 +989,9 @@ void applyDistributedMassTransferModel(
     }
 }
 
-void clearMassTransferDerivatives(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+void clearMassTransferDerivatives(const ThermalState &state, int i) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     cell.DTransDxR = 0.;
     cell.DTransDxL = 0.;
     cell.DTransDt1 = 0.;
@@ -1001,15 +1001,15 @@ void clearMassTransferDerivatives(const ThermalState &state, int cellIndex) {
     leftCell.CoefDTR = 0.;
     leftCell.CoefDTL = 0.;
     leftCell.coefTransBet = 0.;
-    if (state.input.desligaDeriTransMassDTemp == 1) {
+    if (state.arq.desligaDeriTransMassDTemp == 1) {
         leftCell.DTransDtT = 0;
         cell.DTransDtTL = 0.;
     }
 }
 
-[[nodiscard]] UpstreamFaceBasis upstreamFaceBasisOf(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+[[nodiscard]] UpstreamFaceBasis upstreamFaceBasisOf(const ThermalState &state, int i) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     double gasDensity;
     double flowArea;
     if (cell.QG >= 0) {
@@ -1020,125 +1020,125 @@ void clearMassTransferDerivatives(const ThermalState &state, int cellIndex) {
         flowArea = cell.duto.area;
     }
     return UpstreamFaceBasis{.gasDensity = gasDensity,
-                             .flowArea = flowArea};
+                             .amed = flowArea};
 }
 
-void setFlowPartitionTerms(const ThermalState &state, int cellIndex, double term1,
+void setFlowPartitionTerms(const ThermalState &state, int i, double term1,
                            int &branchFlag, int flagValue, bool recordInterfaceFraction) {
-    state.cells[cellIndex].term1 = term1;
-    state.cells[cellIndex].term2 = 0.;
+    state.celula[i].term1 = term1;
+    state.celula[i].term2 = 0.;
     if (recordInterfaceFraction)
-        state.cells[cellIndex].alfI = term1 == 1. ? 0. : 1.;
+        state.celula[i].alfI = term1 == 1. ? 0. : 1.;
     branchFlag = flagValue;
 }
 
-void clearDriftClosure(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+void clearDriftClosure(const ThermalState &state, int i) {
+    Cel &cell = state.celula[i];
     cell.c0 = 1;
     cell.ud = 0;
     cell.arranjo = 0;
 }
 
 void selectAndApplyInteriorFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, double superficialGasVelocity,
-    double superficialLiquidVelocity, double leftSuperficialGasVelocity, double leftSuperficialLiquidVelocity, double rightSuperficialGasVelocity, double rightSuperficialLiquidVelocity,
-    double gasDensity, double liquidDensity, double flowArea, int explicitMode) {
-    SimulationContext &globals = *state.globals;
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    Cel &rightCell = state.cells[cellIndex + 1];
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, double ugs,
+    double uls, double ugs0, double uls0, double ugs1, double uls1,
+    double gasDensity, double rl, double amed, int vexpl) {
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    Cel &rightCell = state.celula[i + 1];
     const bool noGasSourceOnEitherFace =
-        cell.fontemassGL <= globals.smallValueTolerance * 1e-5 && cell.fontemassGR <= globals.smallValueTolerance * 1e-5;
+        cell.fontemassGL <= globals.localtiny * 1e-5 && cell.fontemassGR <= globals.localtiny * 1e-5;
     const bool noLiquidSourceOnEitherFace =
-        (cell.fontemassLL + cell.fontemassCL) <= globals.smallValueTolerance * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.smallValueTolerance * 1e-5;
-    bif[cellIndex] = 1;
+        (cell.fontemassLL + cell.fontemassCL) <= globals.localtiny * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.localtiny * 1e-5;
+    bif[i] = 1;
 
-    if (leftCell.alfPigD <= globals.smallValueTolerance && cell.alfPigE <= globals.smallValueTolerance && noGasSourceOnEitherFace) {
-        setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
-    } else if (leftCell.alfPigD >= (1. - globals.smallValueTolerance) && cell.alfPigE >= (1. - globals.smallValueTolerance) && (noLiquidSourceOnEitherFace)) {
-        setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
+    if (leftCell.alfPigD <= globals.localtiny && cell.alfPigE <= globals.localtiny && noGasSourceOnEitherFace) {
+        setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        clearDriftClosure(state, i);
+    } else if (leftCell.alfPigD >= (1. - globals.localtiny) && cell.alfPigE >= (1. - globals.localtiny) && (noLiquidSourceOnEitherFace)) {
+        setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
+        clearDriftClosure(state, i);
     } else if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3)) {
-        setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
+        setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
+        clearDriftClosure(state, i);
     }
 
-    else if (superficialGasVelocity >= 0 && leftCell.alfPigD <= globals.smallValueTolerance && (noGasSourceOnEitherFace)) {
-        setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfPigE > (1. - globals.smallValueTolerance) && superficialLiquidVelocity < 0 && leftSuperficialLiquidVelocity < 0 && cell.duto.teta > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
+    else if (ugs >= 0 && leftCell.alfPigD <= globals.localtiny && (noGasSourceOnEitherFace)) {
+        setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        clearDriftClosure(state, i);
+        if (fabs(ugs) <= 1e-15 && cell.alfPigE > (1. - globals.localtiny) && uls < 0 && uls0 < 0 && cell.duto.teta > 0) {
+            setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfPigE > (1. - 10 * globals.smallValueTolerance) && cell.duto.teta < 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 1, true);
+        if (fabs(ugs) <= 1e-15 && cell.alfPigE > (1. - 10 * globals.localtiny) && cell.duto.teta < 0) {
+            setFlowPartitionTerms(state, i, 0., bif[i], 1, true);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alf >= rightCell.alf && rightSuperficialGasVelocity < 0) {
-            bif[cellIndex] = 1;
+        if (fabs(ugs) <= 1e-15 && cell.alf >= rightCell.alf && ugs1 < 0) {
+            bif[i] = 1;
         }
-    } else if (superficialGasVelocity <= 0 && cell.alfPigE <= globals.smallValueTolerance && (noGasSourceOnEitherFace)) {
-        setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
-        if (fabs(superficialGasVelocity) <= 1e-15 && leftCell.alfPigD > (1. - globals.smallValueTolerance) && superficialLiquidVelocity > 0 && rightSuperficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
+    } else if (ugs <= 0 && cell.alfPigE <= globals.localtiny && (noGasSourceOnEitherFace)) {
+        setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        clearDriftClosure(state, i);
+        if (fabs(ugs) <= 1e-15 && leftCell.alfPigD > (1. - globals.localtiny) && uls > 0 && uls1 > 0) {
+            setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfL >= leftCell.alfL && leftSuperficialGasVelocity > 0) {
-            bif[cellIndex] = 1;
+        if (fabs(ugs) <= 1e-15 && cell.alfL >= leftCell.alfL && ugs0 > 0) {
+            bif[i] = 1;
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && fabs(superficialLiquidVelocity) <= 1e-15 && cell.alf < leftCell.alf && cell.duto.teta > 0) {
-            bif[cellIndex] = 1;
+        if (fabs(ugs) <= 1e-15 && fabs(uls) <= 1e-15 && cell.alf < leftCell.alf && cell.duto.teta > 0) {
+            bif[i] = 1;
         }
-    } else if (superficialLiquidVelocity >= 0 && leftCell.alfPigD >= 1. - 1 * globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
-        if (fabs(superficialLiquidVelocity) <= 1e-15 && cell.alfPigE < globals.smallValueTolerance && rightSuperficialLiquidVelocity < 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        } else if (fabs(rightSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && cell.alfPigE < globals.smallValueTolerance && cell.fontemassGR >= globals.smallValueTolerance * 1e-5) {
-                setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
+    } else if (uls >= 0 && leftCell.alfPigD >= 1. - 1 * globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
+        clearDriftClosure(state, i);
+        if (fabs(uls) <= 1e-15 && cell.alfPigE < globals.localtiny && uls1 < 0) {
+            setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        } else if (fabs(uls1) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && cell.alfPigE < globals.localtiny && cell.fontemassGR >= globals.localtiny * 1e-5) {
+                setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
             }
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && cell.alfPigE < globals.smallValueTolerance && cell.duto.teta >= 0) {
-                bif[cellIndex] = 1;
+            if (fabs(uls) < globals.localtiny * 1e-5 && cell.alfPigE < globals.localtiny && cell.duto.teta >= 0) {
+                bif[i] = 1;
             }
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && cell.alfPigE < globals.smallValueTolerance && cell.duto.teta < 0) {
-                setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
+            if (fabs(uls) < globals.localtiny * 1e-5 && cell.alfPigE < globals.localtiny && cell.duto.teta < 0) {
+                setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
             }
-        } else if ((fabs(superficialLiquidVelocity) < 1e-15 && (rightSuperficialLiquidVelocity < 0 || cell.duto.teta > 0) && ((cell.alfPigE <= (1 - 10 * globals.smallValueTolerance + .0 * cell.alfPigER) && cell.alfPigER < 1 - 1 * globals.smallValueTolerance) || cell.alfPigE <= 0.7)))
-            bif[cellIndex] = 1;
+        } else if ((fabs(uls) < 1e-15 && (uls1 < 0 || cell.duto.teta > 0) && ((cell.alfPigE <= (1 - 10 * globals.localtiny + .0 * cell.alfPigER) && cell.alfPigER < 1 - 1 * globals.localtiny) || cell.alfPigE <= 0.7)))
+            bif[i] = 1;
 
-    } else if (superficialLiquidVelocity <= 0 && cell.alfPigE >= 1. - globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
-        if (fabs(superficialLiquidVelocity) <= globals.smallValueTolerance * 1e-5 && leftCell.alfPigD < globals.smallValueTolerance && leftSuperficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
+    } else if (uls <= 0 && cell.alfPigE >= 1. - globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
+        clearDriftClosure(state, i);
+        if (fabs(uls) <= globals.localtiny * 1e-5 && leftCell.alfPigD < globals.localtiny && uls0 > 0) {
+            setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
         }
 
-        if (fabs(leftSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftCell.alfPigD < globals.smallValueTolerance && leftCell.fontemassGR >= globals.smallValueTolerance * 1e-5) {
-                setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
+        if (fabs(uls0) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && leftCell.alfPigD < globals.localtiny && leftCell.fontemassGR >= globals.localtiny * 1e-5) {
+                setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
             }
-        } else if ((cellIndex > 1 && fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftSuperficialLiquidVelocity > 0 && ((leftCell.alfPigD <= 1.0 * state.cells[cellIndex - 2].alfPigD && state.cells[cellIndex - 2].alfPigD < 0.99) || leftCell.alfPigD < 0.7)) && superficialGasVelocity >= 0.)
-            bif[cellIndex] = 1;
+        } else if ((i > 1 && fabs(uls) < globals.localtiny * 1e-5 && uls0 > 0 && ((leftCell.alfPigD <= 1.0 * state.celula[i - 2].alfPigD && state.celula[i - 2].alfPigD < 0.99) || leftCell.alfPigD < 0.7)) && ugs >= 0.)
+            bif[i] = 1;
         else {
-            if ((fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftSuperficialLiquidVelocity > 0 && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7)) && superficialGasVelocity >= 0)
-                bif[cellIndex] = 1;
-            else if ((fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && cell.duto.teta >= 0.95 * std::numbers::pi / 2. && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7)) && superficialGasVelocity > 0)
-                bif[cellIndex] = 1;
+            if ((fabs(uls) < globals.localtiny * 1e-5 && uls0 > 0 && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7)) && ugs >= 0)
+                bif[i] = 1;
+            else if ((fabs(uls) < globals.localtiny * 1e-5 && cell.duto.teta >= 0.95 * std::numbers::pi / 2. && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7)) && ugs > 0)
+                bif[i] = 1;
         }
     }
 
-    if (bif[cellIndex] == 1) {
+    if (bif[i] == 1) {
         applyInteriorDriftPartition(
-            state, dependencies, cellIndex, superficialGasVelocity, superficialLiquidVelocity, gasDensity, liquidDensity, flowArea, explicitMode);
+            state, dependencies, i, ugs, uls, gasDensity, rl, amed, vexpl);
     }
 }
 
 void updateInteriorFlowPartitionCell(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, Vcr<int> &valv, int explicitMode) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    Cel &rightCell = state.cells[cellIndex + 1];
-    const bool hasRightCell = cellIndex < state.lastCell;
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, Vcr<int> &valv, int explicitMode) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    Cel &rightCell = state.celula[i + 1];
+    const bool hasRightCell = i < state.ncel;
     if (hasRightCell) {
         leftCell.alfR = rightCell.alfL = cell.alf;
         leftCell.betR = rightCell.betL = cell.bet;
@@ -1146,14 +1146,14 @@ void updateInteriorFlowPartitionCell(
         leftCell.alfR = cell.alf;
         leftCell.betR = cell.bet;
     }
-    valv[cellIndex] = 1;
+    valv[i] = 1;
     if (leftCell.acsr.tipo == kAccessoryChoke || leftCell.acsr.tipo == kAccessoryVolumetricPump) {
-        if ((*cell.acsrL).tipo == kAccessoryChoke && (*cell.acsrL).chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * leftCell.duto.area)
-            valv[cellIndex] = 0;
+        if ((*cell.acsrL).tipo == kAccessoryChoke && (*cell.acsrL).chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * leftCell.duto.area)
+            valv[i] = 0;
         if ((*cell.acsrL).tipo == kAccessoryVolumetricPump && fabs((*cell.acsrL).bvol.freq) > 1)
-            valv[cellIndex] = 0;
+            valv[i] = 0;
     }
-    if (valv[cellIndex] != 1) {
+    if (valv[i] != 1) {
         cell.c0 = 1.;
         cell.ud = 0.;
         cell.term1 = 0.;
@@ -1167,176 +1167,176 @@ void updateInteriorFlowPartitionCell(
     }
 
     double betI;
-    double liquidDensity;
+    double rl;
     if (cell.QL < 0.) {
         betI = cell.betPigE;
-        liquidDensity = (1 - betI) * cell.rpCi + betI * cell.rcCi;
+        rl = (1 - betI) * cell.rpCi + betI * cell.rcCi;
     } else {
         betI = leftCell.betPigD;
-        liquidDensity = (1 - betI) * leftCell.rpCi + betI * leftCell.rcCi;
+        rl = (1 - betI) * leftCell.rpCi + betI * leftCell.rcCi;
     }
-    const UpstreamFaceBasis upstream = upstreamFaceBasisOf(state, cellIndex);
+    const UpstreamFaceBasis upstream = upstreamFaceBasisOf(state, i);
     const double gasDensity = upstream.gasDensity;
-    const double flowArea = upstream.flowArea;
-    double superficialGasVelocity = cell.QG / (flowArea);
-    double superficialLiquidVelocity = cell.QL / (flowArea);
+    const double amed = upstream.amed;
+    double ugs = cell.QG / (amed);
+    double uls = cell.QL / (amed);
 
-    double leftFlowArea = cell.dutoL.area;
+    double amedL = cell.dutoL.area;
     double betIL;
-    if (cellIndex < 2)
+    if (i < 2)
         betIL = leftCell.betL;
     else
-        betIL = state.cells[cellIndex - 2].betPigD;
+        betIL = state.celula[i - 2].betPigD;
     if (leftCell.QL < 0.)
         betIL = leftCell.betPigE;
-    double leftGasDensity = cell.rgLi;
-    double leftLiquidDensity = (1 - betIL) * cell.rpLi + betIL * cell.rcLi;
-    double leftSuperficialGasVelocity = (cell.ML - cell.MliqiniL) / (leftGasDensity * leftFlowArea);
-    double leftSuperficialLiquidVelocity = (cell.MliqiniL) / (leftLiquidDensity * leftFlowArea);
+    double rgL = cell.rgLi;
+    double rlL = (1 - betIL) * cell.rpLi + betIL * cell.rcLi;
+    double ugs0 = (cell.ML - cell.MliqiniL) / (rgL * amedL);
+    double uls0 = (cell.MliqiniL) / (rlL * amedL);
 
-    double rightFlowArea = cell.dutoR.area;
+    double amedR = cell.dutoR.area;
     double betIR = cell.betPigD;
     if (cell.QLR < 0.) {
-        if (cellIndex > state.lastCell - 2)
+        if (i > state.ncel - 2)
             betIR = cell.betR;
         else
             betIR = rightCell.betPigE;
     }
-    double rightGasDensity = cell.rgRi;
-    double rightLiquidDensity = (1 - betIR) * cell.rpRi + betIR * cell.rcRi;
-    double rightSuperficialGasVelocity = (cell.MR - cell.MliqiniR) / (rightGasDensity * rightFlowArea);
-    double rightSuperficialLiquidVelocity = (cell.MliqiniR) / (rightLiquidDensity * rightFlowArea);
+    double rgR = cell.rgRi;
+    double rlR = (1 - betIR) * cell.rpRi + betIR * cell.rcRi;
+    double ugs1 = (cell.MR - cell.MliqiniR) / (rgR * amedR);
+    double uls1 = (cell.MliqiniR) / (rlR * amedR);
 
     selectAndApplyInteriorFlowRegime(
-        state, dependencies, cellIndex, bif, superficialGasVelocity, superficialLiquidVelocity, leftSuperficialGasVelocity, leftSuperficialLiquidVelocity, rightSuperficialGasVelocity, rightSuperficialLiquidVelocity,
-        gasDensity, liquidDensity, flowArea, explicitMode);
+        state, dependencies, i, bif, ugs, uls, ugs0, uls0, ugs1, uls1,
+        gasDensity, rl, amed, explicitMode);
 }
 
 void updateOutletBoundaryFlowPartition(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, int explicitMode) {
-    SimulationContext &globals = *state.globals;
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, int explicitMode) {
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     const bool noLiquidSourceOnEitherFace =
-        (cell.fontemassLL + cell.fontemassCL) <= globals.smallValueTolerance * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.smallValueTolerance * 1e-5;
-    state.cells[state.lastCell - 1].alfR = state.cells[state.lastCell].alf;
-    state.cells[state.lastCell].alfR = state.cells[state.lastCell].alf;
-    state.cells[state.lastCell - 1].betR = state.cells[state.lastCell].bet;
-    state.cells[state.lastCell].betR = state.cells[state.lastCell].bet;
+        (cell.fontemassLL + cell.fontemassCL) <= globals.localtiny * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.localtiny * 1e-5;
+    state.celula[state.ncel - 1].alfR = state.celula[state.ncel].alf;
+    state.celula[state.ncel].alfR = state.celula[state.ncel].alf;
+    state.celula[state.ncel - 1].betR = state.celula[state.ncel].bet;
+    state.celula[state.ncel].betR = state.celula[state.ncel].bet;
 
-    double lengthRatio = cell.dxL / (cell.dx + cell.dxL);
-    double meanPressure = cell.presaux;
-    double meanTemperature = cell.temp * lengthRatio + leftCell.temp * (1. - lengthRatio);
+    double razdx = cell.dxL / (cell.dx + cell.dxL);
+    double pmed = cell.presaux;
+    double tmed = cell.temp * razdx + leftCell.temp * (1. - razdx);
     double betI = cell.betL;
     if (cell.QL < 0.)
         betI = cell.bet;
-    double gasDensity = cell.flui.MasEspGas(meanPressure, meanTemperature);
-    double liquidDensity = (1 - betI) * cell.flui.MasEspLiq(meanPressure, meanTemperature) + betI * cell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-    double flowArea = cell.duto.area;
+    double rg = cell.flui.MasEspGas(pmed, tmed);
+    double rl = (1 - betI) * cell.flui.MasEspLiq(pmed, tmed) + betI * cell.fluicol.MasEspFlu(pmed, tmed);
+    double amed = cell.duto.area;
     if (cell.MC >= 0)
-        flowArea = cell.dutoL.area;
-    double superficialGasVelocity = cell.QG / (flowArea);
-    double superficialLiquidVelocity = cell.QL / (flowArea);
+        amed = cell.dutoL.area;
+    double ugs = cell.QG / (amed);
+    double uls = cell.QL / (amed);
 
-    double leftFlowArea = cell.dutoL.area;
-    double leftLengthRatio = leftCell.dxL / (leftCell.dx + leftCell.dxL);
-    double leftMeanPressure = leftCell.presaux;
-    double leftMeanTemperature = leftCell.temp * leftLengthRatio + leftCell.tempL * (1. - leftLengthRatio);
+    double amedL = cell.dutoL.area;
+    double razdxL = leftCell.dxL / (leftCell.dx + leftCell.dxL);
+    double pmedL = leftCell.presaux;
+    double tmedL = leftCell.temp * razdxL + leftCell.tempL * (1. - razdxL);
     double betIL = leftCell.betL;
     if (leftCell.QL < 0.)
         betIL = leftCell.bet;
-    double leftLiquidDensity = (1 - betIL) * cell.flui.MasEspLiq(leftMeanPressure, leftMeanTemperature) + betIL * cell.fluicol.MasEspFlu(leftMeanPressure, leftMeanTemperature);
-    double leftSuperficialLiquidVelocity = (cell.MliqiniL) / (leftLiquidDensity * leftFlowArea);
+    double rlL = (1 - betIL) * cell.flui.MasEspLiq(pmedL, tmedL) + betIL * cell.fluicol.MasEspFlu(pmedL, tmedL);
+    double uls0 = (cell.MliqiniL) / (rlL * amedL);
 
-    double rightFlowArea = cell.dutoR.area;
-    double rightLengthRatio = cell.dxR / (cell.dxR + cell.dx);
-    double rightMeanPressure = cell.pres;
-    double rightMeanTemperature = cell.temp * rightLengthRatio + cell.tempR * (1. - rightLengthRatio);
+    double amedR = cell.dutoR.area;
+    double razdxR = cell.dxR / (cell.dxR + cell.dx);
+    double pmedR = cell.pres;
+    double tmedR = cell.temp * razdxR + cell.tempR * (1. - razdxR);
     double betIR = cell.bet;
-    double rightLiquidDensity = (1 - betIR) * cell.flui.MasEspLiq(rightMeanPressure, rightMeanTemperature) + betIR * cell.fluicol.MasEspFlu(rightMeanPressure, rightMeanTemperature);
-    double rightSuperficialLiquidVelocity = (cell.MliqiniR) / (rightLiquidDensity * rightFlowArea);
+    double rlR = (1 - betIR) * cell.flui.MasEspLiq(pmedR, tmedR) + betIR * cell.fluicol.MasEspFlu(pmedR, tmedR);
+    double uls1 = (cell.MliqiniR) / (rlR * amedR);
 
-    bif[cellIndex] = 1;
+    bif[i] = 1;
 
-    if (cell.alfL <= globals.smallValueTolerance && cell.alf <= globals.smallValueTolerance && cell.fontemassGL <= 0 && cell.fontemassGR <= 0) {
-        setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        cell.c0 = 1. - globals.smallValueTolerance;
+    if (cell.alfL <= globals.localtiny && cell.alf <= globals.localtiny && cell.fontemassGL <= 0 && cell.fontemassGR <= 0) {
+        setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        cell.c0 = 1. - globals.localtiny;
         cell.ud = 0.;
         cell.arranjo = 0;
-    } else if (cell.alfL >= (1. - globals.smallValueTolerance) && cell.alf >= (1. - globals.smallValueTolerance) && cell.fontemassLL <= 0 && cell.fontemassLR <= 0) {
-        setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
-        cell.c0 = 1. - globals.smallValueTolerance;
+    } else if (cell.alfL >= (1. - globals.localtiny) && cell.alf >= (1. - globals.localtiny) && cell.fontemassLL <= 0 && cell.fontemassLR <= 0) {
+        setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
+        cell.c0 = 1. - globals.localtiny;
         cell.ud = 0.;
         cell.arranjo = 0;
-    } else if (superficialGasVelocity > 0 && cell.alfL <= globals.smallValueTolerance && (cell.fontemassGL <= 0. && cell.fontemassGR <= 0.)) {
-        setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        cell.c0 = 1. - globals.smallValueTolerance;
+    } else if (ugs > 0 && cell.alfL <= globals.localtiny && (cell.fontemassGL <= 0. && cell.fontemassGR <= 0.)) {
+        setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        cell.c0 = 1. - globals.localtiny;
         cell.ud = 0.;
         cell.arranjo = 0;
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alf > (1. - globals.smallValueTolerance) && superficialLiquidVelocity < 0 && leftSuperficialLiquidVelocity < 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
+        if (fabs(ugs) <= 1e-15 && cell.alf > (1. - globals.localtiny) && uls < 0 && uls0 < 0) {
+            setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
         }
-    } else if (superficialGasVelocity < 0 && cell.alf <= globals.smallValueTolerance && (cell.fontemassGL <= 0. && cell.fontemassGR <= 0.)) {
-        setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        cell.c0 = 1. - globals.smallValueTolerance;
+    } else if (ugs < 0 && cell.alf <= globals.localtiny && (cell.fontemassGL <= 0. && cell.fontemassGR <= 0.)) {
+        setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        cell.c0 = 1. - globals.localtiny;
         cell.ud = 0.;
         cell.arranjo = 0;
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfL > (1. - globals.smallValueTolerance) && superficialLiquidVelocity > 0 && rightSuperficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
+        if (fabs(ugs) <= 1e-15 && cell.alfL > (1. - globals.localtiny) && uls > 0 && uls1 > 0) {
+            setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
         }
-    } else if (superficialLiquidVelocity >= 0 && leftCell.alf >= 1. - globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
-        if (fabs(superficialLiquidVelocity) <= 1e-15 && cell.alf < globals.smallValueTolerance && rightSuperficialLiquidVelocity < 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
-        } else if (fabs(rightSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && cell.alf < globals.smallValueTolerance && cell.fontemassGR >= globals.smallValueTolerance * 1e-5) {
-                setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
+    } else if (uls >= 0 && leftCell.alf >= 1. - globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
+        clearDriftClosure(state, i);
+        if (fabs(uls) <= 1e-15 && cell.alf < globals.localtiny && uls1 < 0) {
+            setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
+        } else if (fabs(uls1) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && cell.alf < globals.localtiny && cell.fontemassGR >= globals.localtiny * 1e-5) {
+                setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
             }
-        } else if (fabs(superficialLiquidVelocity) < 1e-15 && rightSuperficialLiquidVelocity < 0 && cell.alf <= (1 - 1 * globals.smallValueTolerance))
-            bif[cellIndex] = 1;
+        } else if (fabs(uls) < 1e-15 && uls1 < 0 && cell.alf <= (1 - 1 * globals.localtiny))
+            bif[i] = 1;
     }
 
-    else if (superficialLiquidVelocity <= 0 && cell.alf >= 1. - globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        setFlowPartitionTerms(state, cellIndex, 0., bif[cellIndex], 0, true);
-        clearDriftClosure(state, cellIndex);
-        if (fabs(superficialLiquidVelocity) <= globals.smallValueTolerance * 1e-5 && leftCell.alf < globals.smallValueTolerance && leftSuperficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
+    else if (uls <= 0 && cell.alf >= 1. - globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        setFlowPartitionTerms(state, i, 0., bif[i], 0, true);
+        clearDriftClosure(state, i);
+        if (fabs(uls) <= globals.localtiny * 1e-5 && leftCell.alf < globals.localtiny && uls0 > 0) {
+            setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
         }
-        if (fabs(leftSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftCell.alf < globals.smallValueTolerance && leftCell.fontemassGR >= globals.smallValueTolerance * 1e-5) {
-                setFlowPartitionTerms(state, cellIndex, 1., bif[cellIndex], 0, true);
+        if (fabs(uls0) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && leftCell.alf < globals.localtiny && leftCell.fontemassGR >= globals.localtiny * 1e-5) {
+                setFlowPartitionTerms(state, i, 1., bif[i], 0, true);
             }
-        } else if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftSuperficialLiquidVelocity > 0 && ((leftCell.alfPigD <= 1.0 * state.cells[cellIndex - 2].alfPigD && state.cells[cellIndex - 2].alfPigD < 0.99) || leftCell.alfPigD < 0.7))
-            bif[cellIndex] = 1;
-        else if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftSuperficialLiquidVelocity > 0 && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7))
-            bif[cellIndex] = 1;
+        } else if (fabs(uls) < globals.localtiny * 1e-5 && uls0 > 0 && ((leftCell.alfPigD <= 1.0 * state.celula[i - 2].alfPigD && state.celula[i - 2].alfPigD < 0.99) || leftCell.alfPigD < 0.7))
+            bif[i] = 1;
+        else if (fabs(uls) < globals.localtiny * 1e-5 && uls0 > 0 && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7))
+            bif[i] = 1;
     }
 
-    if (bif[cellIndex] == 1) {
-        const double meanVoidFraction = cell.alfL;
-        cell.alfI = meanVoidFraction;
+    if (bif[i] == 1) {
+        const double alfmed = cell.alfL;
+        cell.alfI = alfmed;
         double c0;
         double ud;
         if (explicitMode == 0)
-            driftflux::coefficient::instantaneous(dependencies.closure, cellIndex, c0, ud);
+            driftflux::coefficient::instantaneous(dependencies.closure, i, c0, ud);
         else {
             c0 = 1.;
             ud = 0.;
         }
-        if (state.input.escorregamentoCelulaContorno == 0) {
+        if (state.arq.escorregamentoCelulaContorno == 0) {
             c0 = 1.;
             ud = 0.;
         }
         cell.c0 = c0;
         cell.ud = ud;
-        double numerator = (1. - meanVoidFraction * c0);
-        double denominator = 1. + meanVoidFraction * (gasDensity / liquidDensity) * c0 - meanVoidFraction * c0;
-        if (fabs(denominator) > 1e-15) {
-            cell.term1 = numerator / denominator;
-            cell.term2 = (-flowArea * meanVoidFraction * gasDensity * ud) / denominator;
+        double num = (1. - alfmed * c0);
+        double den = 1. + alfmed * (rg / rl) * c0 - alfmed * c0;
+        if (fabs(den) > 1e-15) {
+            cell.term1 = num / den;
+            cell.term2 = (-amed * alfmed * rg * ud) / den;
         } else {
-            cell.term1 = meanVoidFraction < 0.5 ? 1. : 0.;
+            cell.term1 = alfmed < 0.5 ? 1. : 0.;
             cell.term2 = 0.;
         }
     }
@@ -1347,71 +1347,71 @@ void updateOutletBoundaryFlowPartition(
     leftCell.term2R = cell.term2;
 }
 
-void blendNeighbourDriftClosure(const ThermalState &state, int cellIndex,
+void blendNeighbourDriftClosure(const ThermalState &state, int i,
                                 int neighbourIndex, int blendIndex,
                                 const Vcr<int> &bif,
                                 Vcr<double> &c0V, Vcr<double> &udV) {
-    double inclinationAngle;
-    double leftInclinationAngle;
-    inclinationAngle = state.cells[cellIndex].duto.teta;
-    leftInclinationAngle = state.cells[neighbourIndex].duto.teta;
-    if (((inclinationAngle != leftInclinationAngle) && bif[blendIndex] != 0) ||
-        (state.cells[cellIndex].arranjo != state.cells[blendIndex].arranjo && bif[blendIndex] != 0)) {
-        c0V[cellIndex] = (state.cells[cellIndex].dx * state.cells[cellIndex].c0 + state.cells[neighbourIndex].dx * state.cells[neighbourIndex].c0) / (state.cells[cellIndex].dx + state.cells[neighbourIndex].dx);
-        if (inclinationAngle * leftInclinationAngle >= 0)
-            udV[cellIndex] = (state.cells[cellIndex].dx * state.cells[cellIndex].ud + state.cells[neighbourIndex].dx * state.cells[neighbourIndex].ud) / (state.cells[cellIndex].dx + state.cells[neighbourIndex].dx);
+    double ang;
+    double angL;
+    ang = state.celula[i].duto.teta;
+    angL = state.celula[neighbourIndex].duto.teta;
+    if (((ang != angL) && bif[blendIndex] != 0) ||
+        (state.celula[i].arranjo != state.celula[blendIndex].arranjo && bif[blendIndex] != 0)) {
+        c0V[i] = (state.celula[i].dx * state.celula[i].c0 + state.celula[neighbourIndex].dx * state.celula[neighbourIndex].c0) / (state.celula[i].dx + state.celula[neighbourIndex].dx);
+        if (ang * angL >= 0)
+            udV[i] = (state.celula[i].dx * state.celula[i].ud + state.celula[neighbourIndex].dx * state.celula[neighbourIndex].ud) / (state.celula[i].dx + state.celula[neighbourIndex].dx);
     }
 }
 
 void finalizeFlowPartitionTerms(
     const ThermalState &state, const Vcr<int> &bif, const Vcr<int> &valv) {
-    int isShutIn = 0;
-    for (int cellIndex = 1; cellIndex < state.lastCell; cellIndex++) {
-        Cel &cell = state.cells[cellIndex];
+    int parada = 0;
+    for (int cellIndex = 1; cellIndex < state.ncel; cellIndex++) {
+        Cel &cell = state.celula[cellIndex];
         if (cell.acsr.tipo == kAccessoryChoke && cell.acsr.chk.AreaGarg <= 1e-15 * cell.acsr.chk.AreaTub)
-            isShutIn = 1;
-        else if (state.surfaceChoke.AreaGarg <= 1.e-15 * state.surfaceChoke.AreaTub)
-            isShutIn = 1;
+            parada = 1;
+        else if (state.chokeSup.AreaGarg <= 1.e-15 * state.chokeSup.AreaTub)
+            parada = 1;
     }
 
-    Vcr<double> c0V(state.lastCell, 0.);
-    Vcr<double> udV(state.lastCell, 0.);
-    for (int cellIndex = 1; cellIndex < state.lastCell; cellIndex++) {
-        Cel &cell = state.cells[cellIndex];
-        c0V[cellIndex] = cell.c0;
-        udV[cellIndex] = cell.ud;
-        if (bif[cellIndex] == 1 && valv[cellIndex] == 1 && cellIndex > 2) {
-            int neighborIndex = cellIndex - 1;
-            int secondNeighborIndex = cellIndex - 2;
+    Vcr<double> c0V(state.ncel, 0.);
+    Vcr<double> udV(state.ncel, 0.);
+    for (int i = 1; i < state.ncel; i++) {
+        Cel &cell = state.celula[i];
+        c0V[i] = cell.c0;
+        udV[i] = cell.ud;
+        if (bif[i] == 1 && valv[i] == 1 && i > 2) {
+            int iViz = i - 1;
+            int iViz2 = i - 2;
             if (cell.QG < 0) {
-                neighborIndex = cellIndex + 1;
-                secondNeighborIndex = cellIndex;
+                iViz = i + 1;
+                iViz2 = i;
             }
-            if ((state.cells[neighborIndex].acsr.tipo == kAccessoryNone && (state.cells[secondNeighborIndex].acsr.tipo != kAccessoryChoke || state.cells[secondNeighborIndex].acsr.chk.AreaGarg > (1e-3))) &&
-                (cell.arranjo != state.cells[neighborIndex].arranjo && bif[neighborIndex] != 0)) {
-                c0V[cellIndex] = (cell.dx * cell.c0 + state.cells[neighborIndex].dx * state.cells[neighborIndex].c0) / (cell.dx + state.cells[neighborIndex].dx);
-                if (cell.duto.teta * state.cells[neighborIndex].duto.teta >= 0)
-                    udV[cellIndex] = (cell.dx * cell.ud + state.cells[neighborIndex].dx * state.cells[neighborIndex].ud) / (cell.dx + state.cells[neighborIndex].dx);
-            } else if (cellIndex > 2) {
-                if ((state.cells[cellIndex - 1].acsr.tipo == kAccessoryNone && (state.cells[cellIndex - 2].acsr.tipo != kAccessoryChoke || state.cells[cellIndex - 2].acsr.chk.AreaGarg > (1e-3))) &&
+            if ((state.celula[iViz].acsr.tipo == kAccessoryNone && (state.celula[iViz2].acsr.tipo != kAccessoryChoke || state.celula[iViz2].acsr.chk.AreaGarg > (1e-3))) &&
+                (cell.arranjo != state.celula[iViz].arranjo && bif[iViz] != 0)) {
+                c0V[i] = (cell.dx * cell.c0 + state.celula[iViz].dx * state.celula[iViz].c0) / (cell.dx + state.celula[iViz].dx);
+                if (cell.duto.teta * state.celula[iViz].duto.teta >= 0)
+                    udV[i] = (cell.dx * cell.ud + state.celula[iViz].dx * state.celula[iViz].ud) / (cell.dx + state.celula[iViz].dx);
+            } else if (i > 2) {
+                if ((state.celula[i - 1].acsr.tipo == kAccessoryNone && (state.celula[i - 2].acsr.tipo != kAccessoryChoke || state.celula[i - 2].acsr.chk.AreaGarg > (1e-3))) &&
                     cell.QG >= 0) {
-                    blendNeighbourDriftClosure(state, cellIndex, cellIndex - 1,
-                                               neighborIndex, bif, c0V, udV);
-                } else if ((state.cells[cellIndex + 1].acsr.tipo == kAccessoryNone && (cell.acsr.tipo != kAccessoryChoke || cell.acsr.chk.AreaGarg > (1e-3))) &&
+                    blendNeighbourDriftClosure(state, i, i - 1,
+                                               iViz, bif, c0V, udV);
+                } else if ((state.celula[i + 1].acsr.tipo == kAccessoryNone && (cell.acsr.tipo != kAccessoryChoke || cell.acsr.chk.AreaGarg > (1e-3))) &&
                            cell.QG < 0) {
-                    blendNeighbourDriftClosure(state, cellIndex, cellIndex + 1,
-                                               neighborIndex, bif, c0V, udV);
+                    blendNeighbourDriftClosure(state, i, i + 1,
+                                               iViz, bif, c0V, udV);
                 }
             }
         }
     }
 
-    for (int cellIndex = 1; cellIndex < state.lastCell; cellIndex++) {
-        finalizeFlowPartitionCell(state, cellIndex, isShutIn, bif, valv);
+    for (int cellIndex = 1; cellIndex < state.ncel; cellIndex++) {
+        finalizeFlowPartitionCell(state, cellIndex, parada, bif, valv);
     }
-    for (int cellIndex = 1; cellIndex <= state.lastCell; cellIndex++) {
-        Cel &cell = state.cells[cellIndex];
-        Cel &leftCell = state.cells[cellIndex - 1];
+    for (int cellIndex = 1; cellIndex <= state.ncel; cellIndex++) {
+        Cel &cell = state.celula[cellIndex];
+        Cel &leftCell = state.celula[cellIndex - 1];
         cell.term1L = leftCell.term1;
         cell.term2L = leftCell.term2;
         leftCell.term1R = cell.term1;
@@ -1421,42 +1421,42 @@ void finalizeFlowPartitionTerms(
         leftCell.udR = cell.ud;
     }
 
-    state.cells[state.lastCell].alfRI = state.cells[state.lastCell].alfI;
-    state.cells[state.lastCell].c0R = state.cells[state.lastCell].c0;
-    state.cells[state.lastCell].udR = state.cells[state.lastCell].ud;
+    state.celula[state.ncel].alfRI = state.celula[state.ncel].alfI;
+    state.celula[state.ncel].c0R = state.celula[state.ncel].c0;
+    state.celula[state.ncel].udR = state.celula[state.ncel].ud;
 }
 
-void applyNoSlipClosure(const ThermalState &state, int cellIndex, double term1,
-                        int &branchFlag, double distributionCoefficient,
-                        double driftVelocity, bool recordInterfaceFraction) {
-    Cel &cell = state.cells[cellIndex];
+void applyNoSlipClosure(const ThermalState &state, int i, double term1,
+                        int &branchFlag, double xc0,
+                        double xud, bool recordInterfaceFraction) {
+    Cel &cell = state.celula[i];
     cell.term1 = term1;
     cell.term2 = 0.;
     if (recordInterfaceFraction)
         cell.alfI = term1 == 1. ? 0. : 1.;
     branchFlag = 0;
-    cell.c0 = 1 + 0 * distributionCoefficient;
-    cell.ud = 0 * driftVelocity;
+    cell.c0 = 1 + 0 * xc0;
+    cell.ud = 0 * xud;
     cell.arranjo = 0;
 }
 
-inline void InletBoundaryRegime::applyInletOverrides(const ThermalState &state, int cellIndex,
+inline void InletBoundaryRegime::applyInletOverrides(const ThermalState &state, int i,
                                                      int &branchFlag, double superficialGasVelocity,
                                                      double superficialLiquidVelocity) {
-    SimulationContext &globals = *state.globals;
-    if (superficialLiquidVelocity >= 0 && state.inletVoidFraction > 1 - globals.smallValueTolerance) {
-        setFlowPartitionTerms(state, cellIndex, 0., branchFlag, 0, true);
+    SimulationContext &globals = *state.vg1dSP;
+    if (superficialLiquidVelocity >= 0 && state.alfE > 1 - globals.localtiny) {
+        setFlowPartitionTerms(state, i, 0., branchFlag, 0, true);
     }
-    if (superficialGasVelocity >= 0 && state.inletVoidFraction < globals.smallValueTolerance) {
-        setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0, true);
+    if (superficialGasVelocity >= 0 && state.alfE < globals.localtiny) {
+        setFlowPartitionTerms(state, i, 1., branchFlag, 0, true);
     }
 }
 
 inline void InletBoundaryRegime::updateClosure(const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, double &c0,
                                                double &ud) {
     driftflux::coefficient::initialization(dependencies.closure, cellIndex, c0, ud);
-    state.cells[cellIndex].c0 = c0;
-    state.cells[cellIndex].ud = ud;
+    state.celula[cellIndex].c0 = c0;
+    state.celula[cellIndex].ud = ud;
 }
 
 inline void BufferedInletRegime::applyInletOverrides(const ThermalState &, int, int &, double, double) {}
@@ -1468,81 +1468,81 @@ inline void BufferedInletRegime::updateClosure(const ThermalState &state, const 
 
 template <typename Regime>
 void selectAndApplyInletRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, int &branchFlag, double distributionCoefficient,
-    double driftVelocity, double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea, int explicitMode) {
-    SimulationContext &globals = *state.globals;
-    Cel &cell = state.cells[cellIndex];
+    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, int &bif, double xc0,
+    double xud, double ugs, double uls, double uls1, double gasDensity, double rl, double amed, int explicitMode) {
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &cell = state.celula[cellIndex];
     const bool noGasSourceOnEitherFace =
-        cell.fontemassGL <= globals.smallValueTolerance * 1e-5 && cell.fontemassGR <= globals.smallValueTolerance * 1e-5;
+        cell.fontemassGL <= globals.localtiny * 1e-5 && cell.fontemassGR <= globals.localtiny * 1e-5;
     const bool noLiquidSourceOnEitherFace =
-        (cell.fontemassLL + cell.fontemassCL) <= globals.smallValueTolerance * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.smallValueTolerance * 1e-5;
-    branchFlag = 1;
+        (cell.fontemassLL + cell.fontemassCL) <= globals.localtiny * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.localtiny * 1e-5;
+    bif = 1;
 
-    if (state.inletVoidFraction < globals.smallValueTolerance && cell.alfPigE <= globals.smallValueTolerance && noGasSourceOnEitherFace) {
-        applyNoSlipClosure(state, cellIndex, 1., branchFlag, distributionCoefficient,
-                           driftVelocity, Regime::recordsInterfaceFraction);
-    } else if (state.inletVoidFraction >= (1. - globals.smallValueTolerance) && cell.alfPigE >= (1. - globals.smallValueTolerance) && (noLiquidSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 0., branchFlag, distributionCoefficient,
-                           driftVelocity, Regime::recordsInterfaceFraction);
-    } else if (superficialGasVelocity >= 0 && state.inletVoidFraction <= globals.smallValueTolerance && (noGasSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 1., branchFlag, distributionCoefficient,
-                           driftVelocity, Regime::recordsInterfaceFraction);
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfPigE > (1. - globals.smallValueTolerance) && superficialLiquidVelocity < 0 && cell.duto.teta > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., branchFlag, 0, Regime::recordsInterfaceFraction);
+    if (state.alfE < globals.localtiny && cell.alfPigE <= globals.localtiny && noGasSourceOnEitherFace) {
+        applyNoSlipClosure(state, cellIndex, 1., bif, xc0,
+                           xud, Regime::recordsInterfaceFraction);
+    } else if (state.alfE >= (1. - globals.localtiny) && cell.alfPigE >= (1. - globals.localtiny) && (noLiquidSourceOnEitherFace)) {
+        applyNoSlipClosure(state, cellIndex, 0., bif, xc0,
+                           xud, Regime::recordsInterfaceFraction);
+    } else if (ugs >= 0 && state.alfE <= globals.localtiny && (noGasSourceOnEitherFace)) {
+        applyNoSlipClosure(state, cellIndex, 1., bif, xc0,
+                           xud, Regime::recordsInterfaceFraction);
+        if (fabs(ugs) <= 1e-15 && cell.alfPigE > (1. - globals.localtiny) && uls < 0 && cell.duto.teta > 0) {
+            setFlowPartitionTerms(state, cellIndex, 0., bif, 0, Regime::recordsInterfaceFraction);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfPigE > (1. - 1 * globals.smallValueTolerance) && cell.duto.teta < 0 && superficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., branchFlag, 1, Regime::recordsInterfaceFraction);
+        if (fabs(ugs) <= 1e-15 && cell.alfPigE > (1. - 1 * globals.localtiny) && cell.duto.teta < 0 && uls > 0) {
+            setFlowPartitionTerms(state, cellIndex, 0., bif, 1, Regime::recordsInterfaceFraction);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alf >= state.inletVoidFraction && superficialLiquidVelocity < 0) {
-            branchFlag = 1;
+        if (fabs(ugs) <= 1e-15 && cell.alf >= state.alfE && uls < 0) {
+            bif = 1;
         }
-    } else if (superficialGasVelocity <= 0 && cell.alfPigE <= globals.smallValueTolerance && (noGasSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 1., branchFlag, distributionCoefficient,
-                           driftVelocity, Regime::recordsInterfaceFraction);
-        if (fabs(superficialGasVelocity) <= 1e-15 && state.inletVoidFraction > (1. - globals.smallValueTolerance) && superficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., branchFlag, 0, Regime::recordsInterfaceFraction);
+    } else if (ugs <= 0 && cell.alfPigE <= globals.localtiny && (noGasSourceOnEitherFace)) {
+        applyNoSlipClosure(state, cellIndex, 1., bif, xc0,
+                           xud, Regime::recordsInterfaceFraction);
+        if (fabs(ugs) <= 1e-15 && state.alfE > (1. - globals.localtiny) && uls > 0) {
+            setFlowPartitionTerms(state, cellIndex, 0., bif, 0, Regime::recordsInterfaceFraction);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && state.inletVoidFraction > globals.smallValueTolerance && superficialLiquidVelocity > 0) {
-            branchFlag = 1;
+        if (fabs(ugs) <= 1e-15 && state.alfE > globals.localtiny && uls > 0) {
+            bif = 1;
         }
-    } else if (superficialLiquidVelocity >= 0 && state.inletVoidFraction >= 1. - globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 0., branchFlag, distributionCoefficient,
-                           driftVelocity, Regime::recordsInterfaceFraction);
-        if (fabs(superficialLiquidVelocity) <= 1e-15 && cell.alfPigE < globals.smallValueTolerance && rightSuperficialLiquidVelocity < 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0, Regime::recordsInterfaceFraction);
-        } else if (fabs(rightSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && cell.alfPigE < globals.smallValueTolerance && cell.fontemassGR >= globals.smallValueTolerance * 1e-5) {
-                setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0, Regime::recordsInterfaceFraction);
+    } else if (uls >= 0 && state.alfE >= 1. - globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        applyNoSlipClosure(state, cellIndex, 0., bif, xc0,
+                           xud, Regime::recordsInterfaceFraction);
+        if (fabs(uls) <= 1e-15 && cell.alfPigE < globals.localtiny && uls1 < 0) {
+            setFlowPartitionTerms(state, cellIndex, 1., bif, 0, Regime::recordsInterfaceFraction);
+        } else if (fabs(uls1) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && cell.alfPigE < globals.localtiny && cell.fontemassGR >= globals.localtiny * 1e-5) {
+                setFlowPartitionTerms(state, cellIndex, 1., bif, 0, Regime::recordsInterfaceFraction);
             }
-        } else if (fabs(superficialLiquidVelocity) < 1e-15 && rightSuperficialLiquidVelocity < 0 && ((cell.alfPigE <= (1 - 1 * globals.smallValueTolerance + .0 * cell.alfPigER) && cell.alfPigER < 1 - 1 * globals.smallValueTolerance) || cell.alfPigE <= 0.7))
-            branchFlag = 1;
+        } else if (fabs(uls) < 1e-15 && uls1 < 0 && ((cell.alfPigE <= (1 - 1 * globals.localtiny + .0 * cell.alfPigER) && cell.alfPigER < 1 - 1 * globals.localtiny) || cell.alfPigE <= 0.7))
+            bif = 1;
 
-    } else if (superficialLiquidVelocity <= 0 && cell.alfPigE >= 1. - globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 0., branchFlag, distributionCoefficient,
-                           driftVelocity, Regime::recordsInterfaceFraction);
-        if (fabs(superficialLiquidVelocity) <= globals.smallValueTolerance * 1e-5 && state.inletVoidFraction < globals.smallValueTolerance && rightSuperficialLiquidVelocity < 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0, Regime::recordsInterfaceFraction);
+    } else if (uls <= 0 && cell.alfPigE >= 1. - globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        applyNoSlipClosure(state, cellIndex, 0., bif, xc0,
+                           xud, Regime::recordsInterfaceFraction);
+        if (fabs(uls) <= globals.localtiny * 1e-5 && state.alfE < globals.localtiny && uls1 < 0) {
+            setFlowPartitionTerms(state, cellIndex, 1., bif, 0, Regime::recordsInterfaceFraction);
         }
 
-        if (fabs(rightSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && state.inletVoidFraction < globals.smallValueTolerance) {
-                setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0, Regime::recordsInterfaceFraction);
+        if (fabs(uls1) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && state.alfE < globals.localtiny) {
+                setFlowPartitionTerms(state, cellIndex, 1., bif, 0, Regime::recordsInterfaceFraction);
             }
-        } else if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && superficialGasVelocity < 0 && (state.inletVoidFraction < 0.7))
-            branchFlag = 1;
+        } else if (fabs(uls) < globals.localtiny * 1e-5 && ugs < 0 && (state.alfE < 0.7))
+            bif = 1;
     }
-    if (superficialLiquidVelocity > 0 && fabs(superficialGasVelocity) <= globals.smallValueTolerance * 1e-5 && state.inletVoidFraction > globals.smallValueTolerance && state.inletVoidFraction < 1 - globals.smallValueTolerance)
-        branchFlag = 1;
-    if (superficialGasVelocity > 0 && fabs(superficialLiquidVelocity) <= globals.smallValueTolerance * 1e-5 && state.inletVoidFraction > globals.smallValueTolerance && state.inletVoidFraction < 1 - globals.smallValueTolerance)
-        branchFlag = 1;
-    Regime::applyInletOverrides(state, cellIndex, branchFlag,
-                                superficialGasVelocity, superficialLiquidVelocity);
+    if (uls > 0 && fabs(ugs) <= globals.localtiny * 1e-5 && state.alfE > globals.localtiny && state.alfE < 1 - globals.localtiny)
+        bif = 1;
+    if (ugs > 0 && fabs(uls) <= globals.localtiny * 1e-5 && state.alfE > globals.localtiny && state.alfE < 1 - globals.localtiny)
+        bif = 1;
+    Regime::applyInletOverrides(state, cellIndex, bif,
+                                ugs, uls);
 
-    if (branchFlag == 1) {
+    if (bif == 1) {
 
         double c0;
         double ud;
-        const double meanVoidFraction = superficialGasVelocity < 0 ? cell.alfPigE : state.inletVoidFraction;
+        const double alfmed = ugs < 0 ? cell.alfPigE : state.alfE;
         if constexpr (Regime::recordsInterfaceFraction)
             cell.alfI = cell.alfPigE;
         if (explicitMode == 0)
@@ -1553,126 +1553,126 @@ void selectAndApplyInletRegime(
             cell.c0 = c0;
             cell.ud = ud;
         }
-        double numerator = (1. - meanVoidFraction * c0);
-        double denominator = 1 + c0 * meanVoidFraction * ((gasDensity / liquidDensity) - 1.);
-        if (fabs(denominator) > 1e-15) {
-            cell.term1 = numerator / denominator;
-            cell.term2 = (-flowArea * meanVoidFraction * gasDensity * ud) / denominator;
+        double num = (1. - alfmed * c0);
+        double den = 1 + c0 * alfmed * ((gasDensity / rl) - 1.);
+        if (fabs(den) > 1e-15) {
+            cell.term1 = num / den;
+            cell.term2 = (-amed * alfmed * gasDensity * ud) / den;
         } else {
-            cell.term1 = meanVoidFraction < 0.5 ? 1. : 0.;
+            cell.term1 = alfmed < 0.5 ? 1. : 0.;
             cell.term2 = 0.;
         }
     }
 }
 
 void selectAndApplyInletBoundaryFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bif, double distributionCoefficient,
-    double driftVelocity, double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea, int explicitMode) {
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, Vcr<int> &bif, double distributionCoefficient,
+    double driftVelocity, double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double area, int explicitMode) {
     selectAndApplyInletRegime<InletBoundaryRegime>(
-        state, dependencies, cellIndex, bif[cellIndex], distributionCoefficient, driftVelocity,
+        state, dependencies, i, bif[i], distributionCoefficient, driftVelocity,
         superficialGasVelocity, superficialLiquidVelocity, rightSuperficialLiquidVelocity,
-        gasDensity, liquidDensity, flowArea, explicitMode);
+        gasDensity, liquidDensity, area, explicitMode);
 }
 
 void selectAndApplyBufferedOutletFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, double distributionCoefficient, double driftVelocity,
-    double superficialGasVelocity, double superficialLiquidVelocity, double leftSuperficialGasVelocity, double leftSuperficialLiquidVelocity, double rightSuperficialGasVelocity,
-    double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity,
-    double flowArea) {
-    SimulationContext &globals = *state.globals;
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    Cel &rightCell = state.cells[cellIndex + 1];
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, double xc0, double driftVelocity,
+    double ugs, double uls, double ugs0, double uls0, double ugs1,
+    double uls1, double rg, double rl,
+    double amed) {
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    Cel &rightCell = state.celula[i + 1];
     const bool noGasSourceOnEitherFace =
-        cell.fontemassGL <= globals.smallValueTolerance * 1e-5 && cell.fontemassGR <= globals.smallValueTolerance * 1e-5;
+        cell.fontemassGL <= globals.localtiny * 1e-5 && cell.fontemassGR <= globals.localtiny * 1e-5;
     const bool noLiquidSourceOnEitherFace =
-        (cell.fontemassLL + cell.fontemassCL) <= globals.smallValueTolerance * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.smallValueTolerance * 1e-5;
-    int branchFlag = 1;
+        (cell.fontemassLL + cell.fontemassCL) <= globals.localtiny * 1e-5 && (cell.fontemassLR + cell.fontemassCR) <= globals.localtiny * 1e-5;
+    int bif = 1;
 
-    if (leftCell.alfPigD <= globals.smallValueTolerance && cell.alfPigE <= globals.smallValueTolerance && noGasSourceOnEitherFace) {
-        applyNoSlipClosure(state, cellIndex, 1., branchFlag, distributionCoefficient,
+    if (leftCell.alfPigD <= globals.localtiny && cell.alfPigE <= globals.localtiny && noGasSourceOnEitherFace) {
+        applyNoSlipClosure(state, i, 1., bif, xc0,
                            driftVelocity);
-    } else if (leftCell.alfPigD >= (1. - globals.smallValueTolerance) && cell.alfPigE >= (1. - globals.smallValueTolerance) && (noLiquidSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 0., branchFlag, distributionCoefficient,
+    } else if (leftCell.alfPigD >= (1. - globals.localtiny) && cell.alfPigE >= (1. - globals.localtiny) && (noLiquidSourceOnEitherFace)) {
+        applyNoSlipClosure(state, i, 0., bif, xc0,
                            driftVelocity);
     } else if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3)) {
-        applyNoSlipClosure(state, cellIndex, 0., branchFlag, distributionCoefficient,
+        applyNoSlipClosure(state, i, 0., bif, xc0,
                            driftVelocity);
     }
 
-    else if (superficialGasVelocity >= 0 && leftCell.alfPigD <= globals.smallValueTolerance && (noGasSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 1., branchFlag, distributionCoefficient,
+    else if (ugs >= 0 && leftCell.alfPigD <= globals.localtiny && (noGasSourceOnEitherFace)) {
+        applyNoSlipClosure(state, i, 1., bif, xc0,
                            driftVelocity);
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfPigE > (1. - globals.smallValueTolerance) && superficialLiquidVelocity < 0 && leftSuperficialLiquidVelocity < 0 && cell.duto.teta > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., branchFlag, 0);
+        if (fabs(ugs) <= 1e-15 && cell.alfPigE > (1. - globals.localtiny) && uls < 0 && uls0 < 0 && cell.duto.teta > 0) {
+            setFlowPartitionTerms(state, i, 0., bif, 0);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfPigE > (1. - 10 * globals.smallValueTolerance) && cell.duto.teta < 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., branchFlag, 1);
+        if (fabs(ugs) <= 1e-15 && cell.alfPigE > (1. - 10 * globals.localtiny) && cell.duto.teta < 0) {
+            setFlowPartitionTerms(state, i, 0., bif, 1);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alf >= rightCell.alf && rightSuperficialGasVelocity < 0) {
-            branchFlag = 1;
+        if (fabs(ugs) <= 1e-15 && cell.alf >= rightCell.alf && ugs1 < 0) {
+            bif = 1;
         }
-    } else if (superficialGasVelocity <= 0 && cell.alfPigE <= globals.smallValueTolerance && (noGasSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 1., branchFlag, distributionCoefficient,
+    } else if (ugs <= 0 && cell.alfPigE <= globals.localtiny && (noGasSourceOnEitherFace)) {
+        applyNoSlipClosure(state, i, 1., bif, xc0,
                            driftVelocity);
-        if (fabs(superficialGasVelocity) <= 1e-15 && leftCell.alfPigD > (1. - globals.smallValueTolerance) && superficialLiquidVelocity > 0 && rightSuperficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 0., branchFlag, 0);
+        if (fabs(ugs) <= 1e-15 && leftCell.alfPigD > (1. - globals.localtiny) && uls > 0 && uls1 > 0) {
+            setFlowPartitionTerms(state, i, 0., bif, 0);
         }
-        if (fabs(superficialGasVelocity) <= 1e-15 && cell.alfL >= leftCell.alfL && leftSuperficialGasVelocity > 0) {
-            branchFlag = 1;
+        if (fabs(ugs) <= 1e-15 && cell.alfL >= leftCell.alfL && ugs0 > 0) {
+            bif = 1;
         }
-    } else if (superficialLiquidVelocity >= 0 && leftCell.alfPigD >= 1. - globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 0., branchFlag, distributionCoefficient,
+    } else if (uls >= 0 && leftCell.alfPigD >= 1. - globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        applyNoSlipClosure(state, i, 0., bif, xc0,
                            driftVelocity);
-        if (fabs(superficialLiquidVelocity) <= 1e-15 && cell.alfPigE < globals.smallValueTolerance && rightSuperficialLiquidVelocity < 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0);
-        } else if (fabs(rightSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && cell.alfPigE < globals.smallValueTolerance && cell.fontemassGR >= globals.smallValueTolerance * 1e-5) {
-                setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0);
+        if (fabs(uls) <= 1e-15 && cell.alfPigE < globals.localtiny && uls1 < 0) {
+            setFlowPartitionTerms(state, i, 1., bif, 0);
+        } else if (fabs(uls1) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && cell.alfPigE < globals.localtiny && cell.fontemassGR >= globals.localtiny * 1e-5) {
+                setFlowPartitionTerms(state, i, 1., bif, 0);
             }
-        } else if (fabs(superficialLiquidVelocity) < 1e-15 && rightSuperficialLiquidVelocity < 0 && ((cell.alfPigE <= (1 - 1 * globals.smallValueTolerance + .0 * cell.alfPigER) && cell.alfPigER < 1 - 1 * globals.smallValueTolerance) || cell.alfPigE <= 0.7))
-            branchFlag = 1;
+        } else if (fabs(uls) < 1e-15 && uls1 < 0 && ((cell.alfPigE <= (1 - 1 * globals.localtiny + .0 * cell.alfPigER) && cell.alfPigER < 1 - 1 * globals.localtiny) || cell.alfPigE <= 0.7))
+            bif = 1;
 
-    } else if (superficialLiquidVelocity <= 0 && cell.alfPigE >= 1. - globals.smallValueTolerance && (noLiquidSourceOnEitherFace)) {
-        applyNoSlipClosure(state, cellIndex, 0., branchFlag, distributionCoefficient,
+    } else if (uls <= 0 && cell.alfPigE >= 1. - globals.localtiny && (noLiquidSourceOnEitherFace)) {
+        applyNoSlipClosure(state, i, 0., bif, xc0,
                            driftVelocity);
-        if (fabs(superficialLiquidVelocity) <= globals.smallValueTolerance * 1e-5 && leftCell.alfPigD < globals.smallValueTolerance && leftSuperficialLiquidVelocity > 0) {
-            setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0);
+        if (fabs(uls) <= globals.localtiny * 1e-5 && leftCell.alfPigD < globals.localtiny && uls0 > 0) {
+            setFlowPartitionTerms(state, i, 1., bif, 0);
         }
 
-        if (fabs(leftSuperficialLiquidVelocity) < globals.smallValueTolerance * 1e-5) {
-            if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftCell.alfPigD < globals.smallValueTolerance && leftCell.fontemassGR >= globals.smallValueTolerance * 1e-5) {
-                setFlowPartitionTerms(state, cellIndex, 1., branchFlag, 0);
+        if (fabs(uls0) < globals.localtiny * 1e-5) {
+            if (fabs(uls) < globals.localtiny * 1e-5 && leftCell.alfPigD < globals.localtiny && leftCell.fontemassGR >= globals.localtiny * 1e-5) {
+                setFlowPartitionTerms(state, i, 1., bif, 0);
             }
-        } else if (cellIndex > 1 && fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftSuperficialLiquidVelocity > 0 && ((leftCell.alfPigD <= 1.0 * state.cells[cellIndex - 2].alfPigD && state.cells[cellIndex - 2].alfPigD < 0.99) || leftCell.alfPigD < 0.7))
-            branchFlag = 1;
-        else if (fabs(superficialLiquidVelocity) < globals.smallValueTolerance * 1e-5 && leftSuperficialLiquidVelocity > 0 && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7))
-            branchFlag = 1;
+        } else if (i > 1 && fabs(uls) < globals.localtiny * 1e-5 && uls0 > 0 && ((leftCell.alfPigD <= 1.0 * state.celula[i - 2].alfPigD && state.celula[i - 2].alfPigD < 0.99) || leftCell.alfPigD < 0.7))
+            bif = 1;
+        else if (fabs(uls) < globals.localtiny * 1e-5 && uls0 > 0 && ((leftCell.alfPigD <= 1.0 * leftCell.alfL) || leftCell.alfPigD < 0.7))
+            bif = 1;
     }
 
-    if (superficialGasVelocity < 0 && cell.alf > globals.smallValueTolerance && cell.alf < 1. - globals.smallValueTolerance)
-        branchFlag = 1;
+    if (ugs < 0 && cell.alf > globals.localtiny && cell.alf < 1. - globals.localtiny)
+        bif = 1;
 
-    if (branchFlag == 1) {
+    if (bif == 1) {
 
         double c0;
         double ud;
-        const double meanVoidFraction = superficialGasVelocity < 0 ? cell.alfPigE : leftCell.alfPigD;
-        driftflux::coefficient::buffered(dependencies.closure, cellIndex, c0, ud);
-        if (state.input.escorregamentoCelulaContorno == 0) {
+        const double alfmed = ugs < 0 ? cell.alfPigE : leftCell.alfPigD;
+        driftflux::coefficient::buffered(dependencies.closure, i, c0, ud);
+        if (state.arq.escorregamentoCelulaContorno == 0) {
             c0 = 1.;
             ud = 0.;
         }
-        double numerator = (1. - meanVoidFraction * c0);
-        double denominator = 1 + c0 * meanVoidFraction * ((gasDensity / liquidDensity) - 1.);
-        if (fabs(denominator) > 1e-15) {
-            cell.term1 = numerator / denominator;
-            cell.term2 = (-flowArea * meanVoidFraction * gasDensity * ud) / denominator;
+        double num = (1. - alfmed * c0);
+        double den = 1 + c0 * alfmed * ((rg / rl) - 1.);
+        if (fabs(den) > 1e-15) {
+            cell.term1 = num / den;
+            cell.term2 = (-amed * alfmed * rg * ud) / den;
         } else {
-            cell.term1 = meanVoidFraction < 0.5 ? 1. : 0.;
+            cell.term1 = alfmed < 0.5 ? 1. : 0.;
             cell.term2 = 0.;
         }
-        if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * leftCell.duto.area) {
+        if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * leftCell.duto.area) {
             cell.term1 = 0.;
             cell.term2 = 0.;
         }
@@ -1680,34 +1680,34 @@ void selectAndApplyBufferedOutletFlowRegime(
 }
 
 void selectAndApplyBufferedInletFlowRegime(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, double distributionCoefficient, double driftVelocity,
-    double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea) {
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, double distributionCoefficient, double driftVelocity,
+    double superficialGasVelocity, double superficialLiquidVelocity, double rightSuperficialLiquidVelocity, double gasDensity, double rholp, double flowArea) {
     int branchFlag = 1;
     selectAndApplyInletRegime<BufferedInletRegime>(
-        state, dependencies, cellIndex, branchFlag, distributionCoefficient, driftVelocity,
+        state, dependencies, i, branchFlag, distributionCoefficient, driftVelocity,
         superficialGasVelocity, superficialLiquidVelocity, rightSuperficialLiquidVelocity,
-        gasDensity, liquidDensity, flowArea);
+        gasDensity, rholp, flowArea);
 }
 
-void refreshTemperatureCell(const ThermalState &state, int cellIndex) {
-    computeCellTemperature(state, cellIndex, 0);
-    Cel &cell = state.cells[cellIndex];
-    cell.dTdt = (cell.temp - cell.tempini) / state.timeStep;
+void refreshTemperatureCell(const ThermalState &state, int i) {
+    computeCellTemperature(state, i, 0);
+    Cel &cell = state.celula[i];
+    cell.dTdt = (cell.temp - cell.tempini) / state.dt;
     cell.dTdtIni = cell.dTdt;
 }
 
 void refreshPoissonTemperatures(const ThermalState &state) {
     if (state.poisson2DCellCount <= 1)
         return;
-#pragma omp parallel for num_threads((*state.globals).solverThreadCount)
+#pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int index = 0; index < state.poisson2DCellCount; ++index)
-        refreshTemperatureCell(state, state.poisson2DCellIndices[index]);
+        refreshTemperatureCell(state, state.indCelPoisson2D[index]);
 }
 
 void refreshRegularTemperatures(const ThermalState &state) {
-#pragma omp parallel for num_threads((*state.globals).solverThreadCount)
-    for (int index = 0; index <= state.lastCell; ++index)
-        if (state.cells[index].calor.difus2D == 0)
+#pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
+    for (int index = 0; index <= state.ncel; ++index)
+        if (state.celula[index].calor.difus2D == 0)
             refreshTemperatureCell(state, index);
 }
 
@@ -1717,83 +1717,83 @@ void refreshTemperatureField(const ThermalState &state) {
 }
 
 TemperatureSourceTerms computeSteadySourceTerms(const ThermalState &state,
-                                                int cellIndex,
-                                                double meanPressure,
-                                                double meanTemperature,
-                                                double cellLength) {
-    Cel &leftCell = state.cells[cellIndex - 1];
-    double sourceTemperature = leftCell.temp;
-    double sourceGasSpecificHeat;
-    double sourceSpecificHeatRatio;
-    double sourceLiquidSpecificHeat;
+                                                int i,
+                                                double pmed,
+                                                double tmed,
+                                                double dx) {
+    Cel &leftCell = state.celula[i - 1];
+    double tfonte = leftCell.temp;
+    double cpgF;
+    double razcpF;
+    double cplF;
 
     if (leftCell.acsr.tipo == kAccessoryGasInjection) {
-        sourceTemperature = leftCell.acsr.injg.temp;
-        sourceGasSpecificHeat = leftCell.acsr.injg.FluidoPro.CalorGas(meanPressure, sourceTemperature);
-        sourceSpecificHeatRatio = leftCell.acsr.injg.FluidoPro.ConstAdG(meanPressure, sourceTemperature);
-        sourceLiquidSpecificHeat = 0.;
+        tfonte = leftCell.acsr.injg.temp;
+        cpgF = leftCell.acsr.injg.FluidoPro.CalorGas(pmed, tfonte);
+        razcpF = leftCell.acsr.injg.FluidoPro.ConstAdG(pmed, tfonte);
+        cplF = 0.;
     } else if (leftCell.acsr.tipo == kAccessoryLiquidInjection) {
-        sourceTemperature = leftCell.acsr.injl.temp;
-        sourceGasSpecificHeat = 0.;
-        sourceSpecificHeatRatio = 1.;
-        sourceLiquidSpecificHeat = (1. - leftCell.acsr.injl.bet) * leftCell.acsr.injl.FluidoPro.CalorLiq(meanPressure, meanTemperature) + leftCell.acsr.injl.bet * leftCell.acsr.injl.fluidocol.CalorLiq(meanPressure, meanTemperature);
+        tfonte = leftCell.acsr.injl.temp;
+        cpgF = 0.;
+        razcpF = 1.;
+        cplF = (1. - leftCell.acsr.injl.bet) * leftCell.acsr.injl.FluidoPro.CalorLiq(pmed, tmed) + leftCell.acsr.injl.bet * leftCell.acsr.injl.fluidocol.CalorLiq(pmed, tmed);
     } else if (leftCell.acsr.tipo == kAccessoryInflowPerformance) {
-        sourceTemperature = leftCell.acsr.ipr.Tres;
-        sourceGasSpecificHeat = leftCell.acsr.ipr.FluidoPro.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = leftCell.acsr.ipr.FluidoPro.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = leftCell.acsr.ipr.FluidoPro.CalorLiq(meanPressure, meanTemperature);
+        tfonte = leftCell.acsr.ipr.Tres;
+        cpgF = leftCell.acsr.ipr.FluidoPro.CalorGas(pmed, tmed);
+        razcpF = leftCell.acsr.ipr.FluidoPro.ConstAdG(pmed, tmed);
+        cplF = leftCell.acsr.ipr.FluidoPro.CalorLiq(pmed, tmed);
     } else if (leftCell.acsr.tipo == kAccessoryLeak && leftCell.acsr.fontechk.abertura > 1e-6 &&
                (leftCell.fontemassCR + leftCell.fontemassGR + leftCell.fontemassLR) > 1e-9) {
-        sourceTemperature = leftCell.acsr.fontechk.tamb;
-        sourceGasSpecificHeat = leftCell.acsr.fontechk.fluidoPamb.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = leftCell.acsr.fontechk.fluidoPamb.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = (1. - leftCell.acsr.fontechk.betISamb) *
-                                       leftCell.acsr.fontechk.fluidoPamb.CalorLiq(meanPressure, meanTemperature) +
-                                   leftCell.acsr.fontechk.betISamb * leftCell.acsr.fontechk.fluidocol.CalorLiq(meanPressure, meanTemperature);
+        tfonte = leftCell.acsr.fontechk.tamb;
+        cpgF = leftCell.acsr.fontechk.fluidoPamb.CalorGas(pmed, tmed);
+        razcpF = leftCell.acsr.fontechk.fluidoPamb.ConstAdG(pmed, tmed);
+        cplF = (1. - leftCell.acsr.fontechk.betISamb) *
+                                       leftCell.acsr.fontechk.fluidoPamb.CalorLiq(pmed, tmed) +
+                                   leftCell.acsr.fontechk.betISamb * leftCell.acsr.fontechk.fluidocol.CalorLiq(pmed, tmed);
     } else if (leftCell.acsr.tipo == kAccessoryRadialPorous) {
-        sourceTemperature = leftCell.acsr.radialPoro.tRes;
-        sourceGasSpecificHeat = leftCell.acsr.radialPoro.flup.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = leftCell.acsr.radialPoro.flup.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = leftCell.acsr.radialPoro.flup.CalorLiq(meanPressure, meanTemperature);
+        tfonte = leftCell.acsr.radialPoro.tRes;
+        cpgF = leftCell.acsr.radialPoro.flup.CalorGas(pmed, tmed);
+        razcpF = leftCell.acsr.radialPoro.flup.ConstAdG(pmed, tmed);
+        cplF = leftCell.acsr.radialPoro.flup.CalorLiq(pmed, tmed);
     } else if (leftCell.acsr.tipo == kAccessoryPorous2D) {
-        sourceTemperature = leftCell.acsr.poroso2D.dados.tRes;
-        sourceGasSpecificHeat = leftCell.acsr.poroso2D.dados.flup.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = leftCell.acsr.poroso2D.dados.flup.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = leftCell.acsr.poroso2D.dados.flup.CalorLiq(meanPressure, meanTemperature);
+        tfonte = leftCell.acsr.poroso2D.dados.tRes;
+        cpgF = leftCell.acsr.poroso2D.dados.flup.CalorGas(pmed, tmed);
+        razcpF = leftCell.acsr.poroso2D.dados.flup.ConstAdG(pmed, tmed);
+        cplF = leftCell.acsr.poroso2D.dados.flup.CalorLiq(pmed, tmed);
     } else {
-        clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
-                                 sourceLiquidSpecificHeat);
+        clearSourceSpecificHeats(cpgF, razcpF,
+                                 cplF);
     }
 
-    double liquidMassSourceTerm = 0;
+    double fontemassL = 0;
     if (leftCell.fontemassLR > 0.)
-        liquidMassSourceTerm = leftCell.fontemassLR / cellLength;
+        fontemassL = leftCell.fontemassLR / dx;
     if (leftCell.fontemassCR > 0.)
-        liquidMassSourceTerm += leftCell.fontemassCR / cellLength;
-    liquidMassSourceTerm *= (sourceLiquidSpecificHeat) * (sourceTemperature - leftCell.temp);
+        fontemassL += leftCell.fontemassCR / dx;
+    fontemassL *= (cplF) * (tfonte - leftCell.temp);
 
-    double gasMassSourceTerm = leftCell.fontemassGR / cellLength;
-    if (gasMassSourceTerm > 0.)
-        gasMassSourceTerm *= (sourceGasSpecificHeat / sourceSpecificHeatRatio) * (sourceTemperature - leftCell.temp);
+    double fontemassG = leftCell.fontemassGR / dx;
+    if (fontemassG > 0.)
+        fontemassG *= (cpgF / razcpF) * (tfonte - leftCell.temp);
     else
-        gasMassSourceTerm = 0;
-    return TemperatureSourceTerms{.gas = gasMassSourceTerm,
-                                  .liquid = liquidMassSourceTerm};
+        fontemassG = 0;
+    return TemperatureSourceTerms{.fontemassG = fontemassG,
+                                  .fontemassL = fontemassL};
 }
 
-double applySteadyAnnulusCoupling(const ThermalState &state, int cellIndex,
-                                  double interfaceMeanPressure,
-                                  double interfaceMeanTemperature,
-                                  double gasSpecificHeat,
-                                  double gasDensity) {
-    Cel &leftCell = state.cells[cellIndex - 1];
+double applySteadyAnnulusCoupling(const ThermalState &state, int i,
+                                  double pmedi,
+                                  double tmedi,
+                                  double cpg,
+                                  double rhog) {
+    Cel &leftCell = state.celula[i - 1];
     double annulusResistance = 0.;
     // checks whether there is coupling with the annulus:
-    if (state.input.lingas == 1 && (cellIndex - 1 <= state.annulusTubingStart && cellIndex - 1 >= state.annulusTubingEnd)) {
-        int j = state.annulusTubingStart + state.tubingAnnulusStart - (cellIndex - 1);
+    if (state.arq.lingas == 1 && (i - 1 <= state.ColunaAnulaIni && i - 1 >= state.ColunaAnulaFim)) {
+        int j = state.ColunaAnulaIni + state.AnulaColunaIni - (i - 1);
         // with coupling:
 
-        if (state.steadyIteration == 0 && (cellIndex - 1) < state.annulusTubingStart) {
+        if (state.iterperm == 0 && (i - 1) < state.ColunaAnulaIni) {
             // on the first iteration, the resistance of casing + cement +
             // formation is considered; on the other iterations
             // it is enough to determine the heat exchange between the tubing and the annulus gas
@@ -1803,99 +1803,99 @@ double applySteadyAnnulusCoupling(const ThermalState &state, int cellIndex,
             // Note: done up to one cell before reaching the master, (cellIndex-1)<ColunaAnulaIni,
             // At the ANM cell only the heat exchange with the gas is considered,
             // from the first iteration on
-            state.gasCells[j].calor.Tint = interfaceMeanTemperature;
-            state.gasCells[j].calor.Vint = 100;
-            state.gasCells[j].calor.kint = leftCell.flui.CondGas(interfaceMeanPressure, interfaceMeanTemperature);
-            state.gasCells[j].calor.cpint = gasSpecificHeat;
-            state.gasCells[j].calor.rhoint = gasDensity;
-            state.gasCells[j].calor.viscint = leftCell.flui.ViscGas(interfaceMeanPressure, interfaceMeanTemperature) * units::kPascalSecondPerCentipoise;
-            state.gasCells[j].fluxcal = state.gasCells[j].calor.transperm(); // heat exchange in the annulus
-            annulusResistance = state.gasCells[j].calor.resGlob;             // wall resistance
+            state.celulaG[j].calor.Tint = tmedi;
+            state.celulaG[j].calor.Vint = 100;
+            state.celulaG[j].calor.kint = leftCell.flui.CondGas(pmedi, tmedi);
+            state.celulaG[j].calor.cpint = cpg;
+            state.celulaG[j].calor.rhoint = rhog;
+            state.celulaG[j].calor.viscint = leftCell.flui.ViscGas(pmedi, tmedi) * units::kPascalSecondPerCentipoise;
+            state.celulaG[j].fluxcal = state.celulaG[j].calor.transperm(); // heat exchange in the annulus
+            annulusResistance = state.celulaG[j].calor.resGlob;             // wall resistance
             // The heat flux itself is not of interest here, only the resistance
             // of the walls, from the casing towards the formation.
             leftCell.calor.Vextern1 = 100.;
         } else { // after the first iteration, only the heat exchange between the tubing and the annulus gas is considered,
             // through the tubing wall, of course
             annulusResistance = 0.;
-            leftCell.calor.Vextern1 = state.gasCells[j].VGasR / state.gasCells[j].u1L;
+            leftCell.calor.Vextern1 = state.celulaG[j].VGasR / state.celulaG[j].u1L;
         }
-        leftCell.calor.kextern1 = state.gasCells[j].calor.kint;
-        leftCell.calor.cpextern1 = state.gasCells[j].calor.cpint;
-        leftCell.calor.rhoextern1 = state.gasCells[j].calor.rhoint;
-        leftCell.calor.viscextern1 = state.gasCells[j].calor.viscint;
-        if (state.steadyIteration == 0)
-            leftCell.calor.Textern1 = state.gasCells[j].calor.Textern1; // on the first iteration, as the calculation
+        leftCell.calor.kextern1 = state.celulaG[j].calor.kint;
+        leftCell.calor.cpextern1 = state.celulaG[j].calor.cpint;
+        leftCell.calor.rhoextern1 = state.celulaG[j].calor.rhoint;
+        leftCell.calor.viscextern1 = state.celulaG[j].calor.viscint;
+        if (state.iterperm == 0)
+            leftCell.calor.Textern1 = state.celulaG[j].calor.Textern1; // on the first iteration, as the calculation
         // uses the whole well resistance, so the external temperature is the geothermal one
         else
-            leftCell.calor.Textern1 = state.gasCells[j].temp; // on the following iterations, the ambient temperature
+            leftCell.calor.Textern1 = state.celulaG[j].temp; // on the following iterations, the ambient temperature
         // is the gas temperature
     }
     return annulusResistance;
 }
 
-double computeSteadyKineticTerm(const ThermalState &state, int cellIndex,
-                                double meanSuperficialGasVelocity,
-                                double meanSuperficialLiquidVelocity) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    double kineticTerm = 0;
-    double upstreamMeanGasVelocity = 0;
-    double upstreamMeanLiquidVelocity = 0;
-    double meanGasVelocity = 0;
-    double meanLiquidVelocity = 0;
-    if (cell.acsr.tipo == kAccessoryNone && leftCell.acsr.tipo == kAccessoryNone && cellIndex > 2) {
-        double kineticCellLength = leftCell.dx;
-        double upstreamDiameter = leftCell.duto.a;
-        double upstreamFlowArea = 0.25 * std::numbers::pi * upstreamDiameter * upstreamDiameter;
+double computeSteadyKineticTerm(const ThermalState &state, int i,
+                                double ugsmed,
+                                double ulsmed) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    double cinetico = 0;
+    double ugmed0 = 0;
+    double ulmed0 = 0;
+    double ugmed = 0;
+    double ulmed = 0;
+    if (cell.acsr.tipo == kAccessoryNone && leftCell.acsr.tipo == kAccessoryNone && i > 2) {
+        double dxCin = leftCell.dx;
+        double diaaux = leftCell.duto.a;
+        double areaaux = 0.25 * std::numbers::pi * diaaux * diaaux;
 
         if (leftCell.alf > 1e-3)
-            meanGasVelocity = meanSuperficialGasVelocity / leftCell.alf;
+            ugmed = ugsmed / leftCell.alf;
         if (leftCell.alf < (1. - 1e-3))
-            meanLiquidVelocity = meanSuperficialLiquidVelocity / (1. - leftCell.alf);
+            ulmed = ulsmed / (1. - leftCell.alf);
 
-        if (state.cells[cellIndex - 2].alf > 1e-3) {
-            upstreamMeanGasVelocity = leftCell.QG / (upstreamFlowArea);
-            upstreamMeanGasVelocity /= state.cells[cellIndex - 2].alf;
+        if (state.celula[i - 2].alf > 1e-3) {
+            ugmed0 = leftCell.QG / (areaaux);
+            ugmed0 /= state.celula[i - 2].alf;
         }
-        if (state.cells[cellIndex - 2].alf < (1. - 1e-3)) {
-            upstreamMeanLiquidVelocity = leftCell.QL / (upstreamFlowArea);
-            upstreamMeanLiquidVelocity /= (1. - state.cells[cellIndex - 2].alf);
+        if (state.celula[i - 2].alf < (1. - 1e-3)) {
+            ulmed0 = leftCell.QL / (areaaux);
+            ulmed0 /= (1. - state.celula[i - 2].alf);
         }
 
-        if (state.input.nCompTotalUnidadesP / kineticCellLength < kKineticTermMaximumLengthRatio)
-            kineticTerm = (cell.MC - cell.Mliqini) * meanGasVelocity * (meanGasVelocity - upstreamMeanGasVelocity) / kineticCellLength + cell.Mliqini * meanLiquidVelocity * (meanLiquidVelocity - upstreamMeanLiquidVelocity) / kineticCellLength;
+        if (state.arq.nCompTotalUnidadesP / dxCin < kKineticTermMaximumLengthRatio)
+            cinetico = (cell.MC - cell.Mliqini) * ugmed * (ugmed - ugmed0) / dxCin + cell.Mliqini * ulmed * (ulmed - ulmed0) / dxCin;
         else
-            kineticTerm = 0;
+            cinetico = 0;
     }
-    return kineticTerm;
+    return cinetico;
 }
 
-double computeSteadyLatentHeatTerm(const ThermalState &state, int cellIndex,
-                                   double meanPressure, double meanTemperature) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+double computeSteadyLatentHeatTerm(const ThermalState &state, int i,
+                                   double pmed, double tmed) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     double latentHeatTerm = 0.;
     if (isnan(leftCell.FonteMudaFase))
         leftCell.FonteMudaFase = 0.;
-    double phaseChangeMassRate = fabs(leftCell.FonteMudaFase);
-    double phaseChangeSign = 1.;
-    if (phaseChangeMassRate > kPhaseChangeFloor)
-        phaseChangeSign = leftCell.FonteMudaFase / phaseChangeMassRate;
-    if (state.input.limTransMass < phaseChangeMassRate)
-        phaseChangeMassRate = phaseChangeSign * state.input.limTransMass;
+    double valTransMass = fabs(leftCell.FonteMudaFase);
+    double sigTransMass = 1.;
+    if (valTransMass > kPhaseChangeFloor)
+        sigTransMass = leftCell.FonteMudaFase / valTransMass;
+    if (state.arq.limTransMass < valTransMass)
+        valTransMass = sigTransMass * state.arq.limTransMass;
     else
-        phaseChangeMassRate *= phaseChangeSign;
+        valTransMass *= sigTransMass;
     if (cell.flui.dVaporMassFraction < (1 - 1e-15) && cell.flui.dVaporMassFraction > (1e-15)) {
         if (leftCell.acsr.tipo == kAccessoryGasInjection || leftCell.acsr.tipo == kAccessoryLiquidInjection || leftCell.acsr.tipo == kAccessoryInflowPerformance || leftCell.acsr.tipo == kAccessoryRadialPorous || leftCell.acsr.tipo == kAccessoryPorous2D) {
             leftCell.FonteMudaFase = 0.;
-            phaseChangeMassRate = 0.;
+            valTransMass = 0.;
         }
-        if (state.latentHeatEnabled > 0 && state.steadyIteration != 0 && state.input.flashCompleto == 0) {
-            latentHeatTerm = interpolateLatentHeat(state, meanPressure, meanTemperature) * phaseChangeMassRate;
-        } else if ((state.input.flashCompleto == 1 || state.input.flashCompleto == 2) && state.latentHeatEnabled > 0 && state.steadyIteration != 0) {
-            latentHeatTerm = (cell.flui.EntalpGas(meanPressure, meanTemperature) -
-                              cell.flui.EntalpLiq(meanPressure, meanTemperature)) *
-                             phaseChangeMassRate;
+        if (state.CalcLat > 0 && state.iterperm != 0 && state.arq.flashCompleto == 0) {
+            latentHeatTerm = interpolateLatentHeat(state, pmed, tmed) * valTransMass;
+        } else if ((state.arq.flashCompleto == 1 || state.arq.flashCompleto == 2) && state.CalcLat > 0 && state.iterperm != 0) {
+            latentHeatTerm = (cell.flui.EntalpGas(pmed, tmed) -
+                              cell.flui.EntalpLiq(pmed, tmed)) *
+                             valTransMass;
         } else
             latentHeatTerm = 0;
     }
@@ -1904,118 +1904,118 @@ double computeSteadyLatentHeatTerm(const ThermalState &state, int cellIndex,
 }
 
 TemperatureSourceTerms computeReverseSteadySourceTerms(
-    const ThermalState &state, int cellIndex, double meanPressure,
-    double meanTemperature, double cellLength) {
-    Cel &rightCell = state.cells[cellIndex + 1];
-    double sourceTemperature = rightCell.temp;
-    double sourceGasSpecificHeat;
-    double sourceSpecificHeatRatio;
-    double sourceLiquidSpecificHeat;
+    const ThermalState &state, int i, double pmed,
+    double tmed, double dx) {
+    Cel &rightCell = state.celula[i + 1];
+    double tfonte = rightCell.temp;
+    double cpgF;
+    double razcpF;
+    double cplF;
 
     if (rightCell.acsr.tipo == kAccessoryGasInjection) {
-        sourceTemperature = rightCell.acsr.injg.temp;
-        sourceGasSpecificHeat = rightCell.acsr.injg.FluidoPro.CalorGas(meanPressure, sourceTemperature);
-        sourceSpecificHeatRatio = rightCell.acsr.injg.FluidoPro.ConstAdG(meanPressure, sourceTemperature);
-        sourceLiquidSpecificHeat = 0.;
+        tfonte = rightCell.acsr.injg.temp;
+        cpgF = rightCell.acsr.injg.FluidoPro.CalorGas(pmed, tfonte);
+        razcpF = rightCell.acsr.injg.FluidoPro.ConstAdG(pmed, tfonte);
+        cplF = 0.;
     } else if (rightCell.acsr.tipo == kAccessoryLiquidInjection) {
-        sourceTemperature = rightCell.acsr.injl.temp;
-        sourceGasSpecificHeat = 0.;
-        sourceSpecificHeatRatio = 1.;
-        sourceLiquidSpecificHeat = (1. - rightCell.acsr.injl.bet) * rightCell.acsr.injl.FluidoPro.CalorLiq(meanPressure, meanTemperature) + rightCell.acsr.injl.bet * rightCell.acsr.injl.fluidocol.CalorLiq(meanPressure, meanTemperature);
+        tfonte = rightCell.acsr.injl.temp;
+        cpgF = 0.;
+        razcpF = 1.;
+        cplF = (1. - rightCell.acsr.injl.bet) * rightCell.acsr.injl.FluidoPro.CalorLiq(pmed, tmed) + rightCell.acsr.injl.bet * rightCell.acsr.injl.fluidocol.CalorLiq(pmed, tmed);
     } else if (rightCell.acsr.tipo == kAccessoryInflowPerformance) {
-        sourceTemperature = rightCell.acsr.ipr.Tres;
-        sourceGasSpecificHeat = rightCell.acsr.ipr.FluidoPro.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = rightCell.acsr.ipr.FluidoPro.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = rightCell.acsr.ipr.FluidoPro.CalorLiq(meanPressure, meanTemperature);
+        tfonte = rightCell.acsr.ipr.Tres;
+        cpgF = rightCell.acsr.ipr.FluidoPro.CalorGas(pmed, tmed);
+        razcpF = rightCell.acsr.ipr.FluidoPro.ConstAdG(pmed, tmed);
+        cplF = rightCell.acsr.ipr.FluidoPro.CalorLiq(pmed, tmed);
     } else if (rightCell.acsr.tipo == kAccessoryRadialPorous) {
-        sourceTemperature = rightCell.acsr.radialPoro.tRes;
-        sourceGasSpecificHeat = rightCell.acsr.radialPoro.flup.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = rightCell.acsr.radialPoro.flup.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = rightCell.acsr.radialPoro.flup.CalorLiq(meanPressure, meanTemperature);
+        tfonte = rightCell.acsr.radialPoro.tRes;
+        cpgF = rightCell.acsr.radialPoro.flup.CalorGas(pmed, tmed);
+        razcpF = rightCell.acsr.radialPoro.flup.ConstAdG(pmed, tmed);
+        cplF = rightCell.acsr.radialPoro.flup.CalorLiq(pmed, tmed);
     } else if (rightCell.acsr.tipo == kAccessoryPorous2D) {
-        sourceTemperature = rightCell.acsr.poroso2D.dados.tRes;
-        sourceGasSpecificHeat = rightCell.acsr.poroso2D.dados.flup.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = rightCell.acsr.poroso2D.dados.flup.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = rightCell.acsr.poroso2D.dados.flup.CalorLiq(meanPressure, meanTemperature);
+        tfonte = rightCell.acsr.poroso2D.dados.tRes;
+        cpgF = rightCell.acsr.poroso2D.dados.flup.CalorGas(pmed, tmed);
+        razcpF = rightCell.acsr.poroso2D.dados.flup.ConstAdG(pmed, tmed);
+        cplF = rightCell.acsr.poroso2D.dados.flup.CalorLiq(pmed, tmed);
     } else if (rightCell.acsr.tipo == kAccessoryLeak && rightCell.acsr.fontechk.abertura > 1e-6 &&
                (rightCell.fontemassCR + rightCell.fontemassGR + rightCell.fontemassLR) > 1e-9) {
-        sourceTemperature = rightCell.acsr.fontechk.tamb;
-        sourceGasSpecificHeat = rightCell.acsr.fontechk.fluidoPamb.CalorGas(meanPressure, meanTemperature);
-        sourceSpecificHeatRatio = rightCell.acsr.fontechk.fluidoPamb.ConstAdG(meanPressure, meanTemperature);
-        sourceLiquidSpecificHeat = (1. - rightCell.acsr.fontechk.betISamb) *
-                                       rightCell.acsr.fontechk.fluidoPamb.CalorLiq(meanPressure, meanTemperature) +
-                                   rightCell.acsr.fontechk.betISamb * rightCell.acsr.fontechk.fluidocol.CalorLiq(meanPressure, meanTemperature);
+        tfonte = rightCell.acsr.fontechk.tamb;
+        cpgF = rightCell.acsr.fontechk.fluidoPamb.CalorGas(pmed, tmed);
+        razcpF = rightCell.acsr.fontechk.fluidoPamb.ConstAdG(pmed, tmed);
+        cplF = (1. - rightCell.acsr.fontechk.betISamb) *
+                                       rightCell.acsr.fontechk.fluidoPamb.CalorLiq(pmed, tmed) +
+                                   rightCell.acsr.fontechk.betISamb * rightCell.acsr.fontechk.fluidocol.CalorLiq(pmed, tmed);
     } else {
-        clearSourceSpecificHeats(sourceGasSpecificHeat, sourceSpecificHeatRatio,
-                                 sourceLiquidSpecificHeat);
+        clearSourceSpecificHeats(cpgF, razcpF,
+                                 cplF);
     }
 
-    double liquidMassSourceTerm = 0;
+    double fontemassL = 0;
     if (rightCell.fontemassLR > 0.)
-        liquidMassSourceTerm = rightCell.fontemassLR / cellLength;
+        fontemassL = rightCell.fontemassLR / dx;
     if (rightCell.fontemassCR > 0.)
-        liquidMassSourceTerm += rightCell.fontemassCR / cellLength;
-    liquidMassSourceTerm *= (sourceLiquidSpecificHeat) * (sourceTemperature - rightCell.temp);
+        fontemassL += rightCell.fontemassCR / dx;
+    fontemassL *= (cplF) * (tfonte - rightCell.temp);
 
-    double gasMassSourceTerm = rightCell.fontemassGR / cellLength;
-    if (gasMassSourceTerm > 0.)
-        gasMassSourceTerm *= (sourceGasSpecificHeat / sourceSpecificHeatRatio) * (sourceTemperature - rightCell.temp);
+    double fontemassG = rightCell.fontemassGR / dx;
+    if (fontemassG > 0.)
+        fontemassG *= (cpgF / razcpF) * (tfonte - rightCell.temp);
     else
-        gasMassSourceTerm = 0;
-    return TemperatureSourceTerms{.gas = gasMassSourceTerm,
-                                  .liquid = liquidMassSourceTerm};
+        fontemassG = 0;
+    return TemperatureSourceTerms{.fontemassG = fontemassG,
+                                  .fontemassL = fontemassL};
 }
 
 double computeReverseSteadyKineticTerm(
-    const ThermalState &state, int cellIndex,
-    double meanSuperficialGasVelocity,
-    double meanSuperficialLiquidVelocity) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &rightCell = state.cells[cellIndex + 1];
-    double kineticTerm = 0;
-    double upstreamMeanGasVelocity = 0;
-    double upstreamMeanLiquidVelocity = 0;
-    double meanGasVelocity = 0;
-    double meanLiquidVelocity = 0;
-    if (cell.acsr.tipo == kAccessoryNone && rightCell.acsr.tipo == kAccessoryNone && cellIndex < state.lastCell) {
-        double kineticCellLength = rightCell.dx;
-        double upstreamDiameter = rightCell.duto.a;
-        double upstreamFlowArea = 0.25 * std::numbers::pi * upstreamDiameter * upstreamDiameter;
+    const ThermalState &state, int i,
+    double ugsmed,
+    double ulsmed) {
+    Cel &cell = state.celula[i];
+    Cel &rightCell = state.celula[i + 1];
+    double cinetico = 0;
+    double ugmed0 = 0;
+    double ulmed0 = 0;
+    double ugmed = 0;
+    double ulmed = 0;
+    if (cell.acsr.tipo == kAccessoryNone && rightCell.acsr.tipo == kAccessoryNone && i < state.ncel) {
+        double dxCin = rightCell.dx;
+        double diaaux = rightCell.duto.a;
+        double areaaux = 0.25 * std::numbers::pi * diaaux * diaaux;
 
         if (rightCell.alf > 1e-3)
-            meanGasVelocity = meanSuperficialGasVelocity / rightCell.alf;
+            ugmed = ugsmed / rightCell.alf;
         if (rightCell.alf < (1. - 1e-3))
-            meanLiquidVelocity = meanSuperficialLiquidVelocity / (1. - rightCell.alf);
+            ulmed = ulsmed / (1. - rightCell.alf);
 
         if (cell.alf > 1e-3) {
-            upstreamMeanGasVelocity = fabs(cell.QG) / (upstreamFlowArea);
-            upstreamMeanGasVelocity /= cell.alf;
+            ugmed0 = fabs(cell.QG) / (areaaux);
+            ugmed0 /= cell.alf;
         }
         if (cell.alf < (1. - 1e-3)) {
-            upstreamMeanLiquidVelocity = fabs(cell.QL) / (upstreamFlowArea);
-            upstreamMeanLiquidVelocity /= (1. - cell.alf);
+            ulmed0 = fabs(cell.QL) / (areaaux);
+            ulmed0 /= (1. - cell.alf);
         }
 
-        kineticTerm = -fabs(cell.MC - cell.Mliqini) * meanGasVelocity * (meanGasVelocity - upstreamMeanGasVelocity) / kineticCellLength -
-                      fabs(cell.Mliqini) * meanLiquidVelocity * (meanLiquidVelocity - upstreamMeanLiquidVelocity) / kineticCellLength;
+        cinetico = -fabs(cell.MC - cell.Mliqini) * ugmed * (ugmed - ugmed0) / dxCin -
+                      fabs(cell.Mliqini) * ulmed * (ulmed - ulmed0) / dxCin;
     }
-    return kineticTerm;
+    return cinetico;
 }
 
-double computeReverseSteadyLatentHeatTerm(const ThermalState &state, int cellIndex,
-                                          double meanPressure, double meanTemperature) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &rightCell = state.cells[cellIndex + 1];
+double computeReverseSteadyLatentHeatTerm(const ThermalState &state, int i,
+                                          double pmed, double tmed) {
+    Cel &cell = state.celula[i];
+    Cel &rightCell = state.celula[i + 1];
     double latentHeatTerm = 0.;
     if (cell.flui.dVaporMassFraction < (1 - 1e-15) && cell.flui.dVaporMassFraction > (1e-15)) {
         if (rightCell.acsr.tipo == kAccessoryGasInjection || rightCell.acsr.tipo == kAccessoryLiquidInjection || rightCell.acsr.tipo == kAccessoryInflowPerformance || rightCell.acsr.tipo == kAccessoryRadialPorous || rightCell.acsr.tipo == kAccessoryPorous2D)
             rightCell.FonteMudaFase =
                 0.;
-        if (state.latentHeatEnabled > 0 && state.steadyIteration != 0 && state.input.flashCompleto == 0) {
-            latentHeatTerm = -interpolateLatentHeat(state, meanPressure, meanTemperature) * rightCell.FonteMudaFase;
-        } else if ((state.input.flashCompleto == 1 || state.input.flashCompleto == 2) && state.latentHeatEnabled > 0 && state.steadyIteration != 0) {
-            latentHeatTerm = -(cell.flui.EntalpGas(meanPressure, meanTemperature) -
-                               cell.flui.EntalpLiq(meanPressure, meanTemperature)) *
+        if (state.CalcLat > 0 && state.iterperm != 0 && state.arq.flashCompleto == 0) {
+            latentHeatTerm = -interpolateLatentHeat(state, pmed, tmed) * rightCell.FonteMudaFase;
+        } else if ((state.arq.flashCompleto == 1 || state.arq.flashCompleto == 2) && state.CalcLat > 0 && state.iterperm != 0) {
+            latentHeatTerm = -(cell.flui.EntalpGas(pmed, tmed) -
+                               cell.flui.EntalpLiq(pmed, tmed)) *
                              rightCell.FonteMudaFase;
         } else
             latentHeatTerm = 0;
@@ -2024,116 +2024,116 @@ double computeReverseSteadyLatentHeatTerm(const ThermalState &state, int cellInd
 }
 
 double applyReverseSteadyAnnulusCoupling(
-    const ThermalState &state, int cellIndex,
-    double interfaceMeanPressure, double interfaceMeanTemperature,
-    double gasSpecificHeat, double gasDensity) {
-    Cel &rightCell = state.cells[cellIndex + 1];
+    const ThermalState &state, int i,
+    double pmedi, double tmedi,
+    double cpg, double rhog) {
+    Cel &rightCell = state.celula[i + 1];
     double annulusResistance = 0.;
     // checks if coupling with the annular space exists:
-    if (state.input.lingas == 1 && (cellIndex + 1 <= state.annulusTubingStart && cellIndex + 1 >= state.annulusTubingEnd)) {
-        int j = state.annulusTubingStart + state.tubingAnnulusStart - (cellIndex + 1);
+    if (state.arq.lingas == 1 && (i + 1 <= state.ColunaAnulaIni && i + 1 >= state.ColunaAnulaFim)) {
+        int j = state.ColunaAnulaIni + state.AnulaColunaIni - (i + 1);
         // in case there is coupling:
 
-        if (state.steadyIteration == 0 && (cellIndex + 1) > state.annulusTubingEnd) {
+        if (state.iterperm == 0 && (i + 1) > state.ColunaAnulaFim) {
             // On the first iteration, include casing, cement, and formation resistance.
             // Later iterations consider only heat transfer between the tubing and annular gas.
             // For the coupled model, obtain the external resistance from the annulus heat-transfer model.
             // Apply this up to the cell before the master valve to improve the ANM temperature estimate.
             // At the ANM cell, consider only heat transfer with the gas from the first iteration.
-            state.gasCells[j].calor.Tint = interfaceMeanTemperature;
-            state.gasCells[j].calor.Vint = 100;
-            state.gasCells[j].calor.kint = rightCell.flui.CondGas(interfaceMeanPressure, interfaceMeanTemperature);
-            state.gasCells[j].calor.cpint = gasSpecificHeat;
-            state.gasCells[j].calor.rhoint = gasDensity;
-            state.gasCells[j].calor.viscint = rightCell.flui.ViscGas(interfaceMeanPressure, interfaceMeanTemperature) * units::kPascalSecondPerCentipoise;
-            state.gasCells[j].fluxcal = state.gasCells[j].calor.transperm(); // heat exchange in the annulus
-            annulusResistance = state.gasCells[j].calor.resGlob;             // wall resistance
+            state.celulaG[j].calor.Tint = tmedi;
+            state.celulaG[j].calor.Vint = 100;
+            state.celulaG[j].calor.kint = rightCell.flui.CondGas(pmedi, tmedi);
+            state.celulaG[j].calor.cpint = cpg;
+            state.celulaG[j].calor.rhoint = rhog;
+            state.celulaG[j].calor.viscint = rightCell.flui.ViscGas(pmedi, tmedi) * units::kPascalSecondPerCentipoise;
+            state.celulaG[j].fluxcal = state.celulaG[j].calor.transperm(); // heat exchange in the annulus
+            annulusResistance = state.celulaG[j].calor.resGlob;             // wall resistance
             // Only the thermal resistance from the casing to the formation is needed, not the actual heat flow.
             rightCell.calor.Vextern1 = 100.;
         } else { // After the first iteration, consider only heat transfer between the tubing and annular gas.
             // Through the tubing wall.
             annulusResistance = 0.;
-            rightCell.calor.Vextern1 = state.gasCells[j].VGasR / state.gasCells[j].u1L;
+            rightCell.calor.Vextern1 = state.celulaG[j].VGasR / state.celulaG[j].u1L;
         }
-        rightCell.calor.kextern1 = state.gasCells[j].calor.kint;
-        rightCell.calor.cpextern1 = state.gasCells[j].calor.cpint;
-        rightCell.calor.rhoextern1 = state.gasCells[j].calor.rhoint;
-        rightCell.calor.viscextern1 = state.gasCells[j].calor.viscint;
-        if (state.steadyIteration == 0)
-            rightCell.calor.Textern1 = state.gasCells[j].calor.Textern1; // on the first iteration, as the calculation
+        rightCell.calor.kextern1 = state.celulaG[j].calor.kint;
+        rightCell.calor.cpextern1 = state.celulaG[j].calor.cpint;
+        rightCell.calor.rhoextern1 = state.celulaG[j].calor.rhoint;
+        rightCell.calor.viscextern1 = state.celulaG[j].calor.viscint;
+        if (state.iterperm == 0)
+            rightCell.calor.Textern1 = state.celulaG[j].calor.Textern1; // on the first iteration, as the calculation
         // uses the whole well resistance, so the external temperature is the geothermal one
         else
-            rightCell.calor.Textern1 = state.gasCells[j].temp; // on the following iterations, the ambient temperature
+            rightCell.calor.Textern1 = state.celulaG[j].temp; // on the following iterations, the ambient temperature
         // is the gas temperature
     }
     return annulusResistance;
 }
 
-[[nodiscard]] SourceEnthalpy upstreamSourceEnthalpyOf(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    double sourceTemperature = cell.temp;
-    double sourceGasEnthalpy;
-    double sourceLiquidEnthalpy;
+[[nodiscard]] SourceEnthalpy upstreamSourceEnthalpyOf(const ThermalState &state, int i) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    double tfonte = cell.temp;
+    double hgF;
+    double hlF;
     double hcF = 0.;
     if ((*cell.acsrL).tipo == kAccessoryChoke) {
-        if ((*cell.acsrL).chk.AreaGarg < state.input.master1.razareaativ * cell.dutoL.area && (*cell.acsrL).chk.AreaGarg > 1e-5 * cell.dutoL.area) {
-            double chokeUpstreamTemperature = leftCell.temp;
-            double chokeUpstreamVoidFraction = leftCell.alf;
+        if ((*cell.acsrL).chk.AreaGarg < state.arq.master1.razareaativ * cell.dutoL.area && (*cell.acsrL).chk.AreaGarg > 1e-5 * cell.dutoL.area) {
+            double tE = leftCell.temp;
+            double alfE = leftCell.alf;
             double betE = leftCell.bet;
 
-            double upstreamLiquidDensity = leftCell.flui.MasEspLiq(leftCell.pres, leftCell.temp);
+            double rholp = leftCell.flui.MasEspLiq(leftCell.pres, leftCell.temp);
             double rholc = leftCell.fluicol.MasEspFlu(leftCell.pres, leftCell.temp);
-            double upstreamMixtureLiquidDensity = (1 - betE) * upstreamLiquidDensity + betE * rholc;
+            double rholmix = (1 - betE) * rholp + betE * rholc;
 
-            double chokeDownstreamVoidFraction = cell.alf;
+            double alfJ = cell.alf;
             double betJ = cell.bet;
-            double downstreamLiquidDensity = cell.flui.MasEspLiq(cell.pres, cell.temp);
+            double rholpJ = cell.flui.MasEspLiq(cell.pres, cell.temp);
             double rholcJ = cell.fluicol.MasEspFlu(cell.pres, cell.temp);
-            double downstreamMixtureLiquidDensity = (1 - betJ) * downstreamLiquidDensity + betJ * rholcJ;
+            double rholmixJ = (1 - betJ) * rholpJ + betJ * rholcJ;
 
             const double upstreamGasDensity = leftCell.flui.MasEspGas(leftCell.pres, leftCell.temp);
-            double upstreamHydrostaticHead = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (upstreamMixtureLiquidDensity * (1 - chokeUpstreamVoidFraction) + chokeUpstreamVoidFraction * upstreamGasDensity) * kGravity / 98600.;
-            double downstreamHydrostaticHead = sin(cell.duto.teta) * (0.5 * cell.dx) * (downstreamMixtureLiquidDensity * (1 - chokeDownstreamVoidFraction) + chokeDownstreamVoidFraction * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / 98600.;
+            double hidroM = sin(leftCell.duto.teta) * (0.5 * leftCell.dx) * (rholmix * (1 - alfE) + alfE * upstreamGasDensity) * kGravity / 98600.;
+            double hidroJ = sin(cell.duto.teta) * (0.5 * cell.dx) * (rholmixJ * (1 - alfJ) + alfJ * cell.flui.MasEspGas(cell.pres, cell.temp)) * kGravity / 98600.;
 
-            double upstreamGasMassFraction = chokeUpstreamVoidFraction * upstreamGasDensity / (upstreamGasDensity * chokeUpstreamVoidFraction + upstreamMixtureLiquidDensity * (1. - chokeUpstreamVoidFraction));
+            double tit = alfE * upstreamGasDensity / (upstreamGasDensity * alfE + rholmix * (1. - alfE));
 
-            double upstreamLiquidJouleThomson = (1. - betE) * leftCell.flui.JTL(leftCell.pres - upstreamHydrostaticHead, leftCell.temp) - betE / rholcJ;
-            double upstreamGasJouleThomson = leftCell.flui.JTG(leftCell.pres - upstreamHydrostaticHead, leftCell.temp);
-            sourceTemperature = chokeUpstreamTemperature + ((1. - upstreamGasMassFraction) * upstreamLiquidJouleThomson + upstreamGasMassFraction * upstreamGasJouleThomson) * (cell.pres + downstreamHydrostaticHead - leftCell.pres - upstreamHydrostaticHead);
+            double jtlM = (1. - betE) * leftCell.flui.JTL(leftCell.pres - hidroM, leftCell.temp) - betE / rholcJ;
+            double jtgM = leftCell.flui.JTG(leftCell.pres - hidroM, leftCell.temp);
+            tfonte = tE + ((1. - tit) * jtlM + tit * jtgM) * (cell.pres + hidroJ - leftCell.pres - hidroM);
 
-            sourceGasEnthalpy = leftCell.flui.EntalpGas(leftCell.pres, sourceTemperature);
-            sourceLiquidEnthalpy = leftCell.flui.EntalpLiq(leftCell.pres, sourceTemperature);
-            hcF = leftCell.fluicol.CalorLiq(leftCell.pres, sourceTemperature) * sourceTemperature;
+            hgF = leftCell.flui.EntalpGas(leftCell.pres, tfonte);
+            hlF = leftCell.flui.EntalpLiq(leftCell.pres, tfonte);
+            hcF = leftCell.fluicol.CalorLiq(leftCell.pres, tfonte) * tfonte;
 
         } else {
-            sourceTemperature = cell.temp;
-            sourceGasEnthalpy = leftCell.flui.EntalpGas(leftCell.pres, leftCell.temp);
-            sourceLiquidEnthalpy = leftCell.flui.EntalpLiq(leftCell.pres, leftCell.temp);
-            hcF = leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp) * sourceTemperature;
+            tfonte = cell.temp;
+            hgF = leftCell.flui.EntalpGas(leftCell.pres, leftCell.temp);
+            hlF = leftCell.flui.EntalpLiq(leftCell.pres, leftCell.temp);
+            hcF = leftCell.fluicol.CalorLiq(leftCell.pres, leftCell.temp) * tfonte;
         }
     } else if ((*cell.acsrL).tipo == kAccessoryVolumetricPump) {
 
-        double polytropicExponent = (*cell.acsrL).bvol.npoli;
-        double pumpPressureRatio = (cell.pres) / (leftCell.pres);
-        sourceTemperature = leftCell.temp * pow(pumpPressureRatio, (polytropicExponent - 1) / polytropicExponent);
+        double n = (*cell.acsrL).bvol.npoli;
+        double ypres = (cell.pres) / (leftCell.pres);
+        tfonte = leftCell.temp * pow(ypres, (n - 1) / n);
 
-        sourceGasEnthalpy = leftCell.flui.EntalpGas(leftCell.pres, sourceTemperature);
-        sourceLiquidEnthalpy = leftCell.flui.EntalpLiq(leftCell.pres, sourceTemperature);
-        hcF = leftCell.fluicol.CalorLiq(leftCell.pres, sourceTemperature) * sourceTemperature;
+        hgF = leftCell.flui.EntalpGas(leftCell.pres, tfonte);
+        hlF = leftCell.flui.EntalpLiq(leftCell.pres, tfonte);
+        hcF = leftCell.fluicol.CalorLiq(leftCell.pres, tfonte) * tfonte;
 
     } else {
-        sourceGasEnthalpy = 0.;
-        sourceLiquidEnthalpy = 0.;
+        hgF = 0.;
+        hlF = 0.;
     }
-    return SourceEnthalpy{.gasEnthalpy = sourceGasEnthalpy,
-                          .liquidEnthalpy = sourceLiquidEnthalpy,
+    return SourceEnthalpy{.hgF = hgF,
+                          .hlF = hlF,
                           .hcF = hcF};
 }
 
 int thermalCouplingIndexOf(const ThermalState &state, int cellIndex) {
-    for (int couplingIndex = 0; couplingIndex < state.input.nacop; couplingIndex++) {
-        if (cellIndex == state.input.celAcop[couplingIndex].indCel)
+    for (int couplingIndex = 0; couplingIndex < state.arq.nacop; couplingIndex++) {
+        if (cellIndex == state.arq.celAcop[couplingIndex].indCel)
             return couplingIndex;
     }
     return -1;
@@ -2141,331 +2141,331 @@ int thermalCouplingIndexOf(const ThermalState &state, int cellIndex) {
 
 void updateInletBoundaryFlowPartition(
     const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, Vcr<int> &bifurcationFlags, int explicitMode) {
-    Cel &cell = state.cells[cellIndex];
-    if (state.input.ConContEntrada == 0) {
-        state.cells[1].alfL = state.cells[0].alf;
-        state.cells[0].alfL = state.cells[0].alf;
-        state.cells[1].betL = state.cells[0].bet;
-        state.cells[0].betL = state.cells[0].bet;
-        state.cells[0].term1 = 0.;
-        state.cells[0].term2 = 0.;
-        state.cells[0].term1L = 0.;
-        state.cells[0].term2L = 0.;
+    Cel &cell = state.celula[cellIndex];
+    if (state.arq.ConContEntrada == 0) {
+        state.celula[1].alfL = state.celula[0].alf;
+        state.celula[0].alfL = state.celula[0].alf;
+        state.celula[1].betL = state.celula[0].bet;
+        state.celula[0].betL = state.celula[0].bet;
+        state.celula[0].term1 = 0.;
+        state.celula[0].term2 = 0.;
+        state.celula[0].term1L = 0.;
+        state.celula[0].term2L = 0.;
         cell.alfI = 1.;
     } else {
 
-        double meanPressure;
-        meanPressure = state.inletPressure;
+        double pmed;
+        pmed = state.presE;
 
         double meanTemperature;
-        if (state.cells[0].QL < 0.)
+        if (state.celula[0].QL < 0.)
             meanTemperature = cell.temp;
         else
-            meanTemperature = state.inletTemperature;
+            meanTemperature = state.tempE;
 
-        double gasDensity = state.cells[0].flui.MasEspGas(state.inletPressure, state.inletTemperature);
-        double liquidDensity = state.cells[0].flui.MasEspLiq(state.inletPressure, state.inletTemperature);
-        double rcis = state.cells[0].fluicol.MasEspFlu(state.inletPressure, state.inletTemperature);
+        double rg = state.celula[0].flui.MasEspGas(state.presE, state.tempE);
+        double rl = state.celula[0].flui.MasEspLiq(state.presE, state.tempE);
+        double rcis = state.celula[0].fluicol.MasEspFlu(state.presE, state.tempE);
 
-        double liquidMixtureDensity = state.inletComplementaryFraction * rcis + (1 - state.inletComplementaryFraction) * liquidDensity;
-        state.inletVoidFraction = (-state.inletQuality * liquidMixtureDensity / (state.inletQuality * gasDensity - gasDensity - state.inletQuality * liquidMixtureDensity)) / (state.cells[0].c0);
-        cell.alfI = state.inletVoidFraction;
+        double rlmist = state.betaE * rcis + (1 - state.betaE) * rl;
+        state.alfE = (-state.titE * rlmist / (state.titE * rg - rg - state.titE * rlmist)) / (state.celula[0].c0);
+        cell.alfI = state.alfE;
 
         double betI;
-        double surfaceTension;
+        double tensup1;
         if (cell.QL < 0.) {
             betI = cell.betPigE;
-            liquidDensity = (1 - betI) * cell.flui.MasEspLiq(meanPressure, meanTemperature) + betI * cell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * cell.flui.TensSuper(meanPressure, meanTemperature) + betI * cell.fluicol.TensSuper(meanPressure, meanTemperature);
+            rl = (1 - betI) * cell.flui.MasEspLiq(pmed, meanTemperature) + betI * cell.fluicol.MasEspFlu(pmed, meanTemperature);
+            tensup1 = (1 - betI) * cell.flui.TensSuper(pmed, meanTemperature) + betI * cell.fluicol.TensSuper(pmed, meanTemperature);
         } else {
-            betI = state.inletComplementaryFraction;
-            liquidDensity = (1 - betI) * (*cell.fluiL).MasEspLiq(meanPressure, meanTemperature) + betI * cell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * (*cell.fluiL).TensSuper(meanPressure, meanTemperature) + betI * cell.fluicol.TensSuper(meanPressure, meanTemperature);
+            betI = state.betaE;
+            rl = (1 - betI) * (*cell.fluiL).MasEspLiq(pmed, meanTemperature) + betI * cell.fluicol.MasEspFlu(pmed, meanTemperature);
+            tensup1 = (1 - betI) * (*cell.fluiL).TensSuper(pmed, meanTemperature) + betI * cell.fluicol.TensSuper(pmed, meanTemperature);
         }
 
-        double flowArea;
+        double amed;
         if (cell.QG >= 0) {
-            flowArea = cell.duto.area;
-            gasDensity = (*cell.fluiL).MasEspGas(meanPressure, meanTemperature);
+            amed = cell.duto.area;
+            rg = (*cell.fluiL).MasEspGas(pmed, meanTemperature);
         } else {
-            gasDensity = cell.flui.MasEspGas(meanPressure, meanTemperature);
-            flowArea = cell.duto.area;
+            rg = cell.flui.MasEspGas(pmed, meanTemperature);
+            amed = cell.duto.area;
         }
-        double superficialGasVelocity = cell.QG / (flowArea);
-        double superficialLiquidVelocity = cell.QL / (flowArea);
+        double ugs = cell.QG / (amed);
+        double uls = cell.QL / (amed);
 
         double inclinationAngle = cell.duto.teta;
-        double inclinationSign = 1.;
+        double sinal = 1.;
         if (inclinationAngle < 0.)
-            inclinationSign = -1.;
-        double c0 = 2.;
-        double ud = inclinationSign * 0.0246 * cos(inclinationAngle) + 1.606 * pow(kGravity * surfaceTension * (liquidDensity - gasDensity) / (liquidDensity * liquidDensity), 0.25) * sin(inclinationAngle);
+            sinal = -1.;
+        double xc0 = 2.;
+        double ud = sinal * 0.0246 * cos(inclinationAngle) + 1.606 * pow(kGravity * tensup1 * (rl - rg) / (rl * rl), 0.25) * sin(inclinationAngle);
 
-        double rightFlowArea = cell.dutoR.area;
-        double rightLengthRatio = cell.dx / (cell.dxR + cell.dx);
-        double rightMeanPressure = cell.presauxR;
-        double rightMeanTemperature = cell.temp * rightLengthRatio + cell.tempL * (1. - rightLengthRatio);
+        double amedR = cell.dutoR.area;
+        double razdxR = cell.dx / (cell.dxR + cell.dx);
+        double pmedR = cell.presauxR;
+        double tmedR = cell.temp * razdxR + cell.tempL * (1. - razdxR);
         double betIR = cell.betPigD;
         if (cell.QLR < 0.)
-            betIR = state.cells[cellIndex + 1].betPigE;
+            betIR = state.celula[cellIndex + 1].betPigE;
 
-        (void)cell.flui.MasEspGas(rightMeanPressure, rightMeanTemperature);
-        double rightLiquidDensity = (1 - betIR) * cell.flui.MasEspLiq(rightMeanPressure, rightMeanTemperature) + betIR * cell.fluicol.MasEspFlu(rightMeanPressure, rightMeanTemperature);
-        double rightSuperficialLiquidVelocity = (cell.MliqiniR) / (rightLiquidDensity * rightFlowArea);
+        (void)cell.flui.MasEspGas(pmedR, tmedR);
+        double rlR = (1 - betIR) * cell.flui.MasEspLiq(pmedR, tmedR) + betIR * cell.fluicol.MasEspFlu(pmedR, tmedR);
+        double uls1 = (cell.MliqiniR) / (rlR * amedR);
 
         selectAndApplyInletBoundaryFlowRegime(
-            state, dependencies, cellIndex, bifurcationFlags, c0, ud, superficialGasVelocity, superficialLiquidVelocity, rightSuperficialLiquidVelocity,
-            gasDensity, liquidDensity, flowArea, explicitMode);
-        state.cells[1].term1L = cell.term1;
-        state.cells[1].term2L = cell.term2;
+            state, dependencies, cellIndex, bifurcationFlags, xc0, ud, ugs, uls, uls1,
+            rg, rl, amed, explicitMode);
+        state.celula[1].term1L = cell.term1;
+        state.celula[1].term2L = cell.term2;
 
-        state.cells[1].alfL = state.cells[0].alf;
-        state.cells[0].alfL = state.inletVoidFraction;
-        state.cells[1].betL = state.cells[0].bet;
-        state.cells[0].betL = state.inletComplementaryFraction;
+        state.celula[1].alfL = state.celula[0].alf;
+        state.celula[0].alfL = state.alfE;
+        state.celula[1].betL = state.celula[0].bet;
+        state.celula[0].betL = state.betaE;
     }
 }
 
-double axisymmetricHeatFluxOf(const ThermalState &state, int cellIndex,
+double axisymmetricHeatFluxOf(const ThermalState &state, int i,
                              TransCal &heatTransfer, bool useDirichletBoundary) {
-    int coupled = -1;
-    for (int index = 0; index < state.input.nAxiSim; index++) {
-        if (cellIndex == state.input.indAxiSim[index]) {
-            coupled = index;
+    int acopAxi = -1;
+    for (int iaxi = 0; iaxi < state.arq.nAxiSim; iaxi++) {
+        if (i == state.arq.indAxiSim[iaxi]) {
+            acopAxi = iaxi;
             break;
         }
     }
-    if (coupled == -1)
+    if (acopAxi == -1)
         return heatTransfer.transtrans();
 
-    const double heatFlux = -state.axisymmetricSolver.dados->qAcop[coupled];
+    const double heatFlux = -state.axisymmetricSolver.dados->qAcop[acopAxi];
     if (useDirichletBoundary && state.axisymmetricSolver.dados->acopDirichlet != 0)
         return heatTransfer.transtrans(1, heatFlux);
     heatTransfer.transtransAxiSim(heatFlux);
     return heatFlux;
 }
 
-double temperatureHeatFluxOf(const ThermalState &state, int cellIndex, int steadyStateMode) {
-    Cel &cell = state.cells[cellIndex];
-    double heatFlux = 0.;
-    if ((state.input.modoDifus3D == 0 &&
-         (state.input.pocoTermAxiSim == 0 || state.input.nAxiSim == 0 || state.input.anulAxiSim == 1)) ||
+double temperatureHeatFluxOf(const ThermalState &state, int i, int steadyStateMode) {
+    Cel &cell = state.celula[i];
+    double fluxcal = 0.;
+    if ((state.arq.modoDifus3D == 0 &&
+         (state.arq.pocoTermAxiSim == 0 || state.arq.nAxiSim == 0 || state.arq.anulAxiSim == 1)) ||
         steadyStateMode != 0) {
         if (steadyStateMode == 0)
-            heatFlux = cell.calor.transtrans();
+            fluxcal = cell.calor.transtrans();
         else
-            heatFlux = cell.calor.transperm();
-        if (state.productionNetworkCoupled == 1 && cellIndex >= state.primarySectionStart && cellIndex <= state.primarySectionEnd) {
-            heatFlux -= cell.fluxcalAcopRedeP;
+            fluxcal = cell.calor.transperm();
+        if (state.productionNetworkCoupled == 1 && i >= state.SecPrimIniRedeP && i <= state.SecPrimFimRedeP) {
+            fluxcal -= cell.fluxcalAcopRedeP;
         }
-    } else if (state.input.modoDifus3D == 1 ||
-               (state.input.pocoTermAxiSim == 1 && state.input.nAxiSim > 0 && state.input.anulAxiSim == 0)) {
-        if (state.input.modoDifus3D == 1) {
-            const int coupled = thermalCouplingIndexOf(state, cellIndex);
-            if (coupled == -1) {
-                if (state.input.pocoTermAxiSim == 0 || state.input.nAxiSim == 0 || state.input.anulAxiSim == 1)
-                    heatFlux = cell.calor.transtrans();
+    } else if (state.arq.modoDifus3D == 1 ||
+               (state.arq.pocoTermAxiSim == 1 && state.arq.nAxiSim > 0 && state.arq.anulAxiSim == 0)) {
+        if (state.arq.modoDifus3D == 1) {
+            const int acoplado = thermalCouplingIndexOf(state, i);
+            if (acoplado == -1) {
+                if (state.arq.pocoTermAxiSim == 0 || state.arq.nAxiSim == 0 || state.arq.anulAxiSim == 1)
+                    fluxcal = cell.calor.transtrans();
                 else
-                    heatFlux = axisymmetricHeatFluxOf(state, cellIndex, cell.calor, true);
+                    fluxcal = axisymmetricHeatFluxOf(state, i, cell.calor, true);
             } else {
-                int iacop1 = state.coupledCellIndices[coupled];
-                heatFlux = -state.input.celAcop[coupled].FE * state.poissonSolver3D.dados.qTotal[iacop1] / cell.dx;
+                int iacop1 = state.acertaIndAcop[acoplado];
+                fluxcal = -state.arq.celAcop[acoplado].FE * state.poisson3D.dados.qTotal[iacop1] / cell.dx;
             }
         } else {
-            heatFlux = axisymmetricHeatFluxOf(state, cellIndex, cell.calor, false);
+            fluxcal = axisymmetricHeatFluxOf(state, i, cell.calor, false);
         }
     }
-    return heatFlux;
+    return fluxcal;
 }
 
-double temperaturePressureGradientOf(const ThermalState &state, int cellIndex,
+double temperaturePressureGradientOf(const ThermalState &state, int i,
                                      const TemperatureBalance &balance) {
-    Cel &cell = state.cells[cellIndex];
-    double pressureGradient;
-    if (cellIndex < state.lastCell - 1)
-        pressureGradient = 2. * (state.cells[cellIndex + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
-    else if (cellIndex == state.lastCell - 1 && state.surfaceChoke.AreaGarg > 0.5 * state.cells[state.lastCell - 1].duto.area)
-        pressureGradient = 2. * (state.cells[cellIndex + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
+    Cel &cell = state.celula[i];
+    double dpdx;
+    if (i < state.ncel - 1)
+        dpdx = 2. * (state.celula[i + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
+    else if (i == state.ncel - 1 && state.chokeSup.AreaGarg > 0.5 * state.celula[state.ncel - 1].duto.area)
+        dpdx = 2. * (state.celula[i + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
     else
-        pressureGradient = 2. * (cell.pres - cell.presaux) * units::kPascalPerKgfPerCm2 / cell.dx;
-    if (cellIndex > 0 && cellIndex < state.lastCell && state.cells[cellIndex - 1].acsr.tipo == kAccessoryChoke &&
-        state.cells[cellIndex - 1].acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * cell.duto.area)
-        pressureGradient = 2. * (state.cells[cellIndex + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
-    else if (cellIndex > 0 && cell.acsr.tipo == kAccessoryChoke &&
-             cell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * cell.duto.area) {
-        pressureGradient = (cell.pres - state.cells[cellIndex - 1].pres) * units::kPascalPerKgfPerCm2 / balance.meanCellLength;
-    } else if (cellIndex == 0)
-        pressureGradient = 2. * (state.cells[cellIndex + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
-    return pressureGradient;
+        dpdx = 2. * (cell.pres - cell.presaux) * units::kPascalPerKgfPerCm2 / cell.dx;
+    if (i > 0 && i < state.ncel && state.celula[i - 1].acsr.tipo == kAccessoryChoke &&
+        state.celula[i - 1].acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * cell.duto.area)
+        dpdx = 2. * (state.celula[i + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
+    else if (i > 0 && cell.acsr.tipo == kAccessoryChoke &&
+             cell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * cell.duto.area) {
+        dpdx = (cell.pres - state.celula[i - 1].pres) * units::kPascalPerKgfPerCm2 / balance.dxmed;
+    } else if (i == 0)
+        dpdx = 2. * (state.celula[i + 1].presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
+    return dpdx;
 }
 
-double temperatureSpatialGradientOf(const ThermalState &state, int cellIndex,
+double temperatureSpatialGradientOf(const ThermalState &state, int i,
                                     const TemperatureBalance &balance, double &pressureGradient) {
-    Cel &cell = state.cells[cellIndex];
-    double temperatureGradient = 0.;
-    if (cellIndex > 0)
-        temperatureGradient = (cell.temp - state.cells[cellIndex - 1].tempini) / balance.meanCellLength;
+    Cel &cell = state.celula[i];
+    double dtdx = 0.;
+    if (i > 0)
+        dtdx = (cell.temp - state.celula[i - 1].tempini) / balance.dxmed;
 
-    if (cellIndex < state.lastCell)
+    if (i < state.ncel)
         if (cell.VTemper < 0) {
-            const Cel &rightCell = state.cells[cellIndex + 1];
-            temperatureGradient = (rightCell.tempini - cell.temp) / (0.5 * (rightCell.dx + cell.dx));
+            const Cel &rightCell = state.celula[i + 1];
+            dtdx = (rightCell.tempini - cell.temp) / (0.5 * (rightCell.dx + cell.dx));
         }
-    if (cell.acsr.tipo == kAccessoryChoke && cell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * cell.duto.area && cell.VTemper <= 0)
-        temperatureGradient = 0.;
-    if (cellIndex > 0 && state.cells[cellIndex - 1].acsr.tipo == kAccessoryChoke &&
-        state.cells[cellIndex - 1].acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * state.cells[cellIndex - 1].duto.area && cell.VTemper >= 0) {
-        if (cellIndex < state.lastCell) {
-            const Cel &rightCell = state.cells[cellIndex + 1];
-            temperatureGradient = 0 * (rightCell.tempini - cell.temp) / (0.5 * (rightCell.dx + cell.dx));
+    if (cell.acsr.tipo == kAccessoryChoke && cell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * cell.duto.area && cell.VTemper <= 0)
+        dtdx = 0.;
+    if (i > 0 && state.celula[i - 1].acsr.tipo == kAccessoryChoke &&
+        state.celula[i - 1].acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * state.celula[i - 1].duto.area && cell.VTemper >= 0) {
+        if (i < state.ncel) {
+            const Cel &rightCell = state.celula[i + 1];
+            dtdx = 0 * (rightCell.tempini - cell.temp) / (0.5 * (rightCell.dx + cell.dx));
         } else {
-            temperatureGradient = 0.;
+            dtdx = 0.;
         }
     }
-    if ((cellIndex <= 1 && cell.VTemper <= 0) || (cellIndex == state.lastCell && cell.VTemper <= 0))
-        temperatureGradient = 0.;
-    if (cellIndex > 0 && cell.acsr.tipo == kAccessoryVolumetricPump && cell.acsr.bvol.freq > 1.) {
-        pressureGradient = (cell.pres - state.cells[cellIndex - 1].pres) * units::kPascalPerKgfPerCm2 / balance.meanCellLength;
+    if ((i <= 1 && cell.VTemper <= 0) || (i == state.ncel && cell.VTemper <= 0))
+        dtdx = 0.;
+    if (i > 0 && cell.acsr.tipo == kAccessoryVolumetricPump && cell.acsr.bvol.freq > 1.) {
+        pressureGradient = (cell.pres - state.celula[i - 1].pres) * units::kPascalPerKgfPerCm2 / balance.dxmed;
     }
-    return temperatureGradient;
+    return dtdx;
 }
 
 double computeTemperatureLatentHeatTerm(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    double latentHeatTerm;
-    double phaseChangeMassRate = fabs(cell.FonteMudaFase);
-    double phaseChangeSign = 1.;
-    if (phaseChangeMassRate > kPhaseChangeFloor)
-        phaseChangeSign = cell.FonteMudaFase / phaseChangeMassRate;
-    if (state.input.limTransMass < phaseChangeMassRate)
-        phaseChangeMassRate = phaseChangeSign * state.input.limTransMass;
+    Cel &cell = state.celula[cellIndex];
+    double latente;
+    double valTransMass = fabs(cell.FonteMudaFase);
+    double sigTransMass = 1.;
+    if (valTransMass > kPhaseChangeFloor)
+        sigTransMass = cell.FonteMudaFase / valTransMass;
+    if (state.arq.limTransMass < valTransMass)
+        valTransMass = sigTransMass * state.arq.limTransMass;
     else
-        phaseChangeMassRate *= phaseChangeSign;
-    if (state.latentHeatEnabled > 0 && state.input.flashCompleto == 0) {
-        latentHeatTerm = interpolateLatentHeat(state, cell.presini, cell.temp) * phaseChangeMassRate;
-    } else if ((state.input.flashCompleto == 1 || state.input.flashCompleto == 2) && state.latentHeatEnabled > 0)
-        latentHeatTerm = (cell.flui.EntalpGas(cell.presini, cell.temp) -
+        valTransMass *= sigTransMass;
+    if (state.CalcLat > 0 && state.arq.flashCompleto == 0) {
+        latente = interpolateLatentHeat(state, cell.presini, cell.temp) * valTransMass;
+    } else if ((state.arq.flashCompleto == 1 || state.arq.flashCompleto == 2) && state.CalcLat > 0)
+        latente = (cell.flui.EntalpGas(cell.presini, cell.temp) -
                           cell.flui.EntalpLiq(cell.presini, cell.temp)) *
-                         phaseChangeMassRate;
+                         valTransMass;
     else
-        latentHeatTerm = 0;
+        latente = 0;
 
-    if (state.input.latente == 0)
-        latentHeatTerm = 0.;
-    else if (state.input.condlatente == 0 && latentHeatTerm < 0)
-        latentHeatTerm = 0.;
-    return latentHeatTerm;
+    if (state.arq.latente == 0)
+        latente = 0.;
+    else if (state.arq.condlatente == 0 && latente < 0)
+        latente = 0.;
+    return latente;
 }
 
 double computeThermalMassTransferKineticTerm(
-    const ThermalState &state, int cellIndex, double meanSuperficialGasVelocity,
-    double meanSuperficialLiquidVelocity) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    double kineticTerm = 0;
-    double leftCellLeftFaceMeanGasVelocity = 0;
-    double leftCellLeftFaceMeanLiquidVelocity = 0;
-    double leftFaceMeanGasVelocity = 0;
-    double leftFaceMeanLiquidVelocity = 0.;
-    if (cell.acsr.tipo == kAccessoryNone && leftCell.acsr.tipo == kAccessoryNone && cellIndex > 1) {
+    const ThermalState &state, int i, double ugsmed,
+    double ulsmed) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    double cinetico = 0;
+    double ugmed0 = 0;
+    double ulmed0 = 0;
+    double ugmed = 0;
+    double ulmed = 0.;
+    if (cell.acsr.tipo == kAccessoryNone && leftCell.acsr.tipo == kAccessoryNone && i > 1) {
 
-        double kineticCellLength = leftCell.dx;
-        double leftCellDiameter = leftCell.duto.a;
-        double leftCellFlowArea = 0.25 * std::numbers::pi * leftCellDiameter * leftCellDiameter;
+        double dxCin = leftCell.dx;
+        double diaaux = leftCell.duto.a;
+        double areaaux = 0.25 * std::numbers::pi * diaaux * diaaux;
 
-        double leftFaceVoidFraction;
+        double alf;
         if (cell.QL > 0)
-            leftFaceVoidFraction = leftCell.alf;
+            alf = leftCell.alf;
         else
-            leftFaceVoidFraction = cell.alf;
-        double leftCellLeftFaceVoidFraction;
+            alf = cell.alf;
+        double alf0;
         if (leftCell.QL > 0)
-            leftCellLeftFaceVoidFraction = state.cells[cellIndex - 2].alf;
+            alf0 = state.celula[i - 2].alf;
         else
-            leftCellLeftFaceVoidFraction = leftCell.alf;
+            alf0 = leftCell.alf;
 
-        if (leftCellLeftFaceVoidFraction > 1e-3) {
-            leftCellLeftFaceMeanGasVelocity = leftCell.QG / (leftCellFlowArea);
-            leftCellLeftFaceMeanGasVelocity /= leftCellLeftFaceVoidFraction;
+        if (alf0 > 1e-3) {
+            ugmed0 = leftCell.QG / (areaaux);
+            ugmed0 /= alf0;
         }
 
-        if (leftCellLeftFaceVoidFraction < 1. - 1e-3) {
-            leftCellLeftFaceMeanLiquidVelocity = leftCell.QL / (leftCellFlowArea);
-            leftCellLeftFaceMeanLiquidVelocity /= (1. - leftCellLeftFaceVoidFraction);
+        if (alf0 < 1. - 1e-3) {
+            ulmed0 = leftCell.QL / (areaaux);
+            ulmed0 /= (1. - alf0);
         }
 
-        if (leftFaceVoidFraction > 1e-3) {
-            leftFaceMeanGasVelocity = meanSuperficialGasVelocity;
-            leftFaceMeanGasVelocity /= leftFaceVoidFraction;
+        if (alf > 1e-3) {
+            ugmed = ugsmed;
+            ugmed /= alf;
         }
 
-        if (leftFaceVoidFraction < 1. - 1e-3) {
-            leftFaceMeanLiquidVelocity = meanSuperficialLiquidVelocity;
-            leftFaceMeanLiquidVelocity /= (1. - leftFaceVoidFraction);
+        if (alf < 1. - 1e-3) {
+            ulmed = ulsmed;
+            ulmed /= (1. - alf);
         }
 
-        kineticTerm = (cell.MC - leftCell.Mliqini) * leftFaceMeanGasVelocity * (leftFaceMeanGasVelocity - leftCellLeftFaceMeanGasVelocity) / kineticCellLength + leftCell.Mliqini * leftFaceMeanLiquidVelocity * (meanSuperficialLiquidVelocity - leftCellLeftFaceMeanLiquidVelocity) / kineticCellLength;
+        cinetico = (cell.MC - leftCell.Mliqini) * ugmed * (ugmed - ugmed0) / dxCin + leftCell.Mliqini * ulmed * (ulsmed - ulmed0) / dxCin;
     }
-    return kineticTerm;
+    return cinetico;
 }
 
-void advanceSteadyTemperatureSubsteps(const ThermalState &state, int cellIndex,
-                                      const SteadyTemperatureStep &step, double heatFluxTemperatureGradient) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    const double meanPressure = step.meanPressure;
-    const double meanVoidFraction = step.meanVoidFraction;
+void advanceSteadyTemperatureSubsteps(const ThermalState &state, int i,
+                                      const SteadyTemperatureStep &step, double parcenerg2) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    const double pmed = step.pmed;
+    const double alfmed = step.alfmed;
     const double betmed = step.betmed;
-    const double liquidDensity = step.liquidDensity;
-    const double gasDensity = step.gasDensity;
-    const double liquidSpecificHeat = step.liquidSpecificHeat;
-    const double gasSpecificHeat = step.gasSpecificHeat;
-    const double meanSuperficialGasVelocity = step.meanSuperficialGasVelocity;
-    const double meanSuperficialLiquidVelocity = step.meanSuperficialLiquidVelocity;
-    const double meanCellLength = step.meanCellLength;
-    const double meanTemperatureGradientCorrection = step.meanTemperatureGradientCorrection;
-    const double temperatureSpatialCoefficient = step.temperatureSpatialCoefficient;
-    const double annulusResistance = step.annulusResistance;
-    const double mixtureFluxSign = step.mixtureFluxSign;
-    const double sourceTemperatureGradient = step.sourceTemperatureGradient;
-    double liquidConductivity;
-    double liquidViscosity;
-    double heatFlux;
-    int subStepCount;
-    double subStepLength;
-    double stabilityLength = fabs(temperatureSpatialCoefficient) / meanTemperatureGradientCorrection;
-    if (meanCellLength / (leftCell.calor.resGlob + annulusResistance) < (stabilityLength + 0. * 1000.)) { // Thermal resistance is not low.
-        subStepCount = 1;
-        subStepLength = meanCellLength;
+    const double rhol = step.rhol;
+    const double rhog = step.rhog;
+    const double liquidSpecificHeat = step.cpl;
+    const double cpg = step.cpg;
+    const double ugsmed = step.ugsmed;
+    const double ulsmed = step.ulsmed;
+    const double dxmed = step.dxmed;
+    const double dTdLmed = step.dTdLmed;
+    const double coefdxT = step.coefdxT;
+    const double resanul = step.resanul;
+    const double sinalJ = step.sinalJ;
+    const double parcenerg1 = step.parcenerg1;
+    double condliq;
+    double viscliq;
+    double fluxcal;
+    int npasso;
+    double dxpasso;
+    double limiteEstab = fabs(coefdxT) / dTdLmed;
+    if (dxmed / (leftCell.calor.resGlob + resanul) < (limiteEstab + 0. * 1000.)) { // Thermal resistance is not low.
+        npasso = 1;
+        dxpasso = dxmed;
     } else {
         // For low thermal resistance, determine the number of temperature update steps.
-        subStepCount = (meanCellLength / (leftCell.calor.resGlob + annulusResistance)) / (stabilityLength + 0 * 1000) + 1;
-        subStepLength = meanCellLength / subStepCount; // cell divided into npassos
+        npasso = (dxmed / (leftCell.calor.resGlob + resanul)) / (limiteEstab + 0 * 1000) + 1;
+        dxpasso = dxmed / npasso; // cell divided into npassos
     }
-    double subStepTemperature = subStepLength * (-(-leftCell.temp) / subStepLength + sourceTemperatureGradient + heatFluxTemperatureGradient); // first step
-    for (int j = 1; j < subStepCount; j++) {                                                                                                   // next steps
+    double temppasso = dxpasso * (-(-leftCell.temp) / dxpasso + parcenerg1 + parcenerg2); // first step
+    for (int j = 1; j < npasso; j++) {                                                                                                   // next steps
         // Keep all energy terms except heat flow, which is recalculated at each step.
-        leftCell.calor.Tint = subStepTemperature;
-        leftCell.calor.Vint = meanSuperficialGasVelocity + meanSuperficialLiquidVelocity;
-        liquidConductivity = (1. - betmed) * leftCell.flui.CondLiq(meanPressure, subStepTemperature) + betmed * leftCell.fluicol.CondLiq(meanPressure, subStepTemperature);
-        leftCell.calor.kint = liquidConductivity * (1 - meanVoidFraction) + leftCell.flui.CondGas(meanPressure, subStepTemperature) * meanVoidFraction;
-        leftCell.calor.cpint = liquidSpecificHeat * (1 - meanVoidFraction) + gasSpecificHeat * meanVoidFraction;
-        leftCell.calor.rhoint = liquidDensity * (1 - meanVoidFraction) + gasDensity * meanVoidFraction;
-        liquidViscosity = (1. - betmed) * leftCell.flui.ViscOleo(meanPressure, subStepTemperature) + betmed * leftCell.fluicol.VisFlu(meanPressure, subStepTemperature);
-        leftCell.calor.viscint = liquidViscosity * (1 - meanVoidFraction) * units::kPascalSecondPerCentipoise + leftCell.flui.ViscGas(meanPressure, subStepTemperature) * meanVoidFraction * units::kPascalSecondPerCentipoise;
-        if (state.steadyIteration != 0 && state.input.lingas == 1 && (cellIndex - 1 <= state.annulusTubingStart && cellIndex - 1 >= state.annulusTubingEnd)) {
-            int k = state.annulusTubingStart + state.tubingAnnulusStart - (cellIndex - 1);
-            double externalTemperatureStep = (state.gasCells[k - 1].temp - state.gasCells[k].temp) / subStepCount;
-            leftCell.calor.Textern1 = state.gasCells[k].temp + (j - 1) * externalTemperatureStep;
+        leftCell.calor.Tint = temppasso;
+        leftCell.calor.Vint = ugsmed + ulsmed;
+        condliq = (1. - betmed) * leftCell.flui.CondLiq(pmed, temppasso) + betmed * leftCell.fluicol.CondLiq(pmed, temppasso);
+        leftCell.calor.kint = condliq * (1 - alfmed) + leftCell.flui.CondGas(pmed, temppasso) * alfmed;
+        leftCell.calor.cpint = liquidSpecificHeat * (1 - alfmed) + cpg * alfmed;
+        leftCell.calor.rhoint = rhol * (1 - alfmed) + rhog * alfmed;
+        viscliq = (1. - betmed) * leftCell.flui.ViscOleo(pmed, temppasso) + betmed * leftCell.fluicol.VisFlu(pmed, temppasso);
+        leftCell.calor.viscint = viscliq * (1 - alfmed) * units::kPascalSecondPerCentipoise + leftCell.flui.ViscGas(pmed, temppasso) * alfmed * units::kPascalSecondPerCentipoise;
+        if (state.iterperm != 0 && state.arq.lingas == 1 && (i - 1 <= state.ColunaAnulaIni && i - 1 >= state.ColunaAnulaFim)) {
+            int k = state.ColunaAnulaIni + state.AnulaColunaIni - (i - 1);
+            double dtext = (state.celulaG[k - 1].temp - state.celulaG[k].temp) / npasso;
+            leftCell.calor.Textern1 = state.celulaG[k].temp + (j - 1) * dtext;
         }
-        heatFlux = mixtureFluxSign * leftCell.calor.transperm(annulusResistance);
-        leftCell.fluxcalmed += heatFlux;
-        heatFluxTemperatureGradient = meanTemperatureGradientCorrection * (heatFlux) / temperatureSpatialCoefficient;
-        subStepTemperature = subStepLength * (-(-subStepTemperature) / subStepLength + sourceTemperatureGradient + heatFluxTemperatureGradient);
+        fluxcal = sinalJ * leftCell.calor.transperm(resanul);
+        leftCell.fluxcalmed += fluxcal;
+        parcenerg2 = dTdLmed * (fluxcal) / coefdxT;
+        temppasso = dxpasso * (-(-temppasso) / dxpasso + parcenerg1 + parcenerg2);
     }
 
-    cell.temp = subStepTemperature;
-    leftCell.fluxcalmed /= subStepCount;
+    cell.temp = temppasso;
+    leftCell.fluxcalmed /= npasso;
     leftCell.fluxcalmed = 1. * leftCell.fluxcalmed;
 
     if (cell.temp < kMinimumTemperatureCelsius)
@@ -2474,64 +2474,64 @@ void advanceSteadyTemperatureSubsteps(const ThermalState &state, int cellIndex,
         cell.temp = kMaximumTemperatureCelsius;
 }
 
-void advanceReverseSteadyTemperatureSubsteps(const ThermalState &state, int cellIndex,
-                                             const SteadyTemperatureStep &step, double heatFluxTemperatureGradient) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &rightCell = state.cells[cellIndex + 1];
-    const double meanPressure = step.meanPressure;
-    const double meanVoidFraction = step.meanVoidFraction;
+void advanceReverseSteadyTemperatureSubsteps(const ThermalState &state, int i,
+                                             const SteadyTemperatureStep &step, double parcenerg2) {
+    Cel &cell = state.celula[i];
+    Cel &rightCell = state.celula[i + 1];
+    const double pmed = step.pmed;
+    const double alfmed = step.alfmed;
     const double betmed = step.betmed;
-    const double liquidDensity = step.liquidDensity;
-    const double gasDensity = step.gasDensity;
-    const double liquidSpecificHeat = step.liquidSpecificHeat;
-    const double gasSpecificHeat = step.gasSpecificHeat;
-    const double meanSuperficialGasVelocity = step.meanSuperficialGasVelocity;
-    const double meanSuperficialLiquidVelocity = step.meanSuperficialLiquidVelocity;
-    const double meanCellLength = step.meanCellLength;
-    const double meanTemperatureGradientCorrection = step.meanTemperatureGradientCorrection;
-    const double temperatureSpatialCoefficient = step.temperatureSpatialCoefficient;
-    const double annulusResistance = step.annulusResistance;
-    const double mixtureFluxSign = step.mixtureFluxSign;
-    const double sourceTemperatureGradient = step.sourceTemperatureGradient;
-    double liquidConductivity;
-    double liquidViscosity;
-    double heatFlux;
-    int subStepCount;
-    double subStepLength;
-    double stabilityLength = fabs(temperatureSpatialCoefficient) / meanTemperatureGradientCorrection;
-    if (meanCellLength / (rightCell.calor.resGlob + annulusResistance) < (stabilityLength + 0. * 1000.)) {
-        subStepCount = 1;
-        subStepLength = meanCellLength;
+    const double rhol = step.rhol;
+    const double gasDensity = step.rhog;
+    const double cpl = step.cpl;
+    const double cpg = step.cpg;
+    const double ugsmed = step.ugsmed;
+    const double ulsmed = step.ulsmed;
+    const double dxmed = step.dxmed;
+    const double dTdLmed = step.dTdLmed;
+    const double coefdxT = step.coefdxT;
+    const double resanul = step.resanul;
+    const double sinalJ = step.sinalJ;
+    const double parcenerg1 = step.parcenerg1;
+    double condliq;
+    double viscliq;
+    double fluxcal;
+    int npasso;
+    double dxpasso;
+    double limiteEstab = fabs(coefdxT) / dTdLmed;
+    if (dxmed / (rightCell.calor.resGlob + resanul) < (limiteEstab + 0. * 1000.)) {
+        npasso = 1;
+        dxpasso = dxmed;
     } else { // small thermal resistance: determines in how many steps
         // the temperature advance is made
-        subStepCount = (meanCellLength / (rightCell.calor.resGlob + annulusResistance)) / (stabilityLength + 0 * 1000) + 1;
-        subStepLength = meanCellLength / subStepCount; // cell divided into npassos
+        npasso = (dxmed / (rightCell.calor.resGlob + resanul)) / (limiteEstab + 0 * 1000) + 1;
+        dxpasso = dxmed / npasso; // cell divided into npassos
     }
-    double subStepTemperature = subStepLength * (-(-rightCell.temp) / subStepLength + sourceTemperatureGradient + heatFluxTemperatureGradient); // first step
-    for (int j = 1; j < subStepCount; j++) {                                                                                                    // following steps
+    double temppasso = dxpasso * (-(-rightCell.temp) / dxpasso + parcenerg1 + parcenerg2); // first step
+    for (int j = 1; j < npasso; j++) {                                                                                                    // following steps
         // the energy terms are kept, except the heat flux, which is
         // re-evaluated at each step:
-        rightCell.calor.Tint = subStepTemperature;
-        rightCell.calor.Vint = meanSuperficialGasVelocity + meanSuperficialLiquidVelocity;
-        liquidConductivity = (1. - betmed) * rightCell.flui.CondLiq(meanPressure, subStepTemperature) + betmed * rightCell.fluicol.CondLiq(meanPressure, subStepTemperature);
-        rightCell.calor.kint = liquidConductivity * (1 - meanVoidFraction) + rightCell.flui.CondGas(meanPressure, subStepTemperature) * meanVoidFraction;
-        rightCell.calor.cpint = liquidSpecificHeat * (1 - meanVoidFraction) + gasSpecificHeat * meanVoidFraction;
-        rightCell.calor.rhoint = liquidDensity * (1 - meanVoidFraction) + gasDensity * meanVoidFraction;
-        liquidViscosity = (1. - betmed) * rightCell.flui.ViscOleo(meanPressure, subStepTemperature) + betmed * rightCell.fluicol.VisFlu(meanPressure, subStepTemperature);
-        rightCell.calor.viscint = liquidViscosity * (1 - meanVoidFraction) * units::kPascalSecondPerCentipoise + rightCell.flui.ViscGas(meanPressure, subStepTemperature) * meanVoidFraction * units::kPascalSecondPerCentipoise;
-        if (state.steadyIteration != 0 && state.input.lingas == 1 && (cellIndex + 1 <= state.annulusTubingStart && cellIndex + 1 >= state.annulusTubingEnd)) {
-            int k = state.annulusTubingStart + state.tubingAnnulusStart - (cellIndex + 1);
-            double externalTemperatureStep = (state.gasCells[k].temp - state.gasCells[k - 1].temp) / subStepCount;
-            rightCell.calor.Textern1 = state.gasCells[k].temp + (j - 1) * externalTemperatureStep;
+        rightCell.calor.Tint = temppasso;
+        rightCell.calor.Vint = ugsmed + ulsmed;
+        condliq = (1. - betmed) * rightCell.flui.CondLiq(pmed, temppasso) + betmed * rightCell.fluicol.CondLiq(pmed, temppasso);
+        rightCell.calor.kint = condliq * (1 - alfmed) + rightCell.flui.CondGas(pmed, temppasso) * alfmed;
+        rightCell.calor.cpint = cpl * (1 - alfmed) + cpg * alfmed;
+        rightCell.calor.rhoint = rhol * (1 - alfmed) + gasDensity * alfmed;
+        viscliq = (1. - betmed) * rightCell.flui.ViscOleo(pmed, temppasso) + betmed * rightCell.fluicol.VisFlu(pmed, temppasso);
+        rightCell.calor.viscint = viscliq * (1 - alfmed) * units::kPascalSecondPerCentipoise + rightCell.flui.ViscGas(pmed, temppasso) * alfmed * units::kPascalSecondPerCentipoise;
+        if (state.iterperm != 0 && state.arq.lingas == 1 && (i + 1 <= state.ColunaAnulaIni && i + 1 >= state.ColunaAnulaFim)) {
+            int k = state.ColunaAnulaIni + state.AnulaColunaIni - (i + 1);
+            double dtext = (state.celulaG[k].temp - state.celulaG[k - 1].temp) / npasso;
+            rightCell.calor.Textern1 = state.celulaG[k].temp + (j - 1) * dtext;
         }
-        heatFlux = mixtureFluxSign * rightCell.calor.transperm(annulusResistance);
-        rightCell.fluxcalmed += heatFlux;
-        heatFluxTemperatureGradient = meanTemperatureGradientCorrection * (heatFlux) / temperatureSpatialCoefficient;
-        subStepTemperature = subStepLength * (-(-subStepTemperature) / subStepLength + sourceTemperatureGradient + heatFluxTemperatureGradient);
+        fluxcal = sinalJ * rightCell.calor.transperm(resanul);
+        rightCell.fluxcalmed += fluxcal;
+        parcenerg2 = dTdLmed * (fluxcal) / coefdxT;
+        temppasso = dxpasso * (-(-temppasso) / dxpasso + parcenerg1 + parcenerg2);
     }
 
-    cell.temp = subStepTemperature;
-    rightCell.fluxcalmed /= subStepCount;
+    cell.temp = temppasso;
+    rightCell.fluxcalmed /= npasso;
     rightCell.fluxcalmed = 1. * rightCell.fluxcalmed;
 
     if (cell.temp < kMinimumTemperatureCelsius)
@@ -2541,217 +2541,217 @@ void advanceReverseSteadyTemperatureSubsteps(const ThermalState &state, int cell
 }
 
 void prepareTransientOutletFlow(const ThermalState &state) {
-    if (((*state.globals).networkMode == 0 || state.endNode == 1 || (*state.globals).parallelNetworkMode == 1) && state.input.chkv == 0) {
-        if (state.cells[state.lastCell - 1].MliqiniR < 0) {
-            state.cells[state.lastCell - 1].MR = state.cells[state.lastCell - 1].MR - state.cells[state.lastCell - 1].MliqiniR;
-            state.cells[state.lastCell - 1].MliqiniR = 0;
-            state.cells[state.lastCell - 1].term1R = 0;
-            state.cells[state.lastCell - 1].term2R = 0;
-            state.cells[state.lastCell].MC = state.cells[state.lastCell].MC - state.cells[state.lastCell].Mliqini;
-            state.cells[state.lastCell].Mliqini = 0;
-            state.cells[state.lastCell].term1 = 0;
-            state.cells[state.lastCell].term2 = 0;
+    if (((*state.vg1dSP).chaverede == 0 || state.noextremo == 1 || (*state.vg1dSP).chaveRedeParalela == 1) && state.arq.chkv == 0) {
+        if (state.celula[state.ncel - 1].MliqiniR < 0) {
+            state.celula[state.ncel - 1].MR = state.celula[state.ncel - 1].MR - state.celula[state.ncel - 1].MliqiniR;
+            state.celula[state.ncel - 1].MliqiniR = 0;
+            state.celula[state.ncel - 1].term1R = 0;
+            state.celula[state.ncel - 1].term2R = 0;
+            state.celula[state.ncel].MC = state.celula[state.ncel].MC - state.celula[state.ncel].Mliqini;
+            state.celula[state.ncel].Mliqini = 0;
+            state.celula[state.ncel].term1 = 0;
+            state.celula[state.ncel].term2 = 0;
         }
-        if (state.cells[state.lastCell - 1].QLR < 0 && (state.surfaceChokeMassFlag == 0 || state.surfaceChokeOpen == 1)) {
-            state.cells[state.lastCell - 1].QLR = 0;
-            state.cells[state.lastCell].QL = 0;
+        if (state.celula[state.ncel - 1].QLR < 0 && (state.masChkSup == 0 || state.aberto == 1)) {
+            state.celula[state.ncel - 1].QLR = 0;
+            state.celula[state.ncel].QL = 0;
         }
-    } else if (state.input.chkv == 1 && (state.surfaceChokeMassFlag == 0 || state.surfaceChokeMassFlag == 1)) {
-        if (state.cells[state.lastCell - 1].MliqiniR < 0) {
-            state.cells[state.lastCell - 1].MR = 0.;
-            state.cells[state.lastCell - 1].MliqiniR = 0;
-            state.cells[state.lastCell - 1].term1R = 0;
-            state.cells[state.lastCell - 1].term2R = 0;
-            state.cells[state.lastCell].MC = 0.;
-            state.cells[state.lastCell].Mliqini = 0;
-            state.cells[state.lastCell].term1 = 0;
-            state.cells[state.lastCell].term2 = 0;
+    } else if (state.arq.chkv == 1 && (state.masChkSup == 0 || state.masChkSup == 1)) {
+        if (state.celula[state.ncel - 1].MliqiniR < 0) {
+            state.celula[state.ncel - 1].MR = 0.;
+            state.celula[state.ncel - 1].MliqiniR = 0;
+            state.celula[state.ncel - 1].term1R = 0;
+            state.celula[state.ncel - 1].term2R = 0;
+            state.celula[state.ncel].MC = 0.;
+            state.celula[state.ncel].Mliqini = 0;
+            state.celula[state.ncel].term1 = 0;
+            state.celula[state.ncel].term2 = 0;
         }
-        if (state.cells[state.lastCell - 1].QLR < 0 && (state.surfaceChokeMassFlag == 0 || state.surfaceChokeOpen == 1)) {
-            state.cells[state.lastCell - 1].QLR = 0;
-            state.cells[state.lastCell].QL = 0;
+        if (state.celula[state.ncel - 1].QLR < 0 && (state.masChkSup == 0 || state.aberto == 1)) {
+            state.celula[state.ncel - 1].QLR = 0;
+            state.celula[state.ncel].QL = 0;
         }
     }
 }
 
 void advanceCoupledThermalField(const ThermalState &state, int cycle, int maximumCycle) {
-#pragma omp parallel for num_threads((*state.globals).solverThreadCount)
-    for (int cellIndex = 0; cellIndex <= state.lastCell; cellIndex++) {
+#pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
+    for (int cellIndex = 0; cellIndex <= state.ncel; cellIndex++) {
         const int coupled = thermalCouplingIndexOf(state, cellIndex);
         if (coupled != -1) {
             prepareNonDimensionalHeatDiffusion(state, cellIndex);
-            const int nextCouplingIndex = state.coupledCellIndices[coupled];
-            state.poissonSolver3D.dados.tInt[nextCouplingIndex] = state.cells[cellIndex].temp;
-            const double cellInterfaceCoefficient = state.cells[cellIndex].calor.hInt();
-            state.poissonSolver3D.dados.hI[nextCouplingIndex] = cellInterfaceCoefficient;
+            const int nextCouplingIndex = state.acertaIndAcop[coupled];
+            state.poisson3D.dados.tInt[nextCouplingIndex] = state.celula[cellIndex].temp;
+            const double cellInterfaceCoefficient = state.celula[cellIndex].calor.hInt();
+            state.poisson3D.dados.hI[nextCouplingIndex] = cellInterfaceCoefficient;
         }
     }
-    if (cycle < maximumCycle || maximumCycle == 0 || state.minimumCycleTimeStep != state.timeStep) {
+    if (cycle < maximumCycle || maximumCycle == 0 || state.dtCicMin != state.dt) {
         if (cycle == maximumCycle && maximumCycle > 0)
-            state.poissonSolver3D.FeiticoDoTempo();
-        state.poissonSolver3D.transientePoisson(state.timeStep);
+            state.poisson3D.FeiticoDoTempo();
+        state.poisson3D.transientePoisson(state.dt);
     }
     refreshTemperatureField(state);
 }
 
 MassTransferWaterCuts prepareMassTransferDonors(
-    const ThermalState &state, int cellIndex, bool leftCellHasNegativeLiquidMassFlowRate,
-    ProFlu &leftCellLeftFaceFluid, ProFlu &leftFaceFluid) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    double leftFaceWaterCut;
-    double leftCellLeftFaceWaterCut;
-    double leftCellOilVolumeFactorForWaterCut = leftCell.flui.BOFunc(
+    const ThermalState &state, int i, bool leftCellHasNegativeLiquidMassFlowRate,
+    ProFlu &flue, ProFlu &flud) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    double fwd;
+    double fwe;
+    double boC = leftCell.flui.BOFunc(
         leftCell.pres, leftCell.temp);
-    double leftCellWaterVolumeFactorForWaterCut = leftCell.flui.BAFunc(
+    double baC = leftCell.flui.BAFunc(
         leftCell.pres, leftCell.temp);
-    double leftCellWaterCut = leftCell.flui.BSW * leftCellWaterVolumeFactorForWaterCut /
-                              (leftCellOilVolumeFactorForWaterCut + leftCellWaterVolumeFactorForWaterCut * leftCell.flui.BSW -
-                               leftCell.flui.BSW * leftCellOilVolumeFactorForWaterCut);
+    double fwC = leftCell.flui.BSW * baC /
+                              (boC + baC * leftCell.flui.BSW -
+                               leftCell.flui.BSW * boC);
     if (cell.Mliqini < 0.) {
-        leftFaceFluid = cell.flui;
-        double leftFaceDonorOilVolumeFactor = leftFaceFluid.BOFunc(cell.pres, cell.temp);
-        double leftFaceDonorWaterVolumeFactor = leftFaceFluid.BAFunc(cell.pres, cell.temp);
-        leftFaceWaterCut = leftFaceFluid.BSW * leftFaceDonorWaterVolumeFactor / (leftFaceDonorOilVolumeFactor + leftFaceDonorWaterVolumeFactor * leftFaceFluid.BSW - leftFaceFluid.BSW * leftFaceDonorOilVolumeFactor);
+        flud = cell.flui;
+        double bo1 = flud.BOFunc(cell.pres, cell.temp);
+        double ba1 = flud.BAFunc(cell.pres, cell.temp);
+        fwd = flud.BSW * ba1 / (bo1 + ba1 * flud.BSW - flud.BSW * bo1);
     } else {
-        leftFaceFluid = leftCell.flui;
-        double leftFaceDonorOilVolumeFactor = leftFaceFluid.BOFunc(
+        flud = leftCell.flui;
+        double bo1 = flud.BOFunc(
             leftCell.pres, leftCell.temp);
-        double leftFaceDonorWaterVolumeFactor = leftFaceFluid.BAFunc(
+        double ba1 = flud.BAFunc(
             leftCell.pres, leftCell.temp);
-        leftFaceWaterCut = leftFaceFluid.BSW * leftFaceDonorWaterVolumeFactor / (leftFaceDonorOilVolumeFactor + leftFaceDonorWaterVolumeFactor * leftFaceFluid.BSW - leftFaceFluid.BSW * leftFaceDonorOilVolumeFactor);
+        fwd = flud.BSW * ba1 / (bo1 + ba1 * flud.BSW - flud.BSW * bo1);
     }
     if (leftCellHasNegativeLiquidMassFlowRate) {
-        leftCellLeftFaceFluid = leftCell.flui;
-        double leftCellLeftFaceDonorOilVolumeFactor = leftCellLeftFaceFluid.BOFunc(
+        flue = leftCell.flui;
+        double bo0 = flue.BOFunc(
             leftCell.pres, leftCell.temp);
-        double leftCellLeftFaceDonorWaterVolumeFactor = leftCellLeftFaceFluid.BAFunc(
+        double ba0 = flue.BAFunc(
             leftCell.pres, leftCell.temp);
-        leftCellLeftFaceWaterCut = leftCellLeftFaceFluid.BSW * leftCellLeftFaceDonorWaterVolumeFactor / (leftCellLeftFaceDonorOilVolumeFactor + leftCellLeftFaceDonorWaterVolumeFactor * leftCellLeftFaceFluid.BSW - leftCellLeftFaceFluid.BSW * leftCellLeftFaceDonorOilVolumeFactor);
+        fwe = flue.BSW * ba0 / (bo0 + ba0 * flue.BSW - flue.BSW * bo0);
 
     } else {
-        if (cellIndex > 1) {
-            leftCellLeftFaceFluid = state.cells[cellIndex - 2].flui;
-            double leftCellLeftFaceDonorOilVolumeFactor = leftCellLeftFaceFluid.BOFunc(
-                state.cells[cellIndex - 2].pres, state.cells[cellIndex - 2].temp);
-            double leftCellLeftFaceDonorWaterVolumeFactor = leftCellLeftFaceFluid.BAFunc(
-                state.cells[cellIndex - 2].pres, state.cells[cellIndex - 2].temp);
-            leftCellLeftFaceWaterCut = leftCellLeftFaceFluid.BSW * leftCellLeftFaceDonorWaterVolumeFactor /
-                                       (leftCellLeftFaceDonorOilVolumeFactor + leftCellLeftFaceDonorWaterVolumeFactor * leftCellLeftFaceFluid.BSW - leftCellLeftFaceFluid.BSW * leftCellLeftFaceDonorOilVolumeFactor);
+        if (i > 1) {
+            flue = state.celula[i - 2].flui;
+            double bo0 = flue.BOFunc(
+                state.celula[i - 2].pres, state.celula[i - 2].temp);
+            double ba0 = flue.BAFunc(
+                state.celula[i - 2].pres, state.celula[i - 2].temp);
+            fwe = flue.BSW * ba0 /
+                                       (bo0 + ba0 * flue.BSW - flue.BSW * bo0);
         } else {
-            leftCellLeftFaceFluid = leftCell.flui;
-            double leftCellLeftFaceDonorOilVolumeFactor = leftCellLeftFaceFluid.BOFunc(
+            flue = leftCell.flui;
+            double bo0 = flue.BOFunc(
                 leftCell.pres, leftCell.temp);
-            double leftCellLeftFaceDonorWaterVolumeFactor = leftCellLeftFaceFluid.BAFunc(
+            double ba0 = flue.BAFunc(
                 leftCell.pres, leftCell.temp);
-            leftCellLeftFaceWaterCut = leftCellLeftFaceFluid.BSW * leftCellLeftFaceDonorWaterVolumeFactor /
-                                       (leftCellLeftFaceDonorOilVolumeFactor + leftCellLeftFaceDonorWaterVolumeFactor * leftCellLeftFaceFluid.BSW - leftCellLeftFaceFluid.BSW * leftCellLeftFaceDonorOilVolumeFactor);
+            fwe = flue.BSW * ba0 /
+                                       (bo0 + ba0 * flue.BSW - flue.BSW * bo0);
         }
     }
-    return MassTransferWaterCuts{leftFaceWaterCut, leftCellLeftFaceWaterCut, leftCellWaterCut};
+    return MassTransferWaterCuts{fwd, fwe, fwC};
 }
 
 void updateEquilibriumMassTransferDerivatives(
-    const ThermalState &state, int cellIndex,
-    const ProFlu &leftCellLeftFaceFluid, const ProFlu &leftFaceFluid,
+    const ThermalState &state, int i,
+    const ProFlu &flue, const ProFlu &flud,
     const DistributedMassTransferProperties &properties,
     const DistributedMassTransferCoefficients &coefficients, const MassTransferFaceState &previousFace) {
-    const double activeDerivative = coefficients.activeDerivative;
-    const double spatialCoupling = coefficients.spatialCoupling;
-    const double coefficientFlowArea = coefficients.flowArea;
-    const double leftCellLeftFaceMixtureLiquidDensity = previousFace.liquidDensity;
-    const double leftCellLeftFaceOilVolumeFactor = previousFace.oilVolumeFactor;
-    const double leftCellLeftFaceSolutionGasRatio = previousFace.solutionGasRatio;
-    const double leftCellLeftFaceSolutionGasPressureDerivative = previousFace.solutionGasPressureDerivative;
-    const double leftFaceWaterCut = properties.leftFaceWaterCut;
-    const double leftCellLeftFaceWaterCut = properties.leftCellLeftFaceWaterCut;
-    const double leftCellWaterCut = properties.leftCellWaterCut;
-    const double betI = properties.leftFaceComposition;
-    const double betL = properties.leftCellLeftFaceComposition;
-    const double liquidDensity = properties.mixtureLiquidDensity;
-    const double leftFaceOilVolumeFactor = properties.leftFaceOilVolumeFactor;
-    const double leftFaceSolutionGasRatio = properties.leftFaceSolutionGasRatio;
-    const double leftFaceSolutionGasPressureDerivative =
-        properties.leftFaceSolutionGasPressureDerivative;
-    const double leftCellOilVolumeFactor = properties.leftCellOilVolumeFactor;
-    const double leftCellSolutionGasRatio = properties.leftCellSolutionGasRatio;
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    const double ativa = coefficients.ativa;
+    const double acop = coefficients.acop;
+    const double A1 = coefficients.A1;
+    const double rhol0 = previousFace.liquidDensity;
+    const double boL = previousFace.oilVolumeFactor;
+    const double rsL = previousFace.solutionGasRatio;
+    const double DRsBoL = previousFace.solutionGasPressureDerivative;
+    const double fwd = properties.fwd;
+    const double fwe = properties.fwe;
+    const double fwC = properties.fwC;
+    const double betI = properties.betI;
+    const double betL = properties.betL;
+    const double rhol = properties.rhol;
+    const double boR = properties.boR;
+    const double rsR = properties.rsR;
+    const double DRsBoR =
+        properties.DRsBoR;
+    const double boM = properties.boM;
+    const double rsM = properties.rsM;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     cell.DTransDxR =
-        -((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-          (1. - leftFaceWaterCut) * leftFaceSolutionGasRatio * (6.29 / 35.31467) / leftFaceOilVolumeFactor) /
-        (liquidDensity * leftCell.dx);
+        -((1 - betI) * (flud.rDgD) * flud.Deng * kAirDensityAtStandardConditions *
+          (1. - fwd) * rsR * (6.29 / 35.31467) / boR) /
+        (rhol * leftCell.dx);
     cell.DtransDxLinear =
-        -spatialCoupling * cell.QL *
-            ((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftFaceWaterCut) * (6.29 / 35.31467) *
-             (leftFaceSolutionGasPressureDerivative * cell.dpresaux)) /
+        -acop * cell.QL *
+            ((1 - betI) * (flud.rDgD) * flud.Deng * kAirDensityAtStandardConditions *
+             (1. - fwd) * (6.29 / 35.31467) *
+             (DRsBoR * cell.dpresaux)) /
             (leftCell.dx) +
-        spatialCoupling * cell.QL *
-            ((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftFaceWaterCut) * (6.29 / 35.31467) *
-             (leftFaceSolutionGasPressureDerivative * cell.presaux)) /
+        acop * cell.QL *
+            ((1 - betI) * (flud.rDgD) * flud.Deng * kAirDensityAtStandardConditions *
+             (1. - fwd) * (6.29 / 35.31467) *
+             (DRsBoR * cell.presaux)) /
             (leftCell.dx);
     cell.DTransDxRp =
-        -spatialCoupling * cell.QL *
-        ((1 - betI) * (leftFaceFluid.rDgD) * leftFaceFluid.Deng * kAirDensityAtStandardConditions *
-         (1. - leftFaceWaterCut) * (6.29 / 35.31467) * 0.5 * leftFaceSolutionGasPressureDerivative) /
+        -acop * cell.QL *
+        ((1 - betI) * (flud.rDgD) * flud.Deng * kAirDensityAtStandardConditions *
+         (1. - fwd) * (6.29 / 35.31467) * 0.5 * DRsBoR) /
         (leftCell.dx);
     cell.DTransDxL =
-        ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-         (1. - leftCellLeftFaceWaterCut) * leftCellLeftFaceSolutionGasRatio * (6.29 / 35.31467) / leftCellLeftFaceOilVolumeFactor) /
-        (leftCellLeftFaceMixtureLiquidDensity * leftCell.dx);
+        ((1 - betL) * (flue.rDgD) * flue.Deng * kAirDensityAtStandardConditions *
+         (1. - fwe) * rsL * (6.29 / 35.31467) / boL) /
+        (rhol0 * leftCell.dx);
     cell.DtransDxLinear =
         cell.DtransDxLinear +
-        spatialCoupling * leftCell.QL *
-            ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftCellLeftFaceWaterCut) * (6.29 / 35.31467) *
-             (leftCellLeftFaceSolutionGasPressureDerivative * leftCell.dpresaux)) /
+        acop * leftCell.QL *
+            ((1 - betL) * (flue.rDgD) * flue.Deng * kAirDensityAtStandardConditions *
+             (1. - fwe) * (6.29 / 35.31467) *
+             (DRsBoL * leftCell.dpresaux)) /
             (leftCell.dx) -
-        spatialCoupling * leftCell.QL *
-            ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-             (1. - leftCellLeftFaceWaterCut) * (6.29 / 35.31467) *
-             (leftCellLeftFaceSolutionGasPressureDerivative * leftCell.presaux)) /
+        acop * leftCell.QL *
+            ((1 - betL) * (flue.rDgD) * flue.Deng * kAirDensityAtStandardConditions *
+             (1. - fwe) * (6.29 / 35.31467) *
+             (DRsBoL * leftCell.presaux)) /
             (leftCell.dx);
     cell.DTransDxLp =
-        spatialCoupling * leftCell.QL *
-        ((1 - betL) * (leftCellLeftFaceFluid.rDgD) * leftCellLeftFaceFluid.Deng * kAirDensityAtStandardConditions *
-         (1. - leftCellLeftFaceWaterCut) * (6.29 / 35.31467) * 0.5 * leftCellLeftFaceSolutionGasPressureDerivative) /
+        acop * leftCell.QL *
+        ((1 - betL) * (flue.rDgD) * flue.Deng * kAirDensityAtStandardConditions *
+         (1. - fwe) * (6.29 / 35.31467) * 0.5 * DRsBoL) /
         (leftCell.dx);
     cell.DTransDt1 =
-        -activeDerivative * ((1. - leftCellWaterCut) * coefficientFlowArea *
+        -ativa * ((1. - fwC) * A1 *
                              (leftCell.flui.rDgD) *
-                             leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio *
-                             (6.29 / 35.31467) / leftCellOilVolumeFactor);
+                             leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM *
+                             (6.29 / 35.31467) / boM);
     cell.DTransDt0 = -cell.DTransDt1;
 
     leftCell.CoefDTR =
-        -((1. - leftCell.bet) * (1. - leftCellWaterCut) * coefficientFlowArea *
+        -((1. - leftCell.bet) * (1. - fwC) * A1 *
           (leftCell.flui.rDgD) *
-          leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio *
-          (6.29 / 35.31467) / leftCellOilVolumeFactor);
+          leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM *
+          (6.29 / 35.31467) / boM);
     leftCell.CoefDTL = -leftCell.CoefDTR;
     leftCell.coefTransBet =
-        ((1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) *
-         leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio *
-         (6.29 / 35.31467) / leftCellOilVolumeFactor);
+        ((1. - fwC) * A1 * (leftCell.flui.rDgD) *
+         leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM *
+         (6.29 / 35.31467) / boM);
 
     cell.transmassL -=
-        activeDerivative * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
+        ativa * ((1. - leftCell.bet) * (1. - leftCell.alf) * (1. - fwC) * A1 * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM * (6.29 / 35.31467) / boM) /
         leftCell.dt;
     cell.transmassL +=
-        activeDerivative * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - leftCellWaterCut) * coefficientFlowArea * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * leftCellSolutionGasRatio * (6.29 / 35.31467) / leftCellOilVolumeFactor) /
+        ativa * ((1. - leftCell.betini) * (1. - leftCell.alfini) * (1. - fwC) * A1 * (leftCell.flui.rDgD) * leftCell.flui.Deng * kAirDensityAtStandardConditions * rsM * (6.29 / 35.31467) / boM) /
         leftCell.dt;
 }
 
 void updateDistributedMassTransferCell(
     const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, MassTransferFaceState &previousFace) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    Cel &rightCell = state.cells[cellIndex + 1];
+    Cel &cell = state.celula[cellIndex];
+    Cel &leftCell = state.celula[cellIndex - 1];
+    Cel &rightCell = state.celula[cellIndex + 1];
     sources::renewSourceTerms(dependencies.sources, cellIndex);
 
-    if (cellIndex < state.lastCell) {
+    if (cellIndex < state.ncel) {
         rightCell.fontemassLLini = cell.fontemassLR;
         rightCell.fontemassCLini = cell.fontemassCR;
         rightCell.fontemassGLini = cell.fontemassGR;
@@ -2770,16 +2770,16 @@ void updateDistributedMassTransferCell(
     DistributedMassTransferProperties properties =
         prepareDistributedMassTransferProperties(
             state, cellIndex, meanTemperature, leftCellLeftFaceFluid, leftFaceFluid);
-    double leftCellWaterCut = properties.leftCellWaterCut;
+    double leftCellWaterCut = properties.fwC;
 
-    double mixtureLiquidDensity = properties.mixtureLiquidDensity;
-    double leftFaceOilVolumeFactor = properties.leftFaceOilVolumeFactor;
-    double leftFaceSolutionGasRatio = properties.leftFaceSolutionGasRatio;
+    double mixtureLiquidDensity = properties.rhol;
+    double leftFaceOilVolumeFactor = properties.boR;
+    double leftFaceSolutionGasRatio = properties.rsR;
     double leftFaceSolutionGasPressureDerivative =
-        properties.leftFaceSolutionGasPressureDerivative;
-    double leftCellSolutionGasPressureDerivative = properties.leftCellSolutionGasPressureDerivative;
+        properties.DRsBoR;
+    double leftCellSolutionGasPressureDerivative = properties.DRsBoM;
     double leftCellSolutionGasTemperatureDerivative =
-        properties.leftCellSolutionGasTemperatureDerivative;
+        properties.DRsBoMT;
     DistributedMassTransferCoefficients coefficients =
         updateDistributedMassTransferDerivatives(
             state, cellIndex, leftCellWaterCut, leftFaceFluid, leftCellSolutionGasPressureDerivative, leftCellSolutionGasTemperatureDerivative);
@@ -2796,32 +2796,32 @@ void updateDistributedMassTransferCell(
 }
 
 void finalizeDistributedMassTransferFace(
-    const ThermalState &state, int cellIndex, const DistributedMassTransferProperties &properties,
+    const ThermalState &state, int i, const DistributedMassTransferProperties &properties,
     const DistributedMassTransferCoefficients &coefficients) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    const double betI = properties.leftFaceComposition;
-    const double gasDensity = properties.gasDensity;
-    const double liquidDensity = properties.liquidDensity;
-    const double coefficientFlowArea = coefficients.flowArea;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    const double betI = properties.betI;
+    const double rg = properties.rg;
+    const double liquidDensity = properties.rl;
+    const double A1 = coefficients.A1;
     if (leftCell.TMModel == -2) {
-        double hydrateTransportVelocity;
-        if (cell.alfL > (*state.globals).smallValueTolerance && betI < (1. - (*state.globals).smallValueTolerance))
-            hydrateTransportVelocity = (cell.QG * gasDensity + cell.QL * (1. - betI) * liquidDensity) / (coefficientFlowArea * (cell.alfL * gasDensity + (1. - cell.alfL) * (1. - betI) * liquidDensity));
+        double veltit;
+        if (cell.alfL > (*state.vg1dSP).localtiny && betI < (1. - (*state.vg1dSP).localtiny))
+            veltit = (cell.QG * rg + cell.QL * (1. - betI) * liquidDensity) / (A1 * (cell.alfL * rg + (1. - cell.alfL) * (1. - betI) * liquidDensity));
         else
-            hydrateTransportVelocity = 0.;
-        double hydrateMassFraction = leftCell.flui.FracMassHidra(leftCell.pres, leftCell.temp);
-        double pressurePerturbationRatio = kDerivativePerturbationFactor;
-        double hydrateFractionPressureDerivative = (hydrateMassFraction - leftCell.flui.FracMassHidra(leftCell.pres * pressurePerturbationRatio, leftCell.temp)) / ((1 - pressurePerturbationRatio) * leftCell.pres);
-        double pressureGradient;
-        pressureGradient = (cell.presaux - leftCell.presaux) / cell.dxL;
-        cell.transmassL = leftCell.transmassR = 1 * (cell.alfL * gasDensity + (1. - cell.alfL) * (1. - betI) * liquidDensity) * hydrateTransportVelocity * (pressureGradient * hydrateFractionPressureDerivative) * coefficientFlowArea;
+            veltit = 0.;
+        double tit = leftCell.flui.FracMassHidra(leftCell.pres, leftCell.temp);
+        double raz = kDerivativePerturbationFactor;
+        double dtit = (tit - leftCell.flui.FracMassHidra(leftCell.pres * raz, leftCell.temp)) / ((1 - raz) * leftCell.pres);
+        double dpres;
+        dpres = (cell.presaux - leftCell.presaux) / cell.dxL;
+        cell.transmassL = leftCell.transmassR = 1 * (cell.alfL * rg + (1. - cell.alfL) * (1. - betI) * liquidDensity) * veltit * (dpres * dtit) * A1;
 
         cell.DTransDxR = 0.;
         cell.DTransDxL = 0.;
         cell.DTransDt1 = 0.;
         cell.DTransDt0 = 0.;
-        if (state.input.desligaDeriTransMassDTemp == 1) {
+        if (state.arq.desligaDeriTransMassDTemp == 1) {
             leftCell.DTransDtT = 0;
             cell.DTransDtTL = 0.;
         }
@@ -2831,59 +2831,59 @@ void finalizeDistributedMassTransferFace(
     }
     if (leftCell.TMModel == 3) {
         cell.transmassL = leftCell.transmassR = 0.;
-        clearMassTransferDerivatives(state, cellIndex);
+        clearMassTransferDerivatives(state, i);
     }
-    if (leftCell.transmassR > 0 && (cell.alfL > (1. - (*state.globals).smallValueTolerance) || cell.betL > (1. - (*state.globals).smallValueTolerance))) {
-        cell.transmassL = leftCell.transmassR = -(*state.globals).smallValueTolerance;
-        clearMassTransferDerivatives(state, cellIndex);
+    if (leftCell.transmassR > 0 && (cell.alfL > (1. - (*state.vg1dSP).localtiny) || cell.betL > (1. - (*state.vg1dSP).localtiny))) {
+        cell.transmassL = leftCell.transmassR = -(*state.vg1dSP).localtiny;
+        clearMassTransferDerivatives(state, i);
     }
-    if (leftCell.transmassR < 0 && cell.alfL < (*state.globals).smallValueTolerance) {
-        cell.transmassL = leftCell.transmassR = (*state.globals).smallValueTolerance;
-        clearMassTransferDerivatives(state, cellIndex);
+    if (leftCell.transmassR < 0 && cell.alfL < (*state.vg1dSP).localtiny) {
+        cell.transmassL = leftCell.transmassR = (*state.vg1dSP).localtiny;
+        clearMassTransferDerivatives(state, i);
     }
 }
 
 void applyInteriorDriftPartition(
-    const ThermalState &state, const ThermalDependencies &dependencies, int cellIndex, double superficialGasVelocity,
-    double superficialLiquidVelocity, double gasDensity, double liquidDensity, double flowArea, int explicitMode) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    const ThermalState &state, const ThermalDependencies &dependencies, int i, double ugs,
+    double uls, double gasDensity, double rl, double amed, int vexpl) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     double c0;
     double ud;
-    const double meanVoidFraction = superficialGasVelocity < 0 ? cell.alfPigE : leftCell.alfPigD;
-    cell.alfI = meanVoidFraction;
-    const double meanDiameter = cell.MC >= 0 ? cell.dutoL.a : cell.duto.a;
-    if (fabs(cell.QG / (0.25 * std::numbers::pi * meanDiameter * meanDiameter * meanVoidFraction)) > 100. ||
-        fabs(cell.QL / (0.25 * std::numbers::pi * meanDiameter * meanDiameter * (1. - meanVoidFraction))) > 100. || explicitMode == 1) {
+    const double alfmed = ugs < 0 ? cell.alfPigE : leftCell.alfPigD;
+    cell.alfI = alfmed;
+    const double dmed = cell.MC >= 0 ? cell.dutoL.a : cell.duto.a;
+    if (fabs(cell.QG / (0.25 * std::numbers::pi * dmed * dmed * alfmed)) > 100. ||
+        fabs(cell.QL / (0.25 * std::numbers::pi * dmed * dmed * (1. - alfmed))) > 100. || vexpl == 1) {
         c0 = 1.;
         ud = 0.;
     } else
-        driftflux::coefficient::instantaneous(dependencies.closure, cellIndex, c0, ud);
+        driftflux::coefficient::instantaneous(dependencies.closure, i, c0, ud);
     cell.c0 = c0;
     cell.ud = ud;
-    if (cellIndex == state.lastCell) {
-        double numerator = (1. - meanVoidFraction * c0);
-        double denominator = 1 + c0 * meanVoidFraction * ((gasDensity / liquidDensity) - 1.);
-        if (fabs(denominator) > 1e-15) {
-            cell.term1 = numerator / denominator;
-            cell.term2 = (-flowArea * meanVoidFraction * gasDensity * ud) / denominator;
+    if (i == state.ncel) {
+        double num = (1. - alfmed * c0);
+        double den = 1 + c0 * alfmed * ((gasDensity / rl) - 1.);
+        if (fabs(den) > 1e-15) {
+            cell.term1 = num / den;
+            cell.term2 = (-amed * alfmed * gasDensity * ud) / den;
         } else {
-            cell.term1 = meanVoidFraction < 0.5 ? 1. : 0.;
+            cell.term1 = alfmed < 0.5 ? 1. : 0.;
             cell.term2 = 0.;
         }
-        double previousLiquidDriftFlux = (superficialGasVelocity - meanVoidFraction * ud) / (meanVoidFraction * c0) - superficialGasVelocity;
-        double liquidDriftFlux = (superficialGasVelocity + superficialLiquidVelocity) * (1. - c0 * meanVoidFraction) - meanVoidFraction * ud;
-        if ((liquidDriftFlux > 0. || previousLiquidDriftFlux > 0.) && leftCell.alfPigD > 1 - 1e-15) {
+        double jlTeste0 = (ugs - alfmed * ud) / (alfmed * c0) - ugs;
+        double jlTeste = (ugs + uls) * (1. - c0 * alfmed) - alfmed * ud;
+        if ((jlTeste > 0. || jlTeste0 > 0.) && leftCell.alfPigD > 1 - 1e-15) {
             cell.term1 = 0.;
             cell.term2 = 0.;
             cell.alfI = 1.;
         }
-        if ((liquidDriftFlux < 0. || previousLiquidDriftFlux < 0.) && cell.alfPigE > 1 - 1e-15) {
+        if ((jlTeste < 0. || jlTeste0 < 0.) && cell.alfPigE > 1 - 1e-15) {
             cell.term1 = 0.;
             cell.term2 = 0.;
             cell.alfI = 1.;
         }
-        if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * leftCell.duto.area) {
+        if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * leftCell.duto.area) {
             cell.term1 = 0.;
             cell.term2 = 0.;
             cell.alfI = 1.;
@@ -2892,71 +2892,71 @@ void applyInteriorDriftPartition(
 }
 
 void finalizeFlowPartitionCell(
-    const ThermalState &state, int cellIndex, int isShutIn,
+    const ThermalState &state, int cellIndex, int parada,
     const Vcr<int> &bif, const Vcr<int> &valv) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    Cel &cell = state.celula[cellIndex];
+    Cel &leftCell = state.celula[cellIndex - 1];
     if (bif[cellIndex] == 1 && valv[cellIndex] == 1) {
         double betI;
-        double liquidDensity;
+        double rl;
 
         if (cell.QL < 0.) {
             betI = cell.betPigE;
-            liquidDensity = (1 - betI) * cell.rpCi + betI * cell.rcCi;
+            rl = (1 - betI) * cell.rpCi + betI * cell.rcCi;
         } else {
             betI = leftCell.betPigD;
-            liquidDensity = (1 - betI) * leftCell.rpCi + betI * leftCell.rcCi;
+            rl = (1 - betI) * leftCell.rpCi + betI * leftCell.rcCi;
         }
 
         const UpstreamFaceBasis upstream = upstreamFaceBasisOf(state, cellIndex);
-        const double gasDensity = upstream.gasDensity;
-        const double flowArea = upstream.flowArea;
-        double superficialGasVelocity = cell.QG / (flowArea);
-        double superficialLiquidVelocity = cell.QL / (flowArea);
+        const double rg = upstream.gasDensity;
+        const double amed = upstream.amed;
+        double ugs = cell.QG / (amed);
+        double uls = cell.QL / (amed);
 
-        double meanVoidFraction;
-        meanVoidFraction = leftCell.alfPigD;
-        if (superficialGasVelocity < 0)
-            meanVoidFraction = cell.alfPigE;
-        double numerator = (1. - meanVoidFraction * cell.c0);
-        double denominator = 1 + cell.c0 * meanVoidFraction * ((gasDensity / liquidDensity) - 1.);
-        if (fabs(denominator) > 1e-15) {
-            cell.term1 = numerator / denominator;
-            cell.term2 = (-flowArea * meanVoidFraction * gasDensity * cell.ud) / denominator;
+        double alfmed;
+        alfmed = leftCell.alfPigD;
+        if (ugs < 0)
+            alfmed = cell.alfPigE;
+        double num = (1. - alfmed * cell.c0);
+        double den = 1 + cell.c0 * alfmed * ((rg / rl) - 1.);
+        if (fabs(den) > 1e-15) {
+            cell.term1 = num / den;
+            cell.term2 = (-amed * alfmed * rg * cell.ud) / den;
         } else {
-            cell.term1 = meanVoidFraction < 0.5 ? 1. : 0.;
+            cell.term1 = alfmed < 0.5 ? 1. : 0.;
             cell.term2 = 0.;
         }
-        double previousLiquidDriftFlux;
-        if (meanVoidFraction > 1e-15)
-            previousLiquidDriftFlux = (superficialGasVelocity - meanVoidFraction * cell.ud) / (meanVoidFraction * cell.c0) - superficialGasVelocity;
+        double jlTeste0;
+        if (alfmed > 1e-15)
+            jlTeste0 = (ugs - alfmed * cell.ud) / (alfmed * cell.c0) - ugs;
         else
-            previousLiquidDriftFlux = superficialLiquidVelocity;
-        double liquidDriftFlux = (superficialGasVelocity + superficialLiquidVelocity) * (1. - cell.c0 * meanVoidFraction) - meanVoidFraction * cell.ud;
-        double candidateLiquidMass = cell.term1 * cell.MC + cell.term2;
-        double candidateGasMass = (1 - cell.term1) * cell.MC - cell.term2;
-        if ((liquidDriftFlux > 0. || previousLiquidDriftFlux > 0.) && leftCell.alfPigD > 1 - 1e-15) {
+            jlTeste0 = uls;
+        double jlTeste = (ugs + uls) * (1. - cell.c0 * alfmed) - alfmed * cell.ud;
+        double MLTeste = cell.term1 * cell.MC + cell.term2;
+        double MGTeste = (1 - cell.term1) * cell.MC - cell.term2;
+        if ((jlTeste > 0. || jlTeste0 > 0.) && leftCell.alfPigD > 1 - 1e-15) {
             cell.term1 = 0.;
             cell.term2 = 0.;
             cell.alfI = 1.;
         }
-        if ((liquidDriftFlux < 0. || previousLiquidDriftFlux < 0.) && cell.alfPigE > 1 - 1e-15) {
+        if ((jlTeste < 0. || jlTeste0 < 0.) && cell.alfPigE > 1 - 1e-15) {
             cell.term1 = 0.;
             cell.term2 = 0.;
             cell.alfI = 1.;
         }
-        if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * leftCell.duto.area) {
+        if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * leftCell.duto.area) {
             cell.term1 = 0.;
             cell.term2 = 0.;
             cell.alfI = 1.;
         }
-        if ((liquidDriftFlux < 0. || previousLiquidDriftFlux < 0.) && ((fabs(leftCell.QG / (flowArea)) + fabs(leftCell.QL / (flowArea))) < 0.1) &&
-            (isShutIn == 1 && state.input.modoSegrega == 1) && (cell.duto.teta > 0 && leftCell.duto.teta <= 0) &&
-            (candidateLiquidMass > 0 && cell.term2 > 0) &&
+        if ((jlTeste < 0. || jlTeste0 < 0.) && ((fabs(leftCell.QG / (amed)) + fabs(leftCell.QL / (amed))) < 0.1) &&
+            (parada == 1 && state.arq.modoSegrega == 1) && (cell.duto.teta > 0 && leftCell.duto.teta <= 0) &&
+            (MLTeste > 0 && cell.term2 > 0) &&
             ((1. - cell.alfL) < (1. - cell.alf))) {
             cell.term2 = 0.;
         }
-        if (cell.duto.teta > 0 && candidateGasMass < 0 && ((isShutIn == 1 && state.input.modoSegrega == 1)) && cell.alfPigE > 1 - 1e-15) {
+        if (cell.duto.teta > 0 && MGTeste < 0 && ((parada == 1 && state.arq.modoSegrega == 1)) && cell.alfPigE > 1 - 1e-15) {
             cell.term1 = 0.;
             cell.term2 = 0.;
             cell.alfI = 1.;
@@ -2967,247 +2967,247 @@ void finalizeFlowPartitionCell(
 
 double temperatureInterfacialWorkOf(const ThermalState &state, int cellIndex,
                                     const TemperatureBalance &balance) {
-    const Cel &cell = state.cells[cellIndex];
-    const bool positiveGasFlow = balance.gasSuperficialVelocity > 0.;
+    const Cel &cell = state.celula[cellIndex];
+    const bool positiveGasFlow = balance.ugsmed > 0.;
     const double fraction = positiveGasFlow ? cell.alf : cell.alfR;
     const double leftFraction = positiveGasFlow ? cell.alfL : cell.alf;
-    double slipVelocity = balance.liquidSuperficialVelocity;
-    if (fraction > state.globals->smallValueTolerance && fraction < 1. - state.globals->smallValueTolerance)
-        slipVelocity = balance.gasSuperficialVelocity / fraction -
-                       balance.liquidSuperficialVelocity / (1. - fraction);
-    else if (fraction > state.globals->smallValueTolerance)
-        slipVelocity = balance.gasSuperficialVelocity;
-    return balance.flowArea * cell.pres * units::kPascalPerKgfPerCm2 *
+    double slipVelocity = balance.ulsmed;
+    if (fraction > state.vg1dSP->localtiny && fraction < 1. - state.vg1dSP->localtiny)
+        slipVelocity = balance.ugsmed / fraction -
+                       balance.ulsmed / (1. - fraction);
+    else if (fraction > state.vg1dSP->localtiny)
+        slipVelocity = balance.ugsmed;
+    return balance.area * cell.pres * units::kPascalPerKgfPerCm2 *
            slipVelocity * (fraction - leftFraction) / cell.dx;
 }
 
-double explicitTemperatureCandidate(const ThermalState &state, int cellIndex, TemperatureBalance &balance) {
-    const Cel &cell = state.cells[cellIndex];
-    double pressureGradient = temperaturePressureGradientOf(state, cellIndex, balance);
-    const double temperatureGradient = temperatureSpatialGradientOf(state, cellIndex, balance, pressureGradient);
-    const double kineticTerm = computeKineticTemperatureTerm(state, cellIndex, balance);
-    const auto source = computeTemperatureSourceTerms(state, cellIndex, balance.cellLength);
-    const double latentHeat = computeTemperatureLatentHeatTerm(state, cellIndex);
-    const double interfacialWork = temperatureInterfacialWorkOf(state, cellIndex, balance);
-    const double leftThermalPower = cellIndex > 0 ? state.cells[cellIndex - 1].acsr.potTermo : 0.;
-    return ((balance.timeCoefficient / cell.dt) * cell.temp -
-            (-balance.pressureTimeCoefficient * (cell.pres - cell.presini) * units::kPascalPerKgfPerCm2 / cell.dt) +
+double explicitTemperatureCandidate(const ThermalState &state, int i, TemperatureBalance &balance) {
+    const Cel &cell = state.celula[i];
+    double pressureGradient = temperaturePressureGradientOf(state, i, balance);
+    const double temperatureGradient = temperatureSpatialGradientOf(state, i, balance, pressureGradient);
+    const double kineticTerm = computeKineticTemperatureTerm(state, i, balance);
+    const auto source = computeTemperatureSourceTerms(state, i, balance.dx);
+    const double latentHeat = computeTemperatureLatentHeatTerm(state, i);
+    const double interfacialWork = temperatureInterfacialWorkOf(state, i, balance);
+    const double leftThermalPower = i > 0 ? state.celula[i - 1].acsr.potTermo : 0.;
+    return ((balance.coefTempo / cell.dt) * cell.temp -
+            (-balance.coefPresTempo * (cell.pres - cell.presini) * units::kPascalPerKgfPerCm2 / cell.dt) +
             cell.dTdLCor * (-balance.temperatureSpatialCoefficient * temperatureGradient +
-                balance.pressureSpatialCoefficient * pressureGradient - kineticTerm -
-                (balance.hydrostaticPower - 0. * interfacialWork) +
-                (leftThermalPower + cell.fonteCal) / balance.meanCellLength +
-                source.liquid + source.gas + balance.heatFlux - latentHeat) -
-            (balance.rc - balance.rp) * (1. - balance.voidFraction) * cell.pres * units::kPascalPerKgfPerCm2 *
-                balance.flowArea * (cell.bet - cell.betini) / (balance.liquidDensity * cell.dt)) /
-           (balance.timeCoefficient / cell.dt);
+                balance.coefdxP * pressureGradient - kineticTerm -
+                (balance.hidro - 0. * interfacialWork) +
+                (leftThermalPower + cell.fonteCal) / balance.dxmed +
+                source.fontemassL + source.fontemassG + balance.fluxcal - latentHeat) -
+            (balance.rc - balance.rp) * (1. - balance.alfmed) * cell.pres * units::kPascalPerKgfPerCm2 *
+                balance.area * (cell.bet - cell.betini) / (balance.rhol * cell.dt)) /
+           (balance.coefTempo / cell.dt);
 }
 
 void advanceExplicitCellTemperature(const ThermalState &state, int cellIndex, TemperatureBalance &balance) {
-    Cel &cell = state.cells[cellIndex];
+    Cel &cell = state.celula[cellIndex];
     const double candidate = explicitTemperatureCandidate(state, cellIndex, balance);
-    const double minimumTemperature = state.input.usaTabela == 1
-                                          ? state.input.tabent.tmin + 1.
+    const double minimumTemperature = state.arq.usaTabela == 1
+                                          ? state.arq.tabent.tmin + 1.
                                           : kMinimumTemperatureCelsius;
     cell.temp = detail::limitExplicitTemperature(cell.tempini, candidate, cell.dt,
-        cell.VTemper, balance.referenceMixtureVelocity, minimumTemperature);
+        cell.VTemper, balance.JmixRef, minimumTemperature);
 }
 
-void computeCellTemperature(const ThermalState &state, int cellIndex, int steadyMode) {
-    Cel &cell = state.cells[cellIndex];
+void computeCellTemperature(const ThermalState &state, int cellIndex, int modoPerm) {
+    Cel &cell = state.celula[cellIndex];
     if (state.thermalSourceDisabled != 0) {
         cell.temp = cell.calor.Textern1;
         return;
     }
     const auto transport = temperatureTransportOf(state, cellIndex);
-    auto balance = prepareTemperatureBalance(state, cellIndex, steadyMode, transport);
-    cell.VTemper = balance.temperatureSpatialCoefficient / balance.timeCoefficient;
+    auto balance = prepareTemperatureBalance(state, cellIndex, modoPerm, transport);
+    cell.VTemper = balance.temperatureSpatialCoefficient / balance.coefTempo;
     if ((cellIndex == 0 && cell.VTemper < 0.) ||
-        (cellIndex > 0 && (cellIndex < state.lastCell || cell.VTemper >= 0.)) ||
-        (cellIndex == state.lastCell && (state.surfaceChokeMassFlag == 1 || state.input.chkv == 1)))
+        (cellIndex > 0 && (cellIndex < state.ncel || cell.VTemper >= 0.)) ||
+        (cellIndex == state.ncel && (state.masChkSup == 1 || state.arq.chkv == 1)))
         advanceExplicitCellTemperature(state, cellIndex, balance);
-    else if (cellIndex == state.lastCell)
-        cell.temp = state.globals->networkMode == 0 || state.endNode == 1 || state.globals->parallelNetworkMode == 1
-                        ? cell.calor.Textern1 : state.gasSurfaceTemperature;
+    else if (cellIndex == state.ncel)
+        cell.temp = state.vg1dSP->chaverede == 0 || state.noextremo == 1 || state.vg1dSP->chaveRedeParalela == 1
+                        ? cell.calor.Textern1 : state.tGSup;
 }
 
 } // namespace
 
-double interpolateLatentHeat(const ThermalState &state, double pressure, double temperature) {
-    const int divisionCount = state.input.tabent.npont - 1;
-    if (pressure < state.latentHeatTable[1][0] || pressure >= state.latentHeatTable[divisionCount + 1][0] || temperature < state.latentHeatTable[0][1] || temperature >= state.latentHeatTable[0][divisionCount + 1])
+double interpolateLatentHeat(const ThermalState &state, double pres, double temp) {
+    const int ndiv = state.arq.tabent.npont - 1;
+    if (pres < state.latentHeatTable[1][0] || pres >= state.latentHeatTable[ndiv + 1][0] || temp < state.latentHeatTable[0][1] || temp >= state.latentHeatTable[0][ndiv + 1])
         return 0.;
 
-    const int pressureIndex = bracketingIndex(
-        pressure, divisionCount,
+    const int ipres = bracketingIndex(
+        pres, ndiv,
         [&](int index) { return state.latentHeatTable[index][0]; }, 0);
-    const int temperatureIndex = bracketingIndex(
-        temperature, divisionCount,
+    const int itemp = bracketingIndex(
+        temp, ndiv,
         [&](int index) { return state.latentHeatTable[0][index]; }, -1);
-    double pressureRatio = (state.latentHeatTable[pressureIndex][0] - pressure) / (state.latentHeatTable[pressureIndex][0] - state.latentHeatTable[pressureIndex + 1][0]);
-    double temperatureRatio = (state.latentHeatTable[0][temperatureIndex] - temperature) / (state.latentHeatTable[0][temperatureIndex] - state.latentHeatTable[0][temperatureIndex + 1]);
-    double latentHeatAtTemperatureIndex = (1 - pressureRatio) * (state.latentHeatTable[pressureIndex][temperatureIndex]) + pressureRatio * (state.latentHeatTable[pressureIndex + 1][temperatureIndex]);
-    double latentHeatAtNextTemperatureIndex = (1 - pressureRatio) * (state.latentHeatTable[pressureIndex][temperatureIndex + 1]) + pressureRatio * (state.latentHeatTable[pressureIndex + 1][temperatureIndex + 1]);
-    return (1 - temperatureRatio) * latentHeatAtTemperatureIndex + temperatureRatio * latentHeatAtNextTemperatureIndex;
+    double razpres = (state.latentHeatTable[ipres][0] - pres) / (state.latentHeatTable[ipres][0] - state.latentHeatTable[ipres + 1][0]);
+    double raztemp = (state.latentHeatTable[0][itemp] - temp) / (state.latentHeatTable[0][itemp] - state.latentHeatTable[0][itemp + 1]);
+    double latp1 = (1 - razpres) * (state.latentHeatTable[ipres][itemp]) + razpres * (state.latentHeatTable[ipres + 1][itemp]);
+    double latp2 = (1 - razpres) * (state.latentHeatTable[ipres][itemp + 1]) + razpres * (state.latentHeatTable[ipres + 1][itemp + 1]);
+    return (1 - raztemp) * latp1 + raztemp * latp2;
 }
 
-double computeMixtureEnthalpy(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    Cel &rightCell = state.cells[cellIndex + 1];
+double computeMixtureEnthalpy(const ThermalState &state, int i) {
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    Cel &rightCell = state.celula[i + 1];
 
-    double cellLength = cell.dx;
-    double diameter = cell.duto.a;
-    double flowArea = 0.25 * std::numbers::pi * diameter * diameter;
+    double dx = cell.dx;
+    double dia = cell.duto.a;
+    double area = 0.25 * std::numbers::pi * dia * dia;
     double betmed = cell.bet;
-    double previousMeanVoidFraction = cell.alfini;
+    double alfmed0 = cell.alfini;
     double betmed0 = cell.betini;
-    double meanPressure = cell.pres;
-    double previousMeanPressure = cell.presini;
-    double meanTemperature = cell.temp;
-    double leftSuperficialGasVelocity;
-    double leftSuperficialLiquidVelocity;
-    double rightSuperficialGasVelocity;
-    double rightSuperficialLiquidVelocity;
+    double pmed = cell.pres;
+    double pmed0 = cell.presini;
+    double tmed = cell.temp;
+    double ugsL;
+    double ulsL;
+    double ugsR;
+    double ulsR;
 
-    leftSuperficialGasVelocity = cell.QG / flowArea;
-    leftSuperficialLiquidVelocity = cell.QL / flowArea;
-    rightSuperficialGasVelocity = rightCell.QG / flowArea;
-    rightSuperficialLiquidVelocity = rightCell.QL / flowArea;
+    ugsL = cell.QG / area;
+    ulsL = cell.QL / area;
+    ugsR = rightCell.QG / area;
+    ulsR = rightCell.QL / area;
 
     double betL = cell.bet;
     double betR = cell.bet;
-    if (leftSuperficialGasVelocity > 0.)
+    if (ugsL > 0.)
         betL = leftCell.bet;
-    if (leftSuperficialGasVelocity < 0.)
+    if (ugsL < 0.)
         betL = rightCell.bet;
 
-    double meanSuperficialGasVelocity = 0.5 * (leftSuperficialGasVelocity + rightSuperficialGasVelocity);
-    double meanSuperficialLiquidVelocity = 0.5 * (leftSuperficialLiquidVelocity + rightSuperficialLiquidVelocity);
+    double ugsmed = 0.5 * (ugsL + ugsR);
+    double ulsmed = 0.5 * (ulsL + ulsR);
 
-    double leftPressure = cell.presaux;
-    double rightPressure = rightCell.presaux;
-    if (accessoryImposesPressureJump(state, cellIndex)) {
-        rightPressure = cell.pres + (cell.pres - cell.presaux) * 0.5;
+    double presL = cell.presaux;
+    double presR = rightCell.presaux;
+    if (accessoryImposesPressureJump(state, i)) {
+        presR = cell.pres + (cell.pres - cell.presaux) * 0.5;
     }
 
-    double leftTemperature = cell.tempL;
+    double tmedL = cell.tempL;
     if (cell.VTemper < 0.)
-        leftTemperature = cell.temp;
-    double rightTemperature = cell.temp;
+        tmedL = cell.temp;
+    double tmedR = cell.temp;
     if (rightCell.VTemper < 0.)
-        rightTemperature = cell.tempR;
+        tmedR = cell.tempR;
 
-    double gasDensity = cell.flui.MasEspGas(previousMeanPressure, meanTemperature);
-    double liquidDensity = cell.flui.MasEspLiq(previousMeanPressure, meanTemperature);
-    double rhoc = cell.fluicol.MasEspFlu(previousMeanPressure, meanTemperature);
-    double gasDensityAtCellPressure = cell.flui.MasEspGas(meanPressure, meanTemperature);
-    double liquidDensityAtCellPressure = cell.flui.MasEspLiq(meanPressure, meanTemperature);
-    double gasEnthalpy = cell.flui.EntalpGas(previousMeanPressure, meanTemperature);
-    double liquidEnthalpy = cell.flui.EntalpLiq(previousMeanPressure, meanTemperature);
-    double hc = cell.fluicol.CalorLiq(previousMeanPressure, meanTemperature) * meanTemperature;
+    double rhog = cell.flui.MasEspGas(pmed0, tmed);
+    double rhop = cell.flui.MasEspLiq(pmed0, tmed);
+    double rhoc = cell.fluicol.MasEspFlu(pmed0, tmed);
+    double rhog1 = cell.flui.MasEspGas(pmed, tmed);
+    double rhop1 = cell.flui.MasEspLiq(pmed, tmed);
+    double hg = cell.flui.EntalpGas(pmed0, tmed);
+    double hp = cell.flui.EntalpLiq(pmed0, tmed);
+    double hc = cell.fluicol.CalorLiq(pmed0, tmed) * tmed;
 
-    double leftGasDensity = cell.flui.MasEspGas(leftPressure, leftTemperature);
-    double leftLiquidDensity = cell.flui.MasEspLiq(leftPressure, leftTemperature);
-    double rhocL = cell.fluicol.MasEspFlu(leftPressure, leftTemperature);
-    double leftGasEnthalpy = cell.flui.EntalpGas(leftPressure, leftTemperature);
-    double leftLiquidEnthalpy = cell.flui.EntalpLiq(leftPressure, leftTemperature);
-    double hcL = cell.fluicol.CalorLiq(leftPressure, leftTemperature) * leftTemperature;
+    double rhogL = cell.flui.MasEspGas(presL, tmedL);
+    double rhopL = cell.flui.MasEspLiq(presL, tmedL);
+    double rhocL = cell.fluicol.MasEspFlu(presL, tmedL);
+    double hgL = cell.flui.EntalpGas(presL, tmedL);
+    double hpL = cell.flui.EntalpLiq(presL, tmedL);
+    double hcL = cell.fluicol.CalorLiq(presL, tmedL) * tmedL;
 
-    double rightGasDensity = cell.flui.MasEspGas(rightPressure, rightTemperature);
-    double rightLiquidDensity = cell.flui.MasEspLiq(rightPressure, rightTemperature);
-    double rhocR = cell.fluicol.MasEspFlu(rightPressure, rightTemperature);
-    double rightGasEnthalpy = cell.flui.EntalpGas(rightPressure, rightTemperature);
-    double rightLiquidEnthalpy = cell.flui.EntalpLiq(rightPressure, rightTemperature);
-    double hcR = cell.fluicol.CalorLiq(rightPressure, rightTemperature) * rightTemperature;
+    double rhogR = cell.flui.MasEspGas(presR, tmedR);
+    double rhopR = cell.flui.MasEspLiq(presR, tmedR);
+    double rhocR = cell.fluicol.MasEspFlu(presR, tmedR);
+    double hgR = cell.flui.EntalpGas(presR, tmedR);
+    double hpR = cell.flui.EntalpLiq(presR, tmedR);
+    double hcR = cell.fluicol.CalorLiq(presR, tmedR) * tmedR;
 
-    double previousMixtureInternalEnergy = gasDensity * previousMeanVoidFraction * (gasEnthalpy - previousMeanPressure * units::kPascalPerKgfPerCm2 / gasDensity) + liquidDensity * (1 - betmed0) * (1. - previousMeanVoidFraction) * (liquidEnthalpy - previousMeanPressure * units::kPascalPerKgfPerCm2 / liquidDensity) +
-                                           betmed0 * rhoc * (1. - previousMeanVoidFraction) * (hc - previousMeanPressure * units::kPascalPerKgfPerCm2 / rhoc);
-    double leftEnthalpyFlux = leftGasDensity * leftSuperficialGasVelocity * leftGasEnthalpy + leftLiquidDensity * (1. - betL) * leftSuperficialLiquidVelocity * leftLiquidEnthalpy + rhocL * betL * leftSuperficialLiquidVelocity * hcL;
-    double rightEnthalpyFlux = rightGasDensity * rightSuperficialGasVelocity * rightGasEnthalpy + rightLiquidDensity * (1. - betR) * rightSuperficialLiquidVelocity * rightLiquidEnthalpy + rhocR * betR * rightSuperficialLiquidVelocity * hcR;
-    double enthalpyFluxDivergence = (rightEnthalpyFlux - leftEnthalpyFlux) / cellLength;
-    double hydrostaticTerm = (gasDensityAtCellPressure * meanSuperficialGasVelocity + (1 - betmed) * meanSuperficialLiquidVelocity * liquidDensityAtCellPressure + betmed * meanSuperficialLiquidVelocity) * sin(cell.duto.teta) * kGravity;
+    double previousMixtureInternalEnergy = rhog * alfmed0 * (hg - pmed0 * units::kPascalPerKgfPerCm2 / rhog) + rhop * (1 - betmed0) * (1. - alfmed0) * (hp - pmed0 * units::kPascalPerKgfPerCm2 / rhop) +
+                                           betmed0 * rhoc * (1. - alfmed0) * (hc - pmed0 * units::kPascalPerKgfPerCm2 / rhoc);
+    double fluxHL = rhogL * ugsL * hgL + rhopL * (1. - betL) * ulsL * hpL + rhocL * betL * ulsL * hcL;
+    double fluxHR = rhogR * ugsR * hgR + rhopR * (1. - betR) * ulsR * hpR + rhocR * betR * ulsR * hcR;
+    double delFlux = (fluxHR - fluxHL) / dx;
+    double hidro = (rhog1 * ugsmed + (1 - betmed) * ulsmed * rhop1 + betmed * ulsmed) * sin(cell.duto.teta) * kGravity;
 
-    const SourceEnthalpy source = sourceEnthalpyOf(state, cellIndex);
+    const SourceEnthalpy source = sourceEnthalpyOf(state, i);
 
-    const double sourceGasEnthalpy = source.gasEnthalpy;
-    const double sourceLiquidEnthalpy = source.liquidEnthalpy;
+    const double hgF = source.hgF;
+    const double hlF = source.hlF;
     const double hcF = source.hcF;
 
-    double liquidMassSourceTerm = 0;
-    double gasMassSourceTerm = 0;
+    double fontemassL = 0;
+    double fontemassG = 0;
     if (cell.fontemassLR > 0.)
-        liquidMassSourceTerm = sourceLiquidEnthalpy * cell.fontemassLR / cellLength;
+        fontemassL = hlF * cell.fontemassLR / dx;
     if (cell.fontemassCR > 0.)
-        liquidMassSourceTerm += hcF * cell.fontemassCR / cellLength;
-    if (gasMassSourceTerm > 0.)
-        gasMassSourceTerm = sourceGasEnthalpy * cell.fontemassGR / cellLength;
+        fontemassL += hcF * cell.fontemassCR / dx;
+    if (fontemassG > 0.)
+        fontemassG = hgF * cell.fontemassGR / dx;
 
-    return previousMixtureInternalEnergy - (enthalpyFluxDivergence + hydrostaticTerm - (gasMassSourceTerm + liquidMassSourceTerm) / flowArea) * cell.dt;
+    return previousMixtureInternalEnergy - (delFlux + hidro - (fontemassG + fontemassL) / area) * cell.dt;
 }
 
-double interpolateMixtureEnergy(const ThermalState &state, int cellIndex, int pressureIndex, int temperatureIndex, double pressureRatio) {
-    Cel &cell = state.cells[cellIndex];
-    int nextPressureIndex = pressureIndex + 1;
+double interpolateMixtureEnergy(const ThermalState &state, int i, int jp0, int jt, double razp) {
+    Cel &cell = state.celula[i];
+    int jp1 = jp0 + 1;
 
-    double lowerPressure = cell.flui.rhogF[pressureIndex][0];
-    double upperPressure = cell.flui.rhogF[nextPressureIndex][0];
-    double temperature = cell.flui.rhogF[0][temperatureIndex];
-    double meanVoidFraction = cell.alf;
+    double pres0 = cell.flui.rhogF[jp0][0];
+    double pres1 = cell.flui.rhogF[jp1][0];
+    double temp = cell.flui.rhogF[0][jt];
+    double alfmed = cell.alf;
     double betmed = cell.bet;
 
-    double lowerGasDensity = cell.flui.rhogF[pressureIndex][temperatureIndex];
-    double upperGasDensity = cell.flui.rhogF[nextPressureIndex][temperatureIndex];
-    double lowerGasEnthalpy = cell.flui.HgF[pressureIndex][temperatureIndex];
-    double upperGasEnthalpy = cell.flui.HgF[nextPressureIndex][temperatureIndex];
+    double rhogp0 = cell.flui.rhogF[jp0][jt];
+    double rhogp1 = cell.flui.rhogF[jp1][jt];
+    double hgp0 = cell.flui.HgF[jp0][jt];
+    double hgp1 = cell.flui.HgF[jp1][jt];
 
-    double lowerLiquidDensity = cell.flui.rholF[pressureIndex][temperatureIndex];
-    double upperLiquidDensity = cell.flui.rholF[nextPressureIndex][temperatureIndex];
-    double lowerLiquidEnthalpy = cell.flui.HlF[pressureIndex][temperatureIndex];
-    double upperLiquidEnthalpy = cell.flui.HlF[nextPressureIndex][temperatureIndex];
+    double rholp0 = cell.flui.rholF[jp0][jt];
+    double rholp1 = cell.flui.rholF[jp1][jt];
+    double hlp0 = cell.flui.HlF[jp0][jt];
+    double hlp1 = cell.flui.HlF[jp1][jt];
 
-    double rhocp0 = cell.fluicol.MasEspFlu(lowerPressure, temperature);
-    double rhocp1 = cell.fluicol.MasEspFlu(upperPressure, temperature);
-    double hlc0 = cell.fluicol.CalorLiq(lowerPressure, temperature) * temperature;
-    double hlc1 = cell.fluicol.CalorLiq(upperPressure, temperature) * temperature;
+    double rhocp0 = cell.fluicol.MasEspFlu(pres0, temp);
+    double rhocp1 = cell.fluicol.MasEspFlu(pres1, temp);
+    double hlc0 = cell.fluicol.CalorLiq(pres0, temp) * temp;
+    double hlc1 = cell.fluicol.CalorLiq(pres1, temp) * temp;
 
-    double lowerMixtureEnergy = meanVoidFraction * lowerGasDensity * (lowerGasEnthalpy - lowerPressure * units::kPascalPerKgfPerCm2 / lowerGasDensity) +
-                                (1 - meanVoidFraction) * (1 - betmed) * lowerLiquidDensity * (lowerLiquidEnthalpy - lowerPressure * units::kPascalPerKgfPerCm2 / lowerLiquidDensity) +
-                                (1 - meanVoidFraction) * (betmed)*rhocp0 * (hlc0 - lowerPressure * units::kPascalPerKgfPerCm2 / rhocp0);
+    double energ0 = alfmed * rhogp0 * (hgp0 - pres0 * units::kPascalPerKgfPerCm2 / rhogp0) +
+                                (1 - alfmed) * (1 - betmed) * rholp0 * (hlp0 - pres0 * units::kPascalPerKgfPerCm2 / rholp0) +
+                                (1 - alfmed) * (betmed)*rhocp0 * (hlc0 - pres0 * units::kPascalPerKgfPerCm2 / rhocp0);
 
-    double upperMixtureEnergy = meanVoidFraction * upperGasDensity * (upperGasEnthalpy - upperPressure * units::kPascalPerKgfPerCm2 / lowerGasDensity) +
-                                (1 - meanVoidFraction) * (1 - betmed) * upperLiquidDensity * (upperLiquidEnthalpy - upperPressure * units::kPascalPerKgfPerCm2 / upperLiquidDensity) +
-                                (1 - meanVoidFraction) * (betmed)*rhocp1 * (hlc1 - upperPressure * units::kPascalPerKgfPerCm2 / rhocp1);
+    double energ1 = alfmed * rhogp1 * (hgp1 - pres1 * units::kPascalPerKgfPerCm2 / rhogp0) +
+                                (1 - alfmed) * (1 - betmed) * rholp1 * (hlp1 - pres1 * units::kPascalPerKgfPerCm2 / rholp1) +
+                                (1 - alfmed) * (betmed)*rhocp1 * (hlc1 - pres1 * units::kPascalPerKgfPerCm2 / rhocp1);
 
-    return pressureRatio * lowerMixtureEnergy + (1. - pressureRatio) * upperMixtureEnergy;
+    return razp * energ0 + (1. - razp) * energ1;
 }
 
-void updateTemperatureFromEnthalpy(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
-    double pressure = cell.pres;
-    double **propertyTable = cell.flui.rholF;
+void updateTemperatureFromEnthalpy(const ThermalState &state, int i) {
+    Cel &cell = state.celula[i];
+    double pres = cell.pres;
+    double **Var = cell.flui.rholF;
 
-    int divisionCount = cell.flui.npontos - 1;
-    if (pressure < propertyTable[1][0] || pressure >= propertyTable[divisionCount + 1][0]) {
+    int ndiv = cell.flui.npontos - 1;
+    if (pres < Var[1][0] || pres >= Var[ndiv + 1][0]) {
         cout << "pressure outside the table bounds";
     }
 
-    const int pressureIndex = bracketingIndex(
-        pressure, divisionCount,
-        [&](int index) { return propertyTable[index][0]; }, 0);
+    const int ipres = bracketingIndex(
+        pres, ndiv,
+        [&](int index) { return Var[index][0]; }, 0);
 
-    double pressureRatio = 1. - (propertyTable[pressureIndex][0] - pressure) / (propertyTable[pressureIndex][0] - propertyTable[pressureIndex + 1][0]);
+    double razpres = 1. - (Var[ipres][0] - pres) / (Var[ipres][0] - Var[ipres + 1][0]);
 
-    double mixtureInternalEnergy = computeMixtureEnthalpy(state, cellIndex);
-    int temperatureIndex = 1;
-    double lowerEnergy = -1;
-    double upperEnergy = 0;
-    while (temperatureIndex < divisionCount + 1 || (mixtureInternalEnergy >= lowerEnergy && mixtureInternalEnergy <= upperEnergy) || (mixtureInternalEnergy <= lowerEnergy && mixtureInternalEnergy >= upperEnergy)) {
-        lowerEnergy = interpolateMixtureEnergy(state, cellIndex, pressureIndex, temperatureIndex, pressureRatio);
-        upperEnergy = interpolateMixtureEnergy(state, cellIndex, pressureIndex, temperatureIndex + 1, pressureRatio);
-        temperatureIndex++;
+    double energint = computeMixtureEnthalpy(state, i);
+    int j = 1;
+    double val1 = -1;
+    double val2 = 0;
+    while (j < ndiv + 1 || (energint >= val1 && energint <= val2) || (energint <= val1 && energint >= val2)) {
+        val1 = interpolateMixtureEnergy(state, i, ipres, j, razpres);
+        val2 = interpolateMixtureEnergy(state, i, ipres, j + 1, razpres);
+        j++;
     }
-    double temperatureRatio = 1. - (lowerEnergy - mixtureInternalEnergy) / (lowerEnergy - upperEnergy);
-    cell.temp = propertyTable[0][temperatureIndex] * temperatureRatio + (1. - temperatureRatio) * propertyTable[0][temperatureIndex + 1];
+    double raztemp = 1. - (val1 - energint) / (val1 - val2);
+    cell.temp = Var[0][j] * raztemp + (1. - raztemp) * Var[0][j + 1];
 
     if (cell.temp < kMinimumTemperatureCelsius)
         cell.temp = kMinimumTemperatureCelsius;
@@ -3215,153 +3215,153 @@ void updateTemperatureFromEnthalpy(const ThermalState &state, int cellIndex) {
         cell.temp = kMaximumTemperatureCelsius;
 }
 
-void computeTemperature(const ThermalState &state, int cellIndex, double, int steadyMode) {
-    computeCellTemperature(state, cellIndex, steadyMode);
+void computeTemperature(const ThermalState &state, int cellIndex, double, int modoPerm) {
+    computeCellTemperature(state, cellIndex, modoPerm);
 }
 
-void computeThermalMassTransfer(const ThermalState &state, int cellIndex) {
-    SimulationContext &globals = *state.globals;
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
-    Cel &rightCell = state.cells[cellIndex + 1];
-    const bool hasRightCell = cellIndex < state.lastCell;
+void computeThermalMassTransfer(const ThermalState &state, int i) {
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
+    Cel &rightCell = state.celula[i + 1];
+    const bool hasRightCell = i < state.ncel;
 
-    double cellLength = cell.dx;
-    double meanCellLength = 0.5 * (cell.dx + leftCell.dx);
-    double diameter = cell.duto.a;
-    double flowArea = 0.25 * std::numbers::pi * diameter * diameter;
-    double meanVoidFraction = cell.alf;
+    double dx = cell.dx;
+    double dxmed = 0.5 * (cell.dx + leftCell.dx);
+    double dia = cell.duto.a;
+    double area = 0.25 * std::numbers::pi * dia * dia;
+    double alfmed = cell.alf;
     double betmed = cell.bet;
-    double meanSuperficialGasVelocity;
+    double ugsmed;
 
-    if (cell.alf > globals.smallValueTolerance)
-        meanSuperficialGasVelocity = cell.QG / flowArea;
+    if (cell.alf > globals.localtiny)
+        ugsmed = cell.QG / area;
     else {
-        meanSuperficialGasVelocity = 0.;
+        ugsmed = 0.;
     }
-    double meanSuperficialLiquidVelocity;
-    if (cell.alf < 1. - globals.smallValueTolerance)
-        meanSuperficialLiquidVelocity = cell.QL / flowArea;
+    double ulsmed;
+    if (cell.alf < 1. - globals.localtiny)
+        ulsmed = cell.QL / area;
     else {
-        meanSuperficialLiquidVelocity = 0.;
+        ulsmed = 0.;
     }
-    double producedLiquidDensity = cell.flui.MasEspLiq(cell.pres, cell.temp);
-    double complementaryDensity = cell.fluicol.MasEspFlu(cell.pres, cell.temp);
-    double liquidDensity = (1. - betmed) * producedLiquidDensity + betmed * complementaryDensity;
-    double gasDensity = cell.flui.MasEspGas(cell.pres, cell.temp);
-    double liquidSpecificHeat = (1. - betmed) * cell.flui.CalorLiq(cell.pres, cell.temp) + betmed * cell.fluicol.CalorLiq(cell.pres, cell.temp);
-    double liquidSpecificHeatConstantVolume = liquidSpecificHeat;
-    double gasSpecificHeat = cell.flui.CalorGas(cell.pres, cell.temp);
-    double gasSpecificHeatConstantVolume = cell.flui.CalorGasVolMod(cell.pres, cell.temp);
-    double liquidJouleThomson = (1. - betmed) * cell.flui.JTL(cell.pres, cell.temp) - betmed / complementaryDensity;
-    double gasJouleThomson = cell.flui.JTG(cell.pres, cell.temp);
-    double hydrostaticPower = (liquidDensity * meanSuperficialLiquidVelocity + gasDensity * meanSuperficialGasVelocity) * flowArea * kGravity * sin(cell.duto.teta);
+    double rp = cell.flui.MasEspLiq(cell.pres, cell.temp);
+    double rc = cell.fluicol.MasEspFlu(cell.pres, cell.temp);
+    double rhol = (1. - betmed) * rp + betmed * rc;
+    double rhog = cell.flui.MasEspGas(cell.pres, cell.temp);
+    double cpl = (1. - betmed) * cell.flui.CalorLiq(cell.pres, cell.temp) + betmed * cell.fluicol.CalorLiq(cell.pres, cell.temp);
+    double cvl = cpl;
+    double cpg = cell.flui.CalorGas(cell.pres, cell.temp);
+    double cvg = cell.flui.CalorGasVolMod(cell.pres, cell.temp);
+    double jtl = (1. - betmed) * cell.flui.JTL(cell.pres, cell.temp) - betmed / rc;
+    double jtg = cell.flui.JTG(cell.pres, cell.temp);
+    double hidro = (rhol * ulsmed + rhog * ugsmed) * area * kGravity * sin(cell.duto.teta);
 
     cell.calor.Tint = cell.temp;
-    cell.calor.Vint = meanSuperficialGasVelocity + meanSuperficialLiquidVelocity;
+    cell.calor.Vint = ugsmed + ulsmed;
     cell.calor.dt = cell.dt;
-    double liquidConductivity = (1. - betmed) * cell.flui.CondLiq(cell.pres, cell.temp) + betmed * cell.fluicol.CondLiq(cell.pres, cell.temp);
-    cell.calor.kint = liquidConductivity * (1 - meanVoidFraction) + cell.flui.CondGas(cell.pres, cell.temp) * meanVoidFraction;
-    cell.calor.cpint = liquidSpecificHeat * (1 - meanVoidFraction) + gasSpecificHeat * meanVoidFraction;
-    cell.calor.rhoint = liquidDensity * (1 - meanVoidFraction) + gasDensity * meanVoidFraction;
-    double liquidViscosity = (1. - betmed) * cell.flui.ViscOleo(cell.pres, cell.temp) + betmed * cell.fluicol.VisFlu(cell.pres, cell.temp);
-    cell.calor.viscint = liquidViscosity * (1 - meanVoidFraction) * units::kPascalSecondPerCentipoise + cell.flui.ViscGas(cell.pres, cell.temp) * meanVoidFraction * units::kPascalSecondPerCentipoise;
-    double heatFlux = cell.calor.transtrans();
+    double condliq = (1. - betmed) * cell.flui.CondLiq(cell.pres, cell.temp) + betmed * cell.fluicol.CondLiq(cell.pres, cell.temp);
+    cell.calor.kint = condliq * (1 - alfmed) + cell.flui.CondGas(cell.pres, cell.temp) * alfmed;
+    cell.calor.cpint = cpl * (1 - alfmed) + cpg * alfmed;
+    cell.calor.rhoint = rhol * (1 - alfmed) + rhog * alfmed;
+    double viscliq = (1. - betmed) * cell.flui.ViscOleo(cell.pres, cell.temp) + betmed * cell.fluicol.VisFlu(cell.pres, cell.temp);
+    cell.calor.viscint = viscliq * (1 - alfmed) * units::kPascalSecondPerCentipoise + cell.flui.ViscGas(cell.pres, cell.temp) * alfmed * units::kPascalSecondPerCentipoise;
+    double fluxcal = cell.calor.transtrans();
 
-    double timeCoefficient = (liquidDensity * (1 - meanVoidFraction) * liquidSpecificHeatConstantVolume + gasDensity * meanVoidFraction * gasSpecificHeatConstantVolume) * flowArea;
-    double pressureTimeCoefficient;
-    pressureTimeCoefficient = -cell.flui.CalorGasPresMod(cell.pres, cell.temp) * (gasDensity * meanVoidFraction * flowArea);
-    double temperatureSpatialCoefficient = (liquidDensity * meanSuperficialLiquidVelocity * liquidSpecificHeat + gasDensity * meanSuperficialGasVelocity * gasSpecificHeat) * flowArea;
-    double pressureSpatialCoefficient = (liquidDensity * meanSuperficialLiquidVelocity * liquidJouleThomson + gasDensity * meanSuperficialGasVelocity * gasJouleThomson) * flowArea;
-    double pressureGradient;
+    double coefTempo = (rhol * (1 - alfmed) * cvl + rhog * alfmed * cvg) * area;
+    double coefPresTempo;
+    coefPresTempo = -cell.flui.CalorGasPresMod(cell.pres, cell.temp) * (rhog * alfmed * area);
+    double coefdxT = (rhol * ulsmed * cpl + rhog * ugsmed * cpg) * area;
+    double coefdxP = (rhol * ulsmed * jtl + rhog * ugsmed * jtg) * area;
+    double dpdx;
     if (hasRightCell)
-        pressureGradient = 2. * (rightCell.presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
+        dpdx = 2. * (rightCell.presaux - cell.pres) * units::kPascalPerKgfPerCm2 / cell.dx;
     else
-        pressureGradient = 2. * (cell.pres - cell.presaux) * units::kPascalPerKgfPerCm2 / cell.dx;
-    if (cell.acsr.tipo == kAccessoryChoke && cell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * cell.duto.area)
-        pressureGradient = 2. * (cell.pres - cell.presaux) * units::kPascalPerKgfPerCm2 / cell.dx;
-    cell.VTemper = temperatureSpatialCoefficient / timeCoefficient;
-    double temperatureGradient = (cell.temp - leftCell.temp) / meanCellLength;
+        dpdx = 2. * (cell.pres - cell.presaux) * units::kPascalPerKgfPerCm2 / cell.dx;
+    if (cell.acsr.tipo == kAccessoryChoke && cell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * cell.duto.area)
+        dpdx = 2. * (cell.pres - cell.presaux) * units::kPascalPerKgfPerCm2 / cell.dx;
+    cell.VTemper = coefdxT / coefTempo;
+    double dtdx = (cell.temp - leftCell.temp) / dxmed;
     if (hasRightCell)
         if (cell.VTemper < 0)
-            temperatureGradient = (rightCell.temp - cell.temp) / (0.5 * (rightCell.dx + cell.dx));
-    if (cell.acsr.tipo == kAccessoryChoke && cell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * cell.duto.area && cell.VTemper <= 0)
-        temperatureGradient = 0.;
-    if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.input.master1.razareaativ) * leftCell.duto.area && cell.VTemper >= 0)
-        temperatureGradient = 0.;
-    if ((cellIndex == 1 && cell.VTemper <= 0) || (cellIndex == state.lastCell && cell.VTemper <= 0))
-        temperatureGradient = 0.;
+            dtdx = (rightCell.temp - cell.temp) / (0.5 * (rightCell.dx + cell.dx));
+    if (cell.acsr.tipo == kAccessoryChoke && cell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * cell.duto.area && cell.VTemper <= 0)
+        dtdx = 0.;
+    if (leftCell.acsr.tipo == kAccessoryChoke && leftCell.acsr.chk.AreaGarg <= (1e-3 + state.arq.master1.razareaativ) * leftCell.duto.area && cell.VTemper >= 0)
+        dtdx = 0.;
+    if ((i == 1 && cell.VTemper <= 0) || (i == state.ncel && cell.VTemper <= 0))
+        dtdx = 0.;
     if (cell.acsr.tipo == kAccessoryPump && cell.acsr.bcs.freqnova > 1.) {
-        pressureGradient = 0.;
+        dpdx = 0.;
     }
     if (cell.acsr.tipo == kAccessoryVolumetricPump && cell.acsr.bvol.freq > 1.) {
-        pressureGradient = (cell.pres - leftCell.pres) * units::kPascalPerKgfPerCm2 / meanCellLength;
+        dpdx = (cell.pres - leftCell.pres) * units::kPascalPerKgfPerCm2 / dxmed;
     }
     if (cell.acsr.tipo == kAccessoryMultiPump && cell.acsr.multibcs.freqnova > 1.) {
-        pressureGradient = 0.;
+        dpdx = 0.;
     }
 
-    const double kineticTerm = computeThermalMassTransferKineticTerm(
-        state, cellIndex, meanSuperficialGasVelocity, meanSuperficialLiquidVelocity);
+    const double cinetico = computeThermalMassTransferKineticTerm(
+        state, i, ugsmed, ulsmed);
 
     TemperatureSourceTerms sourceTerms =
-        computeThermalMassTransferSourceTerms(state, cellIndex, cellLength);
+        computeThermalMassTransferSourceTerms(state, i, dx);
 
-    double latentHeatTerm;
-    if (state.latentHeatEnabled > 0 && state.input.flashCompleto == 0) {
-        latentHeatTerm = interpolateLatentHeat(state, cell.pres, cell.temp);
-    } else if (state.input.flashCompleto == 1)
-        latentHeatTerm = (cell.flui.EntalpGas(cell.pres, cell.temp) -
+    double latente;
+    if (state.CalcLat > 0 && state.arq.flashCompleto == 0) {
+        latente = interpolateLatentHeat(state, cell.pres, cell.temp);
+    } else if (state.arq.flashCompleto == 1)
+        latente = (cell.flui.EntalpGas(cell.pres, cell.temp) -
                           cell.flui.EntalpLiq(cell.pres, cell.temp));
     else
-        latentHeatTerm = 0;
+        latente = 0;
 
-    double interfaceVoidFraction;
-    double leftInterfaceVoidFraction;
-    if (meanSuperficialGasVelocity > 0) {
-        interfaceVoidFraction = cell.alf;
-        leftInterfaceVoidFraction = cell.alfL;
+    double alfinter;
+    double alfinterL;
+    if (ugsmed > 0) {
+        alfinter = cell.alf;
+        alfinterL = cell.alfL;
     } else {
-        interfaceVoidFraction = cell.alfR;
-        leftInterfaceVoidFraction = cell.alf;
+        alfinter = cell.alfR;
+        alfinterL = cell.alf;
     }
-    double slipVelocity;
-    if (interfaceVoidFraction > globals.smallValueTolerance && interfaceVoidFraction < (1. - globals.smallValueTolerance))
-        slipVelocity = meanSuperficialGasVelocity / interfaceVoidFraction - meanSuperficialLiquidVelocity / (1. - interfaceVoidFraction);
-    else if (interfaceVoidFraction > globals.smallValueTolerance)
-        slipVelocity = meanSuperficialGasVelocity;
+    double delvel;
+    if (alfinter > globals.localtiny && alfinter < (1. - globals.localtiny))
+        delvel = ugsmed / alfinter - ulsmed / (1. - alfinter);
+    else if (alfinter > globals.localtiny)
+        delvel = ugsmed;
     else
-        slipVelocity = meanSuperficialLiquidVelocity;
-    double interfacialWorkTerm = flowArea * cell.pres * units::kPascalPerKgfPerCm2 * slipVelocity * (interfaceVoidFraction - leftInterfaceVoidFraction) / cell.dx;
+        delvel = ulsmed;
+    double verifica = area * cell.pres * units::kPascalPerKgfPerCm2 * delvel * (alfinter - alfinterL) / cell.dx;
 
-    cell.FonteMudaFase = (-(timeCoefficient / cell.dt) * (cell.temp - cell.tempini) - (pressureTimeCoefficient * (cell.pres - cell.presini) * units::kPascalPerKgfPerCm2 / cell.dt) - temperatureSpatialCoefficient * temperatureGradient + pressureSpatialCoefficient * pressureGradient - kineticTerm - (hydrostaticPower - 0. * interfacialWorkTerm) + leftCell.acsr.potB / meanCellLength + sourceTerms.liquid + sourceTerms.gas + heatFlux - (complementaryDensity - producedLiquidDensity) * (1 - meanVoidFraction) * cell.pres * units::kPascalPerKgfPerCm2 * flowArea * (cell.bet - cell.betini) / (liquidDensity * cell.dt));
+    cell.FonteMudaFase = (-(coefTempo / cell.dt) * (cell.temp - cell.tempini) - (coefPresTempo * (cell.pres - cell.presini) * units::kPascalPerKgfPerCm2 / cell.dt) - coefdxT * dtdx + coefdxP * dpdx - cinetico - (hidro - 0. * verifica) + leftCell.acsr.potB / dxmed + sourceTerms.fontemassL + sourceTerms.fontemassG + fluxcal - (rc - rp) * (1 - alfmed) * cell.pres * units::kPascalPerKgfPerCm2 * area * (cell.bet - cell.betini) / (rhol * cell.dt));
 
-    cell.FonteMudaFase /= latentHeatTerm;
+    cell.FonteMudaFase /= latente;
 }
 
 void updateDistributedMassTransfer(const ThermalState &state, const ThermalDependencies &dependencies) {
-    if (state.lastCell < 0)
+    if (state.ncel < 0)
         return;
 
     MassTransferFaceState previousFace = initializeDistributedMassTransferInlet(state, dependencies, 0);
-    for (int cellIndex = 1; cellIndex <= state.lastCell; cellIndex++) {
+    for (int cellIndex = 1; cellIndex <= state.ncel; cellIndex++) {
         updateDistributedMassTransferCell(state, dependencies, cellIndex, previousFace);
     }
 }
 
 void advanceAxisymmetricThermalField(const ThermalState &state) {
-    if (state.input.pocoTermAxiSim != 1 || state.input.nAxiSim <= 0)
+    if (state.arq.pocoTermAxiSim != 1 || state.arq.nAxiSim <= 0)
         return;
     auto &solver = state.axisymmetricSolver;
     for (int index = 0; index < solver.dados->ncelPoco; index++) {
-        const int cellIndex = state.input.indAxiSim[index];
-        TransCal &heatTransfer = state.input.anulAxiSim == 0
-                                     ? state.cells[cellIndex].calor
-                                     : state.gasCells[cellIndex].calor;
+        const int i = state.arq.indAxiSim[index];
+        TransCal &heatTransfer = state.arq.anulAxiSim == 0
+                                     ? state.celula[i].calor
+                                     : state.celulaG[i].calor;
         if (solver.dados->acopDirichlet == 0)
-            solver.dados->tInt[index] = state.input.anulAxiSim == 0
-                                           ? state.cells[cellIndex].temp
-                                           : state.gasCells[cellIndex].temp;
+            solver.dados->tInt[index] = state.arq.anulAxiSim == 0
+                                           ? state.celula[i].temp
+                                           : state.celulaG[i].temp;
         else {
             const int lastLayer = heatTransfer.geom.ncamadas - 1;
             const int lastSubdivision = heatTransfer.ncamada[lastLayer];
@@ -3370,14 +3370,14 @@ void advanceAxisymmetricThermalField(const ThermalState &state) {
         heatTransfer.calcResGlobAxiSim();
         solver.dados->resGlob[index] = heatTransfer.resGlobAxiSim;
     }
-    if (state.globals->simulationTime < 1e-15) {
+    if (state.vg1dSP->lixo5 < 1e-15) {
         std::vector<double> initialTemperatures;
         for (int index = 0; index < solver.dados->ncelPoco; index++) {
-            const int cellIndex = state.input.indAxiSim[index];
-            if (state.input.anulAxiSim == 0)
-                initialTemperatures.push_back(state.cells[cellIndex].calor.Tcamada[0][0]);
+            const int i = state.arq.indAxiSim[index];
+            if (state.arq.anulAxiSim == 0)
+                initialTemperatures.push_back(state.celula[i].calor.Tcamada[0][0]);
             else
-                initialTemperatures.push_back(state.gasCells[cellIndex].calor.Tcamada[0][0]);
+                initialTemperatures.push_back(state.celulaG[i].calor.Tcamada[0][0]);
         }
         solver.inicializaTransientePoisson(initialTemperatures);
         for (int element = 0; element < solver.malha.nele; element++) {
@@ -3388,34 +3388,34 @@ void advanceAxisymmetricThermalField(const ThermalState &state) {
             solver.dados->tInt0[index] = solver.dados->tInt[index];
         solver.kontaTempo = 0;
     }
-    if (state.globals->simulationTime < 1e-15) {
+    if (state.vg1dSP->lixo5 < 1e-15) {
         for (int element = 0; element < solver.malha.nele; element++)
             solver.malha.mlh2d[element].calcGradGreen();
     }
-    solver.transientePoisson(state.timeStep);
+    solver.transientePoisson(state.dt);
 }
 
 void restartAxisymmetricThermalField(const ThermalState &state) {
-    if (state.input.pocoTermAxiSim == 1 && state.input.nAxiSim > 0) {
+    if (state.arq.pocoTermAxiSim == 1 && state.arq.nAxiSim > 0) {
         state.axisymmetricSolver.FeiticoDoTempo();
-        state.axisymmetricSolver.transientePoisson(state.timeStep);
+        state.axisymmetricSolver.transientePoisson(state.dt);
     }
 }
 
 void finalizeAxisymmetricThermalField(const ThermalState &state, int branchIndex) {
-    if (state.input.pocoTermAxiSim == 1 && state.input.nAxiSim > 0)
-        state.axisymmetricSolver.finalizaPassoTransiente(state.timeStep, branchIndex);
+    if (state.arq.pocoTermAxiSim == 1 && state.arq.nAxiSim > 0)
+        state.axisymmetricSolver.finalizaPassoTransiente(state.dt, branchIndex);
 }
 
 void updateFlowPartitionTerms(const ThermalState &state, const ThermalDependencies &dependencies, int, int explicitMode) {
 
-    Vcr<int> bifurcationFlags(state.lastCell + 1, 0);
-    Vcr<int> valveFlags(state.lastCell + 1, 1);
-    for (int cellIndex = 0; cellIndex <= state.lastCell; cellIndex++) {
-        Cel &cell = state.cells[cellIndex];
+    Vcr<int> bifurcationFlags(state.ncel + 1, 0);
+    Vcr<int> valveFlags(state.ncel + 1, 1);
+    for (int cellIndex = 0; cellIndex <= state.ncel; cellIndex++) {
+        Cel &cell = state.celula[cellIndex];
         cell.c0ini = cell.c0;
         cell.udini = cell.ud;
-        if (cellIndex != 0 && cellIndex != state.lastCell) {
+        if (cellIndex != 0 && cellIndex != state.ncel) {
             updateInteriorFlowPartitionCell(state, dependencies, cellIndex, bifurcationFlags, valveFlags, explicitMode);
         } else if (cellIndex == 0) {
             updateInletBoundaryFlowPartition(state, dependencies, cellIndex, bifurcationFlags, explicitMode);
@@ -3430,94 +3430,94 @@ void updateFlowPartitionTerms(const ThermalState &state, const ThermalDependenci
 
 void updateOutletFlowPartitionTerms(const ThermalState &state, const ThermalDependencies &dependencies) {
 
-    int cellIndex = state.lastCell;
-    Cel &cell = state.cells[cellIndex];
-    Cel &leftCell = state.cells[cellIndex - 1];
+    int i = state.ncel;
+    Cel &cell = state.celula[i];
+    Cel &leftCell = state.celula[i - 1];
     const bool bufferedGasMassIsPositive = (cell.MCBuf - cell.MliqiniBuf) >= 0;
 
-    double meanPressure = cell.presBuf;
-    double meanTemperature = leftCell.temp;
+    double pmed = cell.presBuf;
+    double tmed = leftCell.temp;
     if (cell.VTemper < 0.)
-        meanTemperature = state.gasSurfaceTemperature;
+        tmed = state.tGSup;
     double betI;
-    double liquidDensity;
-    double surfaceTension;
+    double rl;
+    double tensup1;
     if (cell.MliqiniBuf < 0.) {
         betI = cell.betPigE;
-        liquidDensity = (1 - betI) * cell.flui.MasEspLiq(meanPressure, meanTemperature) + betI * cell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-        surfaceTension = (1 - betI) * cell.flui.TensSuper(meanPressure, meanTemperature) + betI * cell.fluicol.TensSuper(meanPressure, meanTemperature);
+        rl = (1 - betI) * cell.flui.MasEspLiq(pmed, tmed) + betI * cell.fluicol.MasEspFlu(pmed, tmed);
+        tensup1 = (1 - betI) * cell.flui.TensSuper(pmed, tmed) + betI * cell.fluicol.TensSuper(pmed, tmed);
     } else {
         betI = leftCell.betPigD;
-        liquidDensity = (1 - betI) * leftCell.flui.MasEspLiq(meanPressure, meanTemperature) + betI * leftCell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-        surfaceTension = (1 - betI) * leftCell.flui.TensSuper(meanPressure, meanTemperature) + betI * leftCell.fluicol.TensSuper(meanPressure, meanTemperature);
+        rl = (1 - betI) * leftCell.flui.MasEspLiq(pmed, tmed) + betI * leftCell.fluicol.MasEspFlu(pmed, tmed);
+        tensup1 = (1 - betI) * leftCell.flui.TensSuper(pmed, tmed) + betI * leftCell.fluicol.TensSuper(pmed, tmed);
     }
-    double gasDensity;
-    double flowArea;
+    double rg;
+    double amed;
     if (bufferedGasMassIsPositive) {
-        flowArea = cell.dutoL.area;
-        gasDensity = leftCell.flui.MasEspGas(meanPressure, meanTemperature);
+        amed = cell.dutoL.area;
+        rg = leftCell.flui.MasEspGas(pmed, tmed);
     } else {
-        gasDensity = cell.flui.MasEspGas(meanPressure, meanTemperature);
-        flowArea = cell.duto.area;
+        rg = cell.flui.MasEspGas(pmed, tmed);
+        amed = cell.duto.area;
     }
-    double superficialGasVelocity = (cell.MCBuf - cell.MliqiniBuf) / (gasDensity * flowArea);
-    double superficialLiquidVelocity = (cell.MliqiniBuf) / (liquidDensity * flowArea);
+    double ugs = (cell.MCBuf - cell.MliqiniBuf) / (rg * amed);
+    double uls = (cell.MliqiniBuf) / (rl * amed);
 
-    double inclinationAngle = cell.duto.teta;
-    if (cellIndex >= 2) {
-        if (state.cells[cellIndex - 2].acsr.tipo == kAccessoryChoke && state.cells[cellIndex - 2].acsr.chk.AreaGarg <= (1e-3)) {
+    double ang = cell.duto.teta;
+    if (i >= 2) {
+        if (state.celula[i - 2].acsr.tipo == kAccessoryChoke && state.celula[i - 2].acsr.chk.AreaGarg <= (1e-3)) {
             if (bufferedGasMassIsPositive)
-                inclinationAngle = cell.duto.teta;
+                ang = cell.duto.teta;
             else
-                inclinationAngle = cell.dutoR.teta;
+                ang = cell.dutoR.teta;
         } else {
             if (bufferedGasMassIsPositive)
-                inclinationAngle = cell.dutoL.teta;
+                ang = cell.dutoL.teta;
             else
-                inclinationAngle = cell.duto.teta;
+                ang = cell.duto.teta;
         }
     }
-    double inclinationSign = 1.;
-    if (inclinationAngle < 0.)
-        inclinationSign = -1.;
-    double c0 = 2.;
-    double ud = inclinationSign * 0.0246 * cos(inclinationAngle) + 1.606 * pow(kGravity * surfaceTension * (liquidDensity - gasDensity) / (liquidDensity * liquidDensity), 0.25) * sin(inclinationAngle);
+    double sinal = 1.;
+    if (ang < 0.)
+        sinal = -1.;
+    double xc0 = 2.;
+    double ud = sinal * 0.0246 * cos(ang) + 1.606 * pow(kGravity * tensup1 * (rl - rg) / (rl * rl), 0.25) * sin(ang);
 
-    double leftFlowArea = cell.dutoL.area;
-    double leftLengthRatio = leftCell.dxL / (leftCell.dx + leftCell.dxL);
-    double leftMeanPressure = leftCell.presaux;
-    double leftMeanTemperature = leftCell.temp * leftLengthRatio + leftCell.tempL * (1. - leftLengthRatio);
+    double amedL = cell.dutoL.area;
+    double razdxL = leftCell.dxL / (leftCell.dx + leftCell.dxL);
+    double pmedL = leftCell.presaux;
+    double tmedL = leftCell.temp * razdxL + leftCell.tempL * (1. - razdxL);
     double betIL;
-    if (cellIndex < 2)
+    if (i < 2)
         betIL = leftCell.betL;
     else
-        betIL = state.cells[cellIndex - 2].betPigD;
+        betIL = state.celula[i - 2].betPigD;
     if (leftCell.MliqiniBuf < 0.)
         betIL = leftCell.betPigE;
-    double leftGasDensity = cell.flui.MasEspGas(leftMeanPressure, leftMeanTemperature);
-    double leftLiquidDensity = (1 - betIL) * cell.flui.MasEspLiq(leftMeanPressure, leftMeanTemperature) + betIL * cell.fluicol.MasEspFlu(leftMeanPressure, leftMeanTemperature);
-    double leftSuperficialGasVelocity = (cell.MLBuf - cell.MliqiniLBuf) / (leftGasDensity * leftFlowArea);
-    double leftSuperficialLiquidVelocity = (cell.MliqiniLBuf) / (leftLiquidDensity * leftFlowArea);
+    double rgL = cell.flui.MasEspGas(pmedL, tmedL);
+    double rlL = (1 - betIL) * cell.flui.MasEspLiq(pmedL, tmedL) + betIL * cell.fluicol.MasEspFlu(pmedL, tmedL);
+    double ugs0 = (cell.MLBuf - cell.MliqiniLBuf) / (rgL * amedL);
+    double uls0 = (cell.MliqiniLBuf) / (rlL * amedL);
 
-    double rightFlowArea = cell.dutoR.area;
-    double rightLengthRatio = cell.dxR / (cell.dxR + cell.dx);
-    double rightMeanPressure = cell.presRBuf;
-    double rightMeanTemperature = cell.temp * rightLengthRatio + cell.tempR * (1. - rightLengthRatio);
+    double amedR = cell.dutoR.area;
+    double razdxR = cell.dxR / (cell.dxR + cell.dx);
+    double pmedR = cell.presRBuf;
+    double tmedR = cell.temp * razdxR + cell.tempR * (1. - razdxR);
     double betIR = cell.betPigD;
     if (cell.MliqiniRBuf < 0.) {
-        if (cellIndex > state.lastCell - 2)
+        if (i > state.ncel - 2)
             betIR = cell.betR;
         else
-            betIR = state.cells[cellIndex + 1].betPigE;
+            betIR = state.celula[i + 1].betPigE;
     }
-    double rightGasDensity = cell.flui.MasEspGas(rightMeanPressure, rightMeanTemperature);
-    double rightLiquidDensity = (1 - betIR) * cell.flui.MasEspLiq(rightMeanPressure, rightMeanTemperature) + betIR * cell.fluicol.MasEspFlu(rightMeanPressure, rightMeanTemperature);
-    double rightSuperficialGasVelocity = (cell.MRBuf - cell.MliqiniRBuf) / (rightGasDensity * rightFlowArea);
-    double rightSuperficialLiquidVelocity = (cell.MliqiniRBuf) / (rightLiquidDensity * rightFlowArea);
+    double rgR = cell.flui.MasEspGas(pmedR, tmedR);
+    double rlR = (1 - betIR) * cell.flui.MasEspLiq(pmedR, tmedR) + betIR * cell.fluicol.MasEspFlu(pmedR, tmedR);
+    double ugs1 = (cell.MRBuf - cell.MliqiniRBuf) / (rgR * amedR);
+    double uls1 = (cell.MliqiniRBuf) / (rlR * amedR);
 
     selectAndApplyBufferedOutletFlowRegime(
-        state, dependencies, cellIndex, c0, ud, superficialGasVelocity, superficialLiquidVelocity, leftSuperficialGasVelocity, leftSuperficialLiquidVelocity, rightSuperficialGasVelocity, rightSuperficialLiquidVelocity,
-        gasDensity, liquidDensity, flowArea);
+        state, dependencies, i, xc0, ud, ugs, uls, ugs0, uls0, ugs1, uls1,
+        rg, rl, amed);
     cell.term1L = leftCell.term1;
     cell.term2L = leftCell.term2;
     leftCell.term1R = cell.term1;
@@ -3526,659 +3526,659 @@ void updateOutletFlowPartitionTerms(const ThermalState &state, const ThermalDepe
 
 void updateInletFlowPartitionTerms(const ThermalState &state, const ThermalDependencies &dependencies) {
 
-    int cellIndex = 0;
-    Cel &cell = state.cells[cellIndex];
+    int i = 0;
+    Cel &cell = state.celula[i];
 
-    double meanPressure;
-    meanPressure = state.inletPressure;
+    double pmed;
+    pmed = state.presE;
 
-    double meanTemperature;
-    if (state.cells[0].MliqiniBuf < 0.)
-        meanTemperature = cell.temp;
+    double tmed;
+    if (state.celula[0].MliqiniBuf < 0.)
+        tmed = cell.temp;
     else
-        meanTemperature = state.inletTemperature;
+        tmed = state.tempE;
 
     double betI;
-    double surfaceTension;
-    double gasDensity = state.cells[0].flui.MasEspGas(state.inletPressure, state.inletTemperature);
-    double liquidDensity = state.cells[0].flui.MasEspLiq(state.inletPressure, state.inletTemperature);
-    double rcis = state.cells[0].fluicol.MasEspFlu(state.inletPressure, state.inletTemperature);
+    double tensup1;
+    double rg = state.celula[0].flui.MasEspGas(state.presE, state.tempE);
+    double rl = state.celula[0].flui.MasEspLiq(state.presE, state.tempE);
+    double rcis = state.celula[0].fluicol.MasEspFlu(state.presE, state.tempE);
 
-    double liquidMixtureDensity = state.inletComplementaryFraction * rcis + (1 - state.inletComplementaryFraction) * liquidDensity;
-    state.inletVoidFraction = (-state.inletQuality * liquidMixtureDensity / (state.inletQuality * gasDensity - gasDensity - state.inletQuality * liquidMixtureDensity)) / (state.cells[0].c0);
+    double rlmist = state.betaE * rcis + (1 - state.betaE) * rl;
+    state.alfE = (-state.titE * rlmist / (state.titE * rg - rg - state.titE * rlmist)) / (state.celula[0].c0);
 
-    if ((cell.MCBuf - state.cells[0].MliqiniBuf) * 0 + 1 * state.cells[0].MliqiniBuf < 0.) {
+    if ((cell.MCBuf - state.celula[0].MliqiniBuf) * 0 + 1 * state.celula[0].MliqiniBuf < 0.) {
         betI = cell.betPigE;
-        liquidDensity = (1 - betI) * cell.flui.MasEspLiq(meanPressure, meanTemperature) + betI * cell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-        surfaceTension = (1 - betI) * cell.flui.TensSuper(meanPressure, meanTemperature) + betI * cell.fluicol.TensSuper(meanPressure, meanTemperature);
+        rl = (1 - betI) * cell.flui.MasEspLiq(pmed, tmed) + betI * cell.fluicol.MasEspFlu(pmed, tmed);
+        tensup1 = (1 - betI) * cell.flui.TensSuper(pmed, tmed) + betI * cell.fluicol.TensSuper(pmed, tmed);
     } else {
-        betI = state.inletComplementaryFraction;
-        liquidDensity = (1 - betI) * (*cell.fluiL).MasEspLiq(meanPressure, meanTemperature) + betI * cell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-        surfaceTension = (1 - betI) * (*cell.fluiL).TensSuper(meanPressure, meanTemperature) + betI * cell.fluicol.TensSuper(meanPressure, meanTemperature);
+        betI = state.betaE;
+        rl = (1 - betI) * (*cell.fluiL).MasEspLiq(pmed, tmed) + betI * cell.fluicol.MasEspFlu(pmed, tmed);
+        tensup1 = (1 - betI) * (*cell.fluiL).TensSuper(pmed, tmed) + betI * cell.fluicol.TensSuper(pmed, tmed);
     }
-    double flowArea;
-    if (cell.MCBuf - state.cells[0].MliqiniBuf >= 0) {
-        flowArea = cell.dutoL.area;
-        gasDensity = (*cell.fluiL).MasEspGas(meanPressure, meanTemperature);
+    double amed;
+    if (cell.MCBuf - state.celula[0].MliqiniBuf >= 0) {
+        amed = cell.dutoL.area;
+        rg = (*cell.fluiL).MasEspGas(pmed, tmed);
     } else {
-        gasDensity = cell.flui.MasEspGas(meanPressure, meanTemperature);
-        flowArea = cell.duto.area;
+        rg = cell.flui.MasEspGas(pmed, tmed);
+        amed = cell.duto.area;
     }
-    double superficialGasVelocity = (cell.MCBuf - cell.MliqiniBuf) / (gasDensity * flowArea);
-    double superficialLiquidVelocity = cell.MliqiniBuf / (liquidDensity * flowArea);
+    double ugs = (cell.MCBuf - cell.MliqiniBuf) / (rg * amed);
+    double uls = cell.MliqiniBuf / (rl * amed);
 
-    double inclinationAngle = cell.duto.teta;
-    double inclinationSign = 1.;
-    if (inclinationAngle < 0.)
-        inclinationSign = -1.;
-    double c0 = 2.;
-    double ud = inclinationSign * 0.0246 * cos(inclinationAngle) + 1.606 * pow(kGravity * surfaceTension * (liquidDensity - gasDensity) / (liquidDensity * liquidDensity), 0.25) * sin(inclinationAngle);
+    double ang = cell.duto.teta;
+    double sinal = 1.;
+    if (ang < 0.)
+        sinal = -1.;
+    double xc0 = 2.;
+    double ud = sinal * 0.0246 * cos(ang) + 1.606 * pow(kGravity * tensup1 * (rl - rg) / (rl * rl), 0.25) * sin(ang);
 
-    double rightFlowArea = cell.dutoR.area;
-    double rightLengthRatio = cell.dxR / (cell.dxR + cell.dx);
-    double rightMeanPressure = cell.presRBuf * rightLengthRatio + cell.presBuf * (1. - rightLengthRatio);
-    double rightMeanTemperature = cell.temp * rightLengthRatio + cell.tempR * (1. - rightLengthRatio);
+    double amedR = cell.dutoR.area;
+    double razdxR = cell.dxR / (cell.dxR + cell.dx);
+    double pmedR = cell.presRBuf * razdxR + cell.presBuf * (1. - razdxR);
+    double tmedR = cell.temp * razdxR + cell.tempR * (1. - razdxR);
     double betIR = cell.betPigD;
     if (cell.QLR < 0.)
-        betIR = state.cells[cellIndex + 1].betPigE;
+        betIR = state.celula[i + 1].betPigE;
 
-    (void)cell.flui.MasEspGas(rightMeanPressure, rightMeanTemperature);
-    double rightLiquidDensity = (1 - betIR) * cell.flui.MasEspLiq(rightMeanPressure, rightMeanTemperature) + betIR * cell.fluicol.MasEspFlu(rightMeanPressure, rightMeanTemperature);
-    double rightSuperficialLiquidVelocity = (cell.MliqiniRBuf) / (rightLiquidDensity * rightFlowArea);
+    (void)cell.flui.MasEspGas(pmedR, tmedR);
+    double rlR = (1 - betIR) * cell.flui.MasEspLiq(pmedR, tmedR) + betIR * cell.fluicol.MasEspFlu(pmedR, tmedR);
+    double uls1 = (cell.MliqiniRBuf) / (rlR * amedR);
 
     selectAndApplyBufferedInletFlowRegime(
-        state, dependencies, cellIndex, c0, ud, superficialGasVelocity, superficialLiquidVelocity, rightSuperficialLiquidVelocity, gasDensity, liquidDensity,
-        flowArea);
-    state.cells[1].term1L = cell.term1;
-    state.cells[1].term2L = cell.term2;
+        state, dependencies, i, xc0, ud, ugs, uls, uls1, rg, rl,
+        amed);
+    state.celula[1].term1L = cell.term1;
+    state.celula[1].term2L = cell.term2;
 }
 
 void prepareNonDimensionalHeatDiffusion(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+    Cel &cell = state.celula[cellIndex];
     const CellFlowBasis basis = cellFlowBasisOf(state, cellIndex);
-    const double meanVoidFraction = basis.voidFraction;
+    const double alfmed = basis.alfmed;
     const double betmed = basis.betmed;
-    const double meanSuperficialGasVelocity = basis.gasSuperficialVelocity;
-    const double meanSuperficialLiquidVelocity = basis.liquidSuperficialVelocity;
+    const double ugsmed = basis.ugsmed;
+    const double ulsmed = basis.ulsmed;
     double rp = cell.rpC;
     double rc = cell.rcC;
-    double liquidDensity = (1. - betmed) * rp + betmed * rc;
-    double gasDensity = cell.rgC;
-    double liquidSpecificHeat = (1. - betmed) * cell.flui.CalorLiq(cell.presini, cell.temp) + betmed * cell.fluicol.CalorLiq(cell.presini, cell.temp);
-    double gasSpecificHeat = cell.flui.CalorGas(cell.presini, cell.temp);
+    double rhol = (1. - betmed) * rp + betmed * rc;
+    double rhog = cell.rgC;
+    double cpl = (1. - betmed) * cell.flui.CalorLiq(cell.presini, cell.temp) + betmed * cell.fluicol.CalorLiq(cell.presini, cell.temp);
+    double cpg = cell.flui.CalorGas(cell.presini, cell.temp);
 
     cell.calor.Tint = cell.temp;
-    cell.calor.dtL = cellIndex > 0 ? cell.temp - state.cells[cellIndex - 1].tempini : 0.;
-    cell.calor.Vint = meanSuperficialGasVelocity + meanSuperficialLiquidVelocity;
+    cell.calor.dtL = cellIndex > 0 ? cell.temp - state.celula[cellIndex - 1].tempini : 0.;
+    cell.calor.Vint = ugsmed + ulsmed;
     cell.calor.dt = cell.dt;
-    double liquidConductivity = (1. - betmed) * cell.flui.CondLiq(cell.presini, cell.temp) + betmed * cell.fluicol.CondLiq(cell.presini, cell.temp);
-    cell.calor.kint = liquidConductivity * (1 - meanVoidFraction) + cell.flui.CondGas(cell.presini, cell.temp) * meanVoidFraction;
-    cell.calor.cpint = liquidSpecificHeat * (1 - meanVoidFraction) + gasSpecificHeat * meanVoidFraction;
-    cell.calor.rhoint = liquidDensity * (1 - meanVoidFraction) + gasDensity * meanVoidFraction;
-    double liquidViscosity = (1. - betmed) * cell.mipC + betmed * cell.micC;
-    cell.calor.viscint = liquidViscosity * (1 - meanVoidFraction) * units::kPascalSecondPerCentipoise + cell.migC * meanVoidFraction * units::kPascalSecondPerCentipoise;
-    double temperaturePerturbation = cell.temp * 0.01;
+    double condliq = (1. - betmed) * cell.flui.CondLiq(cell.presini, cell.temp) + betmed * cell.fluicol.CondLiq(cell.presini, cell.temp);
+    cell.calor.kint = condliq * (1 - alfmed) + cell.flui.CondGas(cell.presini, cell.temp) * alfmed;
+    cell.calor.cpint = cpl * (1 - alfmed) + cpg * alfmed;
+    cell.calor.rhoint = rhol * (1 - alfmed) + rhog * alfmed;
+    double viscliq = (1. - betmed) * cell.mipC + betmed * cell.micC;
+    cell.calor.viscint = viscliq * (1 - alfmed) * units::kPascalSecondPerCentipoise + cell.migC * alfmed * units::kPascalSecondPerCentipoise;
+    double dtemp = cell.temp * 0.01;
     if (fabs(cell.temp) < 1e-15)
-        temperaturePerturbation = 0.1;
-    double liquidDensityChange = (1. - betmed) * cell.flui.MasEspLiq(cell.presini, cell.temp + temperaturePerturbation) +
-                                 betmed * cell.fluicol.MasEspFlu(cell.presini, cell.temp + temperaturePerturbation) - liquidDensity;
-    double gasDensityChange = cell.flui.MasEspGas(cell.presini, cell.temp + temperaturePerturbation) - gasDensity;
-    cell.calor.betint = -(1 / cell.calor.rhoint) * (liquidDensityChange * (1 - meanVoidFraction) + gasDensityChange * meanVoidFraction) / (temperaturePerturbation);
+        dtemp = 0.1;
+    double rholdT = (1. - betmed) * cell.flui.MasEspLiq(cell.presini, cell.temp + dtemp) +
+                                 betmed * cell.fluicol.MasEspFlu(cell.presini, cell.temp + dtemp) - rhol;
+    double rhogdT = cell.flui.MasEspGas(cell.presini, cell.temp + dtemp) - rhog;
+    cell.calor.betint = -(1 / cell.calor.rhoint) * (rholdT * (1 - alfmed) + rhogdT * alfmed) / (dtemp);
 }
 
-void advanceTransientEnergy(const ThermalState &state, const transient::TransientStepState &transientStep, int cycle, int maximumCycle) {
+void advanceTransientEnergy(const ThermalState &state, const transient::TransientStepState &transientStep, int ciclo, int ciclomax) {
     prepareTransientOutletFlow(state);
 
-    state.cells[0].tempini = state.cells[0].temp;
-    state.cells[0].temp = state.input.ConContEntrada > 0
-                              ? state.inletTemperature : state.defaultInletTemperature;
-    state.cells[0].dTdt = (state.cells[0].temp - state.cells[0].tempini) / state.timeStep;
-    state.cells[0].dTdtL = state.cells[0].dTdt;
-    state.cells[1].tempLini = state.cells[1].tempL;
-    state.cells[1].tempL = state.cells[0].temp;
-    for (int cellIndex = 1; cellIndex <= state.lastCell; cellIndex++) {
-        state.cells[cellIndex].tempini = state.cells[cellIndex].temp;
+    state.celula[0].tempini = state.celula[0].temp;
+    state.celula[0].temp = state.arq.ConContEntrada > 0
+                              ? state.tempE : state.temperatura;
+    state.celula[0].dTdt = (state.celula[0].temp - state.celula[0].tempini) / state.dt;
+    state.celula[0].dTdtL = state.celula[0].dTdt;
+    state.celula[1].tempLini = state.celula[1].tempL;
+    state.celula[1].tempL = state.celula[0].temp;
+    for (int cellIndex = 1; cellIndex <= state.ncel; cellIndex++) {
+        state.celula[cellIndex].tempini = state.celula[cellIndex].temp;
     }
-    if (state.input.modoDifus3D == 0) {
+    if (state.arq.modoDifus3D == 0) {
         refreshTemperatureField(state);
-    } else if (state.input.modoDifus3D == 1) {
-        advanceCoupledThermalField(state, cycle, maximumCycle);
+    } else if (state.arq.modoDifus3D == 1) {
+        advanceCoupledThermalField(state, ciclo, ciclomax);
     }
-    for (int cellIndex = 1; cellIndex <= state.lastCell; cellIndex++) {
-        Cel &cell = state.cells[cellIndex];
-        Cel &leftCell = state.cells[cellIndex - 1];
+    for (int cellIndex = 1; cellIndex <= state.ncel; cellIndex++) {
+        Cel &cell = state.celula[cellIndex];
+        Cel &leftCell = state.celula[cellIndex - 1];
         cell.dTdtL = leftCell.dTdt;
-        if (cellIndex < state.lastCell) {
-            Cel &rightCell = state.cells[cellIndex + 1];
+        if (cellIndex < state.ncel) {
+            Cel &rightCell = state.celula[cellIndex + 1];
             rightCell.tempLini = rightCell.tempL;
             rightCell.tempL = cell.temp;
         }
         leftCell.tempRini = leftCell.tempR;
         leftCell.tempR = cell.temp;
     }
-    if (cycle < maximumCycle) {
-        for (int k = 0; k <= state.lastCell; k++) {
-            state.cells[k].FeiticoDoTempo();
+    if (ciclo < ciclomax) {
+        for (int k = 0; k <= state.ncel; k++) {
+            state.celula[k].FeiticoDoTempo();
         }
-    } else if (state.input.modoDifus3D == 1)
-        state.poissonSolver3D.renova();
-    if (state.fullModel == 0) {
-        if (cycle < maximumCycle) {
-            transient::solvePressureVolumeCoupling(transientStep, cycle);
+    } else if (state.arq.modoDifus3D == 1)
+        state.poisson3D.renova();
+    if (state.modeloCompleto == 0) {
+        if (ciclo < ciclomax) {
+            transient::solvePressureVolumeCoupling(transientStep, ciclo);
             transient::updateCells(transientStep, 0);
         }
     }
 }
 
-void advanceSteadyTemperature(const ThermalState &state, int cellIndex, int rungeKuttaStage) {
-    Cel &cell = state.cells[cellIndex];
-    SimulationContext &globals = *state.globals;
-    Cel &leftCell = state.cells[cellIndex - 1];
-    double cellLength = 0.5 * (cell.dx + leftCell.dx);
-    double meanCellLength = 0.5 * (cell.dx + leftCell.dx);
-    double meanTemperatureGradientCorrection = (cell.dx * cell.dTdLCor + leftCell.dx * leftCell.dTdLCor) / (cell.dx + leftCell.dx);
-    double diameter = leftCell.duto.a;
-    double flowArea = 0.25 * std::numbers::pi * diameter * diameter;
-    double meanVoidFraction;
+void advanceSteadyTemperature(const ThermalState &state, int i, int RK) {
+    Cel &cell = state.celula[i];
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &leftCell = state.celula[i - 1];
+    double dx = 0.5 * (cell.dx + leftCell.dx);
+    double dxmed = 0.5 * (cell.dx + leftCell.dx);
+    double dTdLmed = (cell.dx * cell.dTdLCor + leftCell.dx * leftCell.dTdLCor) / (cell.dx + leftCell.dx);
+    double dia = leftCell.duto.a;
+    double area = 0.25 * std::numbers::pi * dia * dia;
+    double alfmed;
     double betmed;
-    double meanPressure;
-    double meanTemperature;
-    if (rungeKuttaStage == 0) {
-        meanVoidFraction = leftCell.alf;
+    double pmed;
+    double tmed;
+    if (RK == 0) {
+        alfmed = leftCell.alf;
         betmed = leftCell.bet;
-        meanPressure = leftCell.pres;
-        meanTemperature = leftCell.temp;
+        pmed = leftCell.pres;
+        tmed = leftCell.temp;
     } else {
-        meanVoidFraction = cell.alf;
+        alfmed = cell.alf;
         betmed = cell.bet;
-        meanPressure = cell.pres;
-        meanTemperature = cell.temp;
+        pmed = cell.pres;
+        tmed = cell.temp;
     }
-    double meanSuperficialGasVelocity;
-    meanSuperficialGasVelocity = cell.QG / flowArea; // gas superficial velocity
-    double meanSuperficialLiquidVelocity;
-    meanSuperficialLiquidVelocity = cell.QL / flowArea; // liquid superficial velocity
-    double mixtureFluxSign = 1.;
-    if (fabs(meanSuperficialGasVelocity + meanSuperficialLiquidVelocity) > 0.05 && state.thermalSourceDisabled == 0) { // Solve heat transport above 0.05 m/s when thermal sources are enabled;
+    double ugsmed;
+    ugsmed = cell.QG / area; // gas superficial velocity
+    double ulsmed;
+    ulsmed = cell.QL / area; // liquid superficial velocity
+    double sinalJ = 1.;
+    if (fabs(ugsmed + ulsmed) > 0.05 && state.thermalSourceDisabled == 0) { // Solve heat transport above 0.05 m/s when thermal sources are enabled;
         // at lower velocities the fluid temperature is taken as the ambient temperature
-        mixtureFluxSign = (meanSuperficialGasVelocity + meanSuperficialLiquidVelocity) / fabs(meanSuperficialGasVelocity + meanSuperficialLiquidVelocity);
-        double interfaceMeanPressure = cell.presaux + 0 * leftCell.acsr.dpB / units::kPascalPerKgfPerCm2;
-        double interfaceMeanTemperature;
-        if (state.steadyIteration != 0 && state.input.AceleraConvergPerm == 0) // temperature at the cell's left interface
+        sinalJ = (ugsmed + ulsmed) / fabs(ugsmed + ulsmed);
+        double pmedi = cell.presaux + 0 * leftCell.acsr.dpB / units::kPascalPerKgfPerCm2;
+        double tmedi;
+        if (state.iterperm != 0 && state.arq.AceleraConvergPerm == 0) // temperature at the cell's left interface
             // case in which one iteration is considered to have been
             // done already, with the temperature of cell cellIndex known from the previous iteration;
             // this can hinder convergence when convergence acceleration is wanted
             // the temperature at the left boundary is taken as that of the left cell
-            interfaceMeanTemperature = (cell.dx * cell.temp + cell.dxL * cell.tempL) / (cell.dx + cell.dxL);
+            tmedi = (cell.dx * cell.temp + cell.dxL * cell.tempL) / (cell.dx + cell.dxL);
         else
-            interfaceMeanTemperature = leftCell.temp;
-        double rp = leftCell.flui.MasEspLiq(meanPressure, meanTemperature);
-        double rc = leftCell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-        double liquidDensity = (1. - betmed) * rp + betmed * rc;
-        double gasDensity = leftCell.flui.MasEspGas(meanPressure, meanTemperature);
-        double liquidSpecificHeat = (1. - betmed) * leftCell.flui.CalorLiq(interfaceMeanPressure, interfaceMeanTemperature) + betmed * leftCell.fluicol.CalorLiq(interfaceMeanPressure, interfaceMeanTemperature);
-        double gasSpecificHeat = leftCell.flui.CalorGas(interfaceMeanPressure, interfaceMeanTemperature);
+            tmedi = leftCell.temp;
+        double rp = leftCell.flui.MasEspLiq(pmed, tmed);
+        double rc = leftCell.fluicol.MasEspFlu(pmed, tmed);
+        double rhol = (1. - betmed) * rp + betmed * rc;
+        double rhog = leftCell.flui.MasEspGas(pmed, tmed);
+        double cpl = (1. - betmed) * leftCell.flui.CalorLiq(pmedi, tmedi) + betmed * leftCell.fluicol.CalorLiq(pmedi, tmedi);
+        double cpg = leftCell.flui.CalorGas(pmedi, tmedi);
         // liquidJouleThomson = liquid Joule-Thomson coefficient x cp
         // gasJouleThomson = gas Joule-Thomson coefficient x cp
-        double liquidJouleThomson = (1. - betmed) * leftCell.flui.JTL(interfaceMeanPressure, interfaceMeanTemperature) - betmed / rc;
-        if (state.input.pocinjec > 0 && state.input.condpocinj.tipoFlui == 2) {
-            liquidJouleThomson = -(1 + (interfaceMeanTemperature + 273.14) * leftCell.fluicol.DrhoDtFlu(interfaceMeanPressure, interfaceMeanTemperature) / rc) / rc;
+        double jtl = (1. - betmed) * leftCell.flui.JTL(pmedi, tmedi) - betmed / rc;
+        if (state.arq.pocinjec > 0 && state.arq.condpocinj.tipoFlui == 2) {
+            jtl = -(1 + (tmedi + 273.14) * leftCell.fluicol.DrhoDtFlu(pmedi, tmedi) / rc) / rc;
         }
-        double gasJouleThomson = leftCell.flui.JTG(interfaceMeanPressure, interfaceMeanTemperature);
+        double jtg = leftCell.flui.JTG(pmedi, tmedi);
         // potential energy:
-        double hydrostaticPower = (liquidDensity * meanSuperficialLiquidVelocity + gasDensity * meanSuperficialGasVelocity) * flowArea * kGravity * sin(leftCell.duto.teta);
+        double hidro = (rhol * ulsmed + rhog * ugsmed) * area * kGravity * sin(leftCell.duto.teta);
 
         // internal tubing parameters for the heat exchange with the surroundings
-        leftCell.calor.Tint = interfaceMeanTemperature;
-        leftCell.calor.Vint = fabs(meanSuperficialGasVelocity + meanSuperficialLiquidVelocity);
-        double liquidConductivity = (1. - betmed) * leftCell.flui.CondLiq(interfaceMeanPressure, interfaceMeanTemperature) + betmed * leftCell.fluicol.CondLiq(interfaceMeanPressure, interfaceMeanTemperature);
-        leftCell.calor.kint = liquidConductivity * (1 - meanVoidFraction) + leftCell.flui.CondGas(interfaceMeanPressure, interfaceMeanTemperature) * meanVoidFraction;
-        leftCell.calor.cpint = liquidSpecificHeat * (1 - meanVoidFraction) + gasSpecificHeat * meanVoidFraction;
-        leftCell.calor.rhoint = liquidDensity * (1 - meanVoidFraction) + gasDensity * meanVoidFraction;
-        double liquidViscosity = (1. - betmed) * leftCell.flui.ViscOleo(interfaceMeanPressure, interfaceMeanTemperature) + betmed * leftCell.fluicol.VisFlu(interfaceMeanPressure, interfaceMeanTemperature);
-        leftCell.calor.viscint = liquidViscosity * (1 - meanVoidFraction) * units::kPascalSecondPerCentipoise + leftCell.flui.ViscGas(interfaceMeanPressure, interfaceMeanTemperature) * meanVoidFraction * units::kPascalSecondPerCentipoise;
+        leftCell.calor.Tint = tmedi;
+        leftCell.calor.Vint = fabs(ugsmed + ulsmed);
+        double condliq = (1. - betmed) * leftCell.flui.CondLiq(pmedi, tmedi) + betmed * leftCell.fluicol.CondLiq(pmedi, tmedi);
+        leftCell.calor.kint = condliq * (1 - alfmed) + leftCell.flui.CondGas(pmedi, tmedi) * alfmed;
+        leftCell.calor.cpint = cpl * (1 - alfmed) + cpg * alfmed;
+        leftCell.calor.rhoint = rhol * (1 - alfmed) + rhog * alfmed;
+        double viscliq = (1. - betmed) * leftCell.flui.ViscOleo(pmedi, tmedi) + betmed * leftCell.fluicol.VisFlu(pmedi, tmedi);
+        leftCell.calor.viscint = viscliq * (1 - alfmed) * units::kPascalSecondPerCentipoise + leftCell.flui.ViscGas(pmedi, tmedi) * alfmed * units::kPascalSecondPerCentipoise;
 
-        double heatFlux;
+        double fluxcal;
         double annulusResistance = applySteadyAnnulusCoupling(
-            state, cellIndex, interfaceMeanPressure, interfaceMeanTemperature,
-            gasSpecificHeat, gasDensity);
+            state, i, pmedi, tmedi,
+            cpg, rhog);
         leftCell.fluxcalmed = 0;
-        if (state.productionNetworkHeatCoupled == 1 && (cellIndex - 1) >= state.primaryNetworkSectionEnd && (cellIndex - 1) <= state.primaryNetworkSectionStart) {
-            heatFlux = mixtureFluxSign * leftCell.calor.transperm(leftCell.resAcopRedeP);
+        if (state.productionNetworkHeatCoupled == 1 && (i - 1) >= state.PrimSecFimRedeP && (i - 1) <= state.PrimSecIniRedeP) {
+            fluxcal = sinalJ * leftCell.calor.transperm(leftCell.resAcopRedeP);
         } else
-            heatFlux = mixtureFluxSign * leftCell.calor.transperm(annulusResistance);
-        leftCell.fluxcalmed = heatFlux; // heat flux in the tubing
+            fluxcal = sinalJ * leftCell.calor.transperm(annulusResistance);
+        leftCell.fluxcalmed = fluxcal; // heat flux in the tubing
 
-        double temperatureSpatialCoefficient = (liquidDensity * meanSuperficialLiquidVelocity * liquidSpecificHeat + gasDensity * meanSuperficialGasVelocity * gasSpecificHeat) * flowArea; // multiplying term
+        double coefdxT = (rhol * ulsmed * cpl + rhog * ugsmed * cpg) * area; // multiplying term
         // the derivative Dt/Dx
-        double cappedMeanSuperficialLiquidVelocity = meanSuperficialLiquidVelocity;
-        if (globals.temporaryBlackOilMode == 1 && fabs(meanSuperficialLiquidVelocity) > 5)
-            cappedMeanSuperficialLiquidVelocity = 5 * meanSuperficialLiquidVelocity / meanSuperficialLiquidVelocity;
-        double cappedMeanSuperficialGasVelocity = meanSuperficialGasVelocity;
-        if (globals.temporaryBlackOilMode == 1 && fabs(meanSuperficialGasVelocity) > 5)
-            cappedMeanSuperficialGasVelocity = 5 * meanSuperficialGasVelocity / fabs(meanSuperficialGasVelocity);
-        double pressureSpatialCoefficient = 1 * (liquidDensity * cappedMeanSuperficialLiquidVelocity * liquidJouleThomson + gasDensity * cappedMeanSuperficialGasVelocity * gasJouleThomson) * flowArea; // multiplying term
+        double ulsmedTemp = ulsmed;
+        if (globals.blackOilTemp == 1 && fabs(ulsmed) > 5)
+            ulsmedTemp = 5 * ulsmed / ulsmed;
+        double ugsmedTemp = ugsmed;
+        if (globals.blackOilTemp == 1 && fabs(ugsmed) > 5)
+            ugsmedTemp = 5 * ugsmed / fabs(ugsmed);
+        double coefdxP = 1 * (rhol * ulsmedTemp * jtl + rhog * ugsmedTemp * jtg) * area; // multiplying term
         // the derivative Dp/Dx
-        const double pressureGradient = 2. * (cell.presaux - leftCell.pres) * units::kPascalPerKgfPerCm2 / leftCell.dx;
-        cell.VTemper = meanSuperficialLiquidVelocity; // transport velocity for subsequent thermal steps
+        const double dpdx = 2. * (cell.presaux - leftCell.pres) * units::kPascalPerKgfPerCm2 / leftCell.dx;
+        cell.VTemper = ulsmed; // transport velocity for subsequent thermal steps
 
-        double kineticTerm = computeSteadyKineticTerm(
-            state, cellIndex, meanSuperficialGasVelocity,
-            meanSuperficialLiquidVelocity);
+        double cinetico = computeSteadyKineticTerm(
+            state, i, ugsmed,
+            ulsmed);
 
         TemperatureSourceTerms steadySources = computeSteadySourceTerms(
-            state, cellIndex, meanPressure, meanTemperature, cellLength);
-        double gasMassSourceTerm = steadySources.gas;
-        double liquidMassSourceTerm = steadySources.liquid;
+            state, i, pmed, tmed, dx);
+        double fontemassG = steadySources.fontemassG;
+        double fontemassL = steadySources.fontemassL;
 
         // latent heat effect, when requested
-        double latentHeatTerm = computeSteadyLatentHeatTerm(state, cellIndex, meanPressure, meanTemperature);
+        double latente = computeSteadyLatentHeatTerm(state, i, pmed, tmed);
 
-        if (fabs(temperatureSpatialCoefficient) > globals.smallValueTolerance) {
+        if (fabs(coefdxT) > globals.localtiny) {
             // Energy terms for boundary work, potential and kinetic energy,
             // mass sources, latent heat, and shaft work.
-            if (state.input.latente == 0)
-                latentHeatTerm = 0.;
-            else if (state.input.condlatente == 0 && latentHeatTerm < 0)
-                latentHeatTerm = 0.;
-            double sourceTemperatureGradient = meanTemperatureGradientCorrection * (pressureSpatialCoefficient * pressureGradient - kineticTerm - (hydrostaticPower) + (liquidMassSourceTerm + gasMassSourceTerm) - latentHeatTerm + (leftCell.acsr.potTermo + leftCell.fonteCal) / meanCellLength) / temperatureSpatialCoefficient;
+            if (state.arq.latente == 0)
+                latente = 0.;
+            else if (state.arq.condlatente == 0 && latente < 0)
+                latente = 0.;
+            double parcenerg1 = dTdLmed * (coefdxP * dpdx - cinetico - (hidro) + (fontemassL + fontemassG) - latente + (leftCell.acsr.potTermo + leftCell.fonteCal) / dxmed) / coefdxT;
             // portion of energy related to heat exchange
-            double heatFluxTemperatureGradient = meanTemperatureGradientCorrection * (heatFlux) / temperatureSpatialCoefficient;
+            double parcenerg2 = dTdLmed * (fluxcal) / coefdxT;
 
             // Check whether heat transfer is too fast for the explicit temperature update.
             // If so, use additional substeps to prevent thermal instability.
             const SteadyTemperatureStep step{
-                .meanPressure = meanPressure,
-                .meanVoidFraction = meanVoidFraction,
+                .pmed = pmed,
+                .alfmed = alfmed,
                 .betmed = betmed,
-                .liquidDensity = liquidDensity,
-                .gasDensity = gasDensity,
-                .liquidSpecificHeat = liquidSpecificHeat,
-                .gasSpecificHeat = gasSpecificHeat,
-                .meanSuperficialGasVelocity = meanSuperficialGasVelocity,
-                .meanSuperficialLiquidVelocity = meanSuperficialLiquidVelocity,
-                .meanCellLength = meanCellLength,
-                .meanTemperatureGradientCorrection = meanTemperatureGradientCorrection,
-                .temperatureSpatialCoefficient = temperatureSpatialCoefficient,
-                .annulusResistance = annulusResistance,
-                .mixtureFluxSign = mixtureFluxSign,
-                .sourceTemperatureGradient = sourceTemperatureGradient};
-            advanceSteadyTemperatureSubsteps(state, cellIndex, step, heatFluxTemperatureGradient);
+                .rhol = rhol,
+                .rhog = rhog,
+                .cpl = cpl,
+                .cpg = cpg,
+                .ugsmed = ugsmed,
+                .ulsmed = ulsmed,
+                .dxmed = dxmed,
+                .dTdLmed = dTdLmed,
+                .coefdxT = coefdxT,
+                .resanul = annulusResistance,
+                .sinalJ = sinalJ,
+                .parcenerg1 = parcenerg1};
+            advanceSteadyTemperatureSubsteps(state, i, step, parcenerg2);
         } else
             cell.temp = cell.calor.Textern1;
     } else { // case where the mixing speed is too low
         cell.temp = leftCell.calor.Textern1;
-        if (state.input.lingas == 1 && (cellIndex - 1 <= state.annulusTubingStart && cellIndex - 1 >= state.annulusTubingEnd)) {
-            int j = state.annulusTubingStart + state.tubingAnnulusStart - (cellIndex - 1);
+        if (state.arq.lingas == 1 && (i - 1 <= state.ColunaAnulaIni && i - 1 >= state.ColunaAnulaFim)) {
+            int j = state.ColunaAnulaIni + state.AnulaColunaIni - (i - 1);
             leftCell.calor.Vextern1 = 100.;
-            leftCell.calor.kextern1 = state.gasCells[j].calor.kint;
-            leftCell.calor.cpextern1 = state.gasCells[j].calor.cpint;
-            leftCell.calor.rhoextern1 = state.gasCells[j].calor.rhoint;
-            leftCell.calor.viscextern1 = state.gasCells[j].calor.viscint;
+            leftCell.calor.kextern1 = state.celulaG[j].calor.kint;
+            leftCell.calor.cpextern1 = state.celulaG[j].calor.cpint;
+            leftCell.calor.rhoextern1 = state.celulaG[j].calor.rhoint;
+            leftCell.calor.viscextern1 = state.celulaG[j].calor.viscint;
             (void)leftCell.calor.transperm(0);
         }
     }
 }
 
-void advanceReverseSteadyTemperature(const ThermalState &state, int cellIndex, int rungeKuttaStage) {
-    Cel &cell = state.cells[cellIndex];
-    SimulationContext &globals = *state.globals;
-    Cel &rightCell = state.cells[cellIndex + 1];
-    double cellLength = 0.5 * (cell.dx + rightCell.dx);
-    double meanCellLength = 0.5 * (cell.dx + rightCell.dx);
-    double meanTemperatureGradientCorrection = (cell.dx * cell.dTdLCor + rightCell.dx * rightCell.dTdLCor) / (cell.dx + rightCell.dx);
-    double diameter = rightCell.duto.a;
-    double flowArea = 0.25 * std::numbers::pi * diameter * diameter;
-    double meanVoidFraction;
+void advanceReverseSteadyTemperature(const ThermalState &state, int i, int RK) {
+    Cel &cell = state.celula[i];
+    SimulationContext &globals = *state.vg1dSP;
+    Cel &rightCell = state.celula[i + 1];
+    double dx = 0.5 * (cell.dx + rightCell.dx);
+    double dxmed = 0.5 * (cell.dx + rightCell.dx);
+    double dTdLmed = (cell.dx * cell.dTdLCor + rightCell.dx * rightCell.dTdLCor) / (cell.dx + rightCell.dx);
+    double dia = rightCell.duto.a;
+    double area = 0.25 * std::numbers::pi * dia * dia;
+    double alfmed;
     double betmed;
-    double meanPressure;
-    double meanTemperature;
-    if (rungeKuttaStage == 0) {
-        meanVoidFraction = rightCell.alf;
+    double pmed;
+    double tmed;
+    if (RK == 0) {
+        alfmed = rightCell.alf;
         betmed = rightCell.bet;
-        meanPressure = rightCell.pres;
-        meanTemperature = rightCell.temp;
+        pmed = rightCell.pres;
+        tmed = rightCell.temp;
     } else {
-        meanVoidFraction = cell.alf;
+        alfmed = cell.alf;
         betmed = cell.bet;
-        meanPressure = cell.pres;
-        meanTemperature = cell.temp;
+        pmed = cell.pres;
+        tmed = cell.temp;
     }
-    double meanSuperficialGasVelocity;
-    meanSuperficialGasVelocity = fabs(rightCell.QG) / flowArea; // Superficial gas velocity
-    double meanSuperficialLiquidVelocity;
-    meanSuperficialLiquidVelocity = fabs(rightCell.QL) / flowArea; // Superficial liquid velocity
-    double mixtureFluxSign = 1.;
-    if (fabs(meanSuperficialGasVelocity + meanSuperficialLiquidVelocity) > state.slowHeatTransferThreshold) {
+    double ugsmed;
+    ugsmed = fabs(rightCell.QG) / area; // Superficial gas velocity
+    double ulsmed;
+    ulsmed = fabs(rightCell.QL) / area; // Superficial liquid velocity
+    double sinalJ = 1.;
+    if (fabs(ugsmed + ulsmed) > state.trocaTermicaLenta) {
         // Solve heat transport above the configured slow-transfer threshold.
         // Otherwise, assume the fluid temperature equals the ambient temperature.
-        mixtureFluxSign = (meanSuperficialGasVelocity + meanSuperficialLiquidVelocity) / fabs(meanSuperficialGasVelocity + meanSuperficialLiquidVelocity);
-        double interfaceMeanPressure = rightCell.presaux - cell.acsr.dpB / units::kPascalPerKgfPerCm2;
-        double interfaceMeanTemperature;
-        if (state.steadyIteration != 0 && state.input.AceleraConvergPerm == 0)
+        sinalJ = (ugsmed + ulsmed) / fabs(ugsmed + ulsmed);
+        double pmedi = rightCell.presaux - cell.acsr.dpB / units::kPascalPerKgfPerCm2;
+        double tmedi;
+        if (state.iterperm != 0 && state.arq.AceleraConvergPerm == 0)
             // Use the previous-iteration temperature at the right interface.
-            interfaceMeanTemperature = (cell.dx * cell.temp + cell.dxR * cell.tempR) / (cell.dx + cell.dxR);
+            tmedi = (cell.dx * cell.temp + cell.dxR * cell.tempR) / (cell.dx + cell.dxR);
         else
-            interfaceMeanTemperature = rightCell.temp;
-        double rp = rightCell.flui.MasEspLiq(meanPressure, meanTemperature);
-        double rc = rightCell.fluicol.MasEspFlu(meanPressure, meanTemperature);
-        double liquidDensity = (1. - betmed) * rp + betmed * rc;
-        double gasDensity = rightCell.flui.MasEspGas(meanPressure, meanTemperature);
-        double liquidSpecificHeat = (1. - betmed) * rightCell.flui.CalorLiq(interfaceMeanPressure, interfaceMeanTemperature) + betmed * rightCell.fluicol.CalorLiq(interfaceMeanPressure, interfaceMeanTemperature);
-        double gasSpecificHeat = rightCell.flui.CalorGas(interfaceMeanPressure, interfaceMeanTemperature);
+            tmedi = rightCell.temp;
+        double rp = rightCell.flui.MasEspLiq(pmed, tmed);
+        double rc = rightCell.fluicol.MasEspFlu(pmed, tmed);
+        double rhol = (1. - betmed) * rp + betmed * rc;
+        double rhog = rightCell.flui.MasEspGas(pmed, tmed);
+        double cpl = (1. - betmed) * rightCell.flui.CalorLiq(pmedi, tmedi) + betmed * rightCell.fluicol.CalorLiq(pmedi, tmedi);
+        double cpg = rightCell.flui.CalorGas(pmedi, tmedi);
         // Liquid Joule-Thomson coefficient multiplied by cp.
         // Gas Joule-Thomson coefficient multiplied by cp.
-        double liquidJouleThomson = (1. - betmed) * rightCell.flui.JTL(interfaceMeanPressure, interfaceMeanTemperature) - betmed / rc;
-        if (state.input.pocinjec > 0 && state.input.condpocinj.tipoFlui == 2) {
-            liquidJouleThomson = -(1 + (interfaceMeanTemperature + 273.14) * rightCell.fluicol.DrhoDtFlu(interfaceMeanPressure, interfaceMeanTemperature) / rc) / rc;
+        double jtl = (1. - betmed) * rightCell.flui.JTL(pmedi, tmedi) - betmed / rc;
+        if (state.arq.pocinjec > 0 && state.arq.condpocinj.tipoFlui == 2) {
+            jtl = -(1 + (tmedi + 273.14) * rightCell.fluicol.DrhoDtFlu(pmedi, tmedi) / rc) / rc;
         }
-        double gasJouleThomson = rightCell.flui.JTG(interfaceMeanPressure, interfaceMeanTemperature);
+        double jtg = rightCell.flui.JTG(pmedi, tmedi);
         // potential energy:
-        double hydrostaticPower = -(liquidDensity * meanSuperficialLiquidVelocity + gasDensity * meanSuperficialGasVelocity) * flowArea * kGravity * sin(rightCell.duto.teta);
+        double hidro = -(rhol * ulsmed + rhog * ugsmed) * area * kGravity * sin(rightCell.duto.teta);
 
         // Definition of internal parameters in the piping to achieve heat exchange with the environment
-        rightCell.calor.Tint = interfaceMeanTemperature;
-        rightCell.calor.Vint = fabs(meanSuperficialGasVelocity + meanSuperficialLiquidVelocity);
-        double liquidConductivity = (1. - betmed) * rightCell.flui.CondLiq(interfaceMeanPressure, interfaceMeanTemperature) + betmed * rightCell.fluicol.CondLiq(interfaceMeanPressure, interfaceMeanTemperature);
-        rightCell.calor.kint = liquidConductivity * (1 - meanVoidFraction) + rightCell.flui.CondGas(interfaceMeanPressure, interfaceMeanTemperature) * meanVoidFraction;
-        rightCell.calor.cpint = liquidSpecificHeat * (1 - meanVoidFraction) + gasSpecificHeat * meanVoidFraction;
-        rightCell.calor.rhoint = liquidDensity * (1 - meanVoidFraction) + gasDensity * meanVoidFraction;
-        double liquidViscosity = (1. - betmed) * rightCell.flui.ViscOleo(interfaceMeanPressure, interfaceMeanTemperature) + betmed * rightCell.fluicol.VisFlu(interfaceMeanPressure, interfaceMeanTemperature);
-        rightCell.calor.viscint = liquidViscosity * (1 - meanVoidFraction) * units::kPascalSecondPerCentipoise + rightCell.flui.ViscGas(interfaceMeanPressure, interfaceMeanTemperature) * meanVoidFraction * units::kPascalSecondPerCentipoise;
+        rightCell.calor.Tint = tmedi;
+        rightCell.calor.Vint = fabs(ugsmed + ulsmed);
+        double condliq = (1. - betmed) * rightCell.flui.CondLiq(pmedi, tmedi) + betmed * rightCell.fluicol.CondLiq(pmedi, tmedi);
+        rightCell.calor.kint = condliq * (1 - alfmed) + rightCell.flui.CondGas(pmedi, tmedi) * alfmed;
+        rightCell.calor.cpint = cpl * (1 - alfmed) + cpg * alfmed;
+        rightCell.calor.rhoint = rhol * (1 - alfmed) + rhog * alfmed;
+        double viscliq = (1. - betmed) * rightCell.flui.ViscOleo(pmedi, tmedi) + betmed * rightCell.fluicol.VisFlu(pmedi, tmedi);
+        rightCell.calor.viscint = viscliq * (1 - alfmed) * units::kPascalSecondPerCentipoise + rightCell.flui.ViscGas(pmedi, tmedi) * alfmed * units::kPascalSecondPerCentipoise;
 
-        double heatFlux;
-        double annulusResistance = applyReverseSteadyAnnulusCoupling(
-            state, cellIndex, interfaceMeanPressure, interfaceMeanTemperature,
-            gasSpecificHeat, gasDensity);
+        double fluxcal;
+        double resanul = applyReverseSteadyAnnulusCoupling(
+            state, i, pmedi, tmedi,
+            cpg, rhog);
         rightCell.fluxcalmed = 0;
-        heatFlux = mixtureFluxSign * rightCell.calor.transperm(annulusResistance);
-        rightCell.fluxcalmed = heatFlux; // heat flux in the tubing
+        fluxcal = sinalJ * rightCell.calor.transperm(resanul);
+        rightCell.fluxcalmed = fluxcal; // heat flux in the tubing
 
-        double temperatureSpatialCoefficient = (liquidDensity * meanSuperficialLiquidVelocity * liquidSpecificHeat + gasDensity * meanSuperficialGasVelocity * gasSpecificHeat) * flowArea; // multiplying term
+        double coefdxT = (rhol * ulsmed * cpl + rhog * ugsmed * cpg) * area; // multiplying term
         // the derivative Dt/Dx
-        double pressureSpatialCoefficient = 1. * (liquidDensity * meanSuperficialLiquidVelocity * liquidJouleThomson + gasDensity * meanSuperficialGasVelocity * gasJouleThomson) * flowArea; // multiplying term
+        double coefdxP = 1. * (rhol * ulsmed * jtl + rhog * ugsmed * jtg) * area; // multiplying term
         // the derivative Dp/Dx
-        double pressureGradient;
+        double dpdx;
         if ((rightCell.acsr.tipo != kAccessoryPump || rightCell.acsr.bcs.freq < 1) && rightCell.acsr.tipo != 7)
             // without an ESP or a pressure increment, the pressure at the left boundary
             // and the pressure at the cell centre are used to compute Dp/Dx
-            pressureGradient = 2. * (rightCell.presaux - rightCell.pres) * units::kPascalPerKgfPerCm2 / rightCell.dx;
+            dpdx = 2. * (rightCell.presaux - rightCell.pres) * units::kPascalPerKgfPerCm2 / rightCell.dx;
         else {
             // with an ESP or a pressure increment, the pressure of the cell to the left
             // and the pressure at the cell centre are used to compute Dp/Dx
-            pressureGradient = (interfaceMeanPressure - rightCell.pres) * 98600. / cellLength;
+            dpdx = (pmedi - rightCell.pres) * 98600. / dx;
         }
-        cell.VTemper = meanSuperficialLiquidVelocity; // transport velocity for subsequent thermal steps
+        cell.VTemper = ulsmed; // transport velocity for subsequent thermal steps
 
-        double kineticTerm = computeReverseSteadyKineticTerm(
-            state, cellIndex, meanSuperficialGasVelocity,
-            meanSuperficialLiquidVelocity);
+        double cinetico = computeReverseSteadyKineticTerm(
+            state, i, ugsmed,
+            ulsmed);
 
         TemperatureSourceTerms reverseSources = computeReverseSteadySourceTerms(
-            state, cellIndex, meanPressure, meanTemperature, cellLength);
-        double gasMassSourceTerm = reverseSources.gas;
-        double liquidMassSourceTerm = reverseSources.liquid;
+            state, i, pmed, tmed, dx);
+        double fontemassG = reverseSources.fontemassG;
+        double fontemassL = reverseSources.fontemassL;
 
         // latent heat effect, when requested
-        double latentHeatTerm = computeReverseSteadyLatentHeatTerm(state, cellIndex, meanPressure, meanTemperature);
+        double latente = computeReverseSteadyLatentHeatTerm(state, i, pmed, tmed);
 
-        if (fabs(temperatureSpatialCoefficient) > globals.smallValueTolerance) {
+        if (fabs(coefdxT) > globals.localtiny) {
             // energy term from boundary work, potential energy,
             // kinetic energy, mass sources, latent heat and shaft work:
-            double sourceTemperatureGradient = meanTemperatureGradientCorrection * (pressureSpatialCoefficient * pressureGradient - kineticTerm - (hydrostaticPower) + (liquidMassSourceTerm + gasMassSourceTerm) - latentHeatTerm - rightCell.acsr.potBT / meanCellLength) / temperatureSpatialCoefficient;
+            double parcenerg1 = dTdLmed * (coefdxP * dpdx - cinetico - (hidro) + (fontemassL + fontemassG) - latente - rightCell.acsr.potBT / dxmed) / coefdxT;
             // energy term from the heat exchange
-            double heatFluxTemperatureGradient = meanTemperatureGradientCorrection * (heatFlux) / temperatureSpatialCoefficient;
+            double parcenerg2 = dTdLmed * (fluxcal) / coefdxT;
 
             // checks whether the heat exchange is happening too fast:
             // as the temperature advance is explicit, this can make the thermal calculation unstable;
             // if the heat exchange is found to be fast, the advance is
             // made in a larger number of steps from one cell to the next
             const SteadyTemperatureStep step{
-                .meanPressure = meanPressure,
-                .meanVoidFraction = meanVoidFraction,
+                .pmed = pmed,
+                .alfmed = alfmed,
                 .betmed = betmed,
-                .liquidDensity = liquidDensity,
-                .gasDensity = gasDensity,
-                .liquidSpecificHeat = liquidSpecificHeat,
-                .gasSpecificHeat = gasSpecificHeat,
-                .meanSuperficialGasVelocity = meanSuperficialGasVelocity,
-                .meanSuperficialLiquidVelocity = meanSuperficialLiquidVelocity,
-                .meanCellLength = meanCellLength,
-                .meanTemperatureGradientCorrection = meanTemperatureGradientCorrection,
-                .temperatureSpatialCoefficient = temperatureSpatialCoefficient,
-                .annulusResistance = annulusResistance,
-                .mixtureFluxSign = mixtureFluxSign,
-                .sourceTemperatureGradient = sourceTemperatureGradient};
-            advanceReverseSteadyTemperatureSubsteps(state, cellIndex, step, heatFluxTemperatureGradient);
+                .rhol = rhol,
+                .rhog = rhog,
+                .cpl = cpl,
+                .cpg = cpg,
+                .ugsmed = ugsmed,
+                .ulsmed = ulsmed,
+                .dxmed = dxmed,
+                .dTdLmed = dTdLmed,
+                .coefdxT = coefdxT,
+                .resanul = resanul,
+                .sinalJ = sinalJ,
+                .parcenerg1 = parcenerg1};
+            advanceReverseSteadyTemperatureSubsteps(state, i, step, parcenerg2);
         } else
             cell.temp = cell.calor.Textern1;
     } else { // case where the mixture velocity is very low
         cell.temp = rightCell.calor.Textern1;
-        if (state.input.lingas == 1 && (cellIndex + 1 <= state.annulusTubingStart && cellIndex + 1 >= state.annulusTubingEnd)) {
-            int j = state.annulusTubingStart + state.tubingAnnulusStart - (cellIndex + 1);
+        if (state.arq.lingas == 1 && (i + 1 <= state.ColunaAnulaIni && i + 1 >= state.ColunaAnulaFim)) {
+            int j = state.ColunaAnulaIni + state.AnulaColunaIni - (i + 1);
             rightCell.calor.Vextern1 = 100.;
-            rightCell.calor.kextern1 = state.gasCells[j].calor.kint;
-            rightCell.calor.cpextern1 = state.gasCells[j].calor.cpint;
-            rightCell.calor.rhoextern1 = state.gasCells[j].calor.rhoint;
-            rightCell.calor.viscextern1 = state.gasCells[j].calor.viscint;
+            rightCell.calor.kextern1 = state.celulaG[j].calor.kint;
+            rightCell.calor.cpextern1 = state.celulaG[j].calor.cpint;
+            rightCell.calor.rhoextern1 = state.celulaG[j].calor.rhoint;
+            rightCell.calor.viscextern1 = state.celulaG[j].calor.viscint;
             (void)rightCell.calor.transperm(0);
         }
     }
 }
 
-void computeGasTemperature(const ThermalState &state, int cellIndex, double, int steadyMode) {
-    const bool hasRightGasCell = cellIndex < state.lastGasCell;
+void computeGasTemperature(const ThermalState &state, int cellIndex, double, int modoPerm) {
+    const bool hasRightGasCell = cellIndex < state.ncelGas;
 
     if (state.thermalSourceDisabled == 0) {
-        double cellLength = state.gasCells[cellIndex].dx0;
-        double meanCellLength = 0.5 * (state.gasCells[cellIndex].dx0 + state.gasCells[cellIndex - 1].dx0);
-        double flowArea = state.gasCells[cellIndex].duto.area;
-        double meanSuperficialGasVelocity;
+        double dx = state.celulaG[cellIndex].dx0;
+        double dxmed = 0.5 * (state.celulaG[cellIndex].dx0 + state.celulaG[cellIndex - 1].dx0);
+        double area = state.celulaG[cellIndex].duto.area;
+        double ugsmed;
         if (hasRightGasCell)
-            meanSuperficialGasVelocity = state.gasCells[cellIndex].VGasR / state.gasCells[cellIndex].u1L;
+            ugsmed = state.celulaG[cellIndex].VGasR / state.celulaG[cellIndex].u1L;
         else {
-            meanSuperficialGasVelocity = state.gasCells[cellIndex].VGasL / state.gasCells[cellIndex].u1L;
+            ugsmed = state.celulaG[cellIndex].VGasL / state.celulaG[cellIndex].u1L;
         }
-        double gasDensity = state.gasCells[cellIndex].rg;
-        double gasSpecificHeat = state.gasCells[cellIndex].flui.CalorGas(state.gasCells[cellIndex].presini, state.gasCells[cellIndex].tempini);
-        double gasSpecificHeatConstantVolume = state.gasCells[cellIndex].flui.CalorGasVolMod(state.gasCells[cellIndex].presini, state.gasCells[cellIndex].tempini);
-        double gasJouleThomson = state.gasCells[cellIndex].flui.JTG(state.gasCells[cellIndex].presini, state.gasCells[cellIndex].tempini);
-        double hydrostaticPower = (gasDensity * meanSuperficialGasVelocity) * flowArea * kGravity * sin(state.gasCells[cellIndex].duto.teta);
+        double rhog = state.celulaG[cellIndex].rg;
+        double cpg = state.celulaG[cellIndex].flui.CalorGas(state.celulaG[cellIndex].presini, state.celulaG[cellIndex].tempini);
+        double cvg = state.celulaG[cellIndex].flui.CalorGasVolMod(state.celulaG[cellIndex].presini, state.celulaG[cellIndex].tempini);
+        double jtg = state.celulaG[cellIndex].flui.JTG(state.celulaG[cellIndex].presini, state.celulaG[cellIndex].tempini);
+        double hidro = (rhog * ugsmed) * area * kGravity * sin(state.celulaG[cellIndex].duto.teta);
 
-        state.gasCells[cellIndex].calor.Tint = state.gasCells[cellIndex].tempini;
-        state.gasCells[cellIndex].calor.dtL = state.gasCells[cellIndex].tempini - state.gasCells[cellIndex - 1].tempini;
-        state.gasCells[cellIndex].calor.Vint = meanSuperficialGasVelocity;
-        state.gasCells[cellIndex].calor.dt = state.gasCells[cellIndex].dt;
-        state.gasCells[cellIndex].calor.kint = state.gasCells[cellIndex].flui.CondGas(state.gasCells[cellIndex].presini, state.gasCells[cellIndex].tempini);
-        state.gasCells[cellIndex].calor.cpint = gasSpecificHeat;
-        state.gasCells[cellIndex].calor.rhoint = gasDensity;
-        state.gasCells[cellIndex].calor.viscint = state.gasCells[cellIndex].flui.ViscGas(state.gasCells[cellIndex].presini, state.gasCells[cellIndex].tempini) * units::kPascalSecondPerCentipoise;
-        double temperaturePerturbation = state.gasCells[cellIndex].temp * 0.01;
-        if (fabs(state.gasCells[cellIndex].temp) < 1e-15)
-            temperaturePerturbation = 0.1;
-        double gasDensityChange = state.gasCells[cellIndex].flui.MasEspGas(state.gasCells[cellIndex].presini, state.gasCells[cellIndex].tempini + temperaturePerturbation) - gasDensity;
-        state.gasCells[cellIndex].calor.betint = -(1 / state.gasCells[cellIndex].calor.rhoint) * gasDensityChange / (temperaturePerturbation);
-        if ((state.input.pocoTermAxiSim == 0 || state.input.nAxiSim == 0 || state.input.anulAxiSim == 0) || steadyMode != 0) {
-            if (steadyMode == 0)
-                state.gasCells[cellIndex].fluxcal = state.gasCells[cellIndex].calor.transtrans();
+        state.celulaG[cellIndex].calor.Tint = state.celulaG[cellIndex].tempini;
+        state.celulaG[cellIndex].calor.dtL = state.celulaG[cellIndex].tempini - state.celulaG[cellIndex - 1].tempini;
+        state.celulaG[cellIndex].calor.Vint = ugsmed;
+        state.celulaG[cellIndex].calor.dt = state.celulaG[cellIndex].dt;
+        state.celulaG[cellIndex].calor.kint = state.celulaG[cellIndex].flui.CondGas(state.celulaG[cellIndex].presini, state.celulaG[cellIndex].tempini);
+        state.celulaG[cellIndex].calor.cpint = cpg;
+        state.celulaG[cellIndex].calor.rhoint = rhog;
+        state.celulaG[cellIndex].calor.viscint = state.celulaG[cellIndex].flui.ViscGas(state.celulaG[cellIndex].presini, state.celulaG[cellIndex].tempini) * units::kPascalSecondPerCentipoise;
+        double dtemp = state.celulaG[cellIndex].temp * 0.01;
+        if (fabs(state.celulaG[cellIndex].temp) < 1e-15)
+            dtemp = 0.1;
+        double rhogdT = state.celulaG[cellIndex].flui.MasEspGas(state.celulaG[cellIndex].presini, state.celulaG[cellIndex].tempini + dtemp) - rhog;
+        state.celulaG[cellIndex].calor.betint = -(1 / state.celulaG[cellIndex].calor.rhoint) * rhogdT / (dtemp);
+        if ((state.arq.pocoTermAxiSim == 0 || state.arq.nAxiSim == 0 || state.arq.anulAxiSim == 0) || modoPerm != 0) {
+            if (modoPerm == 0)
+                state.celulaG[cellIndex].fluxcal = state.celulaG[cellIndex].calor.transtrans();
             else
-                state.gasCells[cellIndex].fluxcal = state.gasCells[cellIndex].calor.transperm();
-        } else if (state.input.pocoTermAxiSim == 1 && state.input.nAxiSim >= 1 && state.input.anulAxiSim == 1 && steadyMode == 0) {
-            state.gasCells[cellIndex].fluxcal = axisymmetricHeatFluxOf(
-                state, cellIndex, state.gasCells[cellIndex].calor, true);
+                state.celulaG[cellIndex].fluxcal = state.celulaG[cellIndex].calor.transperm();
+        } else if (state.arq.pocoTermAxiSim == 1 && state.arq.nAxiSim >= 1 && state.arq.anulAxiSim == 1 && modoPerm == 0) {
+            state.celulaG[cellIndex].fluxcal = axisymmetricHeatFluxOf(
+                state, cellIndex, state.celulaG[cellIndex].calor, true);
         }
-        if (cellIndex >= state.tubingAnnulusStart && cellIndex <= state.tubingAnnulusEnd && state.networkCoupled == 1) {
-            int kconecte = cellIndex - state.tubingAnnulusStart;
-            int iconecte = state.annulusTubingStart - kconecte;
-            state.gasCells[cellIndex].fluxcal -= state.cells[iconecte].calor.fluxFim;
+        if (cellIndex >= state.AnulaColunaIni && cellIndex <= state.AnulaColunaFim && state.networkCoupled == 1) {
+            int kconecte = cellIndex - state.AnulaColunaIni;
+            int iconecte = state.ColunaAnulaIni - kconecte;
+            state.celulaG[cellIndex].fluxcal -= state.celula[iconecte].calor.fluxFim;
         }
 
-        double lengthRatio;
+        double razdx;
         if (hasRightGasCell)
-            lengthRatio = cellLength / (cellLength + state.gasCells[cellIndex + 1].dx0);
+            razdx = dx / (dx + state.celulaG[cellIndex + 1].dx0);
         else
-            lengthRatio = cellLength / (cellLength + state.gasCells[cellIndex - 1].dx0);
-        double timeCoefficient = gasDensity * gasSpecificHeatConstantVolume * flowArea;
-        double pressureTimeCoefficient = state.gasCells[cellIndex].flui.CalorGasPresMod(state.gasCells[cellIndex].presini, state.gasCells[cellIndex].tempini, state.gasCells[cellIndex].rg) *
-                                         (gasDensity * flowArea);
+            razdx = dx / (dx + state.celulaG[cellIndex - 1].dx0);
+        double coefTempo = rhog * cvg * area;
+        double coefPresTempo = state.celulaG[cellIndex].flui.CalorGasPresMod(state.celulaG[cellIndex].presini, state.celulaG[cellIndex].tempini, state.celulaG[cellIndex].rg) *
+                                         (rhog * area);
 
-        double temperatureSpatialCoefficient = gasDensity * meanSuperficialGasVelocity * gasSpecificHeat * flowArea;
-        double pressureSpatialCoefficient = gasDensity * meanSuperficialGasVelocity * gasJouleThomson * flowArea;
-        double pressureGradient;
+        double coefdxT = rhog * ugsmed * cpg * area;
+        double coefdxP = rhog * ugsmed * jtg * area;
+        double dpdx;
         if (hasRightGasCell)
-            pressureGradient = 2. * (((1 - lengthRatio) * state.gasCells[cellIndex + 1].presini + lengthRatio * state.gasCells[cellIndex].presini) - state.gasCells[cellIndex].presini) * units::kPascalPerKgfPerCm2 / cellLength;
+            dpdx = 2. * (((1 - razdx) * state.celulaG[cellIndex + 1].presini + razdx * state.celulaG[cellIndex].presini) - state.celulaG[cellIndex].presini) * units::kPascalPerKgfPerCm2 / dx;
         else
-            pressureGradient = 2. * (state.gasCells[cellIndex].presini - ((1 - lengthRatio) * state.gasCells[cellIndex - 1].presini + lengthRatio * state.gasCells[cellIndex].presini)) * units::kPascalPerKgfPerCm2 / cellLength;
-        double temperatureGradient = (state.gasCells[cellIndex].tempini - state.gasCells[cellIndex - 1].tempini) / meanCellLength;
+            dpdx = 2. * (state.celulaG[cellIndex].presini - ((1 - razdx) * state.celulaG[cellIndex - 1].presini + razdx * state.celulaG[cellIndex].presini)) * units::kPascalPerKgfPerCm2 / dx;
+        double dtdx = (state.celulaG[cellIndex].tempini - state.celulaG[cellIndex - 1].tempini) / dxmed;
         if (hasRightGasCell)
-            if (meanSuperficialGasVelocity < 0)
-                temperatureGradient = (state.gasCells[cellIndex + 1].tempini - state.gasCells[cellIndex].tempini) / meanCellLength;
-        if ((cellIndex == 1 && meanSuperficialGasVelocity <= 0) || (cellIndex == state.lastGasCell && meanSuperficialGasVelocity <= 0))
-            temperatureGradient = 0.;
+            if (ugsmed < 0)
+                dtdx = (state.celulaG[cellIndex + 1].tempini - state.celulaG[cellIndex].tempini) / dxmed;
+        if ((cellIndex == 1 && ugsmed <= 0) || (cellIndex == state.ncelGas && ugsmed <= 0))
+            dtdx = 0.;
 
-        double kineticTerm;
-        double mixtureDensity = gasDensity;
-        double leftFaceMeanSuperficialGasVelocity = state.gasCells[cellIndex].VGasL / state.gasCells[cellIndex - 1].u1L;
-        double mixtureFluxDifference = (meanSuperficialGasVelocity - leftFaceMeanSuperficialGasVelocity) / cellLength;
+        double cinetico;
+        double rhomix = rhog;
+        double ugsmed0 = state.celulaG[cellIndex].VGasL / state.celulaG[cellIndex - 1].u1L;
+        double deljmix = (ugsmed - ugsmed0) / dx;
 
-        kineticTerm = mixtureDensity * flowArea * meanSuperficialGasVelocity * meanSuperficialGasVelocity * mixtureFluxDifference;
+        cinetico = rhomix * area * ugsmed * ugsmed * deljmix;
 
-        double gasMassSourceTerm = 0.;
-        double liquidMassSourceTerm = 0.;
+        double fontemassG = 0.;
+        double fontemassL = 0.;
 
-        const double pressureWorkFactor = 1.;
+        const double fator = 1.;
 
-        state.gasCells[cellIndex].temp = ((timeCoefficient / state.gasCells[cellIndex].dt) * state.gasCells[cellIndex].temp - (pressureWorkFactor) * (pressureTimeCoefficient * (state.gasCells[cellIndex].pres - state.gasCells[cellIndex].presini) * units::kPascalPerKgfPerCm2 / state.gasCells[cellIndex].dt) + state.gasCells[cellIndex].dTdLCor * (-temperatureSpatialCoefficient * temperatureGradient + pressureSpatialCoefficient * pressureGradient - kineticTerm - hydrostaticPower + liquidMassSourceTerm + gasMassSourceTerm + state.gasCells[cellIndex].fluxcal)) / (timeCoefficient / state.gasCells[cellIndex].dt);
+        state.celulaG[cellIndex].temp = ((coefTempo / state.celulaG[cellIndex].dt) * state.celulaG[cellIndex].temp - (fator) * (coefPresTempo * (state.celulaG[cellIndex].pres - state.celulaG[cellIndex].presini) * units::kPascalPerKgfPerCm2 / state.celulaG[cellIndex].dt) + state.celulaG[cellIndex].dTdLCor * (-coefdxT * dtdx + coefdxP * dpdx - cinetico - hidro + fontemassL + fontemassG + state.celulaG[cellIndex].fluxcal)) / (coefTempo / state.celulaG[cellIndex].dt);
 
-        if (state.gasCells[cellIndex].temp < kMinimumTemperatureCelsius)
-            state.gasCells[cellIndex].temp = kMinimumTemperatureCelsius;
-        if (state.gasCells[cellIndex].temp > kMaximumTemperatureCelsius)
-            state.gasCells[cellIndex].temp = kMaximumTemperatureCelsius;
+        if (state.celulaG[cellIndex].temp < kMinimumTemperatureCelsius)
+            state.celulaG[cellIndex].temp = kMinimumTemperatureCelsius;
+        if (state.celulaG[cellIndex].temp > kMaximumTemperatureCelsius)
+            state.celulaG[cellIndex].temp = kMaximumTemperatureCelsius;
 
     } else {
-        state.gasCells[cellIndex].temp = state.gasCells[cellIndex].calor.Textern1;
+        state.celulaG[cellIndex].temp = state.celulaG[cellIndex].calor.Textern1;
     }
 
     if (cellIndex > 0)
-        state.gasCells[cellIndex - 1].tempR = state.gasCells[cellIndex].temp;
+        state.celulaG[cellIndex - 1].tempR = state.celulaG[cellIndex].temp;
     if (hasRightGasCell)
-        state.gasCells[cellIndex + 1].tempL = state.gasCells[cellIndex].temp;
+        state.celulaG[cellIndex + 1].tempL = state.celulaG[cellIndex].temp;
 }
 
-void computeDischargeTemperature(const ThermalState &state, int cellIndex) {
-    Cel &leftProductionCell = state.cells[cellIndex - 1];
-    double leftHalfLength = 0.5 * state.gasCells[cellIndex].dxL;
-    double rightHalfLength = 0.5 * state.gasCells[cellIndex].dx0;
-    double rightGasFraction = 0.;
-    if (state.gasCells[cellIndex].razInter <= 0.5)
-        rightGasFraction = 2 * state.gasCells[cellIndex].razInter;
-    double leftGasFraction = 0.;
-    if (state.gasCells[cellIndex - 1].razInter >= 0.5)
-        leftGasFraction = 2 * (state.gasCells[cellIndex - 1].razInter - 0.5);
-    double leftGasLength = leftHalfLength * leftGasFraction;
-    double rightGasLength = rightHalfLength * rightGasFraction;
-    double leftLiquidLength = leftHalfLength - leftGasLength;
-    double rightLiquidLength = rightHalfLength - rightGasLength;
-    double totalLength = leftLiquidLength + rightLiquidLength + leftGasLength + rightGasLength;
-    double pressure;
-    double temperature;
+void computeDischargeTemperature(const ThermalState &state, int i) {
+    Cel &leftProductionCell = state.celula[i - 1];
+    double dx0 = 0.5 * state.celulaG[i].dxL;
+    double dx1 = 0.5 * state.celulaG[i].dx0;
+    double RgasR = 0.;
+    if (state.celulaG[i].razInter <= 0.5)
+        RgasR = 2 * state.celulaG[i].razInter;
+    double RgasL = 0.;
+    if (state.celulaG[i - 1].razInter >= 0.5)
+        RgasL = 2 * (state.celulaG[i - 1].razInter - 0.5);
+    double LGasL = dx0 * RgasL;
+    double LGasR = dx1 * RgasR;
+    double LLiqL = dx0 - LGasL;
+    double LLiqR = dx1 - LGasR;
+    double LTotal = LLiqL + LLiqR + LGasL + LGasR;
+    double pres;
+    double temp;
 
-    pressure = state.gasCells[cellIndex - 1].pres;
-    temperature = state.gasCells[cellIndex - 1].temp;
-    const double completionFluidDensity = state.gasCells[cellIndex].MasEspFlu(pressure, temperature);
-    double mixtureDensity = ((leftLiquidLength + rightLiquidLength) * completionFluidDensity + (leftGasLength + rightGasLength) * state.gasCells[cellIndex].flui.MasEspGas(pressure, temperature)) / totalLength;
+    pres = state.celulaG[i - 1].pres;
+    temp = state.celulaG[i - 1].temp;
+    const double completionFluidDensity = state.celulaG[i].MasEspFlu(pres, temp);
+    double mixtureDensity = ((LLiqL + LLiqR) * completionFluidDensity + (LGasL + LGasR) * state.celulaG[i].flui.MasEspGas(pres, temp)) / LTotal;
 
-    double interfaceVelocity = state.gasCells[cellIndex].VGasL / (completionFluidDensity * state.gasCells[cellIndex - 1].duto.area);
-    if (state.gasCells[cellIndex].razInter > (*state.globals).smallValueTolerance)
-        interfaceVelocity = state.gasCells[cellIndex].VGasL / (state.gasCells[cellIndex].flui.MasEspGas(pressure, temperature) * state.gasCells[cellIndex - 1].duto.area);
-    double liquidSpecificHeat = ((leftLiquidLength + rightLiquidLength) * state.gasCells[cellIndex].CalorLiq(pressure, temperature) + (leftGasLength + rightGasLength) * state.gasCells[cellIndex].flui.CalorGas(pressure, temperature)) / totalLength;
+    double vel1 = state.celulaG[i].VGasL / (completionFluidDensity * state.celulaG[i - 1].duto.area);
+    if (state.celulaG[i].razInter > (*state.vg1dSP).localtiny)
+        vel1 = state.celulaG[i].VGasL / (state.celulaG[i].flui.MasEspGas(pres, temp) * state.celulaG[i - 1].duto.area);
+    double cpl = ((LLiqL + LLiqR) * state.celulaG[i].CalorLiq(pres, temp) + (LGasL + LGasR) * state.celulaG[i].flui.CalorGas(pres, temp)) / LTotal;
 
-    state.gasCells[cellIndex - 1].calor.Tint = temperature;
-    state.gasCells[cellIndex - 1].calor.Vint = interfaceVelocity;
-    double liquidConductivity = ((leftLiquidLength + rightLiquidLength) * state.gasCells[cellIndex - 1].CondLiq(pressure, temperature) + (leftGasLength + rightGasLength) * state.gasCells[cellIndex].flui.CondGas(pressure, temperature)) / totalLength;
-    state.gasCells[cellIndex - 1].calor.kint = liquidConductivity;
-    state.gasCells[cellIndex - 1].calor.cpint = liquidSpecificHeat;
+    state.celulaG[i - 1].calor.Tint = temp;
+    state.celulaG[i - 1].calor.Vint = vel1;
+    double condliq = ((LLiqL + LLiqR) * state.celulaG[i - 1].CondLiq(pres, temp) + (LGasL + LGasR) * state.celulaG[i].flui.CondGas(pres, temp)) / LTotal;
+    state.celulaG[i - 1].calor.kint = condliq;
+    state.celulaG[i - 1].calor.cpint = cpl;
     leftProductionCell.calor.rhoint = mixtureDensity;
-    double liquidViscosity = (((leftLiquidLength + rightLiquidLength) * state.gasCells[cellIndex].VisFlu(pressure, temperature) + (leftGasLength + rightGasLength) * state.gasCells[cellIndex].flui.ViscGas(pressure, temperature)) * 1e-3) / totalLength;
-    leftProductionCell.calor.viscint = liquidViscosity;
+    double viscliq = (((LLiqL + LLiqR) * state.celulaG[i].VisFlu(pres, temp) + (LGasL + LGasR) * state.celulaG[i].flui.ViscGas(pres, temp)) * 1e-3) / LTotal;
+    leftProductionCell.calor.viscint = viscliq;
 
     (void)leftProductionCell.calor.transtrans();
 
-    state.gasCells[cellIndex - 1].tempR = state.gasCells[cellIndex].temp;
-    state.gasCells[cellIndex].tempL = state.gasCells[cellIndex - 1].temp;
+    state.celulaG[i - 1].tempR = state.celulaG[i].temp;
+    state.celulaG[i].tempL = state.celulaG[i - 1].temp;
 }
 
-double computeGasLiftDischargeTemperature(const ThermalState &state, int valveIndex) {
-    int stepCount = floor((state.gasLiftChokes[valveIndex].presEstag - state.gasLiftChokes[valveIndex].presGarg) / 50) + 1;
-    double pressureStep = -(state.gasLiftChokes[valveIndex].presEstag - state.gasLiftChokes[valveIndex].presGarg) / stepCount;
-    double stageInletPressure = state.gasLiftChokes[valveIndex].presEstag;
-    double stageOutletPressure = state.gasLiftChokes[valveIndex].presEstag + pressureStep;
-    double stageInletTemperature = state.gasLiftChokes[valveIndex].tempEstag;
-    double stageOutletTemperature;
-    for (int cellIndex = 0; cellIndex < stepCount; cellIndex++) {
-        double gasSpecificHeat = state.gasLiftChokes[valveIndex].flui.CalorGas(stageInletPressure, stageInletTemperature);
-        double compressibilityTemperatureDerivative = state.gasLiftChokes[valveIndex].flui.DZDT(stageInletPressure, stageInletTemperature);
-        double inletTemperatureKelvin = stageInletTemperature + 273.23;
-        stageOutletTemperature = 1.0 / (1.0 / inletTemperatureKelvin - ((286.998 / state.gasLiftChokes[valveIndex].flui.Deng) * compressibilityTemperatureDerivative / gasSpecificHeat) * log((stageOutletPressure) / (stageInletPressure)));
-        stageInletPressure = stageOutletPressure;
-        stageOutletPressure = stageOutletPressure - pressureStep;
-        stageInletTemperature = stageOutletTemperature - 273.23;
+double computeGasLiftDischargeTemperature(const ThermalState &state, int igl) {
+    int passo = floor((state.chokeVGL[igl].presEstag - state.chokeVGL[igl].presGarg) / 50) + 1;
+    double deltaP = -(state.chokeVGL[igl].presEstag - state.chokeVGL[igl].presGarg) / passo;
+    double PD0 = state.chokeVGL[igl].presEstag;
+    double PD = state.chokeVGL[igl].presEstag + deltaP;
+    double TD0 = state.chokeVGL[igl].tempEstag;
+    double T1;
+    for (int i = 0; i < passo; i++) {
+        double cpg = state.chokeVGL[igl].flui.CalorGas(PD0, TD0);
+        double DZDT = state.chokeVGL[igl].flui.DZDT(PD0, TD0);
+        double tK = TD0 + 273.23;
+        T1 = 1.0 / (1.0 / tK - ((286.998 / state.chokeVGL[igl].flui.Deng) * DZDT / cpg) * log((PD) / (PD0)));
+        PD0 = PD;
+        PD = PD - deltaP;
+        TD0 = T1 - 273.23;
     }
-    if (stepCount == 0) {
-        double gasSpecificHeat = state.gasLiftChokes[valveIndex].flui.CalorGas(stageInletPressure, stageInletTemperature);
-        double gasJouleThomson = state.gasLiftChokes[valveIndex].flui.JTG(stageInletPressure, stageInletTemperature) / gasSpecificHeat;
-        stageInletTemperature -= gasJouleThomson * (state.gasLiftChokes[valveIndex].presEstag - state.gasLiftChokes[valveIndex].presGarg) * 98066.52;
+    if (passo == 0) {
+        double cpg = state.chokeVGL[igl].flui.CalorGas(PD0, TD0);
+        double jtg = state.chokeVGL[igl].flui.JTG(PD0, TD0) / cpg;
+        TD0 -= jtg * (state.chokeVGL[igl].presEstag - state.chokeVGL[igl].presGarg) * 98066.52;
     }
-    return stageInletTemperature;
+    return TD0;
 }
 
 void updateProductionTemperaturePeriphery(const ThermalState &state, int cellIndex) {
-    Cel &cell = state.cells[cellIndex];
+    Cel &cell = state.celula[cellIndex];
     if (cellIndex > 0)
-        state.cells[cellIndex - 1].tempR = cell.temp;
-    if (cellIndex < state.lastCell)
-        state.cells[cellIndex + 1].tempL = cell.temp;
+        state.celula[cellIndex - 1].tempR = cell.temp;
+    if (cellIndex < state.ncel)
+        state.celula[cellIndex + 1].tempL = cell.temp;
     cell.tempini = cell.temp;
 }
 
 double surfaceChokeOutletTemperature(const ThermalState &state) {
-    const Cel &outlet = state.cells[state.lastCell];
-    const double mixtureMassFlow = state.cells[state.lastCell - 1].MR;
-    if (state.surfaceChoke.AreaGarg <= 1e-3 * state.cells[state.lastCell - 1].duto.area ||
-        outlet.pres <= state.gasSurfacePressure || fabs(mixtureMassFlow) <= 1e-15)
-        return outlet.temp;
+    const Cel &saida = state.celula[state.ncel];
+    const double mixtureMassFlow = state.celula[state.ncel - 1].MR;
+    if (state.chokeSup.AreaGarg <= 1e-3 * state.celula[state.ncel - 1].duto.area ||
+        saida.pres <= state.pGSup || fabs(mixtureMassFlow) <= 1e-15)
+        return saida.temp;
 
-    const double quality = fabs((mixtureMassFlow - state.cells[state.lastCell - 1].MliqiniR) / mixtureMassFlow);
-    const double complementaryFraction = outlet.bet;
-    const double complementaryDensity = outlet.fluicol.MasEspFlu(outlet.pres, outlet.temp);
+    const double tit = fabs((mixtureMassFlow - state.celula[state.ncel - 1].MliqiniR) / mixtureMassFlow);
+    const double bet = saida.bet;
+    const double complementaryDensity = saida.fluicol.MasEspFlu(saida.pres, saida.temp);
     const double liquidSpecificHeat =
-        (1. - complementaryFraction) * outlet.flui.CalorLiq(outlet.pres, outlet.temp) -
-        complementaryFraction * outlet.fluicol.CalorLiq(outlet.pres, outlet.temp);
-    const double liquidJouleThomson =
-        (1. - complementaryFraction) * outlet.flui.JTL(outlet.pres, outlet.temp) -
-        complementaryFraction / complementaryDensity;
-    const double gasSpecificHeat = outlet.flui.CalorGas(outlet.pres, outlet.temp);
-    const double gasJouleThomson = outlet.flui.JTG(outlet.pres, outlet.temp);
-    return outlet.temp + ((1. - quality) * liquidJouleThomson / liquidSpecificHeat +
-                          quality * gasJouleThomson / gasSpecificHeat) *
-                             (state.gasSurfacePressure - outlet.pres) * 98066.52;
+        (1. - bet) * saida.flui.CalorLiq(saida.pres, saida.temp) -
+        bet * saida.fluicol.CalorLiq(saida.pres, saida.temp);
+    const double jtlM =
+        (1. - bet) * saida.flui.JTL(saida.pres, saida.temp) -
+        bet / complementaryDensity;
+    const double cpg = saida.flui.CalorGas(saida.pres, saida.temp);
+    const double jtgM = saida.flui.JTG(saida.pres, saida.temp);
+    return saida.temp + ((1. - tit) * jtlM / liquidSpecificHeat +
+                          tit * jtgM / cpg) *
+                             (state.pGSup - saida.pres) * 98066.52;
 }
 
 void computeOutletTemperature(const ThermalState &state) {
 
-    if (state.input.chokep.abertura[0] <= 0.6 && state.input.chokep.abertura[0] > (*state.globals).smallValueTolerance && state.outletPressure < state.gasSurfacePressure) {
-        double inletMassFlowRate = state.cells[state.lastCell - 1].MR;
-        double gasMassFlowRate = state.cells[state.lastCell - 1].MR - state.cells[state.lastCell - 1].MliqiniR;
-        double rholc = state.cells[state.lastCell].fluicol.MasEspFlu(state.cells[state.lastCell].pres, state.cells[state.lastCell].temp);
-        double betEF = state.cells[state.lastCell].bet;
-        double quality = fabs(gasMassFlowRate / inletMassFlowRate);
+    if (state.arq.chokep.abertura[0] <= 0.6 && state.arq.chokep.abertura[0] > (*state.vg1dSP).localtiny && state.presfim < state.pGSup) {
+        double masentrada = state.celula[state.ncel - 1].MR;
+        double massgas = state.celula[state.ncel - 1].MR - state.celula[state.ncel - 1].MliqiniR;
+        double rholc = state.celula[state.ncel].fluicol.MasEspFlu(state.celula[state.ncel].pres, state.celula[state.ncel].temp);
+        double betEF = state.celula[state.ncel].bet;
+        double tit = fabs(massgas / masentrada);
 
-        double liquidJouleThomson = (1. - betEF) * state.cells[state.lastCell].flui.JTL(state.cells[state.lastCell].pres, state.cells[state.lastCell].temp) - betEF / rholc;
-        double gasJouleThomson = state.cells[state.lastCell].flui.JTG(state.cells[state.lastCell].pres, state.cells[state.lastCell].temp);
-        state.surfaceTemperature = state.cells[state.lastCell].temp + ((1. - quality) * liquidJouleThomson + quality * gasJouleThomson) * (state.cells[state.lastCell].pres - state.cells[state.lastCell].pres);
+        double jtlM = (1. - betEF) * state.celula[state.ncel].flui.JTL(state.celula[state.ncel].pres, state.celula[state.ncel].temp) - betEF / rholc;
+        double jtgM = state.celula[state.ncel].flui.JTG(state.celula[state.ncel].pres, state.celula[state.ncel].temp);
+        state.tempSup = state.celula[state.ncel].temp + ((1. - tit) * jtlM + tit * jtgM) * (state.celula[state.ncel].pres - state.celula[state.ncel].pres);
 
     } else
-        state.surfaceTemperature = state.cells[state.lastCell - 1].temp;
+        state.tempSup = state.celula[state.ncel - 1].temp;
 }
 
 } // namespace sisprod::thermal

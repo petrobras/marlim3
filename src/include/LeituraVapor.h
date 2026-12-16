@@ -435,7 +435,7 @@ class LerVap {
     int escorregaTran;
     int tabRSPB;
 
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
 
     /*
      * Default constructor
@@ -445,7 +445,7 @@ class LerVap {
     /*
      * Parameterized constructor
      */
-    LerVap(const string IMPFILE, SimulationContext *context);
+    LerVap(const string IMPFILE, SimulationContext *Vvg1dSP);
 
     /*
      * Copy constructor

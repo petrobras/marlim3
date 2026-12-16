@@ -17,26 +17,26 @@ namespace sisprod::fluidtracking {
 /// Scalars are held by reference so each transport reads them only when its
 /// selected fluid model and tracking options require them.
 struct FluidTrackingState {
-    Cel *&cells;                          // celula
-    int &lastCell;                        // ncel
-    Ler &input;                           // arq
-    SimulationContext *&globals;                  // simulationContext
-    int &endNode;                         // noextremo
-    double &inletPressure;                // presE
-    double &inletTemperature;             // tempE
-    double &inletComplementaryFraction;   // betaE
-    int &trackGasOilRatio;                // trackRGO
-    int &trackGasGravity;                 // trackDeng
-    int &compositionalRefreshCounter;     // kontaRenovaComp
+    Cel *&celula;                          // celula
+    int &ncel;                        // ncel
+    Ler &arq;                           // arq
+    SimulationContext *&vg1dSP;                  // simulationContext
+    int &noextremo;                         // noextremo
+    double &presE;                // presE
+    double &tempE;             // tempE
+    double &betaE;   // betaE
+    int &trackRGO;                // trackRGO
+    int &trackDeng;                 // trackDeng
+    int &kontaRenovaComp;     // kontaRenovaComp
 
     /// Iteration indicator used to choose the density-correction reference cell.
-    const int &steadyIteration;
+    const int &iterperm;
 };
 
 /// Updates cell and accessory gas-density corrections. The iteration indicator
 /// selects cell i or i - 1 only when density correction is enabled.
-void correctGasSpecificGravity(Cel *const &cells, const Ler &input,
-                               const int &steadyIteration, int i);
+void correctGasSpecificGravity(Cel *const &celula, const Ler &input,
+                               const int &iterperm, int i);
 
 /// Transports gas-oil ratio, gas specific gravity, CO2 fraction, API gravity,
 /// water content and density, and dead-oil viscosities as enabled by the fluid

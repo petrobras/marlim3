@@ -14,9 +14,9 @@ struct SteadyStateSearchState {
 
     /// Holdup guess carried between search attempts -- SProd::steadySearch.holdupGuess.
     /// Read only.
-    const double &holdupGuess;
+    const double &chuteHol;
     /// Reverse-flow network fluid -- SProd::steadySearch.reverseNetworkFluid. Read only.
-    const ProFlu &reverseNetworkFluid;
+    const ProFlu &fluiRevRede;
     /// Whether this steady solve runs in reverse -- SProd::steadySearch.steadyReverseFlow. Written.
     bool &reverseSteady;
 };
@@ -55,11 +55,11 @@ struct SteadyStateSearchState {
 /// Searches the standard source flow rate in m3/day between fixed production pressures.
 /// Uses maximumFlowRate when positive and carries the network iteration count.
 [[nodiscard]] double searchProductionPressureToPressure(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double massFlowRateGuess,
-                                                        double maximumFlowRate = 0., int iterationCount = 0);
+                                                        double maxvaz = 0., int iterationCount = 0);
 
 /// Searches the standard source flow rate in m3/day between fixed pressures using the reverse march.
 [[nodiscard]] double searchReverseProductionPressureToPressure(const SteadyStateSearchState &state, const SteadyDependencies &dependencies,
-                                                               double massFlowRateGuess, double maximumFlowRate = 0.,
+                                                               double massFlowRateGuess, double maxvaz = 0.,
                                                                int iterationCount = 0);
 
 /// Searches the standard source flow rate in m3/day between fixed pressures with a surface choke.
@@ -68,7 +68,7 @@ struct SteadyStateSearchState {
 
 /// Searches the standard source flow rate in m3/day between fixed pressures with a closed outlet.
 [[nodiscard]] double searchProductionPressureToPressureTertiary(const SteadyStateSearchState &state, const SteadyDependencies &dependencies,
-                                                                double massFlowRateGuess, double maximumFlowRate = 0.);
+                                                                double massFlowRateGuess, double maxvaz = 0.);
 
 /// Searches gas-line pressure in kgf/cm2 for a prescribed injection flow rate.
 /// Updates gas-line state and returns the pressure or a convergence failure sentinel.

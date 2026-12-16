@@ -104,7 +104,7 @@ void computeMaximumSeparatorPressure(const GasLiftState &state);
 /// Moves the injection pressure towards the unloading flow band through the selected valve, within the unloading's
 /// injection pressures: down when the flow is above the band with the separator pressure at its maximum and gas
 /// entering the gas line, up when the flow is below the band with the separator pressure at its minimum.
-void correctInjectionPressure(const GasLiftState &state, double flowRate, int valveIndex);
+void correctInjectionPressure(const GasLiftState &state, double flowRate, int ivalv);
 
 /// Corrects the separator pressure towards the unloading flow band through the selected valve, within the
 /// unloading's pressures, while the column's last cell but one holds completion fluid; once it holds none, lets the
@@ -114,8 +114,8 @@ void correctSeparatorPressure(const GasLiftState &state, double flowRate, int va
 /// The pressure correction the unloading control applies for one valve, in kgf/cm^2 and with the given sign: the
 /// dynamic pressure, at the valve's throat, of the completion-fluid flow that separates maximumFlowRate from factor
 /// times the controlled unloading flow rate. Primes the valve's choke with its gas cell's pressure and temperature.
-[[nodiscard]] double unloadingPressureCorrection(const GasLiftState &state, double maximumFlowRate, int valveIndex,
-                                                 double factor, int sign);
+[[nodiscard]] double unloadingPressureCorrection(const GasLiftState &state, double maximumFlowRate, int ivalv,
+                                                 double factor, int sinal);
 
 /// Solves one unloading step from the interface cell to the end of the gas line: marches the pressure through the
 /// friction and the head of each half cell's gas and completion-fluid parts, updates the discharge temperatures, and
@@ -153,7 +153,7 @@ void copyPhaseToRightNeighbour(const Cel &cell, Cel &right);
 
 /// Walks a pressure towards a target by kRelaxationDownFactor or kRelaxationUpFactor per step, without overshooting
 /// it. The two factors are not each other's inverse.
-void relaxTowards(double &pressure, double target);
+void relaxTowards(double &pres, double target);
 
 /// A pressure correction of the unloading control, limited to kMaximumUnloadingCorrectionPerSecond of the pressure
 /// it corrects per second of the step, with its sign.
@@ -232,15 +232,15 @@ void marchSteadyGasTemperature(const GasLiftState &state, int cellIndex);
 
 /// The steady gas temperature of a cell inside the column-annulus coupling, and the properties its heat
 /// transfer is computed with.
-void coupledSteadyGasTemperature(const GasLiftState &state, int cellIndex);
+void coupledSteadyGasTemperature(const GasLiftState &state, int i);
 
 /// One valve's gas mass source at steady state. Under a flow-rate condition,
 /// an equal share of the injection flow rate; under a pressure condition, what
 /// the valve's choke passes from the casing pressure, if the casing is above
 /// the production line.
-void setSteadyValveGasMassSource(const GasLiftState &state, int valveIndex, int valveCount, double casingTemperature,
+void setSteadyValveGasMassSource(const GasLiftState &state, int valveIndex, int nvalv, double casingTemperature,
                                  InjectionFlowRateCondition);
-void setSteadyValveGasMassSource(const GasLiftState &state, int valveIndex, int valveCount, double casingTemperature,
+void setSteadyValveGasMassSource(const GasLiftState &state, int valveIndex, int valveCount, double tempRev,
                                  InjectionPressureCondition);
 
 /// Clamps a gas cell's temperature to the physical range and copies it to the
@@ -282,10 +282,10 @@ template <ValveFluids fluids>
 /// the tubing pressure are gauge pressures in psi, and the bottom-hole temperature is in degrees Fahrenheit; the
 /// calibration temperature comes in degrees Celsius and the external diameter in metres. valveRatio is the throat
 /// area over the bellows area.
-[[nodiscard]] double calibratedValveOpeningFraction(double calibrationPressure, double calibrationTemperature,
-                                                    double valveOpeningPressure, double tubingPressure,
-                                                    double externalDiameter, double throatArea, double valveRatio,
-                                                    double bottomHoleTemperatureFahrenheit);
+[[nodiscard]] double calibratedValveOpeningFraction(double PCal, double TCal,
+                                                    double PVO, double PT,
+                                                    double dextern, double areagarg, double Rvalv,
+                                                    double Temp);
 
 /// The temperature of the gas a valve injects into its production cell: the valve's discharge temperature while the
 /// valve flows, the cell's own otherwise, and never below kMinimumTemperatureCelsius.

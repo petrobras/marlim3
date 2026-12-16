@@ -191,7 +191,7 @@ class celrad {
     double pBolha;
     double BSW;
 
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
 
     celrad();
 
@@ -201,7 +201,7 @@ class celrad {
            double vzD1, double vdh, double vsL, double vsW, double vsLRes, double vsWRes, double vsWPoc,
            double vsatConata, const double vip, tabelaPemRelOA vkRelOA, tabelaPemRelOG vkRelOG,
            tabelaPresCapOA vpcOA, tabelaPresCapGO vpcGO,
-           ProFluCol vfluc, ProFlu vflup, celrad *vcelL, celrad *vcelR, SimulationContext *context);
+           ProFluCol vfluc, ProFlu vflup, celrad *vcelL, celrad *vcelR, SimulationContext *Vvg1dSP);
     celrad(const celrad &); // construtor por copia
     celrad &operator=(const celrad &);
     double interpolaTabela(int nserie, double valx, double *x, double *y);

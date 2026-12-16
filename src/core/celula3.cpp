@@ -3,7 +3,7 @@
 #include "Leitura.h"
 #include "UnitConversions.h"
 
-Cel::Cel(SimulationContext *context, const DadosGeo vdutoL, const DadosGeo vduto,
+Cel::Cel(SimulationContext *Vvg1dSP, const DadosGeo vdutoL, const DadosGeo vduto,
          const DadosGeo vdutoR,
          const ProFlu vflui, const ProFluCol vfluicol,
          const double vtempL, const double vtemp,
@@ -60,12 +60,12 @@ Cel::Cel(SimulationContext *context, const DadosGeo vdutoL, const DadosGeo vduto
     agua_consumida_massa = 0.;
     gas_consumido_massa = 0.;
 
-    waterMassConsumedByHydratesThisStep = 0.;
-    gasMassConsumedByHydratesThisStep = 0.;
+    agua_consumida_massa_step = 0.;
+    gas_consumido_massa_step = 0.;
 
     massa_hidrato = 0.0;
 
-    simulationContext = context;
+    vg1dSP = Vvg1dSP;
     dutoL = vdutoL;
     duto = vduto;
     dutoR = vdutoR;
@@ -215,8 +215,8 @@ Cel::Cel(SimulationContext *context, const DadosGeo vdutoL, const DadosGeo vduto
         term2R = 0.;
     }
     double localtinyTemp;
-    if (simulationContext != 0)
-        localtinyTemp = (*simulationContext).smallValueTolerance;
+    if (vg1dSP != 0)
+        localtinyTemp = (*vg1dSP).localtiny;
     else
         localtinyTemp = 1e-9;
     if (fabs(alf) >= localtinyTemp && fabs(alf) <= 1 - localtinyTemp)
@@ -459,8 +459,8 @@ Cel::Cel(const Cel &vcel) : TL(2), local(2, 6) { // construtor por copia
     agua_consumida_massa = vcel.agua_consumida_massa;
     gas_consumido_massa = vcel.gas_consumido_massa;
 
-    waterMassConsumedByHydratesThisStep = vcel.waterMassConsumedByHydratesThisStep;
-    gasMassConsumedByHydratesThisStep = vcel.gasMassConsumedByHydratesThisStep;
+    agua_consumida_massa_step = vcel.agua_consumida_massa_step;
+    gas_consumido_massa_step = vcel.gas_consumido_massa_step;
 
     // modeloIII
 	kH=vcel.kH; //alteracao hidratos modelo 3
@@ -485,7 +485,7 @@ Cel::Cel(const Cel &vcel) : TL(2), local(2, 6) { // construtor por copia
     mu_base_liq = vcel.mu_base_liq;
     mu_slurry = vcel.mu_slurry;
 
-    simulationContext = vcel.simulationContext;
+    vg1dSP = vcel.vg1dSP;
     dutoL = vcel.dutoL;
     duto = vcel.duto;
     dutoR = vcel.dutoR;
@@ -862,8 +862,8 @@ Cel &Cel::operator=(const Cel &vcel) {
         agua_consumida_massa = vcel.agua_consumida_massa;
         gas_consumido_massa = vcel.gas_consumido_massa;
 
-        waterMassConsumedByHydratesThisStep = vcel.waterMassConsumedByHydratesThisStep;
-        gasMassConsumedByHydratesThisStep = vcel.gasMassConsumedByHydratesThisStep;
+        agua_consumida_massa_step = vcel.agua_consumida_massa_step;
+        gas_consumido_massa_step = vcel.gas_consumido_massa_step;
 
         // modeloIII
 	    kH=vcel.kH; //alteracao hidratos modelo 3
@@ -887,7 +887,7 @@ Cel &Cel::operator=(const Cel &vcel) {
         mu_slurry = vcel.mu_slurry;
         hidratado=vcel.hidratado;
 
-        simulationContext = vcel.simulationContext;
+        vg1dSP = vcel.vg1dSP;
         dutoL = vcel.dutoL;
         duto = vcel.duto;
         dutoR = vcel.dutoR;
@@ -1274,7 +1274,7 @@ void Cel::avancalf(int &reinicia, int ncel) {
     double convec = 0.;
     double term1Mass = 0.;
     dt1 = dt;
-    if (alf <= (*simulationContext).condensationVoidFractionThreshold && transmassR < 0.) {
+    if (alf <= (*vg1dSP).CritCond && transmassR < 0.) {
         transmassR = 0.;
         FonteMudaFase = 0.;
     }
@@ -1321,33 +1321,33 @@ void Cel::avancalf(int &reinicia, int ncel) {
         CoefDTL = 0.;
         coefTransBet = 0.;
     }
-    if (term1Mass > 0 && alfini > 1 - (*simulationContext).smallValueTolerance)
+    if (term1Mass > 0 && alfini > 1 - (*vg1dSP).localtiny)
         term1Mass = 0.;
-    if (term1Mass < 0 && alfini < (*simulationContext).smallValueTolerance)
+    if (term1Mass < 0 && alfini < (*vg1dSP).localtiny)
         term1Mass = 0.;
 
     alf = alfini +
           (term1Mass / (1 + CoefDTR / (rpC * duto.area))) * dt;
 
-    if (((alf <= (*simulationContext).smallValueTolerance) && (alf >= -(*simulationContext).smallValueTolerance)) ||
+    if (((alf <= (*vg1dSP).localtiny) && (alf >= -(*vg1dSP).localtiny)) ||
         ((alf <= 1e-3) && (alf >= -1e-3) && (fabs(QG) / duto.area) <= 1e-2)) {
         alf = fabs(0.);
-    } else if (alf < -(*simulationContext).smallValueTolerance) {
+    } else if (alf < -(*vg1dSP).localtiny) {
         double dtaux;
         dtaux = -alfini / (term1Mass / (1 + CoefDTR / (rpC * duto.area)));
-        if (reinicia == 0 && jmix > (*simulationContext).fractionRestartVelocityThreshold) {
+        if (reinicia == 0 && jmix > (*vg1dSP).CritDTMin) {
             dt1 = dtaux;
             reiniciaAlf = -1;
             alf = fabs(0.);
         } else
             alfIter = alf = fabs(0.);
-    } else if (((alf >= (1. - (*simulationContext).smallValueTolerance) && alf <= (1. + (*simulationContext).smallValueTolerance))) ||
+    } else if (((alf >= (1. - (*vg1dSP).localtiny) && alf <= (1. + (*vg1dSP).localtiny))) ||
                ((alf >= (1. - 1e-3) && alf <= (1. + 1e-3)) && (fabs(QL) / duto.area) <= 1e-2)) {
         alf = 1.;
-    } else if (alf > (1. + (*simulationContext).smallValueTolerance)) {
+    } else if (alf > (1. + (*vg1dSP).localtiny)) {
         double dtaux;
         dtaux = (1. - alfini) / (term1Mass / (1 + CoefDTR / (rpC * duto.area)));
-        if (reinicia == 0 && jmix > (*simulationContext).fractionRestartVelocityThreshold) {
+        if (reinicia == 0 && jmix > (*vg1dSP).CritDTMin) {
             dt1 = dtaux;
             reiniciaAlf = -1;
             alf = 1.;
@@ -1371,47 +1371,47 @@ void Cel::avancbet(int &reinicia, int ncel) {
     dt2 = dt;
 
     if (posic < ncel) {
-        if (alfini <= 1. - (*simulationContext).smallValueTolerance) {
+        if (alfini <= 1. - (*vg1dSP).localtiny) {
             convec = MliqCR / dx - MliqC / dx;
             term1Mass = (-convec + fator1 * betini * alf / dt - fator1 * betini * alfini / dt + fontemassCR / dx) / (fator1 - fator1 * alfini);
         } else
             term1Mass = 0.;
     } else {
         double dxncel = 1. * dx;
-        if (alfini <= 1. - (*simulationContext).smallValueTolerance) {
+        if (alfini <= 1. - (*vg1dSP).localtiny) {
             convec = (-MliqC / dx) / dxncel;
             term1Mass = (-convec + fator1 * betini * (alf - alfini) / dt + fontemassCR / dx) / (fator1 * (1 - alfini));
         } else
             term1Mass = 0.;
     }
 
-    if (term1Mass > 0 && betini > 1 - (*simulationContext).smallValueTolerance)
+    if (term1Mass > 0 && betini > 1 - (*vg1dSP).localtiny)
         term1Mass = 0.;
-    if (term1Mass < 0 && betini < (*simulationContext).smallValueTolerance)
+    if (term1Mass < 0 && betini < (*vg1dSP).localtiny)
         term1Mass = 0.;
     bet = betini + term1Mass * dt;
 
-    if (alfini >= 1 - (*simulationContext).smallValueTolerance)
+    if (alfini >= 1 - (*vg1dSP).localtiny)
         bet = 0.;
 
-    if (((bet <= (*simulationContext).smallValueTolerance) && (bet >= -(*simulationContext).smallValueTolerance))) {
+    if (((bet <= (*vg1dSP).localtiny) && (bet >= -(*vg1dSP).localtiny))) {
         bet = fabs(0.);
-    } else if (bet < -(*simulationContext).smallValueTolerance) {
+    } else if (bet < -(*vg1dSP).localtiny) {
         double dtaux;
 
         dtaux = -betini / term1Mass;
-        if (reinicia == 0 && jmix > (*simulationContext).fractionRestartVelocityThreshold) {
+        if (reinicia == 0 && jmix > (*vg1dSP).CritDTMin) {
             dt2 = dtaux;
             reiniciaBet = -1;
             bet = fabs(0.);
         } else
             bet = fabs(0.);
-    } else if ((bet >= (1. - (*simulationContext).smallValueTolerance) && bet <= (1. + (*simulationContext).smallValueTolerance))) {
+    } else if ((bet >= (1. - (*vg1dSP).localtiny) && bet <= (1. + (*vg1dSP).localtiny))) {
         bet = 1.;
-    } else if (bet > (1. + (*simulationContext).smallValueTolerance)) {
+    } else if (bet > (1. + (*vg1dSP).localtiny)) {
         double dtaux;
         dtaux = (1. - betini) / term1Mass;
-        if (reinicia == 0 && jmix > (*simulationContext).fractionRestartVelocityThreshold) {
+        if (reinicia == 0 && jmix > (*vg1dSP).CritDTMin) {
             dt2 = dtaux;
             reiniciaBet = -1;
             bet = 1.;
@@ -1534,7 +1534,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
                 }
                 drhoLdp = (rpL - rholdp) / (0.001 * presL);
 
-                if (alfLini <= (*simulationContext).condensationVoidFractionThreshold && transmassL < 0.)
+                if (alfLini <= (*vg1dSP).CritCond && transmassL < 0.)
                     transmassL = 0.;
 
                 local[0][0] = -dxL * (1 / rhogL - 1 / rpL) * DTransDxLp;
@@ -1625,7 +1625,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
             	alfM=alf;
             	rhogM=rhogC;
             }
-            if (alfM > (*simulationContext).smallValueTolerance)
+            if (alfM > (*vg1dSP).localtiny)
                 ugL /= (alfM*rhogM);
             else
                 ugL = 0.;
@@ -1635,7 +1635,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
             	alfJ=alfR;
             	rhogJ=rhogR;
             }
-            if (alfJ > (*simulationContext).smallValueTolerance)
+            if (alfJ > (*vg1dSP).localtiny)
                 ugR /= (alfJ*rhogJ);
             else
                 ugR = 0.;
@@ -1645,7 +1645,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
             if(ulL<0.){
             	rholM=rholC;
             }
-            if ((1. - alf) > (*simulationContext).smallValueTolerance)
+            if ((1. - alf) > (*vg1dSP).localtiny)
                 ulL /= ((1. - alfM)*rholM);
             else
                 ulL = 0.;
@@ -1654,7 +1654,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
             if(ulR<0.){
             	rholJ=rholR;
             }
-            if ((1. - alfJ) > (*simulationContext).smallValueTolerance)
+            if ((1. - alfJ) > (*vg1dSP).localtiny)
                 ulR /= ((1. - alfJ)*rholJ);
             else
                 ulR = 0.;
@@ -1959,7 +1959,7 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
                 local[1][3] = 1.;
                 local[1][4] = 0.;
                 local[1][5] = 0.;
-                if (((*simulationContext).networkTransientEnabled == 0 || noextremo == 1) && corrigeContSep == 1) {
+                if (((*vg1dSP).chaveredeT == 0 || noextremo == 1) && corrigeContSep == 1) {
                     double dxmed = 0.5 * dx;
                     double j1;
 
@@ -2248,23 +2248,23 @@ void Cel::GeraLocal(double presfim, int masChkSup, int ncel, double razareativa,
 void Cel::avancPig(int &reinicia) {
     razPig = (razPigini * dx + velPig * dt) / dx;
 
-    if (((razPig <= (*simulationContext).smallValueTolerance) && (razPig >= -(*simulationContext).smallValueTolerance)))
+    if (((razPig <= (*vg1dSP).localtiny) && (razPig >= -(*vg1dSP).localtiny)))
         razPig = 0;
-    else if (razPig < -(*simulationContext).smallValueTolerance) {
+    else if (razPig < -(*vg1dSP).localtiny) {
         double dtaux;
         dtaux = -razPigini * dx / velPig;
-        if (dtaux > (*simulationContext).smallValueTolerance) {
+        if (dtaux > (*vg1dSP).localtiny) {
             dtPig = dtaux;
             reiniciaPig = -1;
             razPig = fabs(0.);
         } else
             razPig = fabs(0.);
-    } else if ((razPig >= (1. - (*simulationContext).smallValueTolerance) && razPig <= (1. + (*simulationContext).smallValueTolerance))) {
+    } else if ((razPig >= (1. - (*vg1dSP).localtiny) && razPig <= (1. + (*vg1dSP).localtiny))) {
         razPig = 1.;
-    } else if (razPig > (1. + (*simulationContext).smallValueTolerance)) {
+    } else if (razPig > (1. + (*vg1dSP).localtiny)) {
         double dtaux;
         dtaux = (1. - razPigini) * dx / velPig;
-        if (dtaux > (*simulationContext).smallValueTolerance) {
+        if (dtaux > (*vg1dSP).localtiny) {
             dtPig = dtaux;
             reiniciaPig = -1;
             razPig = 1.;
@@ -2275,10 +2275,10 @@ void Cel::avancPig(int &reinicia) {
 
 void Cel::avancalfPig() {
     double term1Mass = 0.;
-    if (alf <= (*simulationContext).smallValueTolerance) {
+    if (alf <= (*vg1dSP).localtiny) {
         alfPigD = 0.;
         alfPigE = 0.;
-    } else if (alf >= (1. - (*simulationContext).smallValueTolerance)) {
+    } else if (alf >= (1. - (*vg1dSP).localtiny)) {
         alfPigD = 1.;
         alfPigE = 1.;
     } else {
@@ -2299,7 +2299,7 @@ void Cel::avancalfPig() {
                               (dTtemp)*ativaDeri;
             }
 
-            if (RazAreaPig > (*simulationContext).smallValueTolerance) {
+            if (RazAreaPig > (*vg1dSP).localtiny) {
                 double areagarg = RazAreaPig * duto.area;
                 double rlm = (1. - alfPigEini) * ((1 - betPigEini) * rpC + betPigEini * rcC) +
                              alfPigEini * flui.MasEspGas(pres, temp);
@@ -2311,7 +2311,7 @@ void Cel::avancalfPig() {
             double fontepigL = VazaPig * (1. - alfPigEini) * (1. - betPigEini) * rpC;
             double fontepigC = VazaPig * (1. - alfPigEini) * (betPigEini)*rcC;
 
-            if (razPig <= (1. - (*simulationContext).smallValueTolerance)) {
+            if (razPig <= (1. - (*vg1dSP).localtiny)) {
                 double rlm = (1 - betPigDini) * rpC + betPigDini * rcC;
 
                 double fator1 = 1. - (rcC - rpC) * betPigDini / rlm;
@@ -2371,7 +2371,7 @@ void Cel::avancalfPig() {
                 termoDrholT = (duto.area * (1. - alf) * (1 - bet) / rpC) * ((rpC - flui.MasEspLiq(presini, temp * 0.999)) / (0.001 * temp)) *
                               (dTtemp)*ativaDeri;
             }
-            if (RazAreaPig > (*simulationContext).smallValueTolerance) {
+            if (RazAreaPig > (*vg1dSP).localtiny) {
                 double areagarg = RazAreaPig * duto.area;
                 double rlm = (alfPigDini) * ((1 - betPigDini) * rpC + betPigDini * rcC) +
                              alfPigDini * flui.MasEspGas(pres, temp);
@@ -2383,7 +2383,7 @@ void Cel::avancalfPig() {
             double fontepigL = -VazaPig * (1. - alfPigDini) * (1. - betPigDini) * rpC;
             double fontepigC = -VazaPig * (1. - alfPigDini) * (betPigDini)*rcC;
 
-            if (razPig >= (*simulationContext).smallValueTolerance) {
+            if (razPig >= (*vg1dSP).localtiny) {
 
                 double rlm = (1 - betPigEini) * rpC + betPigEini * rcC;
 
@@ -2437,16 +2437,16 @@ void Cel::avancbetPig() {
     double term1Mass = 0.;
 
     double fator1 = rcC * duto.area;
-    if (bet <= (*simulationContext).smallValueTolerance) {
+    if (bet <= (*vg1dSP).localtiny) {
         betPigD = 0.;
         betPigE = 0.;
-    } else if (bet >= (1. - (*simulationContext).smallValueTolerance)) {
+    } else if (bet >= (1. - (*vg1dSP).localtiny)) {
         betPigD = 1.;
         betPigE = 1.;
     } else {
         if (velPig >= 0.) {
             double fontepigC = VazaPig * (1. - alfPigEini) * (betPigEini)*rcC;
-            if (razPig <= (1. - (*simulationContext).smallValueTolerance)) {
+            if (razPig <= (1. - (*vg1dSP).localtiny)) {
                 double bet0 = betPigDini;
                 double bet1;
                 if (MliqiniR > 0)
@@ -2480,7 +2480,7 @@ void Cel::avancbetPig() {
             }
         } else {
             double fontepigC = -VazaPig * (1. - alfPigDini) * (betPigDini)*rcC;
-            if (razPig >= (*simulationContext).smallValueTolerance) {
+            if (razPig >= (*vg1dSP).localtiny) {
                 double bet0;
                 if (Mliqini > 0)
                     bet0 = betLini;
@@ -2928,22 +2928,22 @@ void Cel::GeraLocalExplicito(double presfim, int masChkSup, int ncel, double raz
             Amed = AC;
 
         double ugL = vexpi * ((ML - MliqiniL) / (rhogL)) / AL;
-        if (alfL > (*simulationContext).smallValueTolerance)
+        if (alfL > (*vg1dSP).localtiny)
                 ugL /= alfL;
         else
                 ugL = 0.;
         double ugR = vexpi * ((MR - MliqiniR) / (rhogR)) / AR;
-        if (alfR > (*simulationContext).smallValueTolerance)
+        if (alfR > (*vg1dSP).localtiny)
                 ugR /= alfR;
         else
                 ugR = 0.;
         double ulL = vexpi * ((Mliqini) / (rholC)) / AC;
-        if ((1. - alf) > (*simulationContext).smallValueTolerance)
+        if ((1. - alf) > (*vg1dSP).localtiny)
                 ulL /= (1. - alf);
         else
                 ulL = 0.;
         double ulR = vexpi * ((MliqiniR) / (rholR)) / AR;
-        if ((1. - alfR) > (*simulationContext).smallValueTolerance)
+        if ((1. - alfR) > (*vg1dSP).localtiny)
                 ulR /= (1. - alfR);
         else
                 ulR = 0.;
@@ -3218,7 +3218,7 @@ void Cel::GeraLocalExplicito(double presfim, int masChkSup, int ncel, double raz
                 local[1][3] = 1.;
                 local[1][4] = 0.;
                 local[1][5] = 0.;
-                if (((*simulationContext).networkTransientEnabled == 0 || noextremo == 1) && corrigeContSep == 1) {
+                if (((*vg1dSP).chaveredeT == 0 || noextremo == 1) && corrigeContSep == 1) {
                     double dxmed = 0.5 * dx;
                     double j1;
 

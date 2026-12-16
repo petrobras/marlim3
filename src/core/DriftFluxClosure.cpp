@@ -49,23 +49,23 @@ inline double ductArea(double diameter) {
 /// return a drift velocity whose sign contradicts the duct inclination, which
 /// is unphysical: buoyancy drives gas upward. All five correlations apply it.
 ///
-/// @param gasFlowRate      Volumetric gas flow rate.
-/// @param liquidFlowRate   Volumetric liquid flow rate.
-/// @param flowArea         Duct cross sectional area.
-/// @param inclinationAngle Duct inclination in radians, negative downward.
+/// @param ug1              Volumetric gas flow rate.
+/// @param ul1              Volumetric liquid flow rate.
+/// @param A1               Duct cross sectional area.
+/// @param tet              Duct inclination in radians, negative downward.
 /// @param ud               Drift velocity, corrected in place.
-inline void alignDriftWithInclination(double gasFlowRate, double liquidFlowRate, double flowArea,
-                                      double inclinationAngle, double &ud) {
-    const double superficialVelocity = fabs(gasFlowRate / flowArea) + fabs(liquidFlowRate / flowArea);
-    if (superficialVelocity < 0.01 && inclinationAngle > 0. && ud < 0.)
+inline void alignDriftWithInclination(double ug1, double ul1, double A1,
+                                      double tet, double &ud) {
+    const double superficialVelocity = fabs(ug1 / A1) + fabs(ul1 / A1);
+    if (superficialVelocity < 0.01 && tet > 0. && ud < 0.)
         ud = fabs(ud);
-    else if (superficialVelocity < 0.01 && inclinationAngle < 0. && ud > 0.)
+    else if (superficialVelocity < 0.01 && tet < 0. && ud > 0.)
         ud = -fabs(ud);
 }
 
 /// Darcy friction factor, Haaland estimate refined by Colebrook iteration.
 ///
-/// @param relativeRoughness Roughness divided by diameter.
+/// @param eps               Roughness divided by diameter.
 /// @param reynolds          Reynolds number, already floored away from zero.
 /// @return Darcy friction factor.
 ///
@@ -73,21 +73,21 @@ inline void alignDriftWithInclination(double gasFlowRate, double liquidFlowRate,
 /// than 1e-3, with no bound on its count. If the iterate turns into NaN the
 /// convergence delta does too, and a NaN comparison is false, so the loop
 /// exits.
-double darcyFrictionFactor(double relativeRoughness, double reynolds) {
+double darcyFrictionFactor(double eps, double reynolds) {
     if (reynolds > 2400) { // turbulent flow regime
-        double frictionFactorEstimate =
-            (1 / (-18e-1 * log10(pow((relativeRoughness / (3.7)), 1.11) + (69e-1 / (reynolds + 1e-15)))));
-        frictionFactorEstimate *= frictionFactorEstimate; // Haaland.
-        double frictionFactor;
-        double convergenceDelta;
+        double valHalland =
+            (1 / (-18e-1 * log10(pow((eps / (3.7)), 1.11) + (69e-1 / (reynolds + 1e-15)))));
+        valHalland *= valHalland; // Haaland.
+        double fat;
+        double dif;
         do {
-            const double colebrookDenominator =
-                -2 * log10(((relativeRoughness) / 3.7) + 2.51 / ((reynolds + 1e-15) * sqrt(abs(frictionFactorEstimate))));
-            frictionFactor = 1 / (colebrookDenominator * colebrookDenominator); // Colebrook.
-            convergenceDelta = abs(frictionFactor - frictionFactorEstimate);
-            frictionFactorEstimate = frictionFactor;
-        } while (convergenceDelta >= 1e-3);
-        return frictionFactor;
+            const double den =
+                -2 * log10(((eps) / 3.7) + 2.51 / ((reynolds + 1e-15) * sqrt(abs(valHalland))));
+            fat = 1 / (den * den); // Colebrook.
+            dif = abs(fat - valHalland);
+            valHalland = fat;
+        } while (dif >= 1e-3);
+        return fat;
     }
     return 64. / (reynolds); // 16.
 }
@@ -114,104 +114,104 @@ double darcyFrictionFactor(double relativeRoughness, double reynolds) {
 ///       downwardFlowSign would stop flipping for downward low Froude flow.
 ///       Direction is handled by downwardFlowSign, factor C4 of the published
 ///       model.
-void bhagwatGhajarCore(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                       double reynolds, double gasFlowRate, double liquidFlowRate, double diameter,
-                       double roughness, double inclinationAngle, double &c0, double &ud,
-                       double horizontalDriftSign) {
-    const double flowArea = ductArea(diameter);
-    const double mixtureDensity = voidFraction * gasDensity + (1. - voidFraction) * liquidDensity;
+void bhagwatGhajarCore(double rhol, double rhog, double tensup, double alf,
+                       double reynolds, double gasFlowRate, double ul1, double diameter,
+                       double rug, double tet, double &c0, double &ud,
+                       double correcHor) {
+    const double A1 = ductArea(diameter);
+    const double mixtureDensity = alf * rhog + (1. - alf) * rhol;
 
 
-    const double froudeNumber = sqrt(gasDensity / (liquidDensity - gasDensity)) * ((gasFlowRate) / flowArea) / sqrt(9.81 * diameter * cos(inclinationAngle));
-    const double massQuality = (gasDensity * fabs(gasFlowRate) / flowArea) / ((gasDensity * fabs(gasFlowRate) / flowArea) + (liquidDensity * fabs(liquidFlowRate) / flowArea));
-    const double noSlipGasFraction = (fabs(gasFlowRate) / flowArea) / ((fabs(gasFlowRate) / flowArea) + (fabs(liquidFlowRate) / flowArea));
+    const double Froude = sqrt(rhog / (rhol - rhog)) * ((gasFlowRate) / A1) / sqrt(9.81 * diameter * cos(tet));
+    const double massQuality = (rhog * fabs(gasFlowRate) / A1) / ((rhog * fabs(gasFlowRate) / A1) + (rhol * fabs(ul1) / A1));
+    const double noSlipGasFraction = (fabs(gasFlowRate) / A1) / ((fabs(gasFlowRate) / A1) + (fabs(ul1) / A1));
 
-    const double relativeRoughness = roughness / diameter;
+    const double eps = rug / diameter;
 
     if (reynolds < 0.0000001)
         reynolds = 0.0000001;
-    const double frictionFactor = darcyFrictionFactor(relativeRoughness, reynolds);
+    const double fat = darcyFrictionFactor(eps, reynolds);
 
-    double densityRatioSquared = gasDensity / liquidDensity;
-    densityRatioSquared *= densityRatioSquared;
-    double scaledReynoldsSquared = reynolds / 1000;
-    scaledReynoldsSquared *= scaledReynoldsSquared;
-    const double distributionTerm1 = (2 - densityRatioSquared) / (1 + scaledReynoldsSquared);
-    const double distributionTerm2 = (pow(((1 + densityRatioSquared * cos(inclinationAngle)) / (1 + cos(inclinationAngle))), (1 - voidFraction) / 5.)) /
-             (1 + 1 / scaledReynoldsSquared);
-    const double ductShapeCoefficient = 0.2; // circular or annular duct; a rectangular one would be 0.4.
-    double ductShapeTerm = (ductShapeCoefficient - ductShapeCoefficient * sqrt(gasDensity / liquidDensity)) * (pow((2.6 - noSlipGasFraction), 0.15) - sqrt(frictionFactor)) * pow((1 - massQuality), 1.5);
-    if (gasFlowRate * liquidFlowRate < 0.)
-        ductShapeTerm = 0;
-    if (inclinationAngle >= -50 * std::numbers::pi / 180. && inclinationAngle <= 0 && froudeNumber <= 0.1)
-        ductShapeTerm = 0.0;
-    c0 = distributionTerm1 + distributionTerm2 + ductShapeTerm; // Distribution parameter.
+    double rgrl2 = rhog / rhol;
+    rgrl2 *= rgrl2;
+    double reymix2 = reynolds / 1000;
+    reymix2 *= reymix2;
+    const double termo1 = (2 - rgrl2) / (1 + reymix2);
+    const double termo2 = (pow(((1 + rgrl2 * cos(tet)) / (1 + cos(tet))), (1 - alf) / 5.)) /
+             (1 + 1 / reymix2);
+    const double C1 = 0.2; // circular or annular duct; a rectangular one would be 0.4.
+    double C01 = (C1 - C1 * sqrt(rhog / rhol)) * (pow((2.6 - noSlipGasFraction), 0.15) - sqrt(fat)) * pow((1 - massQuality), 1.5);
+    if (gasFlowRate * ul1 < 0.)
+        C01 = 0;
+    if (tet >= -50 * std::numbers::pi / 180. && tet <= 0 && Froude <= 0.1)
+        C01 = 0.0;
+    c0 = termo1 + termo2 + C01; // Distribution parameter.
 
-    const double mixtureViscosity = diameter * (fabs(gasFlowRate / flowArea) + fabs(liquidFlowRate / flowArea)) * mixtureDensity / reynolds;
-    const double inclinationFactor = (0.35 * sin(inclinationAngle) + 0.45 * cos(inclinationAngle));
-    const double buoyancyVelocityScale = sqrt((9.81 * diameter * (liquidDensity - gasDensity) / liquidDensity)) * sqrt(1 - voidFraction);
-    const double viscosityCorrection =
-        (mixtureViscosity / 0.001 > 10) ? pow((0.434 / (log10(mixtureViscosity / 0.001))), 0.15) : 1.0;
-    const double laplaceNumber = sqrt(surfaceTension / (9.81 * (liquidDensity - gasDensity))) / diameter;
-    const double laplaceCorrection =
-        (laplaceNumber < 0.025) ? pow((laplaceNumber / 0.025), 0.90) : 1.0;
-    const double downwardFlowSign =
-        (inclinationAngle >= -(50 * std::numbers::pi / 180.) && inclinationAngle < 0 && froudeNumber <= 0.1) ? -1.0 : 1.0;
-    ud = horizontalDriftSign * inclinationFactor * buoyancyVelocityScale * viscosityCorrection * laplaceCorrection * downwardFlowSign; // Drift velocity.
-    alignDriftWithInclination(gasFlowRate, liquidFlowRate, flowArea, inclinationAngle, ud);
+    const double viscl1 = diameter * (fabs(gasFlowRate / A1) + fabs(ul1 / A1)) * mixtureDensity / reynolds;
+    const double termoud1 = (0.35 * sin(tet) + 0.45 * cos(tet));
+    const double termoud2 = sqrt((9.81 * diameter * (rhol - rhog) / rhol)) * sqrt(1 - alf);
+    const double C2 =
+        (viscl1 / 0.001 > 10) ? pow((0.434 / (log10(viscl1 / 0.001))), 0.15) : 1.0;
+    const double La = sqrt(tensup / (9.81 * (rhol - rhog))) / diameter;
+    const double C3 =
+        (La < 0.025) ? pow((La / 0.025), 0.90) : 1.0;
+    const double C4 =
+        (tet >= -(50 * std::numbers::pi / 180.) && tet < 0 && Froude <= 0.1) ? -1.0 : 1.0;
+    ud = correcHor * termoud1 * termoud2 * C2 * C3 * C4; // Drift velocity.
+    alignDriftWithInclination(gasFlowRate, ul1, A1, tet, ud);
 }
 
 } // namespace
 
-void BhagwatGhajar(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                   double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                   double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                   double horizontalDriftSign) {
-    bhagwatGhajarCore(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-                      gasFlowRate, liquidFlowRate, diameter, roughness, inclinationAngle, c0, ud,
-                      horizontalDriftSign);
+void BhagwatGhajar(double rhol, double gasDensity, double tensup, double voidFraction,
+                   double mixtureReynolds, double reymixL, double gasFlowRate, double ul1,
+                   double diameter, double rug, double tet, double &c0, double &ud,
+                   double correcHor) {
+    bhagwatGhajarCore(rhol, gasDensity, tensup, voidFraction, mixtureReynolds,
+                      gasFlowRate, ul1, diameter, rug, tet, c0, ud,
+                      correcHor);
 }
 
-void BhagwatGhajarMod(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                      double mixtureReynolds, double liquidReynolds, double gasFlowRate,
-                      double liquidFlowRate, double diameter, double roughness, double inclinationAngle,
-                      double &c0, double &ud, double horizontalDriftSign) {
-    bhagwatGhajarCore(liquidDensity, gasDensity, surfaceTension, voidFraction, liquidReynolds,
-                      gasFlowRate, liquidFlowRate, diameter, roughness, inclinationAngle, c0, ud,
-                      horizontalDriftSign);
+void BhagwatGhajarMod(double rhol, double gasDensity, double tensup, double voidFraction,
+                      double reymix, double liquidReynolds, double gasFlowRate,
+                      double ul1, double diameter, double rug, double tet,
+                      double &c0, double &ud, double correcHor) {
+    bhagwatGhajarCore(rhol, gasDensity, tensup, voidFraction, liquidReynolds,
+                      gasFlowRate, ul1, diameter, rug, tet, c0, ud,
+                      correcHor);
 }
 
-void Choi(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-          double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-          double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-          double horizontalDriftSign) {
-    const double inclinationSign = inclinationSignOf(inclinationAngle);
-    const double flowArea = ductArea(diameter);
-    ud = horizontalDriftSign * inclinationSign * 0.0246 * cos(inclinationAngle) + 1.606 * pow(sisprod::kGravity * surfaceTension * (liquidDensity - gasDensity) / (liquidDensity * liquidDensity), 0.25) * sin(inclinationAngle);
-    c0 = 2. / (1 + pow(mixtureReynolds / 1000., 2.)) + (1.2 - 0.2 * sqrt(gasDensity / liquidDensity) * (1 - exp(-18 * voidFraction))) / (1 + pow(1000. / mixtureReynolds, 2.));
-    alignDriftWithInclination(gasFlowRate, liquidFlowRate, flowArea, inclinationAngle, ud);
+void Choi(double rhol, double rhog, double tensup, double alf,
+          double reymix, double reymixL, double ug1, double ul1,
+          double dia, double rug, double tet, double &c0, double &ud,
+          double correcHor) {
+    const double sinal = inclinationSignOf(tet);
+    const double A1 = ductArea(dia);
+    ud = correcHor * sinal * 0.0246 * cos(tet) + 1.606 * pow(sisprod::kGravity * tensup * (rhol - rhog) / (rhol * rhol), 0.25) * sin(tet);
+    c0 = 2. / (1 + pow(reymix / 1000., 2.)) + (1.2 - 0.2 * sqrt(rhog / rhol) * (1 - exp(-18 * alf))) / (1 + pow(1000. / reymix, 2.));
+    alignDriftWithInclination(ug1, ul1, A1, tet, ud);
 }
 
-void HibikiIshii(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                 double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                 double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                 double horizontalDriftSign) {
-    const double inclinationSign = inclinationSignOf(inclinationAngle);
-    const double flowArea = ductArea(diameter);
-    c0 = 1. + (1. - voidFraction) / (voidFraction + 4. * sqrt(gasDensity / liquidDensity));
-    ud = (horizontalDriftSign * inclinationSign * (1. - voidFraction) / (voidFraction + 4. * sqrt(gasDensity / liquidDensity))) * sqrt(sisprod::kGravity * fabs(sin(inclinationAngle)) * diameter * (liquidDensity - gasDensity) * (1. - voidFraction) / (0.015 * liquidDensity));
-    alignDriftWithInclination(gasFlowRate, liquidFlowRate, flowArea, inclinationAngle, ud);
+void HibikiIshii(double rhol, double rhog, double tensup, double alf,
+                 double reymix, double reymixL, double ug1, double ul1,
+                 double dia, double rug, double tet, double &c0, double &ud,
+                 double correcHor) {
+    const double sinal = inclinationSignOf(tet);
+    const double A1 = ductArea(dia);
+    c0 = 1. + (1. - alf) / (alf + 4. * sqrt(rhog / rhol));
+    ud = (correcHor * sinal * (1. - alf) / (alf + 4. * sqrt(rhog / rhol))) * sqrt(sisprod::kGravity * fabs(sin(tet)) * dia * (rhol - rhog) * (1. - alf) / (0.015 * rhol));
+    alignDriftWithInclination(ug1, ul1, A1, tet, ud);
 }
 
-void FrancaLahey(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
-                 double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                 double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                 double horizontalDriftSign) {
-    const double inclinationSign = inclinationSignOf(inclinationAngle);
+void FrancaLahey(double rhol, double rhog, double tensup, double alf,
+                 double reymix, double reymixL, double ug1, double ul1,
+                 double dia, double rug, double tet, double &c0, double &ud,
+                 double correcHor) {
+    const double sinal = inclinationSignOf(tet);
     c0 = 1.04;
-    ud = horizontalDriftSign * inclinationSign * 0.466;
-    const double flowArea = ductArea(diameter);
-    alignDriftWithInclination(gasFlowRate, liquidFlowRate, flowArea, inclinationAngle, ud);
+    ud = correcHor * sinal * 0.466;
+    const double A1 = ductArea(dia);
+    alignDriftWithInclination(ug1, ul1, A1, tet, ud);
 }
 
 namespace {
@@ -225,31 +225,31 @@ namespace {
 ///          ratio*x + (1 - ratio)*xMod, because rearranging it to
 ///          xMod + ratio*(x - xMod) is algebraically identical and rounds
 ///          differently.
-void blendAcrossInclination(double liquidDensity, double gasDensity, double surfaceTension,
-                            double voidFraction, double mixtureReynolds, double liquidReynolds,
-                            double gasFlowRate, double liquidFlowRate, double diameter,
-                            double roughness, double inclinationAngle, double &c0, double &ud,
-                            double horizontalDriftSign) {
-    if (fabs(inclinationAngle) < 5 * std::numbers::pi / 180.) {
-        BhagwatGhajar(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-                      liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness,
-                      inclinationAngle, c0, ud, horizontalDriftSign);
-    } else if (fabs(inclinationAngle) > 20 * std::numbers::pi / 180.) {
-        Choi(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-             liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness, inclinationAngle,
-             c0, ud, horizontalDriftSign);
+void blendAcrossInclination(double rhol, double rhog, double tensup,
+                            double alf, double reymix, double reymixL,
+                            double ug1, double ul1, double dia,
+                            double rug, double tet, double &c0, double &ud,
+                            double correcHor) {
+    if (fabs(tet) < 5 * std::numbers::pi / 180.) {
+        BhagwatGhajar(rhol, rhog, tensup, alf, reymix,
+                      reymixL, ug1, ul1, dia, rug,
+                      tet, c0, ud, correcHor);
+    } else if (fabs(tet) > 20 * std::numbers::pi / 180.) {
+        Choi(rhol, rhog, tensup, alf, reymix,
+             reymixL, ug1, ul1, dia, rug, tet,
+             c0, ud, correcHor);
     } else {
-        const double blendRatio = (fabs(inclinationAngle) - 5 * std::numbers::pi / 180.) / (15 * std::numbers::pi / 180.);
-        BhagwatGhajarMod(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-                         liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness,
-                         inclinationAngle, c0, ud, horizontalDriftSign);
-        const double c0BhagwatGhajarMod = c0;
-        const double udBhagwatGhajarMod = ud;
-        Choi(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-             liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness, inclinationAngle,
-             c0, ud, horizontalDriftSign);
-        c0 = blendRatio * c0 + (1. - blendRatio) * c0BhagwatGhajarMod;
-        ud = blendRatio * ud + (1. - blendRatio) * udBhagwatGhajarMod;
+        const double raz = (fabs(tet) - 5 * std::numbers::pi / 180.) / (15 * std::numbers::pi / 180.);
+        BhagwatGhajarMod(rhol, rhog, tensup, alf, reymix,
+                         reymixL, ug1, ul1, dia, rug,
+                         tet, c0, ud, correcHor);
+        const double c0temp = c0;
+        const double udtemp = ud;
+        Choi(rhol, rhog, tensup, alf, reymix,
+             reymixL, ug1, ul1, dia, rug, tet,
+             c0, ud, correcHor);
+        c0 = raz * c0 + (1. - raz) * c0temp;
+        ud = raz * ud + (1. - raz) * udtemp;
     }
 }
 
@@ -258,77 +258,77 @@ void blendAcrossInclination(double liquidDensity, double gasDensity, double surf
 /// Anything outside this set falls through and leaves c0 and ud exactly as the
 /// caller passed them. That fall-through is observable behaviour, which is also
 /// why the three regimes keep separate case sets instead of sharing one table.
-void applyCommonCorrelation(int correlationIndex, double liquidDensity, double gasDensity,
-                            double surfaceTension, double voidFraction, double mixtureReynolds,
-                            double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                            double diameter, double roughness, double inclinationAngle, double &c0,
-                            double &ud, double horizontalDriftSign) {
+void applyCommonCorrelation(int correlationIndex, double rhol, double rhog,
+                            double tensup, double alf, double reymix,
+                            double reymixL, double ug1, double ul1,
+                            double dia, double rug, double tet, double &c0,
+                            double &ud, double correcHor) {
     switch (correlationIndex) {
     case 0:
-        Choi(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-             liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness, inclinationAngle,
-             c0, ud, horizontalDriftSign);
+        Choi(rhol, rhog, tensup, alf, reymix,
+             reymixL, ug1, ul1, dia, rug, tet,
+             c0, ud, correcHor);
         break;
     case 1:
-        BhagwatGhajar(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-                      liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness,
-                      inclinationAngle, c0, ud, horizontalDriftSign);
+        BhagwatGhajar(rhol, rhog, tensup, alf, reymix,
+                      reymixL, ug1, ul1, dia, rug,
+                      tet, c0, ud, correcHor);
         break;
     case 4:
-        BhagwatGhajarMod(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-                         liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness,
-                         inclinationAngle, c0, ud, horizontalDriftSign);
+        BhagwatGhajarMod(rhol, rhog, tensup, alf, reymix,
+                         reymixL, ug1, ul1, dia, rug,
+                         tet, c0, ud, correcHor);
         break;
     case 5:
-        blendAcrossInclination(liquidDensity, gasDensity, surfaceTension, voidFraction,
-                               mixtureReynolds, liquidReynolds, gasFlowRate, liquidFlowRate,
-                               diameter, roughness, inclinationAngle, c0, ud, horizontalDriftSign);
+        blendAcrossInclination(rhol, rhog, tensup, alf,
+                               reymix, reymixL, ug1, ul1,
+                               dia, rug, tet, c0, ud, correcHor);
         break;
     }
 }
 
 } // namespace
 
-void C0UdDisperso(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
+void C0UdDisperso(double rhol, double gasDensity, double tensup, double voidFraction,
                   double mixtureReynolds, double liquidReynolds, double gasFlowRate, double liquidFlowRate,
-                  double diameter, double roughness, double inclinationAngle, double &c0, double &ud,
-                  double horizontalDriftSign, int estabCol, int correlationIndex) {
-    applyCommonCorrelation(correlationIndex, liquidDensity, gasDensity, surfaceTension, voidFraction,
+                  double diameter, double rug, double tet, double &c0, double &ud,
+                  double correcHor, int estabCol, int correlationIndex) {
+    applyCommonCorrelation(correlationIndex, rhol, gasDensity, tensup, voidFraction,
                            mixtureReynolds, liquidReynolds, gasFlowRate, liquidFlowRate, diameter,
-                           roughness, inclinationAngle, c0, ud, horizontalDriftSign);
+                           rug, tet, c0, ud, correcHor);
 }
 
-void C0UdAnularChurn(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
+void C0UdAnularChurn(double rhol, double gasDensity, double tensup, double voidFraction,
                      double mixtureReynolds, double liquidReynolds, double gasFlowRate,
-                     double liquidFlowRate, double diameter, double roughness, double inclinationAngle,
-                     double &c0, double &ud, double horizontalDriftSign, int estabCol, int correlationIndex) {
+                     double liquidFlowRate, double diameter, double rug, double tet,
+                     double &c0, double &ud, double correcHor, int estabCol, int correlationIndex) {
     // Hibiki Ishii is accepted in this regime and in no other.
     if (correlationIndex == 3) {
-        HibikiIshii(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-                    liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness,
-                    inclinationAngle, c0, ud, horizontalDriftSign);
+        HibikiIshii(rhol, gasDensity, tensup, voidFraction, mixtureReynolds,
+                    liquidReynolds, gasFlowRate, liquidFlowRate, diameter, rug,
+                    tet, c0, ud, correcHor);
         return;
     }
-    applyCommonCorrelation(correlationIndex, liquidDensity, gasDensity, surfaceTension, voidFraction,
+    applyCommonCorrelation(correlationIndex, rhol, gasDensity, tensup, voidFraction,
                            mixtureReynolds, liquidReynolds, gasFlowRate, liquidFlowRate, diameter,
-                           roughness, inclinationAngle, c0, ud, horizontalDriftSign);
+                           rug, tet, c0, ud, correcHor);
 }
 
-void C0UdEstratificado(double liquidDensity, double gasDensity, double surfaceTension, double voidFraction,
+void C0UdEstratificado(double rhol, double gasDensity, double tensup, double voidFraction,
                        double mixtureReynolds, double liquidReynolds, double gasFlowRate,
-                       double liquidFlowRate, double diameter, double roughness, double inclinationAngle,
-                       double &c0, double &ud, double horizontalDriftSign, int estabCol,
+                       double liquidFlowRate, double diameter, double rug, double tet,
+                       double &c0, double &ud, double correcHor, int estabCol,
                        int correlationIndex) {
     // Franca Lahey is accepted in this regime and in no other.
     if (correlationIndex == 2) {
-        FrancaLahey(liquidDensity, gasDensity, surfaceTension, voidFraction, mixtureReynolds,
-                    liquidReynolds, gasFlowRate, liquidFlowRate, diameter, roughness,
-                    inclinationAngle, c0, ud, horizontalDriftSign);
+        FrancaLahey(rhol, gasDensity, tensup, voidFraction, mixtureReynolds,
+                    liquidReynolds, gasFlowRate, liquidFlowRate, diameter, rug,
+                    tet, c0, ud, correcHor);
         return;
     }
-    applyCommonCorrelation(correlationIndex, liquidDensity, gasDensity, surfaceTension, voidFraction,
+    applyCommonCorrelation(correlationIndex, rhol, gasDensity, tensup, voidFraction,
                            mixtureReynolds, liquidReynolds, gasFlowRate, liquidFlowRate, diameter,
-                           roughness, inclinationAngle, c0, ud, horizontalDriftSign);
+                           rug, tet, c0, ud, correcHor);
 }
 
 }  // namespace correlations
@@ -420,25 +420,25 @@ struct SteadyStateSource {
 /// vanishing gas rate, the second rejects one that has collapsed onto either
 /// end of its range.
 template <typename Source>
-double transientLiquidHoldup(const ClosureState &state, int cellIndex) {
-    double liquidHoldup;
-    if (cellIndex > 0)
-        liquidHoldup = 1. - state.cells[cellIndex - 1].alfPigD;
+double transientLiquidHoldup(const ClosureState &state, int ind) {
+    double hns;
+    if (ind > 0)
+        hns = 1. - state.celula[ind - 1].alfPigD;
     else
-        liquidHoldup = 1. - state.cells[cellIndex].alf;
-    if (Source::gasForSign(state.cells, cellIndex) < 0)
-        liquidHoldup = 1. - state.cells[cellIndex].alfPigE;
-    if (fabs(Source::gasForSign(state.cells, cellIndex)) < (*state.globals).smallValueTolerance * 1e-5) {
-        if (fabs(state.cells[cellIndex].alfPigE) < (*state.globals).smallValueTolerance && fabs(1. - state.cells[cellIndex].alfPigE) < (*state.globals).smallValueTolerance && fabs(state.cells[cellIndex - 1].alfPigD) > (*state.globals).smallValueTolerance && fabs(1. - state.cells[cellIndex - 1].alfPigD) > (*state.globals).smallValueTolerance)
-            liquidHoldup = 1. - state.cells[cellIndex - 1].alfPigD;
-        else if (fabs(state.cells[cellIndex - 1].alfPigD) < (*state.globals).smallValueTolerance && fabs(1. - state.cells[cellIndex - 1].alfPigD) < (*state.globals).smallValueTolerance && fabs(state.cells[cellIndex].alfPigE) > (*state.globals).smallValueTolerance && fabs(1. - state.cells[cellIndex].alfPigE) > (*state.globals).smallValueTolerance)
-            liquidHoldup = 1. - state.cells[cellIndex].alfPigE;
+        hns = 1. - state.celula[ind].alf;
+    if (Source::gasForSign(state.celula, ind) < 0)
+        hns = 1. - state.celula[ind].alfPigE;
+    if (fabs(Source::gasForSign(state.celula, ind)) < (*state.vg1dSP).localtiny * 1e-5) {
+        if (fabs(state.celula[ind].alfPigE) < (*state.vg1dSP).localtiny && fabs(1. - state.celula[ind].alfPigE) < (*state.vg1dSP).localtiny && fabs(state.celula[ind - 1].alfPigD) > (*state.vg1dSP).localtiny && fabs(1. - state.celula[ind - 1].alfPigD) > (*state.vg1dSP).localtiny)
+            hns = 1. - state.celula[ind - 1].alfPigD;
+        else if (fabs(state.celula[ind - 1].alfPigD) < (*state.vg1dSP).localtiny && fabs(1. - state.celula[ind - 1].alfPigD) < (*state.vg1dSP).localtiny && fabs(state.celula[ind].alfPigE) > (*state.vg1dSP).localtiny && fabs(1. - state.celula[ind].alfPigE) > (*state.vg1dSP).localtiny)
+            hns = 1. - state.celula[ind].alfPigE;
         else
-            liquidHoldup = 0.5 * (1. - state.cells[cellIndex].alfPigE + 1. - state.cells[cellIndex - 1].alfPigD);
+            hns = 0.5 * (1. - state.celula[ind].alfPigE + 1. - state.celula[ind - 1].alfPigD);
     }
-    if (liquidHoldup < (*state.globals).smallValueTolerance || liquidHoldup > 1. - (*state.globals).smallValueTolerance)
-        liquidHoldup = 0.5 * (1. - state.cells[cellIndex].alfPigE + 1. - state.cells[cellIndex - 1].alfPigD);
-    return liquidHoldup;
+    if (hns < (*state.vg1dSP).localtiny || hns > 1. - (*state.vg1dSP).localtiny)
+        hns = 0.5 * (1. - state.celula[ind].alfPigE + 1. - state.celula[ind - 1].alfPigD);
+    return hns;
 }
 
 /// Duct inclination seen by the face, for the transient variants.
@@ -451,25 +451,25 @@ double transientLiquidHoldup(const ClosureState &state, int cellIndex) {
 /// duto -- crossed, which is the usual interpolation. CalcC0UdPerm weights it
 /// the other way round and therefore does not use this function.
 template <typename Source>
-double transientInclinationAngle(const ClosureState &state, int cellIndex) {
-    const double totalLength = state.cells[cellIndex].dxL + state.cells[cellIndex].dx;
-    const double cellLength = state.cells[cellIndex].dx;
-    const double leftCellLength = state.cells[cellIndex].dxL;
-    double inclinationAngle = (cellLength * state.cells[cellIndex].dutoL.teta + leftCellLength * state.cells[cellIndex].duto.teta) / totalLength;
-    if (cellIndex >= 2) {
-        if (state.cells[cellIndex - 2].acsr.tipo == kAccessoryChoke && state.cells[cellIndex - 2].acsr.chk.AreaGarg <= (1e-3)) {
-            if (Source::gasForSign(state.cells, cellIndex) >= 0)
-                inclinationAngle = state.cells[cellIndex].duto.teta;
+double transientInclinationAngle(const ClosureState &state, int ind) {
+    const double dtot = state.celula[ind].dxL + state.celula[ind].dx;
+    const double cellLength = state.celula[ind].dx;
+    const double leftCellLength = state.celula[ind].dxL;
+    double ang = (cellLength * state.celula[ind].dutoL.teta + leftCellLength * state.celula[ind].duto.teta) / dtot;
+    if (ind >= 2) {
+        if (state.celula[ind - 2].acsr.tipo == kAccessoryChoke && state.celula[ind - 2].acsr.chk.AreaGarg <= (1e-3)) {
+            if (Source::gasForSign(state.celula, ind) >= 0)
+                ang = state.celula[ind].duto.teta;
             else
-                inclinationAngle = state.cells[cellIndex].dutoR.teta;
+                ang = state.celula[ind].dutoR.teta;
         } else {
-            if (Source::gasForSign(state.cells, cellIndex) >= 0)
-                inclinationAngle = state.cells[cellIndex].dutoL.teta;
+            if (Source::gasForSign(state.celula, ind) >= 0)
+                ang = state.celula[ind].dutoL.teta;
             else
-                inclinationAngle = state.cells[cellIndex].duto.teta;
+                ang = state.celula[ind].duto.teta;
         }
     }
-    return inclinationAngle;
+    return ang;
 }
 
 /// Sign correction applied to the drift term on a horizontal face.
@@ -482,22 +482,22 @@ double transientInclinationAngle(const ClosureState &state, int cellIndex) {
 /// junction angles to agree in sign, the second reads the downstream angle
 /// alone. So the guard is not decorative, and a call site that passed the wrong
 /// cell would change results wherever the two cells carry different accessories.
-double horizontalDriftSignOf(const ClosureState &state, int cellIndex, int accessoryCellIndex) {
-    double horizontalDriftSign = 1.;
-    if (fabs(state.cells[cellIndex].duto.teta) < 1e-10) {
-        if (state.cells[accessoryCellIndex].acsr.tipo != kAccessoryChoke || state.cells[accessoryCellIndex].acsr.chk.AreaGarg > 1e-10) {
-            if (state.cells[cellIndex].angEsq < 0 && state.cells[cellIndex].angDir < 0)
-                horizontalDriftSign = -1.;
-            else if (state.cells[cellIndex].angEsq > 0 && state.cells[cellIndex].angDir > 0)
-                horizontalDriftSign = 1.;
+double horizontalDriftSignOf(const ClosureState &state, int ind, int accessoryCellIndex) {
+    double correcHor = 1.;
+    if (fabs(state.celula[ind].duto.teta) < 1e-10) {
+        if (state.celula[accessoryCellIndex].acsr.tipo != kAccessoryChoke || state.celula[accessoryCellIndex].acsr.chk.AreaGarg > 1e-10) {
+            if (state.celula[ind].angEsq < 0 && state.celula[ind].angDir < 0)
+                correcHor = -1.;
+            else if (state.celula[ind].angEsq > 0 && state.celula[ind].angDir > 0)
+                correcHor = 1.;
         } else {
-            if (state.cells[cellIndex].angDir < 0)
-                horizontalDriftSign = -1.;
-            else if (state.cells[cellIndex].angDir > 0)
-                horizontalDriftSign = 1.;
+            if (state.celula[ind].angDir < 0)
+                correcHor = -1.;
+            else if (state.celula[ind].angDir > 0)
+                correcHor = 1.;
         }
     }
-    return horizontalDriftSign;
+    return correcHor;
 }
 
 /// Liquid holdup at the face, for the initialisation variants.
@@ -509,21 +509,21 @@ double horizontalDriftSignOf(const ClosureState &state, int cellIndex, int acces
 /// cells[cellIndex - 1].alfPigD while everything around it reads the inlet
 /// fraction.
 template <typename Source>
-double inletLiquidHoldup(const ClosureState &state, int cellIndex) {
-    double liquidHoldup = 1 - state.inletVoidFraction;
-    if (Source::gasForSign(state.cells, cellIndex) < 0)
-        liquidHoldup = 1. - state.cells[cellIndex].alfPigE;
-    if (fabs(Source::gasForSign(state.cells, cellIndex)) < (*state.globals).smallValueTolerance * 1e-5) {
-        if (fabs(state.cells[cellIndex].alfPigE) < (*state.globals).smallValueTolerance && fabs(1. - state.cells[cellIndex].alfPigE) < (*state.globals).smallValueTolerance && fabs(state.inletVoidFraction) > (*state.globals).smallValueTolerance && fabs(1. - state.inletVoidFraction) > (*state.globals).smallValueTolerance)
-            liquidHoldup = 1 - state.inletVoidFraction;
-        else if (fabs(state.inletVoidFraction) < (*state.globals).smallValueTolerance && fabs(1. - state.cells[cellIndex - 1].alfPigD) < (*state.globals).smallValueTolerance && fabs(state.cells[cellIndex].alfPigE) > (*state.globals).smallValueTolerance && fabs(1. - state.cells[cellIndex].alfPigE) > (*state.globals).smallValueTolerance)
-            liquidHoldup = 1. - state.cells[cellIndex].alfPigE;
+double inletLiquidHoldup(const ClosureState &state, int ind) {
+    double hns = 1 - state.alfE;
+    if (Source::gasForSign(state.celula, ind) < 0)
+        hns = 1. - state.celula[ind].alfPigE;
+    if (fabs(Source::gasForSign(state.celula, ind)) < (*state.vg1dSP).localtiny * 1e-5) {
+        if (fabs(state.celula[ind].alfPigE) < (*state.vg1dSP).localtiny && fabs(1. - state.celula[ind].alfPigE) < (*state.vg1dSP).localtiny && fabs(state.alfE) > (*state.vg1dSP).localtiny && fabs(1. - state.alfE) > (*state.vg1dSP).localtiny)
+            hns = 1 - state.alfE;
+        else if (fabs(state.alfE) < (*state.vg1dSP).localtiny && fabs(1. - state.celula[ind - 1].alfPigD) < (*state.vg1dSP).localtiny && fabs(state.celula[ind].alfPigE) > (*state.vg1dSP).localtiny && fabs(1. - state.celula[ind].alfPigE) > (*state.vg1dSP).localtiny)
+            hns = 1. - state.celula[ind].alfPigE;
         else
-            liquidHoldup = 0.5 * (1. - state.cells[cellIndex].alfPigE + 1. - state.inletVoidFraction);
+            hns = 0.5 * (1. - state.celula[ind].alfPigE + 1. - state.alfE);
     }
-    if (liquidHoldup < (*state.globals).smallValueTolerance || liquidHoldup > 1. - (*state.globals).smallValueTolerance)
-        liquidHoldup = 0.5 * (1. - state.cells[cellIndex].alfPigE + 1. - state.inletVoidFraction);
-    return liquidHoldup;
+    if (hns < (*state.vg1dSP).localtiny || hns > 1. - (*state.vg1dSP).localtiny)
+        hns = 0.5 * (1. - state.celula[ind].alfPigE + 1. - state.alfE);
+    return hns;
 }
 
 /// No slip while a pig occupies the face: the drift terms are forced off and the
@@ -531,13 +531,13 @@ double inletLiquidHoldup(const ClosureState &state, int cellIndex) {
 ///
 /// The body of both arms of the pig guard in the two transient variants: the
 /// conditions differ, what they do does not.
-void applyPigOverride(const ClosureState &state, int cellIndex, double &c0, double &ud) {
+void applyPigOverride(const ClosureState &state, int ind, double &c0, double &ud) {
     c0 = 1.;
     ud = 0.;
-    state.cells[cellIndex].arranjo = 1.;
-    state.cells[cellIndex - 1].arranjoR = 1.;
-    state.cells[cellIndex - 1].perdaEstratL = 0.;
-    state.cells[cellIndex - 1].perdaEstratG = 0.;
+    state.celula[ind].arranjo = 1.;
+    state.celula[ind - 1].arranjoR = 1.;
+    state.celula[ind - 1].perdaEstratL = 0.;
+    state.celula[ind - 1].perdaEstratG = 0.;
 }
 
 /// The phase properties the flow scales are built from.
@@ -545,9 +545,9 @@ void applyPigOverride(const ClosureState &state, int cellIndex, double &c0, doub
 /// Named for the same reason as MixtureProperties: five adjacent doubles are
 /// five chances to transpose a pair with nothing to catch it.
 struct PhaseProperties {
-    double liquidDensity;
+    double rlm;
     double gasDensity;
-    double liquidViscosity;
+    double viscl1;
     double gasViscosity;
     double liquidHoldup;
 };
@@ -563,9 +563,9 @@ struct PhaseProperties {
 /// several of these locals are assigned again further down, and a copy taken
 /// here would freeze the value at construction rather than at use.
 struct MixtureProperties {
-    const double &liquidDensity;
+    const double &rlm;
     const double &gasDensity;
-    const double &surfaceTension;
+    const double &tensup1;
     const double &voidFraction;
     const double &gasFlowRate;     ///< A volumetric rate.
     const double &liquidFlowRate;  ///< A volumetric rate.
@@ -573,8 +573,8 @@ struct MixtureProperties {
     const double &flowArea;
     const double &mixtureReynolds;
     const double &liquidReynolds;
-    const double &inclinationAngle;
-    const double &horizontalDriftSign;
+    const double &ang;
+    const double &correcHor;
 };
 
 /// Pressure and temperature the property model is evaluated at, for CalcC0Ud.
@@ -584,8 +584,8 @@ struct MeanConditions {
 };
 
 MeanConditions instantaneousMeanConditions(const ClosureState &state, int cellIndex) {
-    const double meanPressure = cellIndex == state.lastCell ? state.cells[cellIndex].pres : state.cells[cellIndex].presaux;
-    const double meanTemperature = cellIndex < state.lastCell ? state.cells[cellIndex].temp : state.gasSurfaceTemperature;
+    const double meanPressure = cellIndex == state.ncel ? state.celula[cellIndex].pres : state.celula[cellIndex].presaux;
+    const double meanTemperature = cellIndex < state.ncel ? state.celula[cellIndex].temp : state.tGSup;
     return MeanConditions{meanPressure, meanTemperature};
 }
 
@@ -594,43 +594,43 @@ MeanConditions instantaneousMeanConditions(const ClosureState &state, int cellIn
 /// The only variant that consults the cached densities rpCi, rcCi and rgCi: at
 /// the two ends of the line it calls the property model, and in between it
 /// takes the cache. The other four always call the model.
-PhaseProperties instantaneousPhaseProperties(const ClosureState &state, int cellIndex, double betI,
-                                             double meanPressure, double meanTemperature,
-                                             double liquidHoldup, double &surfaceTension) {
-    double liquidDensity;
-    double liquidViscosity;
-    if (state.cells[cellIndex].QL < 0.) {
-        if (cellIndex == 0 || cellIndex == state.lastCell)
-            liquidDensity = (1 - betI) * state.cells[cellIndex].flui.MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.MasEspFlu(meanPressure, meanTemperature);
+PhaseProperties instantaneousPhaseProperties(const ClosureState &state, int ind, double betI,
+                                             double pmed, double tmed,
+                                             double liquidHoldup, double &tensup1) {
+    double rlm;
+    double viscl1;
+    if (state.celula[ind].QL < 0.) {
+        if (ind == 0 || ind == state.ncel)
+            rlm = (1 - betI) * state.celula[ind].flui.MasEspLiq(pmed, tmed) + betI * state.celula[ind].fluicol.MasEspFlu(pmed, tmed);
         else
-            liquidDensity = (1 - betI) * state.cells[cellIndex].rpCi + betI * state.cells[cellIndex].rcCi;
-        liquidViscosity = (1 - betI) * state.cells[cellIndex].flui.ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.VisFlu(meanPressure, meanTemperature);
-        surfaceTension = (1 - betI) * state.cells[cellIndex].flui.TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.TensSuper(meanPressure, meanTemperature);
+            rlm = (1 - betI) * state.celula[ind].rpCi + betI * state.celula[ind].rcCi;
+        viscl1 = (1 - betI) * state.celula[ind].flui.ViscOleo(pmed, tmed) + betI * state.celula[ind].fluicol.VisFlu(pmed, tmed);
+        tensup1 = (1 - betI) * state.celula[ind].flui.TensSuper(pmed, tmed) + betI * state.celula[ind].fluicol.TensSuper(pmed, tmed);
     } else {
-        if (cellIndex == 0 || cellIndex == state.lastCell)
-            liquidDensity = (1 - betI) * state.cells[cellIndex - 1].flui.MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex - 1].fluicol.MasEspFlu(meanPressure, meanTemperature);
+        if (ind == 0 || ind == state.ncel)
+            rlm = (1 - betI) * state.celula[ind - 1].flui.MasEspLiq(pmed, tmed) + betI * state.celula[ind - 1].fluicol.MasEspFlu(pmed, tmed);
         else
-            liquidDensity = (1 - betI) * state.cells[cellIndex].rpCi + betI * state.cells[cellIndex - 1].rcCi;
-        liquidViscosity = (1 - betI) * state.cells[cellIndex - 1].flui.ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex - 1].fluicol.VisFlu(meanPressure, meanTemperature);
-        surfaceTension = (1 - betI) * state.cells[cellIndex - 1].flui.TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex - 1].fluicol.TensSuper(meanPressure, meanTemperature);
+            rlm = (1 - betI) * state.celula[ind].rpCi + betI * state.celula[ind - 1].rcCi;
+        viscl1 = (1 - betI) * state.celula[ind - 1].flui.ViscOleo(pmed, tmed) + betI * state.celula[ind - 1].fluicol.VisFlu(pmed, tmed);
+        tensup1 = (1 - betI) * state.celula[ind - 1].flui.TensSuper(pmed, tmed) + betI * state.celula[ind - 1].fluicol.TensSuper(pmed, tmed);
     }
 
-    double gasDensity;
-    double gasViscosity;
-    if (state.cells[cellIndex].QG < 0.) {
-        if (cellIndex == 0 || cellIndex == state.lastCell)
-            gasDensity = state.cells[cellIndex].flui.MasEspGas(meanPressure, meanTemperature);
+    double rgm;
+    double viscg1;
+    if (state.celula[ind].QG < 0.) {
+        if (ind == 0 || ind == state.ncel)
+            rgm = state.celula[ind].flui.MasEspGas(pmed, tmed);
         else
-            gasDensity = state.cells[cellIndex].rgCi;
-        gasViscosity = state.cells[cellIndex].flui.ViscGas(meanPressure, meanTemperature);
+            rgm = state.celula[ind].rgCi;
+        viscg1 = state.celula[ind].flui.ViscGas(pmed, tmed);
     } else {
-        if (cellIndex == 0 || cellIndex == state.lastCell)
-            gasDensity = state.cells[cellIndex - 1].flui.MasEspGas(meanPressure, meanTemperature);
+        if (ind == 0 || ind == state.ncel)
+            rgm = state.celula[ind - 1].flui.MasEspGas(pmed, tmed);
         else
-            gasDensity = state.cells[cellIndex].rgCi;
-        gasViscosity = state.cells[cellIndex - 1].flui.ViscGas(meanPressure, meanTemperature);
+            rgm = state.celula[ind].rgCi;
+        viscg1 = state.celula[ind - 1].flui.ViscGas(pmed, tmed);
     }
-    return PhaseProperties{liquidDensity, gasDensity, liquidViscosity, gasViscosity, liquidHoldup};
+    return PhaseProperties{rlm, rgm, viscl1, viscg1, liquidHoldup};
 }
 
 /// The dispersed and stratified closures, evaluated as a pair and then
@@ -664,31 +664,31 @@ struct FlowScales {
 /// volumetric flow rate is not negative. Taking it as an argument would make
 /// that read unconditional.
 template <typename Source>
-FlowScales flowScalesOf(const ClosureState &state, int cellIndex, const PhaseProperties &phases) {
-    double gasVolumetricFlowRate = Source::gasFlowRate(state.cells, cellIndex) / phases.gasDensity;
-    double liquidVolumetricFlowRate = Source::liquidFlowRate(state.cells, cellIndex) / phases.liquidDensity;
-    double diameter = state.cells[cellIndex].duto.a;
-    if (cellIndex > 0 && gasVolumetricFlowRate >= 0)
-        diameter = state.cells[cellIndex - 1].duto.a;
-    double flowArea = std::numbers::pi * diameter * diameter / 4.;
+FlowScales flowScalesOf(const ClosureState &state, int ind, const PhaseProperties &phases) {
+    double ug1 = Source::gasFlowRate(state.celula, ind) / phases.gasDensity;
+    double ul1 = Source::liquidFlowRate(state.celula, ind) / phases.rlm;
+    double dia1 = state.celula[ind].duto.a;
+    if (ind > 0 && ug1 >= 0)
+        dia1 = state.celula[ind - 1].duto.a;
+    double A1 = std::numbers::pi * dia1 * dia1 / 4.;
 
-    double mixtureDensity = phases.liquidHoldup * phases.liquidDensity + (1 - phases.liquidHoldup) * phases.gasDensity;
-    double mixtureViscosity = (phases.liquidHoldup * phases.liquidViscosity + (1 - phases.liquidHoldup) * phases.gasViscosity) / pow(10., 3.);
-    double mixtureReynolds = diameter * mixtureDensity * (fabs(gasVolumetricFlowRate) / flowArea + fabs(liquidVolumetricFlowRate) / flowArea) / mixtureViscosity;
-    double liquidReynolds = diameter * phases.liquidDensity * (fabs(gasVolumetricFlowRate) / flowArea + fabs(liquidVolumetricFlowRate) / flowArea) / (phases.liquidViscosity / 1000.);
-    return FlowScales{gasVolumetricFlowRate, liquidVolumetricFlowRate, diameter, flowArea, mixtureReynolds, liquidReynolds};
+    double rmed = phases.liquidHoldup * phases.rlm + (1 - phases.liquidHoldup) * phases.gasDensity;
+    double visc = (phases.liquidHoldup * phases.viscl1 + (1 - phases.liquidHoldup) * phases.gasViscosity) / pow(10., 3.);
+    double mixtureReynolds = dia1 * rmed * (fabs(ug1) / A1 + fabs(ul1) / A1) / visc;
+    double nreyl = dia1 * phases.rlm * (fabs(ug1) / A1 + fabs(ul1) / A1) / (phases.viscl1 / 1000.);
+    return FlowScales{ug1, ul1, dia1, A1, mixtureReynolds, nreyl};
 }
 
 /// Dispersed and stratified closure, evaluated as a pair; the same in all five
 /// variants.
-void evaluateFlowPatternPair(const ClosureState &state, int cellIndex, const MixtureProperties &mix,
+void evaluateFlowPatternPair(const ClosureState &state, int i, const MixtureProperties &mix,
                              FlowPatternPair &pair) {
-    driftflux::correlations::C0UdDisperso(mix.liquidDensity, mix.gasDensity, mix.surfaceTension, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate, mix.diameter,
-                                          state.cells[cellIndex].duto.rug, mix.inclinationAngle, pair.dispersedC0, pair.dispersedUd, mix.horizontalDriftSign,
-                                          state.cells[cellIndex].estabCol, state.selectors.dispersed);
-    driftflux::correlations::C0UdEstratificado(mix.liquidDensity, mix.gasDensity, mix.surfaceTension, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate, mix.diameter,
-                                               state.cells[cellIndex].duto.rug, mix.inclinationAngle, pair.stratifiedC0, pair.stratifiedUd, mix.horizontalDriftSign,
-                                               state.cells[cellIndex].estabCol, state.selectors.stratified);
+    driftflux::correlations::C0UdDisperso(mix.rlm, mix.gasDensity, mix.tensup1, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate, mix.diameter,
+                                          state.celula[i].duto.rug, mix.ang, pair.dispersedC0, pair.dispersedUd, mix.correcHor,
+                                          state.celula[i].estabCol, state.selectors.CorreDisper);
+    driftflux::correlations::C0UdEstratificado(mix.rlm, mix.gasDensity, mix.tensup1, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate, mix.diameter,
+                                               state.celula[i].duto.rug, mix.ang, pair.stratifiedC0, pair.stratifiedUd, mix.correcHor,
+                                               state.celula[i].estabCol, state.selectors.stratified);
 }
 
 /// Blends the dispersed and stratified results by superficial velocity, with a
@@ -699,32 +699,32 @@ void evaluateFlowPatternPair(const ClosureState &state, int cellIndex, const Mix
 /// dispersed + (1. - blendRatio) * (stratified - dispersed) rounds differently.
 void blendBySuperficialVelocity(const MixtureProperties &mix, const FlowPatternPair &pair,
                                 double &c0, double &ud) {
-    double maxSuperficialVelocity = 0.05;
-    double minSuperficialVelocity = 0.005;
-    if ((fabs(mix.gasFlowRate) + fabs(mix.liquidFlowRate)) / mix.flowArea > maxSuperficialVelocity) {
+    double jmax = 0.05;
+    double jmin = 0.005;
+    if ((fabs(mix.gasFlowRate) + fabs(mix.liquidFlowRate)) / mix.flowArea > jmax) {
         c0 = pair.stratifiedC0;
         ud = pair.stratifiedUd;
-    } else if ((fabs(mix.gasFlowRate) + fabs(mix.liquidFlowRate)) / mix.flowArea < minSuperficialVelocity) {
+    } else if ((fabs(mix.gasFlowRate) + fabs(mix.liquidFlowRate)) / mix.flowArea < jmin) {
         c0 = pair.dispersedC0;
         ud = pair.dispersedUd;
     } else {
-        double blendRatio = (maxSuperficialVelocity - (fabs(mix.gasFlowRate) + fabs(mix.liquidFlowRate)) / mix.flowArea) / (maxSuperficialVelocity - minSuperficialVelocity);
-        c0 = ((1. - blendRatio) * pair.stratifiedC0 + blendRatio * pair.dispersedC0);
-        ud = ((1. - blendRatio) * pair.stratifiedUd + blendRatio * pair.dispersedUd);
+        double raz = (jmax - (fabs(mix.gasFlowRate) + fabs(mix.liquidFlowRate)) / mix.flowArea) / (jmax - jmin);
+        c0 = ((1. - raz) * pair.stratifiedC0 + raz * pair.dispersedC0);
+        ud = ((1. - raz) * pair.stratifiedUd + raz * pair.dispersedUd);
     }
 }
 
 /// Dispersed closure, upgraded to annular/churn when the pattern says so.
 void evaluateDispersedOrAnnular(const ClosureState &state, int cellIndex, const MixtureProperties &mix,
                                 int flowPattern, double &c0, double &ud) {
-    driftflux::correlations::C0UdDisperso(mix.liquidDensity, mix.gasDensity, mix.surfaceTension, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate, mix.diameter,
-                                          state.cells[cellIndex].duto.rug, mix.inclinationAngle, c0, ud, mix.horizontalDriftSign,
-                                          state.cells[cellIndex].estabCol, state.selectors.dispersed);
+    driftflux::correlations::C0UdDisperso(mix.rlm, mix.gasDensity, mix.tensup1, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate, mix.diameter,
+                                          state.celula[cellIndex].duto.rug, mix.ang, c0, ud, mix.correcHor,
+                                          state.celula[cellIndex].estabCol, state.selectors.CorreDisper);
     if (flowPattern == -2) {
-        driftflux::correlations::C0UdAnularChurn(mix.liquidDensity, mix.gasDensity, mix.surfaceTension, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate,
-                                                 mix.diameter, state.cells[cellIndex].duto.rug, mix.inclinationAngle, c0, ud,
-                                                 mix.horizontalDriftSign, state.cells[cellIndex].estabCol,
-                                                 state.selectors.annularChurn);
+        driftflux::correlations::C0UdAnularChurn(mix.rlm, mix.gasDensity, mix.tensup1, mix.voidFraction, mix.mixtureReynolds, mix.liquidReynolds, mix.gasFlowRate, mix.liquidFlowRate,
+                                                 mix.diameter, state.celula[cellIndex].duto.rug, mix.ang, c0, ud,
+                                                 mix.correcHor, state.celula[cellIndex].estabCol,
+                                                 state.selectors.CorreAnular);
     }
 }
 
@@ -740,55 +740,55 @@ void applyNoSlipOverride(int slipEnabled, double &c0, double &ud) {
 
 }  // namespace
 
-void instantaneous(const ClosureState &state, int cellIndex, double &c0, double &ud) {
-    state.cells[cellIndex].transic0 = state.cells[cellIndex].transic;
+void instantaneous(const ClosureState &state, int ind, double &c0, double &ud) {
+    state.celula[ind].transic0 = state.celula[ind].transic;
     c0 = 1.;
     ud = 0.;
-    if (state.cells[cellIndex - 1].velPig > 0 && state.cells[cellIndex - 1].estadoPig == 1) {
-        applyPigOverride(state, cellIndex, c0, ud);
-    } else if (state.cells[cellIndex].velPig < 0 && state.cells[cellIndex].estadoPig == 1) {
-        applyPigOverride(state, cellIndex, c0, ud);
-    } else if ((state.cells[cellIndex].acsr.tipo != kAccessoryPump || state.cells[cellIndex].acsr.bcs.freqnova <= 1.)) {
-        const double liquidHoldup = transientLiquidHoldup<InstantaneousSource>(state, cellIndex);
-        const double voidFraction = 1 - liquidHoldup;
+    if (state.celula[ind - 1].velPig > 0 && state.celula[ind - 1].estadoPig == 1) {
+        applyPigOverride(state, ind, c0, ud);
+    } else if (state.celula[ind].velPig < 0 && state.celula[ind].estadoPig == 1) {
+        applyPigOverride(state, ind, c0, ud);
+    } else if ((state.celula[ind].acsr.tipo != kAccessoryPump || state.celula[ind].acsr.bcs.freqnova <= 1.)) {
+        const double hol0 = transientLiquidHoldup<InstantaneousSource>(state, ind);
+        const double voidFraction = 1 - hol0;
 
-        double betI = state.cells[cellIndex].betL;
-        if (cellIndex > 0)
-            betI = state.cells[cellIndex - 1].betPigD;
-        if (((0. * state.cells[cellIndex].QG + 1 * state.cells[cellIndex].QL) < 0.))
-            betI = state.cells[cellIndex].betPigE;
+        double betI = state.celula[ind].betL;
+        if (ind > 0)
+            betI = state.celula[ind - 1].betPigD;
+        if (((0. * state.celula[ind].QG + 1 * state.celula[ind].QL) < 0.))
+            betI = state.celula[ind].betPigE;
 
-        const MeanConditions conditions = instantaneousMeanConditions(state, cellIndex);
-        const double meanPressure = conditions.pressure;
-        const double meanTemperature = conditions.temperature;
+        const MeanConditions conditions = instantaneousMeanConditions(state, ind);
+        const double pmed = conditions.pressure;
+        const double tmed = conditions.temperature;
 
-        const double horizontalDriftSign = horizontalDriftSignOf(state, cellIndex, cellIndex - 1);
+        const double correcHor = horizontalDriftSignOf(state, ind, ind - 1);
 
-        double surfaceTension;
+        double tensup1;
         const PhaseProperties phases = instantaneousPhaseProperties(
-            state, cellIndex, betI, meanPressure, meanTemperature, liquidHoldup, surfaceTension);
-        const double liquidDensity = phases.liquidDensity;
+            state, ind, betI, pmed, tmed, hol0, tensup1);
+        const double rlm = phases.rlm;
         const double gasDensity = phases.gasDensity;
-        const double liquidViscosity = phases.liquidViscosity;
+        const double viscl1 = phases.viscl1;
         const double gasViscosity = phases.gasViscosity;
 
         auto [gasFlowRate, liquidFlowRate, diameter, flowArea, mixtureReynolds, liquidReynolds] =
-            flowScalesOf<InstantaneousSource>(state, cellIndex,
-                                {.liquidDensity = liquidDensity,
+            flowScalesOf<InstantaneousSource>(state, ind,
+                                {.rlm = rlm,
                                  .gasDensity = gasDensity,
-                                 .liquidViscosity = liquidViscosity,
+                                 .viscl1 = viscl1,
                                  .gasViscosity = gasViscosity,
-                                 .liquidHoldup = liquidHoldup});
+                                 .liquidHoldup = hol0});
 
-        int flowPattern = 1;
-        const double inclinationAngle = transientInclinationAngle<InstantaneousSource>(state, cellIndex);
+        int xarr1 = 1;
+        const double ang = transientInclinationAngle<InstantaneousSource>(state, ind);
 
-        double transitionWindow = 20;
+        double atenua = 20;
 
         const MixtureProperties mix{
-            .liquidDensity = liquidDensity,
+            .rlm = rlm,
             .gasDensity = gasDensity,
-            .surfaceTension = surfaceTension,
+            .tensup1 = tensup1,
             .voidFraction = voidFraction,
             .gasFlowRate = gasFlowRate,
             .liquidFlowRate = liquidFlowRate,
@@ -796,154 +796,154 @@ void instantaneous(const ClosureState &state, int cellIndex, double &c0, double 
             .flowArea = flowArea,
             .mixtureReynolds = mixtureReynolds,
             .liquidReynolds = liquidReynolds,
-            .inclinationAngle = inclinationAngle,
-            .horizontalDriftSign = horizontalDriftSign,
+            .ang = ang,
+            .correcHor = correcHor,
         };
         if (mixtureReynolds > 1e-30) {
-            if (fabs(0 * inclinationAngle + 1 * state.cells[cellIndex].duto.teta) < 45. * std::numbers::pi / 180. && liquidHoldup < 0.99 && liquidHoldup > 0.01 && cellIndex < state.lastCell - 1) {
-                gasFlowRate = (state.cells[cellIndex].MC - state.cells[cellIndex].Mliqini) / gasDensity;
-                liquidFlowRate = state.cells[cellIndex].Mliqini / liquidDensity;
+            if (fabs(0 * ang + 1 * state.celula[ind].duto.teta) < 45. * std::numbers::pi / 180. && hol0 < 0.99 && hol0 > 0.01 && ind < state.ncel - 1) {
+                gasFlowRate = (state.celula[ind].MC - state.celula[ind].Mliqini) / gasDensity;
+                liquidFlowRate = state.celula[ind].Mliqini / rlm;
 
-                estratificado stratifiedMap(diameter, liquidFlowRate, gasFlowRate, liquidDensity, gasDensity, liquidViscosity / pow(10., 3.), gasViscosity / pow(10., 3.), liquidHoldup,
-                                        state.cells[cellIndex].duto.teta, state.cells[cellIndex].duto.rug / diameter);
+                estratificado testamapa(diameter, liquidFlowRate, gasFlowRate, rlm, gasDensity, viscl1 / pow(10., 3.), gasViscosity / pow(10., 3.), hol0,
+                                        state.celula[ind].duto.teta, state.celula[ind].duto.rug / diameter);
 
                 if (state.selectors.stratified == 2)
-                    stratifiedMap.mapaTD();
+                    testamapa.mapaTD();
                 else
-                    stratifiedMap.mapaTD(1);
+                    testamapa.mapaTD(1);
 
-                flowPattern = stratifiedMap.arr;
+                xarr1 = testamapa.arr;
 
-                if (flowPattern == -1) {
-                    if (state.cells[cellIndex].arranjo != 0) {
-                        if (((state.cells[cellIndex].arranjo != flowPattern) || state.cells[cellIndex].transic > 0)) {
-                            if ((state.cells[cellIndex].arranjo != flowPattern) && state.cells[cellIndex].transic > 0)
-                                state.cells[cellIndex].transic = 0;
-                            state.cells[cellIndex].transic++;
-                            if (state.cells[cellIndex].transic > transitionWindow - 1)
-                                state.cells[cellIndex].transic = 0;
+                if (xarr1 == -1) {
+                    if (state.celula[ind].arranjo != 0) {
+                        if (((state.celula[ind].arranjo != xarr1) || state.celula[ind].transic > 0)) {
+                            if ((state.celula[ind].arranjo != xarr1) && state.celula[ind].transic > 0)
+                                state.celula[ind].transic = 0;
+                            state.celula[ind].transic++;
+                            if (state.celula[ind].transic > atenua - 1)
+                                state.celula[ind].transic = 0;
                         } else
-                            state.cells[cellIndex].transic = 0;
+                            state.celula[ind].transic = 0;
                     }
-                    state.cells[cellIndex].arranjo = flowPattern = stratifiedMap.arr;
-                    state.cells[cellIndex - 1].arranjoR = stratifiedMap.arr;
-                    state.cells[cellIndex - 1].perdaEstratL = stratifiedMap.fatorperdaLiq;
-                    state.cells[cellIndex - 1].perdaEstratG = stratifiedMap.fatorperdaGas;
+                    state.celula[ind].arranjo = xarr1 = testamapa.arr;
+                    state.celula[ind - 1].arranjoR = testamapa.arr;
+                    state.celula[ind - 1].perdaEstratL = testamapa.fatorperdaLiq;
+                    state.celula[ind - 1].perdaEstratG = testamapa.fatorperdaGas;
                     FlowPatternPair pair;
-                    evaluateFlowPatternPair(state, cellIndex, mix, pair);
+                    evaluateFlowPatternPair(state, ind, mix, pair);
 
                     blendBySuperficialVelocity(mix, pair, c0, ud);
 
-                    if (state.cells[cellIndex].transic > 0) {
-                        c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                        ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                    if (state.celula[ind].transic > 0) {
+                        c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                        ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                     }
                 }
             }
-            if (flowPattern == 1) {
+            if (xarr1 == 1) {
 
-                arranjo flowPatternMap(diameter, liquidFlowRate / flowArea, gasFlowRate / flowArea, liquidDensity, gasDensity, liquidViscosity / pow(10., 3.), gasViscosity / pow(10., 3.), liquidHoldup,
-                                   state.cells[cellIndex].duto.teta, surfaceTension, state.input.mapaArranjo, state.globals);
-                flowPattern = flowPatternMap.verificaArr();
+                arranjo testamapa2(diameter, liquidFlowRate / flowArea, gasFlowRate / flowArea, rlm, gasDensity, viscl1 / pow(10., 3.), gasViscosity / pow(10., 3.), hol0,
+                                   state.celula[ind].duto.teta, tensup1, state.arq.mapaArranjo, state.vg1dSP);
+                xarr1 = testamapa2.verificaArr();
 
-                evaluateDispersedOrAnnular(state, cellIndex, mix, flowPattern, c0, ud);
-                if (fabs(gasFlowRate / state.cells[cellIndex].duto.area) > 5. && voidFraction >= 0.75) {
-                    transitionWindow = 20;
-                    if (state.selectors.annularChurn == 3 && state.selectors.dispersed == 1)
-                        transitionWindow = 200;
+                evaluateDispersedOrAnnular(state, ind, mix, xarr1, c0, ud);
+                if (fabs(gasFlowRate / state.celula[ind].duto.area) > 5. && voidFraction >= 0.75) {
+                    atenua = 20;
+                    if (state.selectors.CorreAnular == 3 && state.selectors.CorreDisper == 1)
+                        atenua = 200;
                 }
 
-                if (state.cells[cellIndex].arranjo != 0) {
-                    if ((flowPattern != state.cells[cellIndex].arranjo || state.cells[cellIndex].transic > 0)) {
-                        if (flowPattern != state.cells[cellIndex].arranjo && state.cells[cellIndex].transic > 0)
-                            state.cells[cellIndex].transic = 0;
-                        state.cells[cellIndex].transic++;
-                        if (state.cells[cellIndex].transic > transitionWindow - 1)
-                            state.cells[cellIndex].transic = 0;
+                if (state.celula[ind].arranjo != 0) {
+                    if ((xarr1 != state.celula[ind].arranjo || state.celula[ind].transic > 0)) {
+                        if (xarr1 != state.celula[ind].arranjo && state.celula[ind].transic > 0)
+                            state.celula[ind].transic = 0;
+                        state.celula[ind].transic++;
+                        if (state.celula[ind].transic > atenua - 1)
+                            state.celula[ind].transic = 0;
                     } else
-                        state.cells[cellIndex].transic = 0;
+                        state.celula[ind].transic = 0;
                 }
-                if (state.cells[cellIndex].transic > 0) {
-                    c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                    ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                if (state.celula[ind].transic > 0) {
+                    c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                    ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                 }
-                state.cells[cellIndex].arranjo = flowPattern;
-                state.cells[cellIndex - 1].arranjoR = flowPattern;
+                state.celula[ind].arranjo = xarr1;
+                state.celula[ind - 1].arranjoR = xarr1;
             }
-            state.cells[cellIndex].c0Spare = c0;
-            state.cells[cellIndex].udSpare = ud;
+            state.celula[ind].c0Spare = c0;
+            state.celula[ind].udSpare = ud;
         }
     }
-    applyNoSlipOverride(state.input.escorregaTran, c0, ud);
+    applyNoSlipOverride(state.arq.escorregaTran, c0, ud);
 }
 
-void buffered(const ClosureState &state, int cellIndex, double &c0, double &ud) {
+void buffered(const ClosureState &state, int ind, double &c0, double &ud) {
     c0 = 1.;
     ud = 0.;
-    if (state.cells[cellIndex - 1].velPig > 0 && state.cells[cellIndex - 1].estadoPig == 1) {
-        applyPigOverride(state, cellIndex, c0, ud);
-    } else if (state.cells[cellIndex].velPig < 0 && state.cells[cellIndex].estadoPig == 1) {
-        applyPigOverride(state, cellIndex, c0, ud);
-    } else if ((state.cells[cellIndex].acsr.tipo != kAccessoryPump || state.cells[cellIndex].acsr.bcs.freqnova <= 1.)) {
-        const double lengthRatio = state.cells[cellIndex].dxL / (state.cells[cellIndex].dx + state.cells[cellIndex].dxL);
-        const double liquidHoldup = transientLiquidHoldup<BufferedSource>(state, cellIndex);
+    if (state.celula[ind - 1].velPig > 0 && state.celula[ind - 1].estadoPig == 1) {
+        applyPigOverride(state, ind, c0, ud);
+    } else if (state.celula[ind].velPig < 0 && state.celula[ind].estadoPig == 1) {
+        applyPigOverride(state, ind, c0, ud);
+    } else if ((state.celula[ind].acsr.tipo != kAccessoryPump || state.celula[ind].acsr.bcs.freqnova <= 1.)) {
+        const double razdx = state.celula[ind].dxL / (state.celula[ind].dx + state.celula[ind].dxL);
+        const double liquidHoldup = transientLiquidHoldup<BufferedSource>(state, ind);
         const double voidFraction = 1 - liquidHoldup;
 
-        const double betI = state.cells[cellIndex].betPigE; // beta doubt
+        const double betI = state.celula[ind].betPigE; // beta doubt
 
-        double meanPressure;
+        double pmed;
 
-        meanPressure = lengthRatio * state.cells[cellIndex].presBuf + (1 - lengthRatio) * state.cells[cellIndex].presLBuf;
-        if (cellIndex == state.lastCell)
-            meanPressure = state.cells[cellIndex].presBuf;
-        double meanTemperature = state.cells[cellIndex].tempL;
-        if (state.cells[cellIndex].VTemper < 0.) {
-            if (cellIndex < state.lastCell)
-                meanTemperature = state.cells[cellIndex].temp;
+        pmed = razdx * state.celula[ind].presBuf + (1 - razdx) * state.celula[ind].presLBuf;
+        if (ind == state.ncel)
+            pmed = state.celula[ind].presBuf;
+        double tmed = state.celula[ind].tempL;
+        if (state.celula[ind].VTemper < 0.) {
+            if (ind < state.ncel)
+                tmed = state.celula[ind].temp;
             else
-                meanTemperature = state.gasSurfaceTemperature;
+                tmed = state.tGSup;
         }
 
-        const double horizontalDriftSign = horizontalDriftSignOf(state, cellIndex, cellIndex);
+        const double correcHor = horizontalDriftSignOf(state, ind, ind);
 
-        double liquidDensity;
-        double liquidViscosity;
-        double surfaceTension;
-        if ((state.cells[cellIndex].MliqiniBuf) < 0.) {
-            liquidDensity = (1 - betI) * state.cells[cellIndex].flui.MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.MasEspFlu(meanPressure, meanTemperature);
-            liquidViscosity = (1 - betI) * state.cells[cellIndex].flui.ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.VisFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * state.cells[cellIndex].flui.TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.TensSuper(meanPressure, meanTemperature);
+        double rlm;
+        double viscl1;
+        double tensup1;
+        if ((state.celula[ind].MliqiniBuf) < 0.) {
+            rlm = (1 - betI) * state.celula[ind].flui.MasEspLiq(pmed, tmed) + betI * state.celula[ind].fluicol.MasEspFlu(pmed, tmed);
+            viscl1 = (1 - betI) * state.celula[ind].flui.ViscOleo(pmed, tmed) + betI * state.celula[ind].fluicol.VisFlu(pmed, tmed);
+            tensup1 = (1 - betI) * state.celula[ind].flui.TensSuper(pmed, tmed) + betI * state.celula[ind].fluicol.TensSuper(pmed, tmed);
         } else {
-            liquidDensity = (1 - betI) * state.cells[cellIndex - 1].flui.MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex - 1].fluicol.MasEspFlu(meanPressure, meanTemperature);
-            liquidViscosity = (1 - betI) * state.cells[cellIndex - 1].flui.ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex - 1].fluicol.VisFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * state.cells[cellIndex - 1].flui.TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex - 1].fluicol.TensSuper(meanPressure, meanTemperature);
+            rlm = (1 - betI) * state.celula[ind - 1].flui.MasEspLiq(pmed, tmed) + betI * state.celula[ind - 1].fluicol.MasEspFlu(pmed, tmed);
+            viscl1 = (1 - betI) * state.celula[ind - 1].flui.ViscOleo(pmed, tmed) + betI * state.celula[ind - 1].fluicol.VisFlu(pmed, tmed);
+            tensup1 = (1 - betI) * state.celula[ind - 1].flui.TensSuper(pmed, tmed) + betI * state.celula[ind - 1].fluicol.TensSuper(pmed, tmed);
         }
 
-        double gasDensity;
-        double gasViscosity;
-        if ((state.cells[cellIndex].MCBuf - state.cells[cellIndex].MliqiniBuf) < 0.) {
-            gasDensity = state.cells[cellIndex].flui.MasEspGas(meanPressure, meanTemperature);
-            gasViscosity = state.cells[cellIndex].flui.ViscGas(meanPressure, meanTemperature);
+        double rgm;
+        double viscg1;
+        if ((state.celula[ind].MCBuf - state.celula[ind].MliqiniBuf) < 0.) {
+            rgm = state.celula[ind].flui.MasEspGas(pmed, tmed);
+            viscg1 = state.celula[ind].flui.ViscGas(pmed, tmed);
         } else {
-            gasDensity = state.cells[cellIndex - 1].flui.MasEspGas(meanPressure, meanTemperature);
-            gasViscosity = state.cells[cellIndex - 1].flui.ViscGas(meanPressure, meanTemperature);
+            rgm = state.celula[ind - 1].flui.MasEspGas(pmed, tmed);
+            viscg1 = state.celula[ind - 1].flui.ViscGas(pmed, tmed);
         }
 
         auto [gasFlowRate, liquidFlowRate, diameter, flowArea, mixtureReynolds, liquidReynolds] =
-            flowScalesOf<BufferedSource>(state, cellIndex,
-                                {.liquidDensity = liquidDensity,
-                                 .gasDensity = gasDensity,
-                                 .liquidViscosity = liquidViscosity,
-                                 .gasViscosity = gasViscosity,
+            flowScalesOf<BufferedSource>(state, ind,
+                                {.rlm = rlm,
+                                 .gasDensity = rgm,
+                                 .viscl1 = viscl1,
+                                 .gasViscosity = viscg1,
                                  .liquidHoldup = liquidHoldup});
 
-        int flowPattern = 1;
-        const double inclinationAngle = transientInclinationAngle<BufferedSource>(state, cellIndex);
-        double transitionWindow = 20;
+        int xarr1 = 1;
+        const double inclinationAngle = transientInclinationAngle<BufferedSource>(state, ind);
+        double atenua = 20;
         const MixtureProperties mix{
-            .liquidDensity = liquidDensity,
-            .gasDensity = gasDensity,
-            .surfaceTension = surfaceTension,
+            .rlm = rlm,
+            .gasDensity = rgm,
+            .tensup1 = tensup1,
             .voidFraction = voidFraction,
             .gasFlowRate = gasFlowRate,
             .liquidFlowRate = liquidFlowRate,
@@ -951,111 +951,111 @@ void buffered(const ClosureState &state, int cellIndex, double &c0, double &ud) 
             .flowArea = flowArea,
             .mixtureReynolds = mixtureReynolds,
             .liquidReynolds = liquidReynolds,
-            .inclinationAngle = inclinationAngle,
-            .horizontalDriftSign = horizontalDriftSign,
+            .ang = inclinationAngle,
+            .correcHor = correcHor,
         };
         if (mixtureReynolds > 1e-30) {
-            if (fabs(0 * inclinationAngle + 1 * state.cells[cellIndex].duto.teta) < 45. * std::numbers::pi / 180. && liquidHoldup < 0.99 && liquidHoldup > 0.01 && cellIndex < state.lastCell - 1) {
-                gasFlowRate = (state.cells[cellIndex].MCBuf - state.cells[cellIndex].MliqiniBuf) / gasDensity;
-                liquidFlowRate = (state.cells[cellIndex].MliqiniBuf) / liquidDensity;
+            if (fabs(0 * inclinationAngle + 1 * state.celula[ind].duto.teta) < 45. * std::numbers::pi / 180. && liquidHoldup < 0.99 && liquidHoldup > 0.01 && ind < state.ncel - 1) {
+                gasFlowRate = (state.celula[ind].MCBuf - state.celula[ind].MliqiniBuf) / rgm;
+                liquidFlowRate = (state.celula[ind].MliqiniBuf) / rlm;
 
-                flowPattern = state.cells[cellIndex].arranjo;
-                if (flowPattern == -1) {
+                xarr1 = state.celula[ind].arranjo;
+                if (xarr1 == -1) {
 
                     FlowPatternPair pair;
-                    evaluateFlowPatternPair(state, cellIndex, mix, pair);
+                    evaluateFlowPatternPair(state, ind, mix, pair);
 
                     blendBySuperficialVelocity(mix, pair, c0, ud);
 
-                    if (state.cells[cellIndex].transic > 0) {
-                        c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                        ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                    if (state.celula[ind].transic > 0) {
+                        c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                        ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                     }
                 }
             }
-            if (flowPattern != -1) {
+            if (xarr1 != -1) {
 
-                evaluateDispersedOrAnnular(state, cellIndex, mix, flowPattern, c0, ud);
-                if (fabs(gasFlowRate / state.cells[cellIndex].duto.area) > 5. && voidFraction >= 0.75) {
-                    transitionWindow = 20;
-                    if (state.selectors.annularChurn == 3 && state.selectors.dispersed == 1)
-                        transitionWindow = 200;
+                evaluateDispersedOrAnnular(state, ind, mix, xarr1, c0, ud);
+                if (fabs(gasFlowRate / state.celula[ind].duto.area) > 5. && voidFraction >= 0.75) {
+                    atenua = 20;
+                    if (state.selectors.CorreAnular == 3 && state.selectors.CorreDisper == 1)
+                        atenua = 200;
                 }
 
-                if (state.cells[cellIndex].transic > 0) {
-                    c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                    ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                if (state.celula[ind].transic > 0) {
+                    c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                    ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                 }
-                state.cells[cellIndex].arranjo = flowPattern;
-                state.cells[cellIndex - 1].arranjoR = flowPattern;
+                state.celula[ind].arranjo = xarr1;
+                state.celula[ind - 1].arranjoR = xarr1;
             }
-            state.cells[cellIndex].c0Spare = c0;
-            state.cells[cellIndex].udSpare = ud;
+            state.celula[ind].c0Spare = c0;
+            state.celula[ind].udSpare = ud;
         }
     }
-    applyNoSlipOverride(state.input.escorregaTran, c0, ud);
+    applyNoSlipOverride(state.arq.escorregaTran, c0, ud);
 }
 
-void initialization(const ClosureState &state, int cellIndex, double &c0, double &ud) {
+void initialization(const ClosureState &state, int ind, double &c0, double &ud) {
     c0 = 1.;
     ud = 0.;
-    if (state.cells[cellIndex].velPig < 0 && state.cells[cellIndex].estadoPig == 1) {
+    if (state.celula[ind].velPig < 0 && state.celula[ind].estadoPig == 1) {
         c0 = 1.;
         ud = 0.;
-        state.cells[cellIndex].arranjo = 1.;
+        state.celula[ind].arranjo = 1.;
 
-    } else if ((state.cells[cellIndex].acsr.tipo != kAccessoryPump || state.cells[cellIndex].acsr.bcs.freqnova <= 1.)) {
-        const double liquidHoldup = inletLiquidHoldup<InstantaneousSource>(state, cellIndex);
-        const double voidFraction = 1 - liquidHoldup;
+    } else if ((state.celula[ind].acsr.tipo != kAccessoryPump || state.celula[ind].acsr.bcs.freqnova <= 1.)) {
+        const double hol0 = inletLiquidHoldup<InstantaneousSource>(state, ind);
+        const double voidFraction = 1 - hol0;
 
-        const double betI = state.cells[cellIndex].betPigE; // beta doubt
+        const double betI = state.celula[ind].betPigE; // beta doubt
 
-        const double meanPressure = cellIndex == state.lastCell ? state.cells[cellIndex].pres : state.inletPressure;
-        const double meanTemperature = state.inletTemperature;
+        const double pmed = ind == state.ncel ? state.celula[ind].pres : state.presE;
+        const double tmed = state.tempE;
 
-        const double horizontalDriftSign = horizontalDriftSignOf(state, cellIndex, cellIndex);
+        const double correcHor = horizontalDriftSignOf(state, ind, ind);
 
-        double liquidDensity;
-        double liquidViscosity;
-        double surfaceTension;
-        if (state.cells[cellIndex].QL < 0.) {
-            liquidDensity = (1 - betI) * state.cells[cellIndex].flui.MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.MasEspFlu(meanPressure, meanTemperature);
-            liquidViscosity = (1 - betI) * state.cells[cellIndex].flui.ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.VisFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * state.cells[cellIndex].flui.TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.TensSuper(meanPressure, meanTemperature);
+        double rlm;
+        double viscl1;
+        double tensup1;
+        if (state.celula[ind].QL < 0.) {
+            rlm = (1 - betI) * state.celula[ind].flui.MasEspLiq(pmed, tmed) + betI * state.celula[ind].fluicol.MasEspFlu(pmed, tmed);
+            viscl1 = (1 - betI) * state.celula[ind].flui.ViscOleo(pmed, tmed) + betI * state.celula[ind].fluicol.VisFlu(pmed, tmed);
+            tensup1 = (1 - betI) * state.celula[ind].flui.TensSuper(pmed, tmed) + betI * state.celula[ind].fluicol.TensSuper(pmed, tmed);
         } else {
-            liquidDensity = (1 - betI) * (*state.cells[cellIndex].fluiL).MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.MasEspFlu(meanPressure, meanTemperature);
-            liquidViscosity = (1 - betI) * (*state.cells[cellIndex].fluiL).ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.VisFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * (*state.cells[cellIndex].fluiL).TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.TensSuper(meanPressure, meanTemperature);
+            rlm = (1 - betI) * (*state.celula[ind].fluiL).MasEspLiq(pmed, tmed) + betI * state.celula[ind].fluicol.MasEspFlu(pmed, tmed);
+            viscl1 = (1 - betI) * (*state.celula[ind].fluiL).ViscOleo(pmed, tmed) + betI * state.celula[ind].fluicol.VisFlu(pmed, tmed);
+            tensup1 = (1 - betI) * (*state.celula[ind].fluiL).TensSuper(pmed, tmed) + betI * state.celula[ind].fluicol.TensSuper(pmed, tmed);
         }
 
-        double gasDensity;
-        double gasViscosity;
-        if (state.cells[cellIndex].QG < 0.) {
-            gasDensity = state.cells[cellIndex].flui.MasEspGas(meanPressure, meanTemperature);
-            gasViscosity = state.cells[cellIndex].flui.ViscGas(meanPressure, meanTemperature);
+        double rgm;
+        double viscg1;
+        if (state.celula[ind].QG < 0.) {
+            rgm = state.celula[ind].flui.MasEspGas(pmed, tmed);
+            viscg1 = state.celula[ind].flui.ViscGas(pmed, tmed);
         } else {
-            gasDensity = (*state.cells[cellIndex].fluiL).MasEspGas(meanPressure, meanTemperature);
-            gasViscosity = (*state.cells[cellIndex].fluiL).ViscGas(meanPressure, meanTemperature);
+            rgm = (*state.celula[ind].fluiL).MasEspGas(pmed, tmed);
+            viscg1 = (*state.celula[ind].fluiL).ViscGas(pmed, tmed);
         }
 
         auto [gasFlowRate, liquidFlowRate, diameter, flowArea, mixtureReynolds, liquidReynolds] =
-            flowScalesOf<InstantaneousSource>(state, cellIndex,
-                                {.liquidDensity = liquidDensity,
-                                 .gasDensity = gasDensity,
-                                 .liquidViscosity = liquidViscosity,
-                                 .gasViscosity = gasViscosity,
-                                 .liquidHoldup = liquidHoldup});
+            flowScalesOf<InstantaneousSource>(state, ind,
+                                {.rlm = rlm,
+                                 .gasDensity = rgm,
+                                 .viscl1 = viscl1,
+                                 .gasViscosity = viscg1,
+                                 .liquidHoldup = hol0});
 
-        int flowPattern = 1;
-        double totalLength = state.cells[cellIndex].dxL + state.cells[cellIndex].dx;
-        double leftCellLength = state.cells[cellIndex].dxL;
-        double cellLength = state.cells[cellIndex].dx;
-        double inclinationAngle = (cellLength * state.cells[cellIndex].dutoL.teta + leftCellLength * state.cells[cellIndex].duto.teta) / totalLength;
-        double transitionWindow = 20.;
+        int xarr1 = 1;
+        double dtot = state.celula[ind].dxL + state.celula[ind].dx;
+        double razL = state.celula[ind].dxL;
+        double raz = state.celula[ind].dx;
+        double ang = (raz * state.celula[ind].dutoL.teta + razL * state.celula[ind].duto.teta) / dtot;
+        double atenua = 20.;
         const MixtureProperties mix{
-            .liquidDensity = liquidDensity,
-            .gasDensity = gasDensity,
-            .surfaceTension = surfaceTension,
+            .rlm = rlm,
+            .gasDensity = rgm,
+            .tensup1 = tensup1,
             .voidFraction = voidFraction,
             .gasFlowRate = gasFlowRate,
             .liquidFlowRate = liquidFlowRate,
@@ -1063,138 +1063,138 @@ void initialization(const ClosureState &state, int cellIndex, double &c0, double
             .flowArea = flowArea,
             .mixtureReynolds = mixtureReynolds,
             .liquidReynolds = liquidReynolds,
-            .inclinationAngle = inclinationAngle,
-            .horizontalDriftSign = horizontalDriftSign,
+            .ang = ang,
+            .correcHor = correcHor,
         };
         if (mixtureReynolds > 1e-30) {
-            if (fabs(0 * inclinationAngle + 1 * state.cells[cellIndex].duto.teta) < 45. * std::numbers::pi / 180. && liquidHoldup < 0.99 && liquidHoldup > 0.01 && cellIndex < state.lastCell - 1) {
-                gasFlowRate = (state.cells[cellIndex].MC - state.cells[cellIndex].Mliqini) / gasDensity;
-                liquidFlowRate = state.cells[cellIndex].Mliqini / liquidDensity;
+            if (fabs(0 * ang + 1 * state.celula[ind].duto.teta) < 45. * std::numbers::pi / 180. && hol0 < 0.99 && hol0 > 0.01 && ind < state.ncel - 1) {
+                gasFlowRate = (state.celula[ind].MC - state.celula[ind].Mliqini) / rgm;
+                liquidFlowRate = state.celula[ind].Mliqini / rlm;
 
-                estratificado stratifiedMap(diameter, liquidFlowRate, gasFlowRate, liquidDensity, gasDensity, liquidViscosity / pow(10., 3.), gasViscosity / pow(10., 3.), liquidHoldup,
-                                        state.cells[cellIndex].duto.teta, state.cells[cellIndex].duto.rug / diameter);
+                estratificado testamapa(diameter, liquidFlowRate, gasFlowRate, rlm, rgm, viscl1 / pow(10., 3.), viscg1 / pow(10., 3.), hol0,
+                                        state.celula[ind].duto.teta, state.celula[ind].duto.rug / diameter);
 
-                stratifiedMap.mapaTD();
-                flowPattern = stratifiedMap.arr;
-                if (flowPattern == -1) {
-                    if (state.cells[cellIndex].arranjo != 0) {
-                        if (((state.cells[cellIndex].arranjo != flowPattern) || state.cells[cellIndex].transic > 0)) {
-                            if ((state.cells[cellIndex].arranjo != flowPattern) && state.cells[cellIndex].transic > 0)
-                                state.cells[cellIndex].transic = 0;
-                            state.cells[cellIndex].transic++;
-                            if (state.cells[cellIndex].transic > 19)
-                                state.cells[cellIndex].transic = 0;
+                testamapa.mapaTD();
+                xarr1 = testamapa.arr;
+                if (xarr1 == -1) {
+                    if (state.celula[ind].arranjo != 0) {
+                        if (((state.celula[ind].arranjo != xarr1) || state.celula[ind].transic > 0)) {
+                            if ((state.celula[ind].arranjo != xarr1) && state.celula[ind].transic > 0)
+                                state.celula[ind].transic = 0;
+                            state.celula[ind].transic++;
+                            if (state.celula[ind].transic > 19)
+                                state.celula[ind].transic = 0;
                         }
                     } else
-                        state.cells[cellIndex].transic = 0;
-                    state.cells[cellIndex].arranjo = flowPattern = stratifiedMap.arr;
+                        state.celula[ind].transic = 0;
+                    state.celula[ind].arranjo = xarr1 = testamapa.arr;
                     FlowPatternPair pair;
-                    evaluateFlowPatternPair(state, cellIndex, mix, pair);
+                    evaluateFlowPatternPair(state, ind, mix, pair);
 
                     blendBySuperficialVelocity(mix, pair, c0, ud);
 
-                    if (state.cells[cellIndex].transic > 0) {
-                        c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                        ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                    if (state.celula[ind].transic > 0) {
+                        c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                        ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                     }
                 }
             }
-            if (flowPattern == 1) {
+            if (xarr1 == 1) {
 
-                arranjo flowPatternMap(diameter, liquidFlowRate / flowArea, gasFlowRate / flowArea, liquidDensity, gasDensity, liquidViscosity / pow(10., 3.), gasViscosity / pow(10., 3.), liquidHoldup,
-                                   state.cells[cellIndex].duto.teta, surfaceTension, state.input.mapaArranjo, state.globals);
-                flowPattern = flowPatternMap.verificaArr();
+                arranjo testamapa2(diameter, liquidFlowRate / flowArea, gasFlowRate / flowArea, rlm, rgm, viscl1 / pow(10., 3.), viscg1 / pow(10., 3.), hol0,
+                                   state.celula[ind].duto.teta, tensup1, state.arq.mapaArranjo, state.vg1dSP);
+                xarr1 = testamapa2.verificaArr();
 
-                evaluateDispersedOrAnnular(state, cellIndex, mix, flowPattern, c0, ud);
+                evaluateDispersedOrAnnular(state, ind, mix, xarr1, c0, ud);
 
-                if (fabs(gasFlowRate / state.cells[cellIndex].duto.area) > 5. && voidFraction >= 0.75) {
-                    transitionWindow = 20;
-                    if (state.selectors.annularChurn == 3 && state.selectors.dispersed == 1)
-                        transitionWindow = 200;
+                if (fabs(gasFlowRate / state.celula[ind].duto.area) > 5. && voidFraction >= 0.75) {
+                    atenua = 20;
+                    if (state.selectors.CorreAnular == 3 && state.selectors.CorreDisper == 1)
+                        atenua = 200;
                 }
-                if (state.cells[cellIndex].arranjo != 0) {
-                    if ((flowPattern != state.cells[cellIndex].arranjo || state.cells[cellIndex].transic > 0)) {
-                        if (flowPattern != state.cells[cellIndex].arranjo && state.cells[cellIndex].transic > 0)
-                            state.cells[cellIndex].transic = 0;
-                        state.cells[cellIndex].transic++;
-                        if (state.cells[cellIndex].transic > transitionWindow - 1)
-                            state.cells[cellIndex].transic = 0;
+                if (state.celula[ind].arranjo != 0) {
+                    if ((xarr1 != state.celula[ind].arranjo || state.celula[ind].transic > 0)) {
+                        if (xarr1 != state.celula[ind].arranjo && state.celula[ind].transic > 0)
+                            state.celula[ind].transic = 0;
+                        state.celula[ind].transic++;
+                        if (state.celula[ind].transic > atenua - 1)
+                            state.celula[ind].transic = 0;
                     }
                 } else
-                    state.cells[cellIndex].transic = 0;
-                if (state.cells[cellIndex].transic > 0) {
-                    c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                    ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                    state.celula[ind].transic = 0;
+                if (state.celula[ind].transic > 0) {
+                    c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                    ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                 }
-                state.cells[cellIndex].arranjo = flowPattern;
+                state.celula[ind].arranjo = xarr1;
             }
-            state.cells[cellIndex].c0Spare = c0;
-            state.cells[cellIndex].udSpare = ud;
+            state.celula[ind].c0Spare = c0;
+            state.celula[ind].udSpare = ud;
         }
     }
-    applyNoSlipOverride(state.input.escorregaTran, c0, ud);
+    applyNoSlipOverride(state.arq.escorregaTran, c0, ud);
 }
 
-void bufferedInitialization(const ClosureState &state, int cellIndex, double &c0, double &ud) {
+void bufferedInitialization(const ClosureState &state, int ind, double &c0, double &ud) {
     c0 = 1.;
     ud = 0.;
-    if (state.cells[cellIndex].velPig < 0 && state.cells[cellIndex].estadoPig == 1) {
+    if (state.celula[ind].velPig < 0 && state.celula[ind].estadoPig == 1) {
         c0 = 1.;
         ud = 0.;
-        state.cells[cellIndex].arranjo = 1.;
+        state.celula[ind].arranjo = 1.;
 
-    } else if ((state.cells[cellIndex].acsr.tipo != kAccessoryPump || state.cells[cellIndex].acsr.bcs.freqnova <= 1.)) {
-        const double liquidHoldup = inletLiquidHoldup<BufferedSource>(state, cellIndex);
+    } else if ((state.celula[ind].acsr.tipo != kAccessoryPump || state.celula[ind].acsr.bcs.freqnova <= 1.)) {
+        const double liquidHoldup = inletLiquidHoldup<BufferedSource>(state, ind);
         const double voidFraction = 1 - liquidHoldup;
 
-        const double betI = state.cells[cellIndex].betPigE; // beta doubt
+        const double betI = state.celula[ind].betPigE; // beta doubt
 
-        const double meanPressure = state.inletPressure;
-        const double meanTemperature = state.inletTemperature;
+        const double pmed = state.presE;
+        const double tmed = state.tempE;
 
-        const double horizontalDriftSign = horizontalDriftSignOf(state, cellIndex, cellIndex);
+        const double correcHor = horizontalDriftSignOf(state, ind, ind);
 
-        double liquidDensity;
-        double liquidViscosity;
-        double surfaceTension;
-        if (state.cells[cellIndex].MliqiniBuf < 0.) {
-            liquidDensity = (1 - betI) * state.cells[cellIndex].flui.MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.MasEspFlu(meanPressure, meanTemperature);
-            liquidViscosity = (1 - betI) * state.cells[cellIndex].flui.ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.VisFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * state.cells[cellIndex].flui.TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.TensSuper(meanPressure, meanTemperature);
+        double rlm;
+        double viscl1;
+        double tensup1;
+        if (state.celula[ind].MliqiniBuf < 0.) {
+            rlm = (1 - betI) * state.celula[ind].flui.MasEspLiq(pmed, tmed) + betI * state.celula[ind].fluicol.MasEspFlu(pmed, tmed);
+            viscl1 = (1 - betI) * state.celula[ind].flui.ViscOleo(pmed, tmed) + betI * state.celula[ind].fluicol.VisFlu(pmed, tmed);
+            tensup1 = (1 - betI) * state.celula[ind].flui.TensSuper(pmed, tmed) + betI * state.celula[ind].fluicol.TensSuper(pmed, tmed);
         } else {
-            liquidDensity = (1 - betI) * (*state.cells[cellIndex].fluiL).MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.MasEspFlu(meanPressure, meanTemperature);
-            liquidViscosity = (1 - betI) * (*state.cells[cellIndex].fluiL).ViscOleo(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.VisFlu(meanPressure, meanTemperature);
-            surfaceTension = (1 - betI) * (*state.cells[cellIndex].fluiL).TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.TensSuper(meanPressure, meanTemperature);
+            rlm = (1 - betI) * (*state.celula[ind].fluiL).MasEspLiq(pmed, tmed) + betI * state.celula[ind].fluicol.MasEspFlu(pmed, tmed);
+            viscl1 = (1 - betI) * (*state.celula[ind].fluiL).ViscOleo(pmed, tmed) + betI * state.celula[ind].fluicol.VisFlu(pmed, tmed);
+            tensup1 = (1 - betI) * (*state.celula[ind].fluiL).TensSuper(pmed, tmed) + betI * state.celula[ind].fluicol.TensSuper(pmed, tmed);
         }
 
-        double gasDensity;
-        double gasViscosity;
-        if ((state.cells[cellIndex].MCBuf - state.cells[cellIndex].MliqiniBuf) < 0.) {
-            gasDensity = state.cells[cellIndex].flui.MasEspGas(meanPressure, meanTemperature);
-            gasViscosity = state.cells[cellIndex].flui.ViscGas(meanPressure, meanTemperature);
+        double rgm;
+        double viscg1;
+        if ((state.celula[ind].MCBuf - state.celula[ind].MliqiniBuf) < 0.) {
+            rgm = state.celula[ind].flui.MasEspGas(pmed, tmed);
+            viscg1 = state.celula[ind].flui.ViscGas(pmed, tmed);
         } else {
-            gasDensity = (*state.cells[cellIndex].fluiL).MasEspGas(meanPressure, meanTemperature);
-            gasViscosity = (*state.cells[cellIndex].fluiL).ViscGas(meanPressure, meanTemperature);
+            rgm = (*state.celula[ind].fluiL).MasEspGas(pmed, tmed);
+            viscg1 = (*state.celula[ind].fluiL).ViscGas(pmed, tmed);
         }
 
         auto [gasFlowRate, liquidFlowRate, diameter, flowArea, mixtureReynolds, liquidReynolds] =
-            flowScalesOf<BufferedSource>(state, cellIndex,
-                                {.liquidDensity = liquidDensity,
-                                 .gasDensity = gasDensity,
-                                 .liquidViscosity = liquidViscosity,
-                                 .gasViscosity = gasViscosity,
+            flowScalesOf<BufferedSource>(state, ind,
+                                {.rlm = rlm,
+                                 .gasDensity = rgm,
+                                 .viscl1 = viscl1,
+                                 .gasViscosity = viscg1,
                                  .liquidHoldup = liquidHoldup});
 
-        int flowPattern = 1;
-        double totalLength = state.cells[cellIndex].dxL + state.cells[cellIndex].dx;
-        double leftCellLength = state.cells[cellIndex].dxL;
-        double cellLength = state.cells[cellIndex].dx;
-        double inclinationAngle = (cellLength * state.cells[cellIndex].dutoL.teta + leftCellLength * state.cells[cellIndex].duto.teta) / totalLength;
-        double transitionWindow = 20.;
+        int xarr1 = 1;
+        double dtot = state.celula[ind].dxL + state.celula[ind].dx;
+        double razL = state.celula[ind].dxL;
+        double raz = state.celula[ind].dx;
+        double ang = (raz * state.celula[ind].dutoL.teta + razL * state.celula[ind].duto.teta) / dtot;
+        double atenua = 20.;
         const MixtureProperties mix{
-            .liquidDensity = liquidDensity,
-            .gasDensity = gasDensity,
-            .surfaceTension = surfaceTension,
+            .rlm = rlm,
+            .gasDensity = rgm,
+            .tensup1 = tensup1,
             .voidFraction = voidFraction,
             .gasFlowRate = gasFlowRate,
             .liquidFlowRate = liquidFlowRate,
@@ -1202,133 +1202,133 @@ void bufferedInitialization(const ClosureState &state, int cellIndex, double &c0
             .flowArea = flowArea,
             .mixtureReynolds = mixtureReynolds,
             .liquidReynolds = liquidReynolds,
-            .inclinationAngle = inclinationAngle,
-            .horizontalDriftSign = horizontalDriftSign,
+            .ang = ang,
+            .correcHor = correcHor,
         };
         if (mixtureReynolds > 1e-30) {
-            if (fabs(0 * inclinationAngle + 1 * state.cells[cellIndex].duto.teta) < 45. * std::numbers::pi / 180. && liquidHoldup < 0.99 && liquidHoldup > 0.01 && cellIndex < state.lastCell - 1) {
-                gasFlowRate = (state.cells[cellIndex].MCBuf - state.cells[cellIndex].MliqiniBuf) / gasDensity;
-                liquidFlowRate = state.cells[cellIndex].MliqiniBuf / liquidDensity;
+            if (fabs(0 * ang + 1 * state.celula[ind].duto.teta) < 45. * std::numbers::pi / 180. && liquidHoldup < 0.99 && liquidHoldup > 0.01 && ind < state.ncel - 1) {
+                gasFlowRate = (state.celula[ind].MCBuf - state.celula[ind].MliqiniBuf) / rgm;
+                liquidFlowRate = state.celula[ind].MliqiniBuf / rlm;
 
-                flowPattern = state.cells[cellIndex].arranjo;
-                if (flowPattern == -1) {
+                xarr1 = state.celula[ind].arranjo;
+                if (xarr1 == -1) {
 
                     FlowPatternPair pair;
-                    evaluateFlowPatternPair(state, cellIndex, mix, pair);
+                    evaluateFlowPatternPair(state, ind, mix, pair);
 
                     blendBySuperficialVelocity(mix, pair, c0, ud);
 
-                    if (state.cells[cellIndex].transic > 0) {
-                        c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                        ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                    if (state.celula[ind].transic > 0) {
+                        c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                        ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                     }
                 }
             }
-            if (flowPattern != -1) {
+            if (xarr1 != -1) {
 
-                evaluateDispersedOrAnnular(state, cellIndex, mix, flowPattern, c0, ud);
-                if (fabs(gasFlowRate / state.cells[cellIndex].duto.area) > 5. && voidFraction >= 0.75) {
-                    transitionWindow = 20;
-                    if (state.selectors.annularChurn == 3 && state.selectors.dispersed == 1)
-                        transitionWindow = 200;
+                evaluateDispersedOrAnnular(state, ind, mix, xarr1, c0, ud);
+                if (fabs(gasFlowRate / state.celula[ind].duto.area) > 5. && voidFraction >= 0.75) {
+                    atenua = 20;
+                    if (state.selectors.CorreAnular == 3 && state.selectors.CorreDisper == 1)
+                        atenua = 200;
                 }
 
-                if (state.cells[cellIndex].transic > 0) {
-                    c0 = (c0 * state.cells[cellIndex].transic + state.cells[cellIndex].c0 * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
-                    ud = (ud * state.cells[cellIndex].transic + state.cells[cellIndex].ud * (transitionWindow - state.cells[cellIndex].transic)) / transitionWindow;
+                if (state.celula[ind].transic > 0) {
+                    c0 = (c0 * state.celula[ind].transic + state.celula[ind].c0 * (atenua - state.celula[ind].transic)) / atenua;
+                    ud = (ud * state.celula[ind].transic + state.celula[ind].ud * (atenua - state.celula[ind].transic)) / atenua;
                 }
-                state.cells[cellIndex].arranjo = flowPattern;
+                state.celula[ind].arranjo = xarr1;
             }
-            state.cells[cellIndex].c0Spare = c0;
-            state.cells[cellIndex].udSpare = ud;
+            state.celula[ind].c0Spare = c0;
+            state.celula[ind].udSpare = ud;
         }
     }
-    applyNoSlipOverride(state.input.escorregaTran, c0, ud);
+    applyNoSlipOverride(state.arq.escorregaTran, c0, ud);
 }
 
-void steadyState(const ClosureState &state, int cellIndex, double &c0, double &ud) {
+void steadyState(const ClosureState &state, int ind, double &c0, double &ud) {
 
     c0 = 1.;
     ud = 0.;
-    if (state.cells[cellIndex].acsr.tipo != kAccessoryPump || state.cells[cellIndex].acsr.bcs.freqnova <= 1.) {
-        double lengthRatio = state.cells[cellIndex].dx / (state.cells[cellIndex].dx + state.cells[cellIndex].dxL);
-        double upstreamLengthRatio;
-        if (cellIndex > 0)
-            upstreamLengthRatio = state.cells[cellIndex - 1].dx / (state.cells[cellIndex - 1].dx + state.cells[cellIndex - 1].dxL);
+    if (state.celula[ind].acsr.tipo != kAccessoryPump || state.celula[ind].acsr.bcs.freqnova <= 1.) {
+        double razdx = state.celula[ind].dx / (state.celula[ind].dx + state.celula[ind].dxL);
+        double razdx0;
+        if (ind > 0)
+            razdx0 = state.celula[ind - 1].dx / (state.celula[ind - 1].dx + state.celula[ind - 1].dxL);
         else
-            upstreamLengthRatio = lengthRatio;
-        const double liquidHoldup = 1. - state.cells[cellIndex].alf;
-        const double voidFraction = 1 - liquidHoldup;
+            razdx0 = razdx;
+        const double hol0 = 1. - state.celula[ind].alf;
+        const double voidFraction = 1 - hol0;
 
-        const double betI = state.cells[cellIndex].betL;
+        const double betI = state.celula[ind].betL;
 
-        double meanPressure;
-        double upstreamMeanPressure = 0.;
+        double pmed;
+        double pmed0 = 0.;
 
-        meanPressure = state.cells[cellIndex].presaux;
-        if (cellIndex > 0)
-            upstreamMeanPressure = state.cells[cellIndex - 1].presaux;
+        pmed = state.celula[ind].presaux;
+        if (ind > 0)
+            pmed0 = state.celula[ind - 1].presaux;
         else
-            upstreamMeanPressure = state.cells[cellIndex].presaux;
-        double meanTemperature;
-        if (state.steadyIteration != 0 && state.input.AceleraConvergPerm == 0)
-            meanTemperature = lengthRatio * state.cells[cellIndex].temp + (1 - lengthRatio) * state.cells[cellIndex].tempL;
+            pmed0 = state.celula[ind].presaux;
+        double tmed;
+        if (state.iterperm != 0 && state.arq.AceleraConvergPerm == 0)
+            tmed = razdx * state.celula[ind].temp + (1 - razdx) * state.celula[ind].tempL;
         else
-            meanTemperature = state.cells[cellIndex - 1].temp;
-        double upstreamMeanTemperature;
-        if (cellIndex > 0 && state.input.AceleraConvergPerm == 0)
-            upstreamMeanTemperature = upstreamLengthRatio * state.cells[cellIndex - 1].temp + (1 - upstreamLengthRatio) * state.cells[cellIndex - 1].tempL;
+            tmed = state.celula[ind - 1].temp;
+        double tmed0;
+        if (ind > 0 && state.arq.AceleraConvergPerm == 0)
+            tmed0 = razdx0 * state.celula[ind - 1].temp + (1 - razdx0) * state.celula[ind - 1].tempL;
         else
-            upstreamMeanTemperature = meanTemperature;
+            tmed0 = tmed;
 
-        double horizontalDriftSign = 1.;
-        if (fabs(state.cells[cellIndex].duto.teta) < 1e-10) {
-            if (state.cells[cellIndex].angEsq < 0 && state.cells[cellIndex].angDir < 0)
-                horizontalDriftSign = -1.;
-            else if (state.cells[cellIndex].angEsq > 0 && state.cells[cellIndex].angDir > 0)
-                horizontalDriftSign = 1.;
+        double correcHor = 1.;
+        if (fabs(state.celula[ind].duto.teta) < 1e-10) {
+            if (state.celula[ind].angEsq < 0 && state.celula[ind].angDir < 0)
+                correcHor = -1.;
+            else if (state.celula[ind].angEsq > 0 && state.celula[ind].angDir > 0)
+                correcHor = 1.;
         }
 
-        double liquidDensity;
-        double liquidViscosity;
-        double surfaceTension;
-        if (cellIndex > 0)
-            liquidDensity = (1 - betI) * state.cells[cellIndex - 1].flui.MasEspLiq(upstreamMeanPressure, upstreamMeanTemperature) + betI * state.cells[cellIndex - 1].fluicol.MasEspFlu(upstreamMeanPressure, upstreamMeanTemperature);
+        double rlm;
+        double viscl1;
+        double tensup1;
+        if (ind > 0)
+            rlm = (1 - betI) * state.celula[ind - 1].flui.MasEspLiq(pmed0, tmed0) + betI * state.celula[ind - 1].fluicol.MasEspFlu(pmed0, tmed0);
         else
-            liquidDensity = (1 - betI) * (*state.cells[cellIndex].fluiL).MasEspLiq(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.MasEspFlu(meanPressure, meanTemperature);
+            rlm = (1 - betI) * (*state.celula[ind].fluiL).MasEspLiq(pmed, tmed) + betI * state.celula[ind].fluicol.MasEspFlu(pmed, tmed);
 
-        liquidViscosity = (1 - betI) * (*state.cells[cellIndex].fluiL).ViscOleo(upstreamMeanPressure, upstreamMeanTemperature) + betI * state.cells[cellIndex].fluicol.VisFlu(upstreamMeanPressure, upstreamMeanTemperature);
-        surfaceTension = (1 - betI) * (*state.cells[cellIndex].fluiL).TensSuper(meanPressure, meanTemperature) + betI * state.cells[cellIndex].fluicol.TensSuper(meanPressure, meanTemperature);
+        viscl1 = (1 - betI) * (*state.celula[ind].fluiL).ViscOleo(pmed0, tmed0) + betI * state.celula[ind].fluicol.VisFlu(pmed0, tmed0);
+        tensup1 = (1 - betI) * (*state.celula[ind].fluiL).TensSuper(pmed, tmed) + betI * state.celula[ind].fluicol.TensSuper(pmed, tmed);
 
-        double gasDensity;
-        double gasViscosity;
-        if (cellIndex > 0)
-            gasDensity = state.cells[cellIndex - 1].flui.MasEspGas(upstreamMeanPressure, upstreamMeanTemperature);
+        double rgm;
+        double viscg1;
+        if (ind > 0)
+            rgm = state.celula[ind - 1].flui.MasEspGas(pmed0, tmed0);
         else
-            gasDensity = (*state.cells[cellIndex].fluiL).MasEspGas(meanPressure, meanTemperature);
-        gasViscosity = (*state.cells[cellIndex].fluiL).ViscGas(meanPressure, meanTemperature);
+            rgm = (*state.celula[ind].fluiL).MasEspGas(pmed, tmed);
+        viscg1 = (*state.celula[ind].fluiL).ViscGas(pmed, tmed);
 
         auto [gasFlowRate, liquidFlowRate, diameter, flowArea, mixtureReynolds, liquidReynolds] =
-            flowScalesOf<SteadyStateSource>(state, cellIndex,
-                                {.liquidDensity = liquidDensity,
-                                 .gasDensity = gasDensity,
-                                 .liquidViscosity = liquidViscosity,
-                                 .gasViscosity = gasViscosity,
-                                 .liquidHoldup = liquidHoldup});
+            flowScalesOf<SteadyStateSource>(state, ind,
+                                {.rlm = rlm,
+                                 .gasDensity = rgm,
+                                 .viscl1 = viscl1,
+                                 .gasViscosity = viscg1,
+                                 .liquidHoldup = hol0});
 
-        int flowPattern = 1;
-        double totalLength = state.cells[cellIndex].dxL + state.cells[cellIndex].dx;
-        double leftCellLength = state.cells[cellIndex].dxL;
-        double cellLength = state.cells[cellIndex].dx;
-        double inclinationAngle = (leftCellLength * state.cells[cellIndex].dutoL.teta + cellLength * state.cells[cellIndex].duto.teta) / totalLength;
-        double inclinationSign = 1.;
-        if (fabs(state.cells[cellIndex].MC) > 1e-15)
-            inclinationSign = state.cells[cellIndex].MC / fabs(state.cells[cellIndex].MC);
-        if (gasDensity < 0.9 * liquidDensity) {
+        int xarr1 = 1;
+        double dtot = state.celula[ind].dxL + state.celula[ind].dx;
+        double razL = state.celula[ind].dxL;
+        double raz = state.celula[ind].dx;
+        double ang = (razL * state.celula[ind].dutoL.teta + raz * state.celula[ind].duto.teta) / dtot;
+        double sinalAng = 1.;
+        if (fabs(state.celula[ind].MC) > 1e-15)
+            sinalAng = state.celula[ind].MC / fabs(state.celula[ind].MC);
+        if (rgm < 0.9 * rlm) {
         const MixtureProperties mix{
-            .liquidDensity = liquidDensity,
-            .gasDensity = gasDensity,
-            .surfaceTension = surfaceTension,
+            .rlm = rlm,
+            .gasDensity = rgm,
+            .tensup1 = tensup1,
             .voidFraction = voidFraction,
             .gasFlowRate = gasFlowRate,
             .liquidFlowRate = liquidFlowRate,
@@ -1336,65 +1336,65 @@ void steadyState(const ClosureState &state, int cellIndex, double &c0, double &u
             .flowArea = flowArea,
             .mixtureReynolds = mixtureReynolds,
             .liquidReynolds = liquidReynolds,
-            .inclinationAngle = inclinationAngle,
-            .horizontalDriftSign = horizontalDriftSign,
+            .ang = ang,
+            .correcHor = correcHor,
         };
             if (mixtureReynolds > 1e-30) {
-                if (fabs(0 * inclinationAngle + inclinationSign * state.cells[cellIndex].duto.teta) < 45. * std::numbers::pi / 180. && liquidHoldup < 0.99 && liquidHoldup > 0.01 && cellIndex < state.lastCell - 1) {
-                    gasFlowRate = fabs(state.cells[cellIndex].MC - state.cells[cellIndex].Mliqini) / gasDensity;
-                    liquidFlowRate = fabs(state.cells[cellIndex].Mliqini) / liquidDensity;
+                if (fabs(0 * ang + sinalAng * state.celula[ind].duto.teta) < 45. * std::numbers::pi / 180. && hol0 < 0.99 && hol0 > 0.01 && ind < state.ncel - 1) {
+                    gasFlowRate = fabs(state.celula[ind].MC - state.celula[ind].Mliqini) / rgm;
+                    liquidFlowRate = fabs(state.celula[ind].Mliqini) / rlm;
 
-                    estratificado stratifiedMap(diameter, liquidFlowRate, gasFlowRate, liquidDensity, gasDensity, liquidViscosity / pow(10., 3.), gasViscosity / pow(10., 3.), liquidHoldup,
-                                            inclinationSign * state.cells[cellIndex].duto.teta, state.cells[cellIndex].duto.rug / diameter);
+                    estratificado testamapa(diameter, liquidFlowRate, gasFlowRate, rlm, rgm, viscl1 / pow(10., 3.), viscg1 / pow(10., 3.), hol0,
+                                            sinalAng * state.celula[ind].duto.teta, state.celula[ind].duto.rug / diameter);
 
-                    stratifiedMap.mapaTD();
-                    flowPattern = stratifiedMap.arr;
-                    if (flowPattern == -1) {
-                        if (((state.cells[cellIndex].arranjo != flowPattern) || state.cells[cellIndex].transic > 0)) {
-                            if ((state.cells[cellIndex].arranjo != flowPattern) && state.cells[cellIndex].transic > 0)
-                                state.cells[cellIndex].transic = 0;
-                            state.cells[cellIndex].transic++;
-                            if (state.cells[cellIndex].transic > 19)
-                                state.cells[cellIndex].transic = 0;
+                    testamapa.mapaTD();
+                    xarr1 = testamapa.arr;
+                    if (xarr1 == -1) {
+                        if (((state.celula[ind].arranjo != xarr1) || state.celula[ind].transic > 0)) {
+                            if ((state.celula[ind].arranjo != xarr1) && state.celula[ind].transic > 0)
+                                state.celula[ind].transic = 0;
+                            state.celula[ind].transic++;
+                            if (state.celula[ind].transic > 19)
+                                state.celula[ind].transic = 0;
                         }
-                        state.cells[cellIndex].arranjo = flowPattern = stratifiedMap.arr;
-                        if (cellIndex > 0) {
-                            state.cells[cellIndex - 1].arranjoR = stratifiedMap.arr;
-                            state.cells[cellIndex - 1].perdaEstratL = stratifiedMap.fatorperdaLiq;
-                            state.cells[cellIndex - 1].perdaEstratG = stratifiedMap.fatorperdaGas;
+                        state.celula[ind].arranjo = xarr1 = testamapa.arr;
+                        if (ind > 0) {
+                            state.celula[ind - 1].arranjoR = testamapa.arr;
+                            state.celula[ind - 1].perdaEstratL = testamapa.fatorperdaLiq;
+                            state.celula[ind - 1].perdaEstratG = testamapa.fatorperdaGas;
                         }
 
                         FlowPatternPair pair;
-                        evaluateFlowPatternPair(state, cellIndex, mix, pair);
+                        evaluateFlowPatternPair(state, ind, mix, pair);
 
                         blendBySuperficialVelocity(mix, pair, c0, ud);
                     }
                 }
-                if (flowPattern == 1) {
+                if (xarr1 == 1) {
 
-                    arranjo flowPatternMap(diameter, liquidFlowRate / flowArea, gasFlowRate / flowArea, liquidDensity, gasDensity, liquidViscosity / pow(10., 3.), gasViscosity / pow(10., 3.), liquidHoldup,
-                                       inclinationSign * state.cells[cellIndex].duto.teta, surfaceTension, state.input.mapaArranjo, state.globals);
-                    flowPattern = flowPatternMap.verificaArr();
+                    arranjo testamapa2(diameter, liquidFlowRate / flowArea, gasFlowRate / flowArea, rlm, rgm, viscl1 / pow(10., 3.), viscg1 / pow(10., 3.), hol0,
+                                       sinalAng * state.celula[ind].duto.teta, tensup1, state.arq.mapaArranjo, state.vg1dSP);
+                    xarr1 = testamapa2.verificaArr();
 
-                    evaluateDispersedOrAnnular(state, cellIndex, mix, flowPattern, c0, ud);
-                    state.cells[cellIndex].arranjo = flowPattern;
-                    if (cellIndex > 0)
-                        state.cells[cellIndex - 1].arranjoR = flowPattern;
+                    evaluateDispersedOrAnnular(state, ind, mix, xarr1, c0, ud);
+                    state.celula[ind].arranjo = xarr1;
+                    if (ind > 0)
+                        state.celula[ind - 1].arranjoR = xarr1;
                 }
-                state.cells[cellIndex].c0Spare = c0;
-                state.cells[cellIndex].udSpare = ud;
+                state.celula[ind].c0Spare = c0;
+                state.celula[ind].udSpare = ud;
             }
         } else {
             c0 = 1.;
             ud = 0.;
-            state.cells[cellIndex].arranjo = 1;
-            if (cellIndex > 0)
-                state.cells[cellIndex - 1].arranjoR = 1;
-            state.cells[cellIndex].c0Spare = c0;
-            state.cells[cellIndex].udSpare = ud;
+            state.celula[ind].arranjo = 1;
+            if (ind > 0)
+                state.celula[ind - 1].arranjoR = 1;
+            state.celula[ind].c0Spare = c0;
+            state.celula[ind].udSpare = ud;
         }
     }
-    applyNoSlipOverride(state.input.escorregaPerm, c0, ud);
+    applyNoSlipOverride(state.arq.escorregaPerm, c0, ud);
 }
 
 }  // namespace coefficient

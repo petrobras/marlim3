@@ -36,66 +36,66 @@ struct SteadyDependencies {
 /// Const references identify inputs that these routines do not modify.
 struct SteadyStateState {
     /// Production cells -- SProd::celula. Written.
-    Cel *const &cells;
+    Cel *const &celula;
     /// Gas-line cells -- SProd::gasLift.cells. Written.
-    CelG *const &gasCells;
+    CelG *const &celulaG;
     /// Input deck -- SProd::arq. NOT const: the march writes back into it.
-    Ler &input;
+    Ler &arq;
     /// Shared simulation context -- SProd::simulationContext. Read only.
-    const SimulationContext *const &globals;
+    const SimulationContext *const &vg1dSP;
 
     /// Index of the last production cell -- SProd::ncel.
-    const int &lastCell;
+    const int &ncel;
     /// Index of the last gas-line cell -- SProd::gasLift.cellCount.
-    const int &lastGasCell;
+    const int &ncelGas;
 
     /// Injection choke -- SProd::gasLift.injectionChoke. Written.
-    ChokeGas &injectionChoke;
+    ChokeGas &chokeInj;
     /// Surface choke -- SProd::chokeSup. Not const: marchProductionSteadySecondary
     /// calls vazmassSachd and vazmaxSachd on it, and neither is const-qualified.
-    choke &surfaceChoke;
+    choke &chokeSup;
     /// Gas-line and production cell index of each gas-lift valve --
     /// SProd::gasLift.gasValveCells and posicVGLP.
-    const std::vector<int> &gasValveCellIndices;
-    const std::vector<int> &productionValveCellIndices;
+    const std::vector<int> &posicVGLG;
+    const std::vector<int> &posicVGLP;
 
     /// Steady-state iteration counter -- SProd::steadyIteration. Written.
-    int &steadyIteration;
+    int &iterperm;
     /// Which boundary the search started from -- SProd::steadySearch.initialEstimateSearch. Written.
     bool &searchOrigin;
     /// Convergence monitors -- SProd::steadySearch.convergenceMonitor and convergenceMonitorReference.
     /// Both written.
-    double &convergenceMonitor;
-    double &baseConvergenceMonitor;
+    double &monitConvPerm;
+    double &monitConvPermBase;
 
     /// Annulus drift flag -- SProd::derivaAnel. Read only.
-    const int &annulusDrift;
+    const int &derivaAnel;
     /// Network coupling flag -- SProd::gasLift.annulusThermalCoupling. Read only.
     const bool &networkCoupled;
     /// End-node flag -- SProd::noextremo. Read only.
-    const int &endNode;
+    const int &noextremo;
     /// Thermal source switch -- SProd::thermalSourceDisabled. Read only.
     const bool &thermalSourceDisabled;
     /// Slow-heat-transfer switch -- SProd::steadySearch.slowHeatTransferThreshold. Written.
-    double &slowHeatTransferThreshold;
+    double &trocaTermicaLenta;
 
     /// Surface gas pressure -- SProd::gasLift.separatorPressure. Written.
-    double &gasSurfacePressure;
+    double &pGSup;
     /// Previous-step gas pressure and temperature -- SProd::gasLift.injectionPressure and
     /// tempiniG. Read only here; the gas line owns them.
-    const double &initialGasPressure;
-    const double &initialGasTemperature;
+    const double &presiniG;
+    const double &tempiniG;
     /// Pressure the march ends on -- SProd::presfim. Written.
-    double &outletPressure;
+    double &presfim;
     /// Time step -- SProd::dt. Written: the pseudo-transient step shortens it.
-    double &timeStep;
+    double &dt;
 
     /// Casing temperature -- SProd::steadySearch.reverseFlowTemperature. Read only.
-    const double &casingTemperature;
+    const double &tempRev;
     /// Inlet quality -- SProd::titE. Read only.
-    const double &inletQuality;
+    const double &titE;
     /// Number of production fluids -- SProd::steadySearch.productionFluidCount. Read only.
-    const int &productionFluidCount;
+    const int &nfluP;
 
 };
 
@@ -118,14 +118,14 @@ void advanceSteadyMassTransfer(const SteadyStateState &state, int cellIndex);
 void advanceSteadyGasMassTransfer(const SteadyStateState &state, int cellIndex);
 
 /// Advances pressure to the upstream face using the specified Runge-Kutta stage.
-void advanceUpstreamSteadyPressure(const SteadyStateState &state, int cellIndex, int rungeKuttaStage);
+void advanceUpstreamSteadyPressure(const SteadyStateState &state, int cellIndex, int RK);
 
 /// Advances pressure from the upstream face to the cell centre at the specified Runge-Kutta stage.
-void advanceDownstreamSteadyPressure(const SteadyStateState &state, int cellIndex, int rungeKuttaStage);
+void advanceDownstreamSteadyPressure(const SteadyStateState &state, int cellIndex, int RK);
 
 /// Returns the pressure contribution of an area change using the supplied mixture properties.
 [[nodiscard]] double areaChangePressureDrop(const SteadyStateState &state, int cellIndex,
-                                            double mixtureDensity, double reynolds, double mixtureFlux);
+                                            double mixtureDensity, double rey, double mixtureFlux);
 
 /// Returns the last-cell pressure with the outlet half-cell pressure contribution.
 [[nodiscard]] double steadyPressureAtLastCell(const SteadyStateState &state);
@@ -181,13 +181,13 @@ double marchGasSteady(const SteadyStateState &state, const SteadyDependencies &d
 
 /// Estimates bottom-hole pressure by a reverse hydrostatic march with the supplied holdup.
 /// Optional liquid and gas rates are standard volumetric rates in m3/day.
-[[nodiscard]] double reverseHydrostatic(const SteadyStateState &state, double liquidHoldup,
-                                        double liquidFlowRate = 0, double gasFlowRate = 0);
+[[nodiscard]] double reverseHydrostatic(const SteadyStateState &state, double hol,
+                                        double vaz = 0, double vazG = 0);
 
 /// Estimates injection bottom-hole pressure by a reverse hydrostatic march.
 /// The optional liquid rate is a standard volumetric rate in m3/day.
-[[nodiscard]] double reverseInjectionHydrostatic(const SteadyStateState &state, double liquidHoldup,
-                                                 double liquidFlowRate = 0);
+[[nodiscard]] double reverseInjectionHydrostatic(const SteadyStateState &state, double hol,
+                                                 double vaz = 0);
 
 /// Returns the hydrostatic pressure estimate for a secondary branch with the supplied quality.
 [[nodiscard]] double secondaryBranchHydrostatic(const SteadyStateState &state, double quality);

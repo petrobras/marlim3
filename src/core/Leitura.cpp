@@ -32,11 +32,11 @@ static void validarDisponibilidadeTuffp(int correlacao) {
 std::string Ler::absoluteInputFilePath() const {
     if (impfile.empty()) return impfile;
 #ifdef _WIN32
-    char absolutePath[_MAX_PATH];
-    const char *resolvedPath = _fullpath(absolutePath, impfile.c_str(), _MAX_PATH);
+    char full[_MAX_PATH];
+    const char *resolvedPath = _fullpath(full, impfile.c_str(), _MAX_PATH);
 #else
-    char absolutePath[PATH_MAX + 1];
-    const char *resolvedPath = realpath(impfile.c_str(), absolutePath);
+    char actualpath[PATH_MAX + 1];
+    const char *resolvedPath = realpath(impfile.c_str(), actualpath);
 #endif
     return resolvedPath ? std::string(resolvedPath) : impfile;
 }
@@ -298,7 +298,7 @@ void Ler::iniciarVariaveis() {
 
 	estabCol=0;
 
-	simulationContext=0;
+	vg1dSP=0;
 
 	modoXY=0;
 	xProd0=0;
@@ -541,7 +541,7 @@ void Ler::iniciarVariaveisConstrutorDefault() {
 
 	estabCol=0;
 
-	simulationContext=0;
+	vg1dSP=0;
 
 	modoXY=0;
 	xProd0=0;
@@ -647,14 +647,14 @@ void Ler::iniciarVariaveisConstrutorDefault() {
  * Fields Construtor ligado ao objeto de log da aplicacao.
  */
 Ler::Ler(const string IMPFILE, const string ARQUIVO_LOG,
-		const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, int vreverso,SimulationContext* context, int vredeperm) {
+		const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, int vreverso,SimulationContext* Vvg1dSP, int vredeperm) {
 	iniciarVariaveis();
 	impfile = IMPFILE;
 	arquivoLog = ARQUIVO_LOG;
 	validacaoJson = VALIDACAO;
 	tipoSimulacao = SIMULACAO;
 	reverso=vreverso;
-	simulationContext=context;
+	vg1dSP=Vvg1dSP;
 	redeperm=vredeperm;
 	lerArq();
 }
@@ -669,7 +669,7 @@ Ler::Ler(const Ler& vler) {
 	validacaoJson = vler.validacaoJson;
 	tipoSimulacao = vler.tipoSimulacao;
 	reverso=vler.reverso;
-	simulationContext=vler.simulationContext;
+	vg1dSP=vler.vg1dSP;
 	lerArq();
 }
 
@@ -1173,14 +1173,14 @@ Ler& Ler::operator =(const Ler& vler) {
         }
 
 	    iniciarVariaveis();
-	    simulationContext=vler.simulationContext;
+	    vg1dSP=vler.vg1dSP;
 	    impfile = vler.impfile;
 		arquivoLog = vler.arquivoLog;
 		validacaoJson = vler.validacaoJson;
 		tipoSimulacao = vler.tipoSimulacao;
 		reverso=vler.reverso;
 		lerArq();
-		if((*simulationContext).networkMode==1)tabelaDinamica=vler.tabelaDinamica;
+		if((*vg1dSP).chaverede==1)tabelaDinamica=vler.tabelaDinamica;
 	}
 
 	return *this;
@@ -1669,14 +1669,14 @@ void Ler::copiaSemJson(Ler& vler) {
 		if(geoAcop.size()>0)geoAcop.clear();
 
 	    iniciarVariaveis();
-	    simulationContext= vler.simulationContext;
+	    vg1dSP= vler.vg1dSP;
 	    impfile = vler.impfile;
 		arquivoLog = vler.arquivoLog;
 		validacaoJson = vler.validacaoJson;
 		tipoSimulacao = vler.tipoSimulacao;
 		reverso=vler.reverso;
 		copiaArq(vler);
-		if((*simulationContext).networkMode==1)tabelaDinamica=vler.tabelaDinamica;
+		if((*vg1dSP).chaverede==1)tabelaDinamica=vler.tabelaDinamica;
 	}
 }
 
@@ -2475,15 +2475,15 @@ void Ler::parse_configuracao_inicial(
 			if (configuracao_inicial_json.tipoFluido().exists())
 				tipoFluido =
 						configuracao_inicial_json.tipoFluido();
-			if((*simulationContext).networkFluidBalanceMode==1)tipoFluido=1;
+			if((*vg1dSP).tipoFluidoRedeGlob==1)tipoFluido=1;
 
 			if (configuracao_inicial_json.tipoModeloDrift().exists())
 				tipoModeloDrift =
 						configuracao_inicial_json.tipoModeloDrift();
-			if((*simulationContext).networkMode==1 ){
-				tipoModeloDrift=(*simulationContext).driftFluxModel;
+			if((*vg1dSP).chaverede==1 ){
+				tipoModeloDrift=(*vg1dSP).tipoModeloDrift;
 			}
-			else (*simulationContext).driftFluxModel=tipoModeloDrift;
+			else (*vg1dSP).tipoModeloDrift=tipoModeloDrift;
 
 			// condicao inicial: 0 â€“ informada pelo usuario, 1 â€“ permanente, 2 â€“ restart, 3 â€“ descarga de gas lift
 			int condicaoInicial = 1;
@@ -2625,11 +2625,11 @@ void Ler::parse_configuracao_inicial(
 						"iniFluidoP requerido", chaveJson,
 						"modeloFluidoTabelaFlash=false");
 			}
-			if((*simulationContext).networkMode==0){
+			if((*vg1dSP).chaverede==0){
 				
 				if(tipoModeloDrift==1){
 					transiente = configuracao_inicial_json.transiente();
-					(*simulationContext).transientSimulationEnabled=transiente;
+					(*vg1dSP).simulaTransiente=transiente;
 				}
 				else{
 					if(configuracao_inicial_json.transiente().exists()){
@@ -2640,12 +2640,12 @@ void Ler::parse_configuracao_inicial(
 		  	      		          "", "");
 					}
 					transiente = 0;
-					(*simulationContext).transientSimulationEnabled=transiente;
+					(*vg1dSP).simulaTransiente=transiente;
 				}
 			}
 			else{
-				if((*simulationContext).driftFluxModel==1)
-					transiente=(*simulationContext).networkTransientEnabled;
+				if((*vg1dSP).tipoModeloDrift==1)
+					transiente=(*vg1dSP).chaveredeT;
 				else transiente=0;
 			}
 
@@ -2694,7 +2694,7 @@ void Ler::parse_configuracao_inicial(
 			    	limTransMass=configuracao_inicial_json.Avancado().limTransMass();
 			    else limTransMass=10.;
 			    if (configuracao_inicial_json.Avancado().CriterioDTMin().exists())
-                    (*simulationContext).fractionRestartVelocityThreshold=configuracao_inicial_json.Avancado().CriterioDTMin();
+                    (*vg1dSP).CritDTMin=configuracao_inicial_json.Avancado().CriterioDTMin();
 			    if (configuracao_inicial_json.Avancado().CriterioBuscaFalsaCorda().exists())
 			    	buscaFC=configuracao_inicial_json.Avancado().CriterioBuscaFalsaCorda();
 			    if (configuracao_inicial_json.Avancado().CriterioConvergPerm().exists())
@@ -2797,8 +2797,8 @@ void Ler::parse_configuracao_inicial(
 				miniTabDt = fluidtables::kMinimumMiniTableIncrement;
 			}
 
-			(*simulationContext).solverThreadCount=nthrd;
-			(*simulationContext).poisson3DThreadCount=threadP3D;
+			(*vg1dSP).ntrd=nthrd;
+			(*vg1dSP).ntrd3DP=threadP3D;
 
 			ConContEntrada = 0;
 			if (configuracao_inicial_json.condicaoPressao().exists()
@@ -3660,7 +3660,7 @@ void Ler::parse_fluidos_producao(
 						vcorrOS =
 								fluidos_producao_json[indAtivo].modeloOleoSubSaturado();
 
-					flup[i] = ProFlu(simulationContext, api, rgo, deng, bsw,
+					flup[i] = ProFlu(vg1dSP, api, rgo, deng, bsw,
 							denag, templ, lvisl, temph, lvish, tipoemul, aemul,
 							bemul, PHI100, bswCorte, tabp, yco2, corrC, corrSat,
 							vcorrOM, vcorrOV, vcorrOS, flashCompleto, identificadores[i]);
@@ -4114,7 +4114,7 @@ void Ler::parse_fluidos_producao(
 
 
 
-					flup[i] = ProFlu(simulationContext, api, rgo, deng, bsw,
+					flup[i] = ProFlu(vg1dSP, api, rgo, deng, bsw,
 							denag, templ, lvisl, temph, lvish, tipoemul, aemul,
 							bemul,PHI100, bswCorte, tabp, yco2, corrC, corrSat,
 							vcorrOM, vcorrOV, vcorrOS, flashCompleto, identificadores[i]);
@@ -4591,7 +4591,7 @@ void Ler::parse_fluidos_producao(
 						api=40.;
 					}
 
-					flup[i] = ProFlu(simulationContext, api, rgo, deng, bsw,
+					flup[i] = ProFlu(vg1dSP, api, rgo, deng, bsw,
 							denag, templ, lvisl, temph, lvish, tipoemul, aemul,
 							bemul, PHI100, bswCorte, tabp, yco2, corrC, corrSat,
 							vcorrOM, vcorrOV, vcorrOS, flashCompleto, identificadores[i],npseudo);
@@ -4871,7 +4871,7 @@ void Ler::parse_fluido_gas(JSON_entrada_fluidoGas& fluido_gas_json) {
 			if (fluido_gas_json.fracCO2().exists())yco2 = fluido_gas_json.fracCO2();
 			int corrC = fluido_gas_json.correlacaoCritica();
 
-			flug = ProFlu(simulationContext, api, rgo, deng, bsw, denag, templ, lvisl,
+			flug = ProFlu(vg1dSP, api, rgo, deng, bsw, denag, templ, lvisl,
 				temph, lvish, tipoemul, aemul, bemul,PHI100, bswCorte, tabg, yco2,
 				corrC);
 			flug.zdranP = zdranP;
@@ -5601,7 +5601,7 @@ void Ler::parse_unidades_producao(
 				}
 
 				if ((perm == 0 && descarga == 0)
-						|| ((*simulationContext).networkMode == 1 && redeperm==0)) {
+						|| ((*vg1dSP).chaverede == 1 && redeperm==0)) {
 					// caso uma das chaves 'temp', 'pressao', 'holdup', 'bet', 'uls', 'ugs' inexista
 					if (!dutos_producao_json[indAtivo].condicoesIniciais().temp().exists()
 							|| !dutos_producao_json[indAtivo].condicoesIniciais().pressao().exists()
@@ -5758,7 +5758,7 @@ void Ler::parse_unidades_producao(
 						unidadeP[ind].dxVar[indj] = 1.0;
 
 					if ((perm == 0 && descarga == 0)
-							|| ((*simulationContext).networkMode == 1 && redeperm==0)) {
+							|| ((*vg1dSP).chaverede == 1 && redeperm==0)) {
 						if(dutos_producao_json[indAtivo].condicoesIniciais().temp().size()>indj)
 						unidadeP[ind].var[0][indj] =
 								dutos_producao_json[indAtivo].condicoesIniciais().temp()[j];
@@ -6242,7 +6242,7 @@ void Ler::parse_unidades_producaoAmb(
 				}
 
 				if ((perm == 0 && descarga == 0)
-						|| ((*simulationContext).networkMode == 1)) {
+						|| ((*vg1dSP).chaverede == 1)) {
 					// caso uma das chaves 'temp', 'pressao', 'holdup', 'bet', 'uls', 'ugs' inexista
 					if (!dutos_producao_json[indAtivo].condicoesIniciaisEAmbiente().temp().exists()
 							|| !dutos_producao_json[indAtivo].condicoesIniciaisEAmbiente().pressao().exists()
@@ -6399,7 +6399,7 @@ void Ler::parse_unidades_producaoAmb(
 						unidadeP[ind].dxVar[indj] = 1.0;
 
 					if ((perm == 0 && descarga == 0)
-							|| ((*simulationContext).networkMode == 1 )) {
+							|| ((*vg1dSP).chaverede == 1 )) {
 						if(dutos_producao_json[indAtivo].condicoesIniciaisEAmbiente().temp().size()>indj)
 						unidadeP[ind].var[0][indj] =
 								dutos_producao_json[indAtivo].condicoesIniciaisEAmbiente().temp()[j];
@@ -6793,7 +6793,7 @@ void Ler::parse_unidades_servico(
 
 				// caso nÃ£o permanente e sem descarga
 				if ((perm == 0 && descarga == 0)
-						|| ((*simulationContext).networkMode == 1 )) {
+						|| ((*vg1dSP).chaverede == 1 )) {
 					// caso uma das chaves "temp", "pressao", "vazaoMassicaGas" inexista
 					if (!dutos_servico_json[indAtivo].condicoesIniciais().temp().exists()
 							|| !dutos_servico_json[indAtivo].condicoesIniciais().pressao().exists()
@@ -6914,7 +6914,7 @@ void Ler::parse_unidades_servico(
 						}
 					}
 					if ((perm == 0 && descarga == 0)
-							|| ((*simulationContext).networkMode == 1 )) {
+							|| ((*vg1dSP).chaverede == 1 )) {
 
 						if(dutos_servico_json[indAtivo].condicoesIniciais().temp().size()>j)
 						unidadeG[i].var[0][j] =
@@ -7279,7 +7279,7 @@ void Ler::parse_unidades_servicoAmb(
 
 				// caso nÃ£o permanente e sem descarga
 				if ((perm == 0 && descarga == 0)
-						|| ((*simulationContext).networkMode == 1 )) {
+						|| ((*vg1dSP).chaverede == 1 )) {
 					// caso uma das chaves "temp", "pressao", "vazaoMassicaGas" inexista
 					if (!dutos_servico_json[indAtivo].condicoesIniciaisEAmbiente().temp().exists()
 							|| !dutos_servico_json[indAtivo].condicoesIniciaisEAmbiente().pressao().exists()
@@ -7400,7 +7400,7 @@ void Ler::parse_unidades_servicoAmb(
 						}
 					}
 					if ((perm == 0 && descarga == 0)
-							|| ((*simulationContext).networkMode == 1 )) {
+							|| ((*vg1dSP).chaverede == 1 )) {
 
 						if(dutos_servico_json[indAtivo].condicoesIniciaisEAmbiente().temp().size()>j)
 						unidadeG[i].var[0][j] =
@@ -13234,7 +13234,7 @@ void Ler::lerArq() {
 			// definir valores default para os atributos do elemento "fluidosProducao"
 			nfluP = 1;
 			flup = new ProFlu [nfluP];
-			flup[0] = ProFlu(simulationContext, 20, 100., 0.7, 0., 1., 20, 10, 40,
+			flup[0] = ProFlu(vg1dSP, 20, 100., 0.7, 0., 1., 20, 10, 40,
 					2, 0, 0.8, tabp, 0, 0);
 			flup[0].npontos = npontos;
 		}
@@ -13300,7 +13300,7 @@ void Ler::lerArq() {
 			int corrC = 1;
 			if(flashCompleto!=2){
 
-					flug = ProFlu(simulationContext, api, rgo, deng, bsw, denag, templ, lvisl,
+					flug = ProFlu(vg1dSP, api, rgo, deng, bsw, denag, templ, lvisl,
 						temph, lvish, tipoemul, aemul, bemul,PHI100, bswCorte, tabg, yco2,
 						corrC);
 					flug.zdranP = zdranP;
@@ -15571,7 +15571,7 @@ void Ler::listaevento(int inic, int extrem) {
 	if (lingas > 0)
 		for (int i = 0; i < master2.parserie; i++)
 			evento.push_back(master2.tempo[i]);
-	if (controDesc == 0 && ((*simulationContext).networkMode == 0 || extrem == 1)) {
+	if (controDesc == 0 && ((*vg1dSP).chaverede == 0 || extrem == 1)) {
 		for (int i = 0; i < psep.parserie; i++)
 			evento.push_back(psep.tempo[i]);
 	}
@@ -15611,11 +15611,11 @@ void Ler::listaevento(int inic, int extrem) {
 				replica = evento[i];
 		}
 	}
-	if (((*simulationContext).networkMode == 0 || inic == 1) && ConContEntrada == 1) {
+	if (((*vg1dSP).chaverede == 0 || inic == 1) && ConContEntrada == 1) {
 		for (int i = 0; i < CCPres.parserie; i++)
 			evento.push_back(CCPres.tempo[i]);
 	}
-	if (((*simulationContext).networkMode == 0 || inic == 1) && ConContEntrada == 2) {
+	if (((*vg1dSP).chaverede == 0 || inic == 1) && ConContEntrada == 2) {
 		for (int i = 0; i < CCVPres.parserie; i++)
 			evento.push_back(CCVPres.tempo[i]);
 	}
@@ -16052,7 +16052,7 @@ void Ler::geraevento(int inic, int extrem) {
 		}
 	}
 
-	if (controDesc == 0 && ((*simulationContext).networkMode == 0 || extrem == 1)) {
+	if (controDesc == 0 && ((*vg1dSP).chaverede == 0 || extrem == 1)) {
 		if (psep.parserie > 1) {
 			for (int j = 0; j < psep.parserie; j++) {
 				if (j < psep.parserie - 1) {
@@ -16221,7 +16221,7 @@ void Ler::geraevento(int inic, int extrem) {
 			logevento.push_back(e);
 		}
 	}
-	if (((*simulationContext).networkMode == 0 || inic == 1) && ConContEntrada == 1) {
+	if (((*vg1dSP).chaverede == 0 || inic == 1) && ConContEntrada == 1) {
 		for (int i = 0; i < CCPres.parserie - 1; i++) {
 			if ((fabs(CCPres.pres[i] - CCPres.pres[i + 1]) > 1e-15)
 					|| (fabs(CCPres.temperatura[i] - CCPres.temperatura[i + 1])
@@ -16230,12 +16230,12 @@ void Ler::geraevento(int inic, int extrem) {
 					|| (fabs(CCPres.bet[i] - CCPres.bet[i + 1]) > 1e-15)) {
 				e.instante = CCPres.tempo[i];
 				e.duracao = CCPres.tempo[i + 1] - CCPres.tempo[i];
-				if (fabs(CCPres.pres[i] - CCPres.pres[i + 1]) > (*simulationContext).smallValueTolerance
+				if (fabs(CCPres.pres[i] - CCPres.pres[i + 1]) > (*vg1dSP).localtiny
 						|| fabs(
 								CCPres.temperatura[i]
-										- CCPres.temperatura[i + 1]) > (*simulationContext).smallValueTolerance
-						|| fabs(CCPres.tit[i] - CCPres.tit[i + 1]) > (*simulationContext).smallValueTolerance
-						|| fabs(CCPres.bet[i] - CCPres.bet[i + 1]) > (*simulationContext).smallValueTolerance)
+										- CCPres.temperatura[i + 1]) > (*vg1dSP).localtiny
+						|| fabs(CCPres.tit[i] - CCPres.tit[i + 1]) > (*vg1dSP).localtiny
+						|| fabs(CCPres.bet[i] - CCPres.bet[i + 1]) > (*vg1dSP).localtiny)
 					e.descricao = "Alterando Coondicao de Entrada da Tubulacao";
 				e.estIni = CCPres.tempo[i];
 				e.estFim = CCPres.tempo[i + 1];
@@ -16244,7 +16244,7 @@ void Ler::geraevento(int inic, int extrem) {
 			}
 		}
 	}
-	if (((*simulationContext).networkMode == 0 || inic == 1) && ConContEntrada == 2) {
+	if (((*vg1dSP).chaverede == 0 || inic == 1) && ConContEntrada == 2) {
 		for (int i = 0; i < CCVPres.parserie - 1; i++) {
 			if ((fabs(CCVPres.pres[i] - CCVPres.pres[i + 1]) > 1e-15)
 					|| (fabs(CCVPres.temperatura[i] - CCVPres.temperatura[i + 1])
@@ -16253,12 +16253,12 @@ void Ler::geraevento(int inic, int extrem) {
 					|| (fabs(CCVPres.bet[i] - CCVPres.bet[i + 1]) > 1e-15)) {
 				e.instante = CCVPres.tempo[i];
 				e.duracao = CCVPres.tempo[i + 1] - CCVPres.tempo[i];
-				if (fabs(CCVPres.pres[i] - CCVPres.pres[i + 1]) > (*simulationContext).smallValueTolerance
+				if (fabs(CCVPres.pres[i] - CCVPres.pres[i + 1]) > (*vg1dSP).localtiny
 						|| fabs(
 								CCVPres.temperatura[i]
-										- CCVPres.temperatura[i + 1]) > (*simulationContext).smallValueTolerance
-						|| fabs(CCVPres.mass[i] - CCVPres.mass[i + 1]) > (*simulationContext).smallValueTolerance
-						|| fabs(CCVPres.bet[i] - CCVPres.bet[i + 1]) > (*simulationContext).smallValueTolerance)
+										- CCVPres.temperatura[i + 1]) > (*vg1dSP).localtiny
+						|| fabs(CCVPres.mass[i] - CCVPres.mass[i + 1]) > (*vg1dSP).localtiny
+						|| fabs(CCVPres.bet[i] - CCVPres.bet[i + 1]) > (*vg1dSP).localtiny)
 					e.descricao = "Alterando Coondicao de Entrada da Tubulacao";
 				e.estIni = CCVPres.tempo[i];
 				e.estFim = CCVPres.tempo[i + 1];
@@ -16426,7 +16426,7 @@ void Ler::novatrans(TransCal& transfer,
 
 	if (equilterm == 1 && fabs(vint)<1e-15)vint=0.1;
 
-	transfer = TransCal(simulationContext,geom, perm, vncamada, vdrcamada, vTcamada,
+	transfer = TransCal(vg1dSP,geom, perm, vncamada, vdrcamada, vTcamada,
 			tint, text, 0., vint, vext, dircon, dt, ki, cpi, rhoi, visci, ke,
 			cpe, rhoe, visce, vformacao, ambext, formacPoc[kL].tempo,
 			formacPoc[kL].cond, formacPoc[kL].cp, formacPoc[kL].rho, pres);
@@ -16781,7 +16781,7 @@ void Ler::geracelp(Cel* celula) {
 				celp[i].cpextern, celp[i].rhoextern, celp[i].viscextern,
 				celp[i].formacCel, celp[i].lito, celp[i].ambext,
 				1.0197 + celp[i].profundiM * 1000 * 9.81 / 98066.52, dxC);
-		celula[i] = Cel(simulationContext,dutosMRT[idutoL], dutosMRT[iduto],
+		celula[i] = Cel(vg1dSP,dutosMRT[idutoL], dutosMRT[iduto],
 				dutosMRT[idutoR], flup[indfluPIni], fluc, tmedL, tmed, tmedR,
 				tmed, pmedL, pmed, pmedR, vML, vMC, vMR, vMliqL, vMliq, vMliqR,
 				vazioL, vazio, vazioR, betL, bet, betR, vdxL, vdx, vdxR, vdxLL, dtmax,
@@ -16798,7 +16798,7 @@ void Ler::geracelp(Cel* celula) {
 			double vdiamI=celula[i].calor.geom.a;
 			int camadaExt=celula[i].calor.geom.ncamadas-1;
 			double vdiamE=celula[i].calor.geom.diamC[camadaExt];
-			celula[i].calor.poisson2D=solverP(simulationContext,celp[i].difusTerm2DJSON,vCondGlob,vCondLoc,vhE,vhInt,celula[i].calor.Tint,
+			celula[i].calor.poisson2D=solverP(vg1dSP,celp[i].difusTerm2DJSON,vCondGlob,vCondLoc,vhE,vhInt,celula[i].calor.Tint,
 					celula[i].calor.Textern1,vdiamI,vdiamE,i);
 		}
 		if(modoDifus3D==1){
@@ -17170,7 +17170,7 @@ void Ler::gerafPoroRadFonte(Cel* celula) {
 	for (int i = 0; i < nPoroRad; i++) {
 
 		int iposp = porosoRad[i].posicP;
-		PorosRadSimp poroRadMR3(porosoRad[i].nomeArquivoEntrada,simulationContext);
+		PorosRadSimp poroRadMR3(porosoRad[i].nomeArquivoEntrada,vg1dSP);
 		celula[iposp].acsr.tipo = 15;
 		celula[iposp].acsr.radialPoro = poroRadMR3;
 		celula[iposp].acsr.radialPoro.posicMarlim=porosoRad[i].comp;
@@ -17183,7 +17183,7 @@ void Ler::gerafPoro2DFonte(Cel* celula) {
 	for (int i = 0; i < nPoro2D; i++) {
 
 		int iposp = poroso2D[i].posicP;
-		solverPoro poro2DMR3(simulationContext,poroso2D[i].nomeArquivoEntrada);
+		solverPoro poro2DMR3(vg1dSP,poroso2D[i].nomeArquivoEntrada);
 		celula[iposp].acsr.tipo = 16;
 		celula[iposp].acsr.poroso2D = poro2DMR3;
 		celula[iposp].acsr.poroso2D.posicMarlim=poroso2D[i].comp;
@@ -17401,7 +17401,7 @@ void Ler::geraValv(Cel* celula) {
 					valv[i].cxv.formac, valv[i].cxv.lito, valv[i].cxv.ambiente,
 					1.0197 + celp[posicM].profundiM * 1000 * 9.81 / 98066.52, valv[i].cxv.lCaixa);
 			caixaValv cxvTemp(posicM,valv[i].cxv.lCaixa, valv[i].cxv.nMon,valv[i].cxv.nJus,valv[i].cxv.nfonte, valv[i].cxv.temperaturaFonte, valv[i].cxv.formac, valv[i].cxv.lito,
-					          dutosCXV,entrada,simulationContext);
+					          dutosCXV,entrada,vg1dSP);
 			vecCaixa.push_back(cxvTemp);
 			int ncxtemp=vecCaixa.size();
 			for(int ic=0; ic<valv[i].cxv.nMon; ic++){
@@ -17514,7 +17514,7 @@ void Ler::geraMaster1(Cel* celula) {
 				master1.cxv.formac, master1.cxv.lito, master1.cxv.ambiente,
 				1.0197 + celp[posicM].profundiM * 1000 * 9.81 / 98066.52, master1.cxv.lCaixa);
 		vecCaixa.push_back(caixaValv(posicM,master1.cxv.lCaixa, master1.cxv.nMon,
-				master1.cxv.nJus,master1.cxv.nfonte, master1.cxv.temperaturaFonte, master1.cxv.formac, master1.cxv.lito, dutosCXV,	entrada,simulationContext));
+				master1.cxv.nJus,master1.cxv.nfonte, master1.cxv.temperaturaFonte, master1.cxv.formac, master1.cxv.lito, dutosCXV,	entrada,vg1dSP));
 		int ncxtemp=vecCaixa.size();
 		for(int ic=0; ic<master1.cxv.nMon; ic++){
 			vecCaixa[ncxtemp-1].serieAberturaMon[ic]=master1.cxv.serieAberturaMon[ic];
@@ -17719,7 +17719,7 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 		estadosup = VcorrecaoMassaEspLiq[ind];
 	correcaoMassaEspLiq=(estadoinf * raz + (1 - raz) * estadosup);
 
-	if (ConContEntrada ==1 && ((*simulationContext).networkMode == 0 || inicio == 1 || (*simulationContext).parallelNetworkMode!=0)) {
+	if (ConContEntrada ==1 && ((*vg1dSP).chaverede == 0 || inicio == 1 || (*vg1dSP).chaveRedeParalela!=0)) {
 		indraz(ind, raz, tempo, CCPres.parserie, CCPres.tempo);
 		double inf = CCPres.pres[ind];
 		double sup;
@@ -17761,7 +17761,7 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 
 
 	}
-	else if (ConContEntrada ==2 && ((*simulationContext).networkMode == 0 || inicio == 1)) {
+	else if (ConContEntrada ==2 && ((*vg1dSP).chaverede == 0 || inicio == 1)) {
 		indraz(ind, raz, tempo, CCVPres.parserie, CCVPres.tempo);
 		double inf = CCVPres.pres[ind];
 		double sup;
@@ -17990,7 +17990,7 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 	if (npig > 0) {
 		for (int i = 0; i < npig; i++) {
 			if (tempo < (pig[i].tempo + 0.1)
-					&& tempo > (pig[i].tempo - (*simulationContext).smallValueTolerance)) {
+					&& tempo > (pig[i].tempo - (*vg1dSP).localtiny)) {
 				int celpos = pig[i].lanca;
 				celula[celpos].estadoPig = 1;
 				celula[celpos].razPig = 0.5;
@@ -18025,7 +18025,7 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 		}
     }
 
-	if ((*simulationContext).networkMode == 0 || extrem == 1) {
+	if ((*vg1dSP).chaverede == 0 || extrem == 1) {
 		if (controDesc == 0) {
 			indraz(ind, raz, tempo, psep.parserie, psep.tempo);
 			double presinf = psep.pres[ind];
@@ -18456,7 +18456,7 @@ void Ler::imprimeProfile(Cel* const celula,
 				k++;
 			}
 			if (profp.ug == 1) {
-				if (celula[i].alf > (*simulationContext).smallValueTolerance)
+				if (celula[i].alf > (*vg1dSP).localtiny)
 					flut[i][k] = celula[i].QG
 						/ (celula[i].duto.area * celula[i].alf);
 				else
@@ -18464,7 +18464,7 @@ void Ler::imprimeProfile(Cel* const celula,
 				k++;
 			}
 			if (profp.ul == 1) {
-				if (celula[i].alf < 1. - (*simulationContext).smallValueTolerance)
+				if (celula[i].alf < 1. - (*vg1dSP).localtiny)
 					flut[i][k] = celula[i].QL
 						/ (celula[i].duto.area * (1. - celula[i].alf));
 				else
@@ -18794,7 +18794,7 @@ void Ler::imprimeProfile(Cel* const celula,
 			saidaP << pathPrefixoArqSaida << "PERFISP" << "-" << numero
 					<< ".dat";
 		else if (indTramo < 0 && AP==1)
-			saidaP << pathPrefixoArqSaida << "PERFISP"<<"-seqAP-"<<(*simulationContext).parametricCaseIndex << "-" << numero
+			saidaP << pathPrefixoArqSaida << "PERFISP"<<"-seqAP-"<<(*vg1dSP).sequenciaAP << "-" << numero
 					<< ".dat";
 		else
 			saidaP << pathPrefixoArqSaida << "Tramo" << indTramo<<"-R-"<<nrede << "-"
@@ -18810,7 +18810,7 @@ void Ler::imprimeProfile(Cel* const celula,
 
 		string tmp = saidaP.str();
 		ofstream escreveIni(tmp.c_str(), ios_base::out);
-		escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*simulationContext).timeStepIndex
+		escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*vg1dSP).contador
 				  << t(" # Posicao ANM= ", " # ANM position= ") << master1.comp
 				  << t(" # data e hora da simulacao ", " # simulation date and time ")
 				  << dataStr << " # " << t("Versao ", "Version ") << versao
@@ -19203,7 +19203,7 @@ void Ler::imprimeProfileG(CelG* const celula,
 			saidaG << pathPrefixoArqSaida << "PERFISG" << "-" << aproxtempo
 					<< ".dat";
 		else if (indTramo < 0 && AP==1)
-			saidaG << pathPrefixoArqSaida << "PERFISG" <<"-seqAP-"<<(*simulationContext).parametricCaseIndex << "-" << aproxtempo
+			saidaG << pathPrefixoArqSaida << "PERFISG" <<"-seqAP-"<<(*vg1dSP).sequenciaAP << "-" << aproxtempo
 			<< ".dat";
 		else
 			saidaG << pathPrefixoArqSaida << "Tramo" << indTramo<<"-R-"<<nrede << "-"
@@ -19220,7 +19220,7 @@ void Ler::imprimeProfileG(CelG* const celula,
 
 		string tmp = saidaG.str();
 		ofstream escreveIni(tmp.c_str(), ios_base::out);
-		escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*simulationContext).timeStepIndex
+		escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*vg1dSP).contador
 				  << t(" # data e hora da simulacao ", " # simulation date and time ")
 				  << dataStr << " # " << t("Versao ", "Version ") << versao
 				  << t(" # arquivo = ", " # file = ") << absoluteInputFilePath() << "\n";
@@ -19304,7 +19304,7 @@ void Ler::resumoPermanente(Cel* const celula, CelG* const celulaG, double pGsup,
 	if (indTramo < 0 && AP==0)
 		saidaR << pathPrefixoArqSaida << "resumoPermanente" << ".dat";
 	else if (indTramo < 0 && AP==1)
-		saidaR << pathPrefixoArqSaida << "resumoPermanente"<<"-seqAP-"<<(*simulationContext).parametricCaseIndex <<".dat";
+		saidaR << pathPrefixoArqSaida << "resumoPermanente"<<"-seqAP-"<<(*vg1dSP).sequenciaAP <<".dat";
 	else
 		saidaR << pathPrefixoArqSaida << "Tramo" << indTramo<<"-R-"<<nrede << "-"
 				<< "resumoPermanente" << ".dat";
@@ -19502,7 +19502,7 @@ void Ler::resumoIntermitencia(Cel* const celula, int indTramo, int nrede){
 	if (indTramo < 0 && AP==0)
 		saidaR << pathPrefixoArqSaida << "resumoIntermitencia" << ".dat";
 	else if (indTramo < 0 && AP==1)
-		saidaR << pathPrefixoArqSaida << "resumoIntermitencia"<<"-seqAP-"<<(*simulationContext).parametricCaseIndex <<".dat";
+		saidaR << pathPrefixoArqSaida << "resumoIntermitencia"<<"-seqAP-"<<(*vg1dSP).sequenciaAP <<".dat";
 	else
 		saidaR << pathPrefixoArqSaida << "Tramo" << indTramo<<"-R-"<<nrede << "-"
 				<< "resumoIntermitencia" << ".dat";
@@ -19583,12 +19583,12 @@ void Ler::relatorioCelulaUnitaria(Cel *const celula, int posic, int indTramo, in
 
 	ostringstream saidaR;
 	if (indTramo < 0 && AP==0)
-		saidaR << pathPrefixoArqSaida << "relatCelUnit-Pos-"<<posic<<"Tempo-"<<(*simulationContext).simulationTime << ".dat";
+		saidaR << pathPrefixoArqSaida << "relatCelUnit-Pos-"<<posic<<"Tempo-"<<(*vg1dSP).lixo5 << ".dat";
 	else if (indTramo < 0 && AP==1)
-		saidaR << pathPrefixoArqSaida <<  "relatCelUnit-Pos-"<<posic<<"Tempo-"<<(*simulationContext).simulationTime<<"-seqAP-"<<(*simulationContext).parametricCaseIndex <<".dat";
+		saidaR << pathPrefixoArqSaida <<  "relatCelUnit-Pos-"<<posic<<"Tempo-"<<(*vg1dSP).lixo5<<"-seqAP-"<<(*vg1dSP).sequenciaAP <<".dat";
 	else
 		saidaR << pathPrefixoArqSaida << "Tramo" << indTramo<<"-R-"<<nrede << "-"
-				<< "relatCelUnit-Pos-"<<posic<<"Tempo-"<<(*simulationContext).simulationTime << ".dat";
+				<< "relatCelUnit-Pos-"<<posic<<"Tempo-"<<(*vg1dSP).lixo5 << ".dat";
 	string tmp = saidaR.str();
 	ofstream escreveIni(tmp.c_str(), ios_base::out);
 	escreveIni << "us (m/s) Velocidade da mistura ; ";
@@ -19663,7 +19663,7 @@ void Ler::imprimeProfileTrans(
 			string tmp = saidaP.str();
 
 			ofstream escreveIni(tmp.c_str(), ios_base::out);
-			escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*simulationContext).timeStepIndex << "\n";
+			escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*vg1dSP).contador << "\n";
 			escreveIni << t("# Tempo (s) = ", "# Time (s) = ") << tempo << "\n";
 			escreveIni << t("# Comprimento a partir do Fundo de Poco(m) = ", "# Length from Bottomhole (m) = ")
 					<< comprimento << "\n";
@@ -19709,7 +19709,7 @@ void Ler::imprimeProfileTransG(
 						<< proftransg.posic[i] << ".dat";
 			string tmp = saidaG.str();
 			ofstream escreveIni(tmp.c_str(), ios_base::out);
-			escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*simulationContext).timeStepIndex << "\n";
+			escreveIni << t("# Passo de tempo = ", "# Time step = ") << (*vg1dSP).contador << "\n";
 			escreveIni << t("# Tempo (s) = ", "# Time (s) = ") << tempo << "\n";
 			escreveIni << t("# Comprimento a partir da Plataforma (m) = ", "# Length from Platform (m) = ")
 					<< comprimento << "\n";
@@ -19769,7 +19769,7 @@ void Ler::imprimeTrend(Cel* const celula,
 			k++;
 		}
 		if (trendp[trend].ug == 1) {
-			if (celula[i].alf > (*simulationContext).smallValueTolerance)
+			if (celula[i].alf > (*vg1dSP).localtiny)
 				flut[linha][k] = celula[i].QG
 						/ (celula[i].duto.area * celula[i].alf);
 			else
@@ -19777,7 +19777,7 @@ void Ler::imprimeTrend(Cel* const celula,
 			k++;
 		}
 		if (trendp[trend].ul == 1) {
-			if (celula[i].alf < 1. - (*simulationContext).smallValueTolerance)
+			if (celula[i].alf < 1. - (*vg1dSP).localtiny)
 				flut[linha][k] = celula[i].QL
 						/ (celula[i].duto.area * (1. - celula[i].alf));
 			else
@@ -20292,7 +20292,7 @@ void Ler::imprimeTrend(Cel* const celula,
 					double alfI;
 					if(celula[i].QG>0)alfI=celula[i].alfL;
 					else alfI=celula[i].alf;
-					if (alfI > (*simulationContext).smallValueTolerance)
+					if (alfI > (*vg1dSP).localtiny)
 						val = celula[i].QG
 								/ (celula[i].duto.area * alfI);
 					else
@@ -20665,9 +20665,9 @@ void Ler::copia_configuracao_inicial(Ler& arqAntigo) {
 		tempoLatenciaDesc =arqAntigo.tempoLatenciaDesc;
 		indfluPIni = arqAntigo.indfluPIni;
         tipoModeloDrift=arqAntigo.tipoModeloDrift;
-		if((*simulationContext).networkMode==0) (*simulationContext).driftFluxModel=tipoModeloDrift;
+		if((*vg1dSP).chaverede==0) (*vg1dSP).tipoModeloDrift=tipoModeloDrift;
 		transiente = arqAntigo.transiente;
-		if((*simulationContext).networkMode==0) (*simulationContext).transientSimulationEnabled=transiente;
+		if((*vg1dSP).chaverede==0) (*vg1dSP).simulaTransiente=transiente;
 		transmass = arqAntigo.transmass;
 		chkv = arqAntigo.chkv;
 		modoDifus3D=arqAntigo.modoDifus3D;
@@ -20681,7 +20681,7 @@ void Ler::copia_configuracao_inicial(Ler& arqAntigo) {
 	    desligaPenalizaDT=arqAntigo.desligaPenalizaDT;
 	    controleDTvalv=arqAntigo.controleDTvalv;
 	    limTransMass=arqAntigo.limTransMass;
-	    (*simulationContext).fractionRestartVelocityThreshold=(*arqAntigo.simulationContext).fractionRestartVelocityThreshold;
+	    (*vg1dSP).CritDTMin=(*arqAntigo.vg1dSP).CritDTMin;
 	    buscaFC=arqAntigo.buscaFC;
 	    CriterioConvergPerm=arqAntigo.CriterioConvergPerm;
 	    AceleraConvergPerm=arqAntigo.AceleraConvergPerm;
@@ -20724,8 +20724,8 @@ void Ler::copia_configuracao_inicial(Ler& arqAntigo) {
 	    miniTabAtraso=arqAntigo.miniTabAtraso;
 	    miniTabDp=arqAntigo.miniTabDp;
 	    miniTabDt=arqAntigo.miniTabDt;
-        (*simulationContext).solverThreadCount=nthrd;
-		(*simulationContext).poisson3DThreadCount=threadP3D;
+        (*vg1dSP).ntrd=nthrd;
+		(*vg1dSP).ntrd3DP=threadP3D;
 		ConContEntrada = arqAntigo.ConContEntrada;
 		CCPres.parserie = ConContEntrada == 1 ? arqAntigo.CCPres.parserie : 0;
 		CCPres.indFluido = ConContEntrada == 1 ? arqAntigo.CCPres.indFluido : -1;
@@ -20978,7 +20978,7 @@ void Ler::copia_fluidos_producao(Ler& arqAntigo) {
 				indFlup[iflu]=arqAntigo.indFlup[iflu];
 
 				//flup[iflu] = arqAntigo.flup[iflu]; //alteracao4
-				flup[iflu] = ProFlu(simulationContext, arqAntigo.flup[iflu].API, arqAntigo.flup[iflu].RGO, arqAntigo.flup[iflu].Deng,arqAntigo.flup[iflu].BSW,
+				flup[iflu] = ProFlu(vg1dSP, arqAntigo.flup[iflu].API, arqAntigo.flup[iflu].RGO, arqAntigo.flup[iflu].Deng,arqAntigo.flup[iflu].BSW,
 						arqAntigo.flup[iflu].Denag, arqAntigo.flup[iflu].TempL, arqAntigo.flup[iflu].LVisL, arqAntigo.flup[iflu].TempH,
 						arqAntigo.flup[iflu].LVisH, arqAntigo.flup[iflu].tipoemul, arqAntigo.flup[iflu].aemul,
 						arqAntigo.flup[iflu].bemul,arqAntigo.flup[iflu].PHI100, arqAntigo.flup[iflu].bswCorte, arqAntigo.flup[iflu].tab,
@@ -21104,7 +21104,7 @@ void Ler::copia_fluidos_producao(Ler& arqAntigo) {
 				}
 				flash[i].TwoOrThree = arqAntigo.flash[i].TwoOrThree;
 
-				flup[i] = ProFlu(simulationContext, arqAntigo.flup[i].API, arqAntigo.flup[i].RGO, arqAntigo.flup[i].Deng,arqAntigo.flup[i].BSW,
+				flup[i] = ProFlu(vg1dSP, arqAntigo.flup[i].API, arqAntigo.flup[i].RGO, arqAntigo.flup[i].Deng,arqAntigo.flup[i].BSW,
 						arqAntigo.flup[i].Denag, arqAntigo.flup[i].TempL, arqAntigo.flup[i].LVisL, arqAntigo.flup[i].TempH,
 						arqAntigo.flup[i].LVisH, arqAntigo.flup[i].tipoemul, arqAntigo.flup[i].aemul,
 						arqAntigo.flup[i].bemul,arqAntigo.flup[i].PHI100, arqAntigo.flup[i].bswCorte, arqAntigo.flup[i].tab,
@@ -21210,7 +21210,7 @@ void Ler::copia_fluidos_producao(Ler& arqAntigo) {
 				compDet[i].kij = new double [npseudo*npseudo];
 				for(int inpseudo=0;inpseudo<npseudo*npseudo;inpseudo++)compDet[i].kij[inpseudo]=arqAntigo.compDet[i].kij[inpseudo];
 
-				flup[i] = ProFlu(simulationContext, arqAntigo.flup[i].API, arqAntigo.flup[i].RGO, arqAntigo.flup[i].Deng,arqAntigo.flup[i].BSW,
+				flup[i] = ProFlu(vg1dSP, arqAntigo.flup[i].API, arqAntigo.flup[i].RGO, arqAntigo.flup[i].Deng,arqAntigo.flup[i].BSW,
 						arqAntigo.flup[i].Denag, arqAntigo.flup[i].TempL, arqAntigo.flup[i].LVisL, arqAntigo.flup[i].TempH,
 						arqAntigo.flup[i].LVisH, arqAntigo.flup[i].tipoemul, arqAntigo.flup[i].aemul,
 						arqAntigo.flup[i].bemul,arqAntigo.flup[i].PHI100, arqAntigo.flup[i].bswCorte, arqAntigo.flup[i].tab,

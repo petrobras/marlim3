@@ -8,19 +8,19 @@
 #include "dados1Poroso.h"
 #include "UnitConversions.h"
 
-dadosPoro::dadosPoro(SimulationContext *context, string nomeArquivoEntrada) {
-    simulationContext = context;
+dadosPoro::dadosPoro(SimulationContext *Vvg1dSP, string nomeArquivoEntrada) {
+    vg1dSP = Vvg1dSP;
     iniciaVariaveis();
     lerPoroso(nomeArquivoEntrada);
 }
 
 dadosPoro::dadosPoro() {
-    simulationContext = 0;
+    vg1dSP = 0;
     iniciaVariaveis();
 }
 
 dadosPoro::dadosPoro(const dadosPoro &vPoroso) {
-    simulationContext = vPoroso.simulationContext;
+    vg1dSP = vPoroso.vg1dSP;
     iniciaVariaveis();
     lerPoroso(vPoroso.entrada);
 }
@@ -143,7 +143,7 @@ dadosPoro &dadosPoro::operator=(const dadosPoro &vPoroso) {
             delete[] satLRes;
             delete[] tempoSatLRes;
         }
-        simulationContext = vPoroso.simulationContext;
+        vg1dSP = vPoroso.vg1dSP;
         iniciaVariaveis();
         lerPoroso(vPoroso.entrada);
     }
@@ -464,7 +464,7 @@ void dadosPoro::lerPoroso(string nomeArquivoEntrada) {
         int perm = -1;
 
         pInt = pW.val[0];
-        transfer = PorosRad(dutosMRT, simulationContext, perm, vncamada, vdrcamada, vPcamada,
+        transfer = PorosRad(dutosMRT, vg1dSP, perm, vncamada, vdrcamada, vPcamada,
                             pInt, pRes, tRes, temp.dtmax[0], pW.val[0], corte.zDatum0 - zDatumRef, corte.zDatum1 - zDatumRef, espessuraRes,
                             vsO, vsW, satLRes[0], satAPoc[0], satAPoc[0], satAconat, ippoco,
                             kRelOA, kRelOG, pcOA, pcGO, fluc, flup);
@@ -1346,7 +1346,7 @@ void dadosPoro::parse_fluido_producao(
             corrDeng =
                 fluidos_producao_json["correcaoDenGas"].GetInt();
 
-        flup = ProFlu(simulationContext, api, rgo, deng, bsw,
+        flup = ProFlu(vg1dSP, api, rgo, deng, bsw,
                       denag, templ, lvisl, temph, lvish, tipoemul, aemul,
                       bemul, PHI100, bswCorte, tabp, yco2, corrC, corrSat,
                       vcorrOM, vcorrOV, vcorrOS, flashCompleto, 0);
@@ -1614,7 +1614,7 @@ void dadosPoro::parse_fluido_producao(
         api /= 1000.;
         api = 141.5 / api - 131.5;
 
-        flup = ProFlu(simulationContext, api, rgo, deng, bsw,
+        flup = ProFlu(vg1dSP, api, rgo, deng, bsw,
                       denag, templ, lvisl, temph, lvish, tipoemul, aemul,
                       bemul, PHI100, bswCorte, tabp, yco2, corrC, corrSat,
                       vcorrOM, vcorrOV, vcorrOS, flashCompleto, 0);
@@ -2001,7 +2001,7 @@ void dadosPoro::parse_fluido_producao(
             }
         }
 
-        flup = ProFlu(simulationContext, api, rgo, deng, bsw,
+        flup = ProFlu(vg1dSP, api, rgo, deng, bsw,
                       denag, templ, lvisl, temph, lvish, tipoemul, aemul,
                       bemul, PHI100, bswCorte, tabp, yco2, corrC, corrSat,
                       vcorrOM, vcorrOV, vcorrOS, flashCompleto, 0, npseudo);

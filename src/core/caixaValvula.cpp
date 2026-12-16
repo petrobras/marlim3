@@ -9,7 +9,7 @@
 #include "caixaValvula.h"
 
 caixaValv::caixaValv(int vpos,double vlCaixa, int vnMon,int vnJus, int vnfonte, double vtempF, int vformac, int vlito,
-		DadosGeo vsecaoTrans,TransCal vtransfer, SimulationContext *context){
+		DadosGeo vsecaoTrans,TransCal vtransfer, SimulationContext *Vvg1dSP){
 
 	posic=vpos;
 	lCaixa=vlCaixa;
@@ -66,7 +66,7 @@ caixaValv::caixaValv(int vpos,double vlCaixa, int vnMon,int vnJus, int vnfonte, 
 
 	FluidoPro=ProFlu();
 	fluidocol=ProFluCol();
-	simulationContext=context;
+	vg1dSP=Vvg1dSP;
 }
 
 caixaValv::caixaValv(const caixaValv& vcxV){
@@ -125,7 +125,7 @@ caixaValv::caixaValv(const caixaValv& vcxV){
 
 	FluidoPro=vcxV.FluidoPro;
 	fluidocol=vcxV.fluidocol;
-	simulationContext=vcxV.simulationContext;
+	vg1dSP=vcxV.vg1dSP;
 }
 
 caixaValv::caixaValv(caixaValv&& vcxV) noexcept
@@ -155,7 +155,7 @@ caixaValv::caixaValv(caixaValv&& vcxV) noexcept
      massLiqP= vcxV.massLiqP;
      massGas= vcxV.massGas;
      massLiqC= vcxV.massLiqC;
-     simulationContext= vcxV.simulationContext;
+     vg1dSP= vcxV.vg1dSP;
      FluidoPro= vcxV.FluidoPro;
      fluidocol= vcxV.fluidocol;
 	 nfonte=vcxV.nfonte;
@@ -172,7 +172,7 @@ caixaValv::caixaValv(caixaValv&& vcxV) noexcept
     vcxV.tempJus          = nullptr;
     vcxV.nMon             = 0;
     vcxV.nJus             = 0;
-    vcxV.simulationContext           = nullptr;
+    vcxV.vg1dSP           = nullptr;
 	vcxV.nfonte=0;
 	vcxV.fonteMP= nullptr;
 	vcxV.fonteMC= nullptr;
@@ -253,7 +253,7 @@ caixaValv& caixaValv::operator =(const caixaValv& vcxV){
 		massGas=vcxV.massGas;
 		FluidoPro=vcxV.FluidoPro;
 		fluidocol=vcxV.fluidocol;
-		simulationContext=vcxV.simulationContext;
+		vg1dSP=vcxV.vg1dSP;
 	}
 	return *this;
 }
@@ -295,7 +295,7 @@ caixaValv& caixaValv::operator=(caixaValv&& vcxV) noexcept {
         massLiqP = vcxV.massLiqP;
         massGas = vcxV.massGas;
         massLiqC= vcxV.massLiqC;
-        simulationContext= vcxV.simulationContext;
+        vg1dSP= vcxV.vg1dSP;
         FluidoPro= vcxV.FluidoPro;
         fluidocol= vcxV.fluidocol;
 		nfonte=vcxV.nfonte;
@@ -312,7 +312,7 @@ caixaValv& caixaValv::operator=(caixaValv&& vcxV) noexcept {
         vcxV.tempJus= nullptr;
         vcxV.nMon = 0;
         vcxV.nJus = 0;
-        vcxV.simulationContext = nullptr;
+        vcxV.vg1dSP = nullptr;
 		vcxV.nfonte=0;
 		vcxV.fonteMP= nullptr;
 		vcxV.fonteMC= nullptr;
@@ -368,7 +368,7 @@ void caixaValv::atualizaAberturaCaixa(){
     int ind;
 	double raz;
 
-	indraz(ind, raz, (*simulationContext).simulationTime, nMon, tempMon);
+	indraz(ind, raz, (*vg1dSP).lixo5, nMon, tempMon);
 	double aberinf = serieAberturaMon[ind];
 	double abersup;
 	if (ind < nMon - 1)
@@ -377,7 +377,7 @@ void caixaValv::atualizaAberturaCaixa(){
 		abersup = serieAberturaMon[ind];
     abreMon=(aberinf * raz + (1 - raz) * abersup);
 
-	indraz(ind, raz, (*simulationContext).simulationTime, nJus, tempJus);
+	indraz(ind, raz, (*vg1dSP).lixo5, nJus, tempJus);
 	aberinf = serieAberturaJus[ind];
 	if (ind < nJus - 1)
 		abersup = serieAberturaJus[ind + 1];
@@ -391,7 +391,7 @@ void caixaValv::atualizaFontesCaixa(double& Mass, double *serieM){
     int ind;
 	double raz;
 
-	indraz(ind, raz, (*simulationContext).simulationTime, nfonte, tempFonte);
+	indraz(ind, raz, (*vg1dSP).lixo5, nfonte, tempFonte);
 	double minf = serieM[ind];
 	double msup;
 	if (ind < nfonte - 1)
@@ -863,7 +863,7 @@ void caixaValv::estadotermo(Cel& celulaM,Cel& celulaJ){
 			transfer.rhoextern2=celulaM.calor.rhoextern2;
 			transfer.dirconvExt=celulaM.calor.dirconvExt;
 		}
-		if((*simulationContext).simulationTime<1e-15)transfer.transperm();
+		if((*vg1dSP).lixo5<1e-15)transfer.transperm();
 		else transfer.transtrans();
 
 		massLiqP=rhop*(1.-alf)*(1.-bet)*lCaixa*secaoTrans.area;
@@ -989,7 +989,7 @@ void caixaValv::estadotermo(Cel& celulaM,Cel& celulaJ){
 		massGas=rhog*alf*lCaixa*secaoTrans.area;
 	}
 	else{
-		if(tempoResIni==-1)tempoResIni=(*simulationContext).simulationTime;
+		if(tempoResIni==-1)tempoResIni=(*vg1dSP).lixo5;
 		vazMass=0.;
 		vazMassL=0.;
 

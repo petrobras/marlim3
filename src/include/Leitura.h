@@ -1477,7 +1477,7 @@ class Ler {
 
     int estabCol;
 
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
 
     int modoXY;
     double xProd0;
@@ -1563,7 +1563,7 @@ class Ler {
      * Fields Constructor
      */
     Ler(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJson_t VALIDACAO_MRT,
-        const tipoSimulacao_t SIMULACAO_MRT, int vreverso = 0, SimulationContext *context = 0, int vredeperm = 1);
+        const tipoSimulacao_t SIMULACAO_MRT, int vreverso = 0, SimulationContext *Vvg1dSP = 0, int vredeperm = 1);
     /*
      * Copy Constructor
      */

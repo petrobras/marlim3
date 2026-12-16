@@ -152,9 +152,9 @@ class CelVap {
     double DmasschokeL;
     double corrigeMassaPres;
 
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
 
-    CelVap(SimulationContext *context = 0, const DadosGeo vdutoL = DadosGeo(),
+    CelVap(SimulationContext *Vvg1dSP = 0, const DadosGeo vdutoL = DadosGeo(),
            const DadosGeo vduto = DadosGeo(),
            const DadosGeo vdutoR = DadosGeo(),
            const ProVap vflui = ProVap(),

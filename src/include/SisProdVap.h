@@ -143,9 +143,9 @@ class SProdVap {
     double fontemassCRBuf;
     double fontemassGRBuf;
     CelVap *celula;
-    SimulationContext *simulationContext;
+    SimulationContext *vg1dSP;
 
-    SProdVap(string nomeArquivoEntrada, string nomeArquivoLog, SimulationContext *context);
+    SProdVap(string nomeArquivoEntrada, string nomeArquivoLog, SimulationContext *Vvg1dSP);
     SProdVap();
     ~SProdVap() { // Destructor
 

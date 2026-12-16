@@ -7,12 +7,12 @@
 #include "Elem2DPoissonAxiSim.h"
 
 
-elem2dPoissonAxiSim::elem2dPoissonAxiSim(SimulationContext* context,double** xcoor,
+elem2dPoissonAxiSim::elem2dPoissonAxiSim(SimulationContext* Vvg1dSP,double** xcoor,
 		int** noEle,int* tipo,double* atributo,int nVert, int nele, int nno, int vperm,
 		int vtrans,int i,int vacopD,double vtemp,double vfluxCal,double vcond,double vcp,
 		double vrho,double vdt) :
 				TL(1), local(1,nVert+1) {
-	simulationContext=context;
+	vg1dSP=Vvg1dSP;
 	vizinho=0;
 	kvizinho=0;
 	nvizinho=0;
@@ -260,7 +260,7 @@ elem2dPoissonAxiSim::elem2dPoissonAxiSim(SimulationContext* context,double** xco
 }
 elem2dPoissonAxiSim::elem2dPoissonAxiSim(const elem2dPoissonAxiSim& velem) :
 						TL(1), local(1,velem.cel2D.nvert+1) {
-	simulationContext=velem.simulationContext;
+	vg1dSP=velem.vg1dSP;
 	cel2D.nvert=velem.cel2D.nvert;
 	cel2D.dim=velem.cel2D.dim;
 	cel2D.indEle=velem.cel2D.indEle;
@@ -484,7 +484,7 @@ elem2dPoissonAxiSim& elem2dPoissonAxiSim::operator =(const elem2dPoissonAxiSim& 
 			delete[] coefTHRV;
 			delete[] fonteTHR;
 		}
-		simulationContext=velem.simulationContext;
+		vg1dSP=velem.vg1dSP;
 		TL=velem.TL;
 		local=velem.local;
 		cel2D.nvert=velem.cel2D.nvert;
@@ -816,7 +816,7 @@ void elem2dPoissonAxiSim::atualizaCC(int i){
     double raz;
 	if(diri==1){
 
-		indraz(ind, raz, (*simulationContext).simulationTime, CC.ccDir[kcc].nserie, CC.ccDir[kcc].tempo);
+		indraz(ind, raz, (*vg1dSP).lixo5, CC.ccDir[kcc].nserie, CC.ccDir[kcc].tempo);
 		double inf = CC.ccDir[kcc].val[ind];
 		double sup;
 		if (ind < CC.ccDir[kcc].nserie - 1){
@@ -828,7 +828,7 @@ void elem2dPoissonAxiSim::atualizaCC(int i){
 	}
 	else if(vn==1){
 
-		indraz(ind, raz, (*simulationContext).simulationTime, CC.ccVN[kcc].nserie, CC.ccVN[kcc].tempo);
+		indraz(ind, raz, (*vg1dSP).lixo5, CC.ccVN[kcc].nserie, CC.ccVN[kcc].tempo);
 		double inf = CC.ccVN[kcc].val[ind];
 		double sup;
 		if (ind < CC.ccVN[kcc].nserie - 1){
@@ -840,7 +840,7 @@ void elem2dPoissonAxiSim::atualizaCC(int i){
 	}
 	else if(rich==1){
 
-		indraz(ind, raz, (*simulationContext).simulationTime, CC.ccRic[kcc].nserie, CC.ccRic[kcc].tempo);
+		indraz(ind, raz, (*vg1dSP).lixo5, CC.ccRic[kcc].nserie, CC.ccRic[kcc].tempo);
 		double inf = CC.ccRic[kcc].valAmb[ind];
 		double sup;
 		if (ind < CC.ccRic[kcc].nserie - 1){

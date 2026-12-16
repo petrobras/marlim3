@@ -7,7 +7,7 @@
 #include "dados1PoissonAxiSim.h"
 #include "solverPoissonAxiSim.h"
 
-solverPAxiSim::solverPAxiSim(SimulationContext *context, string nomeArquivoEntrada, double* vresGlob,
+solverPAxiSim::solverPAxiSim(SimulationContext *Vvg1dSP, string nomeArquivoEntrada, double* vresGlob,
                  double* vTint,double* vdiamI
 				 , double* dxCel, int vncel, double* vgeoterm, double vtempProd) :
 				 //dados(nomeArquivoEntrada, vresGlob, vTint, vdiamI,dxCel, vncel,vgeoterm),
@@ -18,8 +18,8 @@ solverPAxiSim::solverPAxiSim(SimulationContext *context, string nomeArquivoEntra
 	termolivre=Vcr<double>(dados->nele);
 	matglob=SparseMtx<double>(dados->nele, dados->noZero, dados->vecsra, dados->veclm, dados->vecfnz);
 
-    simulationContext = context;
-    malha = malha2dAxiSim(simulationContext, dados->xcoor, dados->noEle, dados->tipo, dados->atributo, dados->nVert,
+    vg1dSP = Vvg1dSP;
+    malha = malha2dAxiSim(vg1dSP, dados->xcoor, dados->noEle, dados->tipo, dados->atributo, dados->nVert,
     		dados->nele, dados->nno, dados->temp.perm, dados->temp.trans,dados->acopDirichlet);
     tempProd=vtempProd;
     int kontaEle=0;
@@ -176,7 +176,7 @@ solverPAxiSim::solverPAxiSim() :
 		//dados(),
 				termolivre(1), matglob(1, 1) {
 	dados = new dadosPAxiSim();
-    simulationContext = 0;
+    vg1dSP = 0;
     kontaTempo = 0;
     tempProd=0.;
     malha = malha2dAxiSim();
@@ -195,8 +195,8 @@ solverPAxiSim::solverPAxiSim(const solverPAxiSim &vPoisson) :
 				 vPoisson.dados->dxPoco,vPoisson.dados->ncelPoco, vPoisson.dados->perfiGeoterm);
 	termolivre=Vcr<double>(dados->nele);
 	matglob=SparseMtx<double>(dados->nele, dados->noZero, dados->vecsra, dados->veclm, dados->vecfnz);
-	simulationContext = vPoisson.simulationContext;
-    malha = malha2dAxiSim(simulationContext, dados->xcoor, dados->noEle, dados->tipo, dados->atributo, dados->nVert,
+	vg1dSP = vPoisson.vg1dSP;
+    malha = malha2dAxiSim(vg1dSP, dados->xcoor, dados->noEle, dados->tipo, dados->atributo, dados->nVert,
     		dados->nele, dados->nno, dados->temp.perm, dados->temp.trans, dados->acopDirichlet);
 
     tempProd=vPoisson.tempProd;
@@ -351,7 +351,7 @@ solverPAxiSim::solverPAxiSim(const solverPAxiSim &vPoisson) :
 
 solverPAxiSim &solverPAxiSim::operator=(const solverPAxiSim &vPoisson) {
     if (this != &vPoisson && vPoisson.malha.nele>0) {
-        simulationContext = vPoisson.simulationContext;
+        vg1dSP = vPoisson.vg1dSP;
         delete dados;
         //dados = vPoisson.dados;
         dados = new dadosPAxiSim(vPoisson.dados->entrada, vPoisson.dados->resGlob,
@@ -360,7 +360,7 @@ solverPAxiSim &solverPAxiSim::operator=(const solverPAxiSim &vPoisson) {
         termolivre = vPoisson.termolivre;
         matglob = vPoisson.matglob;
 
-        malha = malha2dAxiSim(simulationContext, dados->xcoor, dados->noEle, dados->tipo, dados->atributo,
+        malha = malha2dAxiSim(vg1dSP, dados->xcoor, dados->noEle, dados->tipo, dados->atributo,
         		dados->nVert, dados->nele, dados->nno, dados->temp.perm, dados->temp.trans,
 				dados->acopDirichlet);
         tempProd=vPoisson.tempProd;
@@ -539,9 +539,9 @@ void solverPAxiSim::indrazT(int &ind, double &raz) {
 
     for (int i = 0; i <= dados->temp.parserie - 1; i++) {
         if (i < dados->temp.parserie - 1) {
-            if ((*simulationContext).simulationTime >= dados->temp.tempo[i] && (*simulationContext).simulationTime < dados->temp.tempo[i + 1]) {
+            if ((*vg1dSP).lixo5 >= dados->temp.tempo[i] && (*vg1dSP).lixo5 < dados->temp.tempo[i + 1]) {
                 ind = i;
-                raz = 1 - ((*simulationContext).simulationTime - dados->temp.tempo[i]) / (dados->temp.tempo[i + 1] - dados->temp.tempo[i]);
+                raz = 1 - ((*vg1dSP).lixo5 - dados->temp.tempo[i]) / (dados->temp.tempo[i + 1] - dados->temp.tempo[i]);
                 break;
             }
         } else if (i == dados->temp.parserie - 1) {
@@ -728,7 +728,7 @@ void solverPAxiSim::inicializaTransientePoisson(std::vector<double>& tInicial) {
 			vTcamada[i][j] = dados->perfiGeoterm[0];
 	}
 
-    TransCal transfer(simulationContext, dutosMRT[0], 1, dados->corte[0].discre, vdrcamada, vTcamada,
+    TransCal transfer(vg1dSP, dutosMRT[0], 1, dados->corte[0].discre, vdrcamada, vTcamada,
     		tInicial[0], dados->perfiGeoterm[0], 0., 1000., 1000., 0, 1., 0.6, 4186., 1000., 1., 1.,
                         0., 0., 0., 1, 1, 365,dutosMRT[0].cond[dutosMRT[0].ncamadas-1], dutosMRT[0].cp[dutosMRT[0].ncamadas-1],
 						dutosMRT[0].rhoC[dutosMRT[0].ncamadas-1], 1.);
@@ -1045,8 +1045,8 @@ void solverPAxiSim::finalizaPassoTransiente(double vdelt, int indTramo) {
         malha.mlh2d[i].cel2D.tempC0 = malha.mlh2d[i].cel2D.tempC;
     }
 
-    if (((*simulationContext).simulationTime <= dados->temp.tempoImp[kontaTempo] && (*simulationContext).simulationTime + delt >= dados->temp.tempoImp[kontaTempo])) {
-        malha.imprime((*simulationContext).simulationTime, indTramo);
+    if (((*vg1dSP).lixo5 <= dados->temp.tempoImp[kontaTempo] && (*vg1dSP).lixo5 + delt >= dados->temp.tempoImp[kontaTempo])) {
+        malha.imprime((*vg1dSP).lixo5, indTramo);
         kontaTempo++;
         if (kontaTempo >= dados->temp.parserieImp)
             kontaTempo--;

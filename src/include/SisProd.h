@@ -68,8 +68,8 @@ struct SquareTable {
     void allocate(int n) {
         rows.assign(n, std::vector<double>(n));
         rowPointers.resize(n);
-        for (int i = 0; i < n; i++)
-            rowPointers[i] = rows[i].data();
+        for (int iP2D = 0; iP2D < n; iP2D++)
+            rowPointers[iP2D] = rows[iP2D].data();
     }
     /// What the fluids are given: the row pointers, null when there is no table.
     double **data() { return rowPointers.data(); }
@@ -82,30 +82,30 @@ struct SquareTable {
 /// built and owned by the system, and so are the dynamic tables of a compositional network.
 struct PropertyTables {
     /// Black-oil gas-compressibility-factor table.
-    double **gasCompressibilityTable = nullptr;
+    double **zdranP = nullptr;
     /// Pressure derivative of the black-oil compressibility-factor table.
-    double **gasCompressibilityPressureDerivative = nullptr;
+    double **dzdpP = nullptr;
     /// Temperature derivative of the black-oil compressibility-factor table.
-    double **gasCompressibilityTemperatureDerivative = nullptr;
+    double **dzdtP = nullptr;
     /// Black-oil gas specific-heat table.
-    double **gasSpecificHeatTable = nullptr;
+    double **cpg = nullptr;
     /// Black-oil produced-liquid specific-heat table.
-    double **liquidSpecificHeatTable = nullptr;
+    double **cpl = nullptr;
     /// Temperature derivative of liquid density.
-    double **liquidDensityTemperatureDerivative = nullptr;
+    double **drholdT = nullptr;
     /// Black-oil latent-heat table.
     SquareTable latentHeatTable;
     /// Bubble-pressure values imported from PVTSim for the Livia solution-gas-ratio correlation. This table is
     /// separate from the full PVTSim fluid-property model.
-    std::vector<double> pvtSimBubblePressures;
+    std::vector<double> PBPVTSim;
     /// Bubble-temperature values imported from PVTSim for the Livia solution-gas-ratio correlation. This table is
     /// separate from the full PVTSim fluid-property model.
-    std::vector<double> pvtSimBubbleTemperatures;
+    std::vector<double> TBPVTSim;
     /// Precomputed solution-gas-ratio table for the Livia correlation, used to avoid repeating its expensive
     /// calculation during the simulation.
     SquareTable liviaSolutionGasRatioTable;
     /// Dynamic fluid-property tables.
-    std::vector<tabelaDinamica> dynamicTables;
+    std::vector<tabelaDinamica> tabDin;
 };
 
 /// The gas-lift line: its cells, the injection choke, the valves and the cells they join, its
@@ -119,63 +119,63 @@ struct GasLiftLine {
     /// Right-hand side and solution vector for the gas-line pressure-velocity system, sized like systemMatrix.
     Vcr<double> rightHandSide{kGasLineUnknownsPerCell};
     /// Production-line cell indices associated with gas-lift valves.
-    std::vector<int> productionValveCells;
+    std::vector<int> posicVGLP;
     /// Service-line cell indices associated with gas-lift valves.
-    std::vector<int> gasValveCells;
+    std::vector<int> posicVGLG;
     /// Service-line index where column-annulus thermal coupling begins.
-    int annulusCouplingStart = 0;
+    int AnulaColunaIni = 0;
     /// Service-line index where column-annulus thermal coupling ends.
-    int annulusCouplingEnd = 0;
+    int AnulaColunaFim = 0;
     /// Production-column index aligned with annulusCouplingStart.
-    int tubingCouplingStart = 0;
+    int ColunaAnulaIni = 0;
     /// Production-column index aligned with annulusCouplingEnd.
-    int tubingCouplingEnd = 0;
+    int ColunaAnulaFim = 0;
     /// Indicates whether column-annulus thermal coupling is enabled.
     bool annulusThermalCoupling = false;
     /// Gas-lift valves installed in the system.
-    std::vector<ChokeGas> valveChokes;
+    std::vector<ChokeGas> chokeVGL;
     /// Time horizon used by the gas-lift unloading controller.
-    double unloadingAveragingWindow = kUnloadingAveragingWindow;
+    double tempMedContDesc = kUnloadingAveragingWindow;
     /// Maximum number of flow samples retained by the unloading PI controller.
     int unloadingSampleCapacity = kUnloadingSampleCapacity;
     /// The completion-fluid volume in the unloading controller's window: the sum of its volume samples.
-    double accumulatedUnloadingVolume = 0;
+    double vazmedDesc = 0;
     /// The time the unloading controller's window spans: the sum of its time-step samples.
-    double unloadingAveragingInterval = 0;
+    double tempmedDEsc = 0;
     /// The window's volume samples: each step's largest completion-fluid volume flow through a gas-lift valve,
     /// times the step's time step.
-    std::vector<double> maximumUnloadingFlowSamples;
+    std::vector<double> vazmaxMedDesc;
     /// Time-step samples associated with the unloading-flow average.
-    std::vector<double> unloadingTimeStepSamples;
+    std::vector<double> dtDesc;
     /// Separator pressure or pressure at the inlet of the downstream network section.
-    double separatorPressure = 0;
+    double pGSup = 0;
     /// Index of the last control volume of the gas service line, which has cellCount + 1 of them; zero without a gas
     /// line.
-    int cellCount = 0;
+    int ncelGas = 0;
     /// Gas-injection pressure. Zero until an injection-pressure condition or a sensitivity analysis case sets it; the
     /// steady summary and the restart file record it either way.
-    double injectionPressure = 0.;
+    double presiniG = 0.;
     /// Gas-injection temperature in the service line. Zero until an injection condition or a sensitivity analysis
     /// case sets it; the restart file records it either way.
-    double injectionTemperature = 0.;
+    double tempiniG = 0.;
     /// Gas-injection choke model.
-    ChokeGas injectionChoke;
+    ChokeGas chokeInj;
     /// Gas service-line control volumes, held by gasCells.
-    CelG *cells = nullptr;
+    CelG *celulaG = nullptr;
     /// The gas service-line control volumes that cells points at.
     std::vector<CelG> gasCells;
     /// Current service-line cell containing the completion-fluid/gas interface.
-    int interfaceCell = kNoInterfaceCell;
+    int celInter = kNoInterfaceCell;
     /// Maximum time step that keeps the unloading interface within one gas-line cell.
-    double interfaceTimeStep = 0.;
+    double dtInter = 0.;
     /// Current completion-fluid/gas interface velocity.
-    double interfaceVelocity = 0.;
+    double velInter = 0.;
     /// Previous-time-level interface cell.
-    int previousInterfaceCell = kNoInterfaceCell;
+    int celInterIni = kNoInterfaceCell;
     /// Previous-time-level interface-limited time step.
-    double previousInterfaceTimeStep = 0.;
+    double dtInterIni = 0.;
     /// Previous-time-level interface velocity.
-    double previousInterfaceVelocity = 0.;
+    double velInterIni = 0.;
 };
 
 /// The state of a transient run: the time step, its history and the restrictions on it, the
@@ -186,70 +186,70 @@ struct GasLiftLine {
 struct TransientRun {
     /// Enables transport equations for primitive black-oil properties, including API gravity, BSW, gas-oil ratio, and
     /// light/heavy mass fractions.
-    int trackGasOilRatio = 0;
+    int trackRGO = 0;
     /// Enables transport equations for gas density and the gas-phase CO2 molar fraction.
-    int trackGasGravity = 0;
+    int trackDeng = 0;
     /// Current Master1 valve state.
-    int masterValveState = 0;
+    int EstadoMaster1 = 0;
     /// Counter used while changing the Master1 state.
-    int masterValveCounter = 0;
+    int contaMaster1 = 0;
     /// Cell indices where pigs are received.
-    std::vector<int> pigReceiverCells;
+    std::vector<int> receb;
     /// Global pressure-velocity coupling matrix for the multiphase production line, sized for one cell until the
     /// system is sized for its input.
     BandMtx<double> systemMatrix{kProductionUnknownsPerCell, kProductionLeftBandwidth, kProductionRightBandwidth};
     /// Times at which Master1 closes.
-    std::vector<double> masterValveCloseTimes;
+    std::vector<double> fechaM1;
     /// Times at which Master1 opens.
-    std::vector<double> masterValveOpenTimes;
+    std::vector<double> abreM1;
     /// Number of events written to the event log.
-    int eventLogCount = 0;
+    int contaLog = 0;
     /// Smallest production-line control-volume length.
-    double smallestCellLength = 0.;
+    double menorDx = 0.;
     /// Simulation time-step counter.
-    int stepCount = 0;
+    int kSP = 0;
     /// Controls event-log output frequency.
-    int printCounter = 0;
+    int KontaImprime = 0;
     /// Index of the next scheduled simulation event.
-    int eventIndex = 0;
+    int indevento = 0;
     /// History of recently accepted time steps.
-    std::vector<double> acceptedTimeSteps;
+    std::vector<double> dtSim;
     /// History of time steps proposed by the CFL criterion.
-    std::vector<double> cflTimeSteps;
+    std::vector<double> dtCFL;
     /// Average time step proposed by the CFL criterion.
-    double meanCflTimeStep = 1.;
+    double dtCFLMed = 1.;
     /// Average time step actually used by the simulation.
-    double meanAcceptedTimeStep = 1.;
+    double dtSimMed = 1.;
     /// Indicates that time-step growth must remain restricted.
     bool timeStepRestricted = false;
     /// Number of remaining steps under the current time-step restriction.
-    int restrictedStepsLeft = 0;
+    int kontarestriDt = 0;
     /// Accumulated CFL time steps used to compute meanCflTimeStep.
-    double totalCflTimeStep = 0.;
+    double dtCFLTotal = 0.;
     /// Accumulated accepted time steps used to compute meanAcceptedTimeStep.
-    double totalAcceptedTimeStep = 0.;
+    double dtSimTotal = 0.;
     /// Counts alternating liquid-flow oscillations near an active surface choke.
-    int slugCount = kInitialSlugCount;
+    int kontaGolfada = kInitialSlugCount;
     /// Multiplier applied to a small artificial upstream gas flow during difficult Master1 closures. It mitigates a
     /// pressure blind spot when the upstream side contains only liquid and increases if the problem persists.
-    double artificialGasMultiplier = 0;
+    double momentoDesesp = 0;
     /// Recent maximum pressure-change rates.
-    std::vector<double> maximumPressureRates;
+    std::vector<double> taxaDpMax;
     /// Average maximum pressure-change rate.
-    double meanMaximumPressureRate = 1.;
+    double DpMaxMed = 1.;
     /// Recent maximum temperature-change rates.
-    std::vector<double> maximumTemperatureRates;
+    std::vector<double> taxaDTMax;
     /// Average maximum temperature-change rate.
-    double meanMaximumTemperatureRate = 1.;
+    double DTMaxMed = 1.;
     /// Counter controlling compositional-property refreshes.
-    int compositionalRefreshCounter = 0;
+    int kontaRenovaComp = 0;
     /// Production cells handled by the two-dimensional Poisson model.
-    std::vector<int> poisson2DCells;
+    std::vector<int> indCelPoisson2D;
     /// Signals that the time step must be adjusted.
-    int adjustTimeStep = 0;
+    int alteraTempo = 0;
     /// Requests rollback and time-step reevaluation when at least one control volume produces a holdup or volume
     /// fraction outside the physical [0, 1] range.
-    int rollbackRequested = 0;
+    int reinicia = 0;
     /// Master and accessory valve area ratios after the boundary-condition update.
     std::array<double, kMasterRatioHistorySize> valveAreaRatiosAfterUpdate{};
     /// Master and accessory valve area ratios before the boundary-condition update.
@@ -261,73 +261,73 @@ struct TransientRun {
         kDefaultMasterCriticalRatio, kDefaultMasterCriticalRatio, kDefaultMasterCriticalRatio,
         kDefaultMasterCriticalRatio};
     /// Previous-time-level value of gasLift.separatorPressure.
-    double previousSeparatorPressure = 0.;
+    double pGSupIni = 0.;
     /// Recorded in the restart file; nothing in the simulation reads it.
-    double restartSourceMass = 0.;
+    double massfonte = 0.;
     /// CFL safety factor, typically set to 0.8.
-    double cflSafetyFactor = 0;
+    double mult = 0;
     /// Time-averaged pressure in the final production-line control volume. Used to decide whether the surface choke
     /// behaves as a localized pressure loss or as a discharge-flow model.
-    double movingMeanPressure = 0;
+    double presMedMov = 0;
     /// Time-averaged mixture volumetric flux in the final production-line control volume. Used by the surface-choke
     /// operating-mode logic.
-    double movingMeanFlux = 0;
+    double jMedMov = 0;
     /// Time-averaged void fraction in the final production-line control volume, updated once the averaging window
     /// fills. Zero until then; only the restart file reads it.
-    double movingMeanVoidFraction = 0.;
+    double alfMedMov = 0.;
     /// Start time of the moving-average window.
-    double movingMeanStartTime = 0;
+    double tMedMov = 0;
     /// Duration of the moving-average window.
-    double movingMeanWindow = 0.;
+    double ktMedMov = 0.;
     /// Accumulated pressure used to compute movingMeanPressure.
-    double accumulatedPressure = 0.;
+    double pTotal = 0.;
     /// Accumulated mixture flux used to compute movingMeanFlux.
-    double accumulatedFlux = 0.;
+    double jTotal = 0.;
     /// Accumulated void fraction used to compute movingMeanVoidFraction.
-    double accumulatedVoidFraction = 0.;
+    double alfTotal = 0.;
     /// Pressure samples used by the moving-average calculation.
-    std::vector<double> pressureSamples;
+    std::vector<double> presVet;
     /// Mixture-flux samples used by the moving-average calculation.
-    std::vector<double> fluxSamples;
+    std::vector<double> jVet;
     /// Void-fraction samples used by the moving-average calculation.
-    std::vector<double> voidFractionSamples;
+    std::vector<double> alfVet;
     /// Time samples associated with the moving-average window.
-    std::vector<double> timeSamples;
+    std::vector<double> tVet;
     /// Current surface-choke open/closed state.
-    int surfaceChokeOpen = 0;
+    int aberto = 0;
     /// Previous-time-level surface-choke state.
-    int previousSurfaceChokeOpen = 0;
+    int abertoini = 0;
     /// Counter that delays transitions out of active-choke mode.
-    int activeChokeDelay = 0;
+    int tempoaberto = 0;
     /// Previous-time-level value of activeChokeDelay.
-    int previousActiveChokeDelay = 0;
+    int tempoabertoini = 0;
     /// Signals a surface-choke operating-mode transition.
     bool chokeModeChanged = false;
     /// Selects the interphase mass-transfer model: 0 = complete, 1 = fully explicit, 2 = simplified, and 3 =
     /// disabled.
-    int massTransferModel = 0;
+    int TransMassModel = 0;
     /// Number of pigs currently moving through the line.
-    int movingPigCount = 0;
+    int indpigP = 0;
     /// Previous-time-level value of movingPigCount.
-    int previousMovingPigCount = 0;
+    int indpigPini = 0;
     /// Right-hand side and solution vector for the production-line pressure-velocity system, sized like systemMatrix.
     Vcr<double> rightHandSide{kProductionUnknownsPerCell};
     /// Simulation end time.
-    double finalTime = 0;
+    double tfinal = 0;
     /// Current complete-model activation state.
-    int fullModel = 1;
+    int modeloCompleto = 1;
     /// Auxiliary CFL time-step accumulator.
-    double auxiliaryCflTimeStep = 0.;
+    double dtauxCFL = 0.;
     /// Auxiliary accepted-time-step accumulator.
-    double auxiliaryAcceptedTimeStep = 0.;
+    double dtauxFinal = 0.;
     /// Intermediate production-liquid inflow estimate for a network section.
-    double bufferedLiquidMassSource = 0.;
+    double fontemassPRBuf = 0.;
     /// Intermediate complementary-liquid inflow estimate for a network section.
-    double bufferedComplementaryMassSource = 0.;
+    double fontemassCRBuf = 0.;
     /// Intermediate gas inflow estimate for a network section.
-    double bufferedGasMassSource = 0.;
+    double fontemassGRBuf = 0.;
     /// Minimum time step allowed by the current cycle. Zero until a transient cycle sets it.
-    double minimumCycleTimeStep = 0.;
+    double dtCicMin = 0.;
 };
 
 /// The storage of one family of trends: for each trend, its rows of samples in one contiguous
@@ -381,45 +381,45 @@ struct TrendSet {
 /// profiles are written, and the count of output passes.
 struct TrendRecorder {
     /// Gas-line cells where radial temperature profiles are written.
-    std::vector<int> gasWallProfileCells;
+    std::vector<int> ncelperftransg;
     /// Times at which gas-line trend buffers are reset.
-    double *gasTrendResetTimes = nullptr;
+    double *resettrendg = nullptr;
     /// Number of gas-line trend samples currently stored.
-    int *gasTrendCounts = nullptr;
+    int *ntrendg = nullptr;
     /// Number of gas-line trend samples stored before the last flush.
-    int *gasTrendBufferedCounts = nullptr;
+    int *ntrendgB = nullptr;
     /// Buffered gas-line wall-temperature trend data.
-    double ***gasWallTrendMatrices = nullptr;
+    double ***MatTrendTransG = nullptr;
     /// Times at which gas-line wall-temperature buffers are reset.
-    double *gasWallTrendResetTimes = nullptr;
+    double *resettrendtransg = nullptr;
     /// Number of gas-line wall-temperature samples currently stored.
     int *gasWallTrendCounts = nullptr;
     /// Number of gas-line wall-temperature samples stored before the last flush.
     int *gasWallTrendBufferedCounts = nullptr;
     /// Production-line cells where radial temperature profiles are written.
-    std::vector<int> productionWallProfileCells;
+    std::vector<int> ncelperftransp;
     /// Times at which production-line trend buffers are reset.
-    double *productionTrendResetTimes = nullptr;
+    double *resettrend = nullptr;
     /// Number of production-line trend samples stored before the last flush.
-    int *productionTrendBufferedCounts = nullptr;
+    int *ntrendB = nullptr;
     /// Buffered production-line wall-temperature trend data.
-    double ***productionWallTrendMatrices = nullptr;
+    double ***MatTrendTransP = nullptr;
     /// Times at which production-line wall-temperature buffers are reset.
-    double *productionWallTrendResetTimes = nullptr;
+    double *resettrendtrans = nullptr;
     /// Number of production-line wall-temperature samples currently stored.
     int *productionWallTrendCounts = nullptr;
     /// Number of production-line wall-temperature samples stored before the last flush.
     int *productionWallTrendBufferedCounts = nullptr;
     /// Current production-profile output index.
-    int productionProfileTimeIndex = 0;
+    int kontaTempoProf = 0;
     /// Current gas-line profile output index.
-    int gasProfileTimeIndex = 0;
+    int kontaTempoProfG = 0;
     /// Current production-wall-temperature profile output index.
-    int productionWallProfileTimeIndex = 0;
+    int kontaTempoTransProf = 0;
     /// Current gas-line wall-temperature profile output index.
-    int gasWallProfileTimeIndex = 0;
+    int kontaTempoTransProfG = 0;
     /// For each single-cell output, the index of its next output time.
-    std::vector<int> singleCellOutputTimeIndices;
+    std::vector<int> kontaTempoCelUni;
     /// The production-line trends, read through productionTrendMatrices, productionTrendResetTimes,
     /// productionTrendCounts and productionTrendBufferedCounts.
     TrendSet productionTrendSet;
@@ -433,11 +433,11 @@ struct TrendRecorder {
     /// gasWallTrendCounts and gasWallTrendBufferedCounts.
     TrendSet gasWallTrendSet;
     /// Buffered gas-line trend data.
-    double ***gasTrendMatrices = nullptr;
+    double ***MatTrendG = nullptr;
     /// Buffered production-line trend data.
-    double ***productionTrendMatrices = nullptr;
+    double ***MatTrendP = nullptr;
     /// Number of production-line trend samples currently stored.
-    int *productionTrendCounts = nullptr;
+    int *ntrend = nullptr;
     /// Trend-output cycle counter; a value of one triggers header output.
     int trendOutputCount = 0;
 };
@@ -447,68 +447,68 @@ struct TrendRecorder {
 /// parallel network.
 struct NetworkCoupling {
     /// Inlet pressure stored at the previous time level.
-    double previousInletPressure = -1;
+    double presEini = -1;
     /// Inlet temperature stored at the previous time level.
-    double previousInletTemperature = -1;
+    double tempEini = -1;
     /// Inlet gas mass fraction stored at the previous time level.
-    double previousInletQuality = -1;
+    double titEini = -1;
     /// Inlet void fraction stored at the previous time level.
-    double previousInletVoidFraction = -1;
+    double alfEini = -1;
     /// Inlet complementary-liquid fraction stored at the previous time level.
-    double previousInletLiquidFraction = -1;
+    double betaEini = -1;
     /// Previous-time-level value of presfim.
-    double previousOutletPressure = 0;
+    double presfimini = 0;
     /// Gas mass fraction imposed during reverse flow at the last control volume. Used only by transient network
     /// simulations.
-    double reverseQuality = 1.;
+    double titRev = 1.;
     /// Previous-time-level value of reverseQuality.
-    double previousReverseQuality = 1.;
+    double titRevini = 1.;
     /// Complementary-liquid fraction imposed during reverse flow at the last control volume. Used only by transient
     /// network simulations.
-    double reverseLiquidFraction = 0.;
+    double betaRev = 0.;
     /// Previous-time-level value of reverseLiquidFraction.
-    double previousReverseLiquidFraction = 1.;
+    double betaRevini = 1.;
     /// Previous-time-level downstream or separator temperature.
-    double previousSeparatorTemperature = 0.;
+    double tGSupIni = 0.;
     /// Temperature downstream of the surface choke, delivered to the next network section.
-    double chokeOutletTemperature = 0;
+    double tempSup = 0;
     /// Previous-time-level value of masChkSup.
-    int previousSurfaceChokeActive = 0;
+    int masChkSupini = 0;
     /// Previous-time-level value of transient.chokeModeChanged.
     bool previousChokeModeChanged = false;
     /// Secondary-line index where parallel-network coupling with the primary line begins.
-    int secondaryCouplingStart = 0;
+    int SecPrimIniRedeP = 0;
     /// Secondary-line index where parallel-network coupling with the primary line ends.
-    int secondaryCouplingEnd = 0;
+    int SecPrimFimRedeP = 0;
     /// Primary-line index aligned with secondaryCouplingStart.
-    int primaryCouplingStart = 0;
+    int PrimSecIniRedeP = 0;
     /// Primary-line index aligned with secondaryCouplingEnd.
-    int primaryCouplingEnd = 0;
+    int PrimSecFimRedeP = 0;
     /// Indicates thermal coupling on the primary branch of a parallel network.
     bool primaryThermalCoupling = false;
     /// Indicates thermal coupling on the secondary branch of a parallel network.
     bool secondaryThermalCoupling = false;
     /// Initial source indices for parallel-network coupling.
-    std::vector<int> parallelSourceCells;
+    std::vector<int> indFonteRedeParalelaIni;
     /// Initial production-liquid sources for the parallel network.
     std::vector<double> parallelSourceProductionLiquid;
     /// Initial complementary-liquid sources for the parallel network.
     std::vector<double> parallelSourceComplementaryLiquid;
     /// Initial gas sources for the parallel network.
-    std::vector<double> parallelSourceGas;
+    std::vector<double> fonteMgRedeParalelaIni;
     /// Boundary-condition type applied to the secondary parallel-network branch.
-    int parallelSecondaryBoundaryCondition = -1;
+    int redeParalelaCCsecundario = -1;
     /// Primary branch index in a parallel network.
-    int parallelPrimaryBranch = -1;
+    int redeParalelaP = -1;
     /// Secondary branch index in a parallel network.
-    int parallelSecondaryBranch = -1;
+    int redeParalelaS = -1;
 
     /// Takes over other's role in a parallel network: the boundary-condition type of the secondary branch and the
     /// indices of both branches.
     void takeParallelRole(const NetworkCoupling &other) {
-        parallelSecondaryBoundaryCondition = other.parallelSecondaryBoundaryCondition;
-        parallelPrimaryBranch = other.parallelPrimaryBranch;
-        parallelSecondaryBranch = other.parallelSecondaryBranch;
+        redeParalelaCCsecundario = other.redeParalelaCCsecundario;
+        redeParalelaP = other.redeParalelaP;
+        redeParalelaS = other.redeParalelaS;
     }
 };
 
@@ -518,32 +518,32 @@ struct NetworkCoupling {
 /// coupling parameter.
 struct SteadySearch {
     /// Control parameter for slowly varying thermal coupling.
-    double slowHeatTransferThreshold = kSlowHeatTransferThreshold;
+    double trocaTermicaLenta = kSlowHeatTransferThreshold;
     /// Number of production fluids.
-    int productionFluidCount = 0;
+    int nfluP = 0;
     /// Initial holdup estimate used by the steady-state solver.
-    double holdupGuess = -1.;
+    double chuteHol = -1.;
     /// Controls the search for an initial steady-state estimate.
     bool initialEstimateSearch = false;
     /// Fluid state received from downstream during reverse network flow.
-    ProFlu reverseNetworkFluid;
+    ProFlu fluiRevRede;
     /// Temperature associated with reverse network flow.
-    double reverseFlowTemperature = 0.;
+    double tempRev = 0.;
     /// Indicates reverse flow in the steady-state network solution.
     bool steadyReverseFlow = false;
     /// Current steady-state convergence monitor.
-    double convergenceMonitor = kInitialConvergenceMonitor;
+    double monitConvPerm = kInitialConvergenceMonitor;
     /// Reference value for the steady-state convergence monitor.
-    double convergenceMonitorReference = 1.;
+    double monitConvPermBase = 1.;
 };
 
 /// The coupling with the three-dimensional thermal model: its Poisson solver and the index
 /// corrections of the coupled sections.
 struct Coupling3D {
     /// Index corrections used by coupled thermal sections.
-    std::vector<int> coupledIndexCorrections;
+    std::vector<int> acertaIndAcop;
     /// Three-dimensional Poisson solver used by the thermal model.
-    solverP3D poissonSolver3D;
+    solverP3D poisson3D;
 };
 
 }  // namespace sisprod
@@ -565,15 +565,15 @@ class SProd {
         int derivaAnel = -1;
         int bloq = 0;
         double previousReverseLiquidFraction = 1.;
-        double previousReverseQuality = 1.;
-        double minimumCycleTimeStep = 0.;
+        double titRevini = 1.;
+        double dtCicMin = 0.;
     };
 
     /// Constructs and initializes a production-system simulation from the input and log files. A
     /// dynamicTableOverride that is not negative replaces the input's choice of dynamic property table.
     SProd(std::string inputFile, std::string logFile, tipoValidacaoJson_t jsonValidation,
-          tipoSimulacao_t simulationType, SimulationContext *globals = nullptr, int dynamicTableOverride = -1,
-          int blocking = 0, int reversedGeometry = 0, double *extraSourceLengths = nullptr,
+          tipoSimulacao_t simulationType, SimulationContext *Vvg1dSP = nullptr, int dynamicTableOverride = -1,
+          int vbloq = 0, int reversedGeometry = 0, double *extraSourceLengths = nullptr,
           int *extraSourceCells = nullptr, int extraSourceCount = 0, int steadyBranch = 1);
 
     /// Creates an empty system, which loadSection fills.
@@ -605,7 +605,7 @@ class SProd {
     /// Updates distributed mass-transfer terms used by void-fraction and mixture-mass equations.
     void renovaTemp();
     /// Computes T1 and T2 used to split mixture mass flow into liquid and gas flows.
-    void renovaterm(int inflowMode = 0, int explicitMode = 0);
+    void renovaterm(int inflowMode = 0, int vexpl = 0);
     /// Computes T1 and T2 at the outlet of an internal network section.
     void renovatermAfluFim();
     /// Computes T1 and T2 at the inlet of an internal network section.
@@ -676,14 +676,14 @@ class SProd {
     /// Marches the steady production solution using a bottomhole mass-flow guess.
     double marchaProdPresPres1(double massFlowRateGuess);
     /// Brackets and solves the mass-flow root for marchaProdPresPres1.
-    double buscaProdPresPresPerm(double massFlowRateGuess, double maximumFlowRate = 0., int iterationCount = 0);
+    double buscaProdPresPresPerm(double massFlowRateGuess, double maxvaz = 0., int iterationCount = 0);
     /// Brackets and solves the reverse-flow mass-flow root.
-    double buscaProdPresPresPermRev(double massFlowRateGuess, double maximumFlowRate = 0., int iterationCount = 0);
+    double buscaProdPresPresPermRev(double massFlowRateGuess, double maxvaz = 0., int iterationCount = 0);
     /// Brackets and solves the mass-flow root for marchaProdPresPres2.
     double buscaProdPresPresPerm2(double massFlowRateGuess, double maximumFlowRate = 0.);
     /// Brackets and solves the mass-flow root for the closed-choke case, chosen
     /// by Num4Main when arq.chokep.abertura[0] <= 1e-15.
-    double buscaProdPresPresPerm3(double massFlowRateGuess, double maximumFlowRate = 0.);
+    double buscaProdPresPresPerm3(double massFlowRateGuess, double maxvaz = 0.);
 
     /// Solves injection cases CC1 and CC3.
     double buscaInjPfundoPerm1(double guess = -1.);
@@ -697,11 +697,11 @@ class SProd {
     double buscaInjPfundoPerm5(double guess = -1.);
 
     /// Estimates steady production-network node pressures from hydrostatics.
-    double hidroreverso(double liquidHoldup, double liquidFlowRate = 0, double gasFlowRate = 0);
+    double hidroreverso(double liquidHoldup, double vaz = 0, double gasFlowRate = 0);
     /// Estimates steady injection-network node pressures from hydrostatics.
-    double hidroreversoInj(double liquidHoldup, double liquidFlowRate = 0);
+    double hidroreversoInj(double liquidHoldup, double vaz = 0);
     /// Estimates secondary-branch pressures in a parallel production network.
-    double hidroTramoSecundario(double quality);
+    double hidroTramoSecundario(double tit);
 
     /// Calculates temperature downstream from the surface choke for network coupling.
     void calcTempFim();
@@ -792,7 +792,7 @@ class SProd {
     sisprod::Coupling3D coupling3D;
     solverPAxiSim axisymmetricThermalSolver;
     /// Shared simulation settings and runtime state.
-    SimulationContext *simulationContext = nullptr;
+    SimulationContext *vg1dSP = nullptr;
 
   private:
     /// Per-call views shared by steady marches and their boundary searches.
@@ -828,7 +828,7 @@ class SProd {
     /// Assembles the system from arq: the property tables and the steady-state search as declared, the solution
     /// buffers sized for arq's cells, carried's place in the network, and the production section with the extra gas
     /// sources at extraSourceLengths, whose cell indices it records in extraSourceCells.
-    void assemble(const CarriedState &carried, double *extraSourceLengths = nullptr, int *extraSourceCells = nullptr,
+    void assemble(const CarriedState &carried, double *compfonte = nullptr, int *extraSourceCells = nullptr,
                   int extraSourceCount = 0);
     /// Sizes the profile buffers and the pressure-velocity systems of both lines for arq's cells, all zero.
     void allocateSolutionBuffers();
@@ -852,7 +852,7 @@ class SProd {
     /// hands the fluid constants to every fluid, generates the pipe and the
     /// production cells, and places every source -- including the extra gas sources
     /// at extraSourceLengths, whose cell indices it records in extraSourceCells.
-    void buildProductionCells(double *extraSourceLengths, int *extraSourceCells, int extraSourceCount);
+    void buildProductionCells(double *compfonte, int *posicfonte, int extraSourceCount);
     /// Gives the inlet the sources its boundary condition needs (and the second
     /// cell, under a blockage), then places the accessories -- pumps, volumetric
     /// pumps, pressure-drop requirements, heat sources, the master valve and the
@@ -906,7 +906,7 @@ class SProd {
     /// Builds cells, accessories and the gas line, applies the initial state,
     /// configures tables and fluid corrections, then initializes output and
     /// coupling state. Each phase consumes the state established by its predecessors.
-    void montasistema(double *extraSourceLengths, int *extraSourceCells, int extraSourceCount);
+    void montasistema(double *extraSourceLengths, int *posicfonte, int nfontes);
 
     /// Initializes the gas service line for gas-lift unloading.
     void HidroDescargaG();
@@ -920,7 +920,7 @@ class SProd {
     void solveHydrateEnvelopes();
 
     /// Number of iterations used to bracket the initial steady-state root.
-    int steadyIteration = 0;
+    int iterperm = 0;
 
     /// The production-line control volumes celula points at.
     std::vector<Cel> productionCells;

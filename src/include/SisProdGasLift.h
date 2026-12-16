@@ -24,31 +24,31 @@ namespace sisprod::gaslift {
 /// construction, before the branch that decides whether it is read at all.
 struct GasLiftState {
     /// Gas-line cells, written as well as read.
-    CelG *const &gasCells;
+    CelG *const &celulaG;
     /// Production cells. The gas line reads the tubing it feeds, and writes back
     /// at the connection points.
-    Cel *const &cells;
+    Cel *const &celula;
     /// The parsed input. Not const: the unloading schedule uses
     /// presMaxDesc as scratch, recomputing it as a minimum over the IPR
     /// accessories and writing it back, and clears descarga when the
     /// interface reaches the end of the gas line.
-    Ler &input;
+    Ler &arq;
     /// Shared simulation settings and runtime state.
-    SimulationContext *const &globals;
+    SimulationContext *const &vg1dSP;
 
     /// Index of the last gas-line cell.
-    const int &lastGasCell;
+    const int &ncelGas;
     /// Index of the last production cell.
-    const int &lastCell;
+    const int &ncel;
 
     /// Gas-lift valve chokes.
-    std::vector<ChokeGas> &gasLiftChokes;
+    std::vector<ChokeGas> &chokeVGL;
     /// Injection choke.
-    ChokeGas &injectionChoke;
+    ChokeGas &chokeInj;
     /// Gas-line cell index of each gas-lift valve.
-    const std::vector<int> &gasValveCellIndices;
+    const std::vector<int> &posicVGLG;
     /// Production cell index of each gas-lift valve.
-    const std::vector<int> &productionValveCellIndices;
+    const std::vector<int> &posicVGLP;
 
     /// Band matrix and right-hand side of the gas-line pressure-velocity system.
     BandMtx<double> &gasSystemMatrix;
@@ -57,10 +57,10 @@ struct GasLiftState {
     /// Bounds of the column-annulus thermal coupling: tubingCouplingStart and
     /// tubingCouplingEnd are production-column cells, annulusCouplingStart and
     /// annulusCouplingEnd gas-line cells.
-    const int &tubingCouplingStart;
-    const int &tubingCouplingEnd;
-    const int &annulusCouplingStart;
-    const int &annulusCouplingEnd;
+    const int &ColunaAnulaIni;
+    const int &ColunaAnulaFim;
+    const int &AnulaColunaIni;
+    const int &AnulaColunaFim;
 
     /// Whether the column-annulus thermal coupling is on.
     const bool &annulusThermalCoupling;
@@ -68,22 +68,22 @@ struct GasLiftState {
     const bool &thermalSourceDisabled;
 
     /// Gas-injection pressure and temperature. The pressure is written.
-    double &injectionPressure;
-    const double &injectionTemperature;
+    double &presiniG;
+    const double &tempiniG;
     /// Separator pressure, or the inlet pressure of the downstream network section. Written.
-    double &separatorPressure;
+    double &pGSup;
 
     /// Time step. Written: the gas line can shorten it.
-    double &timeStep;
+    double &dt;
 
     /// The completion-fluid/gas interface: its cell, velocity and time step, and their values at
     /// the previous time level. All written.
-    int &interfaceCell;
-    double &interfaceVelocity;
-    double &interfaceTimeStep;
-    int &previousInterfaceCell;
-    double &previousInterfaceVelocity;
-    double &previousInterfaceTimeStep;
+    int &celInter;
+    double &velInter;
+    double &dtInter;
+    int &celInterIni;
+    double &velInterIni;
+    double &dtInterIni;
 
     /// The unloading controller's moving average: the accumulated volume and the averaging interval,
     /// the samples they sum, and the window and the sample capacity that bound them.
@@ -91,11 +91,11 @@ struct GasLiftState {
     /// The two vectors are sliding windows: searchUnloadingInjectionPressure appends each step's
     /// sample, and drops the oldest when they hold more samples than the capacity or span more time
     /// than the window.
-    double &accumulatedUnloadingVolume;
-    double &unloadingAveragingInterval;
-    std::vector<double> &maximumUnloadingFlowSamples;
-    std::vector<double> &unloadingTimeStepSamples;
-    const double &unloadingAveragingWindow;
+    double &vazmedDesc;
+    double &tempmedDEsc;
+    std::vector<double> &vazmaxMedDesc;
+    std::vector<double> &dtDesc;
+    const double &tempMedContDesc;
     const int &unloadingSampleCapacity;
 
 };
@@ -148,11 +148,11 @@ void connectTubingSteady(const GasLiftState &state);
 
 /// Marches the steady gas pressure into a cell from its left neighbour, records on the neighbour the friction and
 /// hydrostatic gradients of the march's first half, and copies the pressure to the neighbours' faces.
-void updateSteadyGasPressure(const GasLiftState &state, int cellIndex);
+void updateSteadyGasPressure(const GasLiftState &state, int i);
 
 /// The steady gas temperature of a cell: marched from its left neighbour, or coupled to the tubing inside the
 /// column-annulus coupling.
-void updateSteadyGasTemperature(const GasLiftState &state, int cellIndex);
+void updateSteadyGasTemperature(const GasLiftState &state, int i);
 
 /// The steady gas flow through a cell's right face: the left face's, less what a gas-lift valve in the cell
 /// delivers to the tubing. For each valve in the cell it also primes the choke and records the injection on the
@@ -161,14 +161,14 @@ void computeSteadyGasFlowRate(const GasLiftState &state, const thermal::ThermalS
 
 /// Primes the steady gas mass source of the gas-lift valves that discharge into this production cell, and records
 /// the injection on the cell.
-void initializeSteadyValveGasFlowRate(const GasLiftState &state, int cellIndex);
+void initializeSteadyValveGasFlowRate(const GasLiftState &state, int i);
 
 /// The friction and hydrostatic pressure drop across a gas-line cell's two half cells at steady state, in kgf/cm^2.
-[[nodiscard]] double steadyGasPressureDrop(const GasLiftState &state, int cellIndex);
+[[nodiscard]] double steadyGasPressureDrop(const GasLiftState &state, int i);
 
 /// The friction and hydrostatic pressure drop across the two half cells of an injection well's production cell at
 /// steady state, in kgf/cm^2.
-[[nodiscard]] double steadyInjectionPressureDrop(const GasLiftState &state, int cellIndex);
+[[nodiscard]] double steadyInjectionPressureDrop(const GasLiftState &state, int i);
 
 }  // namespace sisprod::gaslift
 

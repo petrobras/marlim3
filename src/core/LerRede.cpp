@@ -13,7 +13,7 @@ Rede::Rede() {
     entradaLog = "lixo";
     validacaoJson = tipoValidacaoJson_t::json;
     tipoSimulacao = tipoSimulacao_t::rede;
-    simulationContext = 0;
+    vg1dSP = 0;
     impfiles = 0;
     malha = 0;
     conexFR = 0;
@@ -39,12 +39,12 @@ Rede::Rede() {
     tramoSecundario = -1;
 }
 
-Rede::Rede(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, SimulationContext *context) {
+Rede::Rede(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, SimulationContext *Vvg1dSP) {
     entrada = IMPFILE;
     entradaLog = ARQUIVO_LOG;
     validacaoJson = VALIDACAO;
     tipoSimulacao = SIMULACAO;
-    simulationContext = context;
+    vg1dSP = Vvg1dSP;
     logger.changeResultadoSimulacao(entrada, entradaLog);
     lerArq();
 }
@@ -52,7 +52,7 @@ Rede::Rede(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJs
 Rede::Rede(const Rede &vrede) {
     entrada = vrede.entrada;
     entradaLog = vrede.entradaLog;
-    simulationContext = vrede.simulationContext;
+    vg1dSP = vrede.vg1dSP;
     lerArq();
 }
 
@@ -62,7 +62,7 @@ Rede &Rede::operator=(const Rede &vrede) {
         entradaLog = vrede.entradaLog;
         validacaoJson = vrede.validacaoJson;
         tipoSimulacao = vrede.tipoSimulacao;
-        simulationContext = vrede.simulationContext;
+        vg1dSP = vrede.vg1dSP;
         lerArq();
     }
     return *this;
@@ -545,7 +545,7 @@ void Rede::lerArq() {
         // parse do documento raiz do arquivo de entrada
         Document jsonDoc = parseEntrada();
         // caso configurada opcao de termino apos validacao do formato do arquivo JSON
-        if (validacaoJson == tipoValidacaoJson_t::json && (*simulationContext).networkThreadCount == 1) {
+        if (validacaoJson == tipoValidacaoJson_t::json && (*vg1dSP).ntrdGlob == 1) {
             // gerar o arquivo de saida da simulacao
             logger.writeOutputLog();
             // encerrar a aplicacao
@@ -562,18 +562,18 @@ void Rede::lerArq() {
         }
 
         // caso configurada opcao de termino apos validacao do formato do arquivo JSON
-        if (validacaoJson == tipoValidacaoJson_t::schema && (*simulationContext).networkThreadCount == 1) {
+        if (validacaoJson == tipoValidacaoJson_t::schema && (*vg1dSP).ntrdGlob == 1) {
             // gravar arquivo de log
             logger.writeOutputLog();
             // abandonar a simulacao
             exit(EXIT_SUCCESS);
         }
 
-        (*simulationContext).networkMode = 1;
+        (*vg1dSP).chaverede = 1;
 
         // parse da chave configuracaoInicial
         parse_configuracao_inicial(jsonDoc["configuracaoInicial"]);
-        (*simulationContext).driftFluxModel = tipoModeloDrift;
+        (*vg1dSP).tipoModeloDrift = tipoModeloDrift;
         // parse da chave Arquivos
         parse_arquivos(jsonDoc["Arquivos"]);
         // caso a quantidade de arquivos indique simulacao em rede

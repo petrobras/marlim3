@@ -29,12 +29,12 @@ struct TrendSeries {
 /// Output paths and the profile-report stream are supplied by the module's I/O globals.
 struct TrendState {
     /// Input deck, output settings and mesh geometry -- SProd::arq.
-    const Ler &input;
-    const std::string &engineVersion;
+    const Ler &arq;
+    const std::string &versao;
     /// Shared globals; sequenciaAP is read only for an AP sequence column -- SProd::simulationContext.
-    const SimulationContext *const &globals;
+    const SimulationContext *const &vg1dSP;
     /// Branch index; negative outside a network -- SProd::indTramo.
-    const int &branchIndex;
+    const int &indTramo;
     /// Output-pass count; captions are emitted only when it equals one -- SProd::trends.trendOutputCount.
     const int &printPassCount;
 
@@ -51,42 +51,42 @@ struct TrendState {
 /// Truncates the production-line file when production trends are enabled.
 /// Writes input-mesh metadata and selected captions only when printPassCount equals one.
 /// networkIndex is part of the file name only for a network branch.
-void writeProductionTrendHeader(const TrendState &state, int trendIndex, int networkIndex);
+void writeProductionTrendHeader(const TrendState &state, int i, int nrede);
 
 /// Appends production time and data columns from countBase through count, stopping at the sentinel.
 /// Adds the AP sequence column only outside a network when AP equals one.
 /// Performs no file operation when production trends are disabled.
-void writeProductionTrendRows(const TrendState &state, int trendIndex, int networkIndex);
+void writeProductionTrendRows(const TrendState &state, int i, int nrede);
 
 /// Truncates the service-line file when service trends and the gas line are enabled.
 /// Writes input-mesh metadata and selected captions only when printPassCount equals one.
 /// Appends a final blank line even when no captions are emitted.
-void writeGasLineTrendHeader(const TrendState &state, int trendIndex, int networkIndex);
+void writeGasLineTrendHeader(const TrendState &state, int i, int networkIndex);
 
 /// Appends service time and data columns from countBase through count, stopping at the sentinel.
 /// Adds the AP sequence column only outside a network when AP equals one.
 /// Performs no file operation unless service trends and the gas line are enabled.
-void writeGasLineTrendRows(const TrendState &state, int trendIndex, int networkIndex);
+void writeGasLineTrendRows(const TrendState &state, int i, int networkIndex);
 
 /// Truncates the production cross-section file when its trends are enabled.
 /// Writes the label and the time and temperature captions only when printPassCount equals one.
 /// The file name uses position in metres and zero-based layer and discretization indices.
-void writeProductionCrossSectionTrendHeader(const TrendState &state, int trendIndex);
+void writeProductionCrossSectionTrendHeader(const TrendState &state, int i);
 
 /// Appends production cross-section time and temperature from countBase through count,
 /// stopping at the sentinel. Emits no AP sequence and appends a final blank line.
 /// Performs no file operation when production cross-section trends are disabled.
-void writeProductionCrossSectionTrendRows(const TrendState &state, int trendIndex);
+void writeProductionCrossSectionTrendRows(const TrendState &state, int i);
 
 /// Truncates the service cross-section file when its trends and the gas line are enabled.
 /// Writes the label and the time and temperature captions only when printPassCount equals one.
 /// The file name uses position in metres and zero-based layer and discretization indices.
-void writeGasLineCrossSectionTrendHeader(const TrendState &state, int trendIndex);
+void writeGasLineCrossSectionTrendHeader(const TrendState &state, int i);
 
 /// Appends service cross-section time and temperature from countBase through count,
 /// stopping at the sentinel. Emits no AP sequence and appends a final blank line.
 /// Performs no file operation unless service cross-section trends and the gas line are enabled.
-void writeGasLineCrossSectionTrendRows(const TrendState &state, int trendIndex);
+void writeGasLineCrossSectionTrendRows(const TrendState &state, int i);
 
 } // namespace trendoutput
 

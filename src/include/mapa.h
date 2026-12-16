@@ -34,13 +34,13 @@ public:
    double hidro;
    int arr;
    int map;
-   SimulationContext* simulationContext;
+   SimulationContext* vg1dSP;
 
 
    arranjo(double vdia=1*2.54/100., double vuls=0., double vugs=0.,
                  double vrl=10000., double vrg=1.,
                  double vmil=1./1000.,double vmig=1./10000,
-                 double vhol=0.5,double vang=0., double vdina=0., int vmap=0,SimulationContext* context=0); //construtor
+                 double vhol=0.5,double vang=0., double vdina=0., int vmap=0,SimulationContext* Vvg1dSP=0); //construtor
    arranjo(const arranjo&); //construtor por c�pia
    ~arranjo(){} //destrutor
 

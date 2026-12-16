@@ -54,7 +54,7 @@ struct RestrictTimeStepByValvePolicy {
     static constexpr TimeStepHook hook = TimeStepHook::CouplingIterationStart;
     /// Tests whether this policy acts at the current step stage.
     static bool applies(const TimeStepPolicyContext &context) {
-        return context.couplingIteration == 0 && context.step.input.controleDTvalv == 1;
+        return context.couplingIteration == 0 && context.step.arq.controleDTvalv == 1;
     }
     /// Executes the policy action using the live step bindings.
     static void apply(const TimeStepPolicyContext &context) {
@@ -67,7 +67,7 @@ struct DampMaximumTimeStepPolicy {
     static constexpr TimeStepHook hook = TimeStepHook::AfterPigUpdate;
     /// Tests whether this policy acts at the current step stage.
     static bool applies(const TimeStepPolicyContext &context) {
-        return context.couplingIteration == 1 * context.step.fullModel;
+        return context.couplingIteration == 1 * context.step.modeloCompleto;
     }
     /// Executes the policy action using the live step bindings.
     static void apply(const TimeStepPolicyContext &context) {
@@ -80,7 +80,7 @@ struct PressureRateOfChangePolicy {
     static constexpr TimeStepHook hook = TimeStepHook::AfterValveOpenings;
     /// Tests whether this policy acts at the current step stage.
     static bool applies(const TimeStepPolicyContext &context) {
-        return context.step.fullModel == 1;
+        return context.step.modeloCompleto == 1;
     }
     /// Executes the policy action using the live step bindings.
     static void apply(const TimeStepPolicyContext &context) {
@@ -121,7 +121,7 @@ const ProFlu &reverseFlowFluid(const ProFlu *collectorFluid);
 double flowQuality(double gasMassFlow, double totalMassFlow);
 
 /// Computes the in-situ gas mass fraction from void fraction and mixture density.
-double inSituGasMassFraction(const Cel &cell, double voidFraction, double pressure, double mixtureDensity);
+double inSituGasMassFraction(const Cel &cell, double voidFraction, double pres, double mixtureDensity);
 
 /// Advances one ordered fraction, porous-flow, pressure-volume, and thermal coupling iteration.
 void advanceCouplingIteration(const TransientSolveState &state, const TransientDependencies &dependencies, int kontaAcop, int celpos, int vExpli, int ciclomax, double titRev, double alfRev, double betRev);
@@ -216,14 +216,14 @@ double currentOutletGasMassFraction(const TransientStepState &state, double alfS
                                     double massgas, double masentrada, double romix);
 
 /// Tests the current-state liquid-dominated pressure-drop criterion without changing its thresholds.
-bool currentOutletUsesPressureDrop(const TransientStepState &state, double chokeGasMassFraction,
+bool currentOutletUsesPressureDrop(const TransientStepState &state, double tit,
                                    double delp, double masentrada, double maxSup);
 
 /// Tests the current-pressure and moving-mean conditions for retaining an open outlet.
 bool currentOutletCanRemainOpen(const TransientStepState &state, double delp);
 
 /// Tests the buffered liquid-dominated pressure-drop criterion with its own absolute difference.
-bool bufferedOutletUsesPressureDrop(const TransientStepState &state, double chokeGasMassFraction,
+bool bufferedOutletUsesPressureDrop(const TransientStepState &state, double tit,
                                     double delp, double masentrada, double maxSup);
 
 /// Computes buffered network sources from buffered liquid flow and the selected reverse liquid fraction.
@@ -249,7 +249,7 @@ int prepareCouplingMode(const TransientStepState &state, int explicitScheme);
 /// Returns the maximum volumetric unloading flow used by trend output.
 double advanceStandaloneTransientStep(const TransientSolveState &state,
                                       const TransientDependencies &dependencies,
-                                      double reverseQuality, double reverseVoidFraction,
+                                      double titRev, double reverseVoidFraction,
                                       double reverseLiquidFraction);
 
 /// Commits buried-wall time levels and scheduled mesh output in cell order.
@@ -266,7 +266,7 @@ void updateActivePigState(const TransientStepState &state, int i);
 
 /// Updates the shared composition and writes one corner; indices select live minimum/maximum bounds.
 void fillMiniTableCorner(const TransientStepState &state, ProFlu &fluC, ProFlu &flui,
-                         int pressureIndex, int temperatureIndex);
+                         int pressureIndex, int j);
 
 /// Supplies gas properties from the selected sorted donor at gas-poor corners.
 void supplyAbsentGasProperties(ProFlu &flui, const std::pair<double, int> (&titVec)[4]);
