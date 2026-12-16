@@ -267,11 +267,8 @@ void applyCompositionalTwoPhaseRegime(const SteadyStateState &state, const Stead
 /// Uses localtiny * 1e-5 for the no-flow and phase-presence thresholds.
 void applyCompositionalPhaseRegime(const SteadyStateState &state, const SteadyDependencies &dependencies, int i, double rhol, double rhog) {
     if (fabs(state.celula[i].QG + state.celula[i].QL) < (*state.vg1dSP).localtiny * 1e-5) {
-        if (state.arq.tipoFluido == 1) {
-            state.celula[i].alf = 0.;
-        } else {
-            state.celula[i].alf = 1.;
-        }
+        // With no flow, the void fraction carries over from the previous cell.
+        state.celula[i].alf = state.celula[i - 1].alf;
         publishSteadyVoidFraction(state, i);
         publishSteadyComplementaryFraction(state, i);
     } else if (fabs(state.celula[i].QG) < (*state.vg1dSP).localtiny * 1e-5) { // liquid only:
@@ -1587,7 +1584,7 @@ void applySteadyMassRadialPorous(const SteadyStateState &state, int i, double tL
         rholisF = state.celula[i - 1].acsr.radialPoro.flup.MasEspLiq(state.celula[i - 1].pres, state.celula[i - 1].temp);
         boipr = state.celula[i - 1].acsr.radialPoro.flup.BOFunc(state.celula[i - 1].pres, state.celula[i - 1].temp);
         baipr = state.celula[i - 1].acsr.radialPoro.flup.BAFunc(state.celula[i - 1].pres, state.celula[i - 1].temp);
-        fwipr = state.celula[i - 1].acsr.radialPoro.BSW * baipr / (boipr + baipr * state.celula[i - 1].acsr.radialPoro.BSW - state.celula[i - 1].acsr.radialPoro.BSW * boipr);
+        fwipr = state.celula[i - 1].acsr.radialPoro.flup.BSW * baipr / (boipr + baipr * state.celula[i - 1].acsr.radialPoro.flup.BSW - state.celula[i - 1].acsr.radialPoro.flup.BSW * boipr);
     } else {
         rholisF = rholis;
         boipr = bo;
@@ -1667,14 +1664,14 @@ void applySteadyMassRadialPorous(const SteadyStateState &state, int i, double tL
         else
             qw1 = state.celula[i - 1].Mliqini * state.celula[i - 1].FW * (1. - state.celula[i - 1].bet) / (1000. * state.celula[i - 1].flui.Denag);
         double qw2;
-        if ((1. - state.celula[i - 1].acsr.radialPoro.BSW) > 0)
-            qw2 = qostd2 * state.celula[i - 1].acsr.radialPoro.BSW / (1. - state.celula[i - 1].acsr.radialPoro.BSW);
+        if ((1. - state.celula[i - 1].acsr.radialPoro.flup.BSW) > 0)
+            qw2 = qostd2 * state.celula[i - 1].acsr.radialPoro.flup.BSW / (1. - state.celula[i - 1].acsr.radialPoro.flup.BSW);
         else
             qw2 = state.celula[i - 1].fontemassLR * fwipr / (1000. * state.celula[i - 1].acsr.radialPoro.flup.Denag);
 
         if (fabs(qw1 + qw2 + qostd1 + qostd2) > 1e-15 &&
             fabs(state.celula[i - 1].fontemassLR) > 1e-15)
-            state.celula[i].flui.BSW = ((qw1 + qostd1) * state.celula[i - 1].flui.BSW + (qw2 + qostd2) * state.celula[i - 1].acsr.radialPoro.BSW) / (qw1 + qw2 + qostd1 + qostd2);
+            state.celula[i].flui.BSW = ((qw1 + qostd1) * state.celula[i - 1].flui.BSW + (qw2 + qostd2) * state.celula[i - 1].acsr.radialPoro.flup.BSW) / (qw1 + qw2 + qostd1 + qostd2);
         else
             state.celula[i].flui.BSW = state.celula[i - 1].flui.BSW;
         if ((qw1 + qw2) > 1e-15 && (state.celula[i - 1].fontemassLR) > 1e-15)
@@ -1931,11 +1928,8 @@ void finalizeSteadyMassWithLiquid(const SteadyStateState &state, int i, double f
 }
 
 void finalizeSteadyMassNoFlow(const SteadyStateState &state, int i) {
-    if (state.arq.tipoFluido == 1) {
-        state.celula[i].alf = 0.;
-    } else {
-        state.celula[i].alf = 1.;
-    }
+    // With no flow, the void fraction carries over from the previous cell.
+    state.celula[i].alf = state.celula[i - 1].alf;
     publishSteadyVoidFraction(state, i);
     publishSteadyComplementaryFraction(state, i);
 }
@@ -2149,7 +2143,7 @@ InitialPhaseFractions seedFirstCellVoidFraction(const SteadyStateState &state,
                       source.flup.MasEspLiq(pchute, state.celula[0].temp);
         fractions.voidFraction = gasVolumeFlowRate / (liquidVolumeFlowRate + gasVolumeFlowRate);
         fractions.complementaryLiquidFraction = 0.;
-        state.celula[0].flui.BSW = source.BSW;
+        state.celula[0].flui.BSW = source.flup.BSW;
         return fractions;
     }
     case kAccessoryPorous2D: {
@@ -2183,7 +2177,14 @@ InitialPhaseFractions seedFirstCellVoidFraction(const SteadyStateState &state,
                           source.FluidoPro.MasEspLiq(pchute, state.celula[0].temp) +
                       source.MassC /
                           source.fluidocol.MasEspFlu(pchute, state.celula[0].temp);
-        fractions.voidFraction = gasVolumeFlowRate / (liquidVolumeFlowRate + gasVolumeFlowRate);
+        // A zero-rate source, which stands in for a missing inlet source, seeds gas on a
+        // descending inlet and liquid otherwise.
+        if (fabs(liquidVolumeFlowRate + gasVolumeFlowRate) > 1e-15)
+            fractions.voidFraction = gasVolumeFlowRate / (liquidVolumeFlowRate + gasVolumeFlowRate);
+        else if (state.celula[0].duto.teta < 0.)
+            fractions.voidFraction = 1.;
+        else
+            fractions.voidFraction = 0.;
         fractions.complementaryLiquidFraction = 0.;
         return fractions;
     }
@@ -2886,7 +2887,7 @@ void advanceReverseSteadyMass(const SteadyStateState &state, const SteadyDepende
     }
     if (i == 0) {
         if (state.celula[0].acsr.tipo == kAccessoryRadialPorous)
-            state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.BSW;
+            state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.flup.BSW;
         else if (state.celula[0].acsr.tipo == kAccessoryPorous2D)
             state.celula[0].flui.BSW = state.celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -3063,7 +3064,7 @@ void advanceReverseCompositionalSteadyMass(const SteadyStateState &state, const 
     }
     if (i == 0) {
         if (state.celula[0].acsr.tipo == kAccessoryRadialPorous)
-            state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.BSW;
+            state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.flup.BSW;
         else if (state.celula[0].acsr.tipo == kAccessoryPorous2D)
             state.celula[0].flui.BSW = state.celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -3188,7 +3189,7 @@ void advanceCompositionalSteadyMass(const SteadyStateState &state, const SteadyD
     state.celula[i].MC = state.celula[i - 1].MC + state.celula[i - 1].fontemassLR + state.celula[i - 1].fontemassCR + state.celula[i - 1].fontemassGR;
     if (i == 0) {
         if (state.celula[0].acsr.tipo == kAccessoryRadialPorous)
-            state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.BSW;
+            state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.flup.BSW;
         else if (state.celula[0].acsr.tipo == kAccessoryPorous2D)
             state.celula[0].flui.BSW = state.celula[0].acsr.poroso2D.dados.transfer.BSW;
     }
@@ -4352,7 +4353,7 @@ double marchReverseProductionSteady(const SteadyStateState &state, const SteadyD
         // convergence acceleration option is off
         state.iterperm++; // updates the march iteration
         if (state.iterperm > 200 && state.arq.AP == 0)
-            NumError("ConvergÃƒÂªncia em marchaProdPerm1 atingiu maximo de iteracoes");
+            NumError("Convergência em marchaProdPerm1 atingiu maximo de iteracoes");
         else if (state.iterperm > 200)
             return kSteadyConvergenceFailure;
         if (state.arq.tipoFluido != 10000) {
@@ -4794,7 +4795,7 @@ double marchReverseProductionPressureToPressure(const SteadyStateState &state, c
 
         state.iterperm++;
         if (state.iterperm > 200 && state.arq.AP == 0)
-            NumError("ConvergÃƒÂªncia em marchaProdPerm1 atingiu maximo de iteracoes");
+            NumError("Convergência em marchaProdPerm1 atingiu maximo de iteracoes");
         else if (state.iterperm > 200)
             return kSteadyConvergenceFailure;
         if (state.arq.tipoFluido != 10000) {

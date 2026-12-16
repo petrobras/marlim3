@@ -255,6 +255,15 @@ Logger logger("");
 // criar string do path do arquivo de entrada
 string pathArqEntrada("");
 
+// Nomes de arquivos auxiliares sao relativos a pasta do modelo. Copias dos leitores reabrem o nome ja
+// resolvido, por isso nomes absolutos ou ja prefixados ficam como estao.
+string resolveArquivoEntrada(const string &nome) {
+    const bool absoluto = !nome.empty() && (nome[0] == '/' || nome[0] == '\\' || (nome.size() > 1 && nome[1] == ':'));
+    if (absoluto || pathArqEntrada.empty() || nome.compare(0, pathArqEntrada.size(), pathArqEntrada) == 0)
+        return nome;
+    return pathArqEntrada + nome;
+}
+
 // criar string do path dos arquivos de entrada PVTSIM e SnapShot
 string pathArqExtEntrada("");
 
@@ -2360,6 +2369,8 @@ void corrigeVazNoBuf(span<SProd> malha, int ind) {
 
 void SolveRedeTrans(span<SProd> malha, Rede &arqRede,
                     Vcr<int> &inativo, int indativo, int nrede) {
+    logger.setEtapa(ETAPA_TRANSIENTE);
+    logger.setRelogio(&(*arqRede.vg1dSP).lixo5R); // instante simulado da rede
 
     int narq = arqRede.nsisprod;
 
@@ -3075,7 +3086,11 @@ void SolveRedeTrans(span<SProd> malha, Rede &arqRede,
     }
 }
 
-void aviso(int i) {
+void aviso(int i, const string &arquivoTramo) {
+    const string nomeTramo = arquivoTramo.substr(arquivoTramo.find_last_of("/\\") + 1);
+    if (logger.registrarParcial("tramo", nomeTramo))
+        logger.log(LOGGER_AVISO, LOG_WARN_BRANCH_DISCARDED, "dificuldade de convergencia",
+                   "tramo", nomeTramo);
     cout << "*******************************************************************************" << endl;
     cout << "o tramo de indice " << i << " teve dificuldade de convergencia, por isto, sera desligado da rede" << endl;
     cout << "em certas situacoes, a dificuldade de convergencia de um tramo inserido em uma rede se deve ao" << endl;
@@ -3085,9 +3100,13 @@ void aviso(int i) {
     cout << "*******************************************************************************" << endl;
     cout << endl;
 }
-void aviso2(int i) {
+void aviso2(int i, const string &arquivoTramo) {
+    const string nomeTramo = arquivoTramo.substr(arquivoTramo.find_last_of("/\\") + 1);
+    if (logger.registrarParcial("tramo", nomeTramo))
+        logger.log(LOGGER_AVISO, LOG_WARN_BRANCH_DISCARDED, "dificuldade de convergencia",
+                   "tramo", nomeTramo);
     cout << "*******************************************************************************" << endl;
-    cout << "o tramo de indice " << i << " teve dificuldade de convergencia, por isto, sera� desligado da rede" << endl;
+    cout << "o tramo de indice " << i << " teve dificuldade de convergencia, por isto, será desligado da rede" << endl;
     cout << "Isto ocorreu logo na primeira iteracao, geralmente" << endl;
     cout << "em certas situacoes, a dificuldade de convergencia de um tramo inserido em uma rede se deve ao" << endl;
     cout << "deste de fato nao conseguir escoar quando posto em competicao com outros tramos em uma rede de escoamento"
@@ -3667,8 +3686,11 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
         int ntrdLocal = (*arqRede.vg1dSP).ntrd;
         if ((*arqRede.vg1dSP).ntrd > narq)
             ntrdLocal = narq;
+{
+CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(ntrdLocal)
         for (int i = 0; i < narq; i++) {
+    try {
             int permAflu = 0;
             if (arqRede.malha[i].nafluente > 0) {
                 for (int iaflu = 0; iaflu < arqRede.malha[i].nafluente; iaflu++) {
@@ -3737,8 +3759,8 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                                             if (konta > 10) {
                                                 ciclo = 0.8e10;
                                                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
-                                                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                                           "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################",
+                                                logger.log(LOGGER_AVISO, LOG_WARN_STEADY_STATE_NOT_CONVERGED,
+                                                           "a busca do permanente nao encontrou solucao",
                                                            "", "");
                                             }
                                         }
@@ -3795,8 +3817,8 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                                             if (konta > 10) {
                                                 ciclo = 0.8e10;
                                                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
-                                                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                                           "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################",
+                                                logger.log(LOGGER_AVISO, LOG_WARN_STEADY_STATE_NOT_CONVERGED,
+                                                           "a busca do permanente nao encontrou solucao",
                                                            "", "");
                                             }
                                         }
@@ -3841,10 +3863,10 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                     inativo[i] = 1;
                     inativoColetor(i, arqRede, inativo, narq);
                     if (valor < -1e9) {
-                        aviso(i);
+                        aviso(i, malha[i].arq.impfile);
                         (*arqRede.vg1dSP).iterRede = 200;
                     } else {
-                        aviso2(i);
+                        aviso2(i, malha[i].arq.impfile);
                         (*arqRede.vg1dSP).iterRede = 200;
                     }
                     (*arqRede.vg1dSP).restartRede = 1;
@@ -3855,7 +3877,12 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                 ciclomalha++;
                 cout << "convergencia tramo: " << i << endl;
             }
-        }
+            } catch (...) {
+        capturaOmp.guarda();
+    }
+}
+capturaOmp.relanca();
+}
         int resolvGlob = 0;
         for (int i = 0; i < narq; i++) {
             resolvGlob += Resolv[i];
@@ -4213,10 +4240,10 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                                     inativoColetor(aux, arqRede, inativo, narq);
                                     inativoAfluente(aux, arqRede, inativo);
                                     if (valor < -1e9) {
-                                        aviso(aux);
+                                        aviso(aux, malha[aux].arq.impfile);
                                         (*arqRede.vg1dSP).iterRede = 200;
                                     } else {
-                                        aviso2(aux);
+                                        aviso2(aux, malha[aux].arq.impfile);
                                         (*arqRede.vg1dSP).iterRede = 200;
                                     }
                                     (*arqRede.vg1dSP).restartRede = 1;
@@ -4409,10 +4436,10 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                                             inativoColetor(aux, arqRede, inativo, narq);
                                             inativoAfluente(aux, arqRede, inativo);
                                             if (valor < -1e9) {
-                                                aviso(aux);
+                                                aviso(aux, malha[aux].arq.impfile);
                                                 (*arqRede.vg1dSP).iterRede = 200;
                                             } else {
-                                                aviso2(aux);
+                                                aviso2(aux, malha[aux].arq.impfile);
                                                 (*arqRede.vg1dSP).iterRede = 200;
                                             }
                                             (*arqRede.vg1dSP).restartRede = 1;
@@ -4466,10 +4493,10 @@ double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int in
                                             inativoColetor(aux, arqRede, inativo, narq);
                                             inativoAfluente(aux, arqRede, inativo);
                                             if (valor < -1e9) {
-                                                aviso(aux);
+                                                aviso(aux, malha[aux].arq.impfile);
                                                 (*arqRede.vg1dSP).iterRede = 200;
                                             } else {
-                                                aviso2(aux);
+                                                aviso2(aux, malha[aux].arq.impfile);
                                                 (*arqRede.vg1dSP).iterRede = 200;
                                             }
                                             (*arqRede.vg1dSP).restartRede = 1;
@@ -5051,8 +5078,11 @@ void preparaTabDin(SProd &sistem1) {
             sistem1.tables.tabDin[i].viscO[k + 1][0] = sistem1.tables.tabDin[i].viscO[k][0] + sistem1.tables.tabDin[i].delP;
             sistem1.tables.tabDin[i].viscG[k + 1][0] = sistem1.tables.tabDin[i].viscG[k][0] + sistem1.tables.tabDin[i].delP;
         }
+{
+CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*sistem1.vg1dSP).ntrd)
         for (int k = 1; k < sistem1.tables.tabDin[i].npontosP + 1; k++) {
+    try {
             ProFlu fluF;
             for (int j = 1; j < sistem1.tables.tabDin[i].npontosT + 1; j++) {
                 double pres = sistem1.tables.tabDin[i].rholF[k][0];
@@ -5083,7 +5113,12 @@ void preparaTabDin(SProd &sistem1) {
                 if (k == sistem1.tables.tabDin[i].npontosP)
                     sistem1.tables.tabDin[i].PBF[j - 1] = fluF.PB(pres, temp);
             }
-        }
+            } catch (...) {
+        capturaOmp.guarda();
+    }
+}
+capturaOmp.relanca();
+}
     }
 
     for (int i = 0; i < static_cast<int>(sistem1.tables.tabDin.size()); i++) {
@@ -5489,8 +5524,11 @@ void cicloRedeCompCego(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int 
         int ntrdLocal = (*arqRede.vg1dSP).ntrd;
         if ((*arqRede.vg1dSP).ntrd > narq)
             ntrdLocal = narq;
+{
+CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(ntrdLocal)
         for (int i = 0; i < narq; i++) {
+    try {
             int permAflu = 0;
             if (arqRede.malha[i].nafluente > 0) {
                 for (int iaflu = 0; iaflu < arqRede.malha[i].nafluente; iaflu++) {
@@ -5513,7 +5551,12 @@ void cicloRedeCompCego(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int 
                 Resolv[i] = 1;
                 ciclomalha++;
             }
-        }
+            } catch (...) {
+        capturaOmp.guarda();
+    }
+}
+capturaOmp.relanca();
+}
         int resolvGlob = 0;
         for (int i = 0; i < narq; i++)
             resolvGlob += Resolv[i];
@@ -6279,8 +6322,11 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
         int ntrdLocal = (*arqRede.vg1dSP).ntrd;
         if ((*arqRede.vg1dSP).ntrd > narq)
             ntrdLocal = narq;
+{
+CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(ntrdLocal)
         for (int i = 0; i < narq; i++) {
+    try {
             int permAflu = 0;
             if (arqRede.malha[i].nafluente > 0) {
                 for (int iaflu = 0; iaflu < arqRede.malha[i].nafluente; iaflu++) {
@@ -6460,10 +6506,10 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
                     inativo[i] = 1;
                     inativoColetor(i, arqRede, inativo, narq);
                     if (valor < -1e9) {
-                        aviso(i);
+                        aviso(i, malha[i].arq.impfile);
                         (*arqRede.vg1dSP).iterRede = 200;
                     } else {
-                        aviso2(i);
+                        aviso2(i, malha[i].arq.impfile);
                         (*arqRede.vg1dSP).iterRede = 200;
                     }
                     (*arqRede.vg1dSP).restartRede = 1;
@@ -6474,7 +6520,12 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
                 ciclomalha++;
                 cout << "convergencia tramo: " << i << endl;
             }
-        }
+            } catch (...) {
+        capturaOmp.guarda();
+    }
+}
+capturaOmp.relanca();
+}
         int resolvGlob = 0;
         for (int i = 0; i < narq; i++) {
             resolvGlob += Resolv[i];
@@ -6924,10 +6975,10 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
                                     inativoColetor(aux, arqRede, inativo, narq);
                                     inativoAfluente(aux, arqRede, inativo);
                                     if (valor < -1e9) {
-                                        aviso(aux);
+                                        aviso(aux, malha[aux].arq.impfile);
                                         (*arqRede.vg1dSP).iterRede = 200;
                                     } else {
-                                        aviso2(aux);
+                                        aviso2(aux, malha[aux].arq.impfile);
                                         (*arqRede.vg1dSP).iterRede = 200;
                                     }
                                     (*arqRede.vg1dSP).restartRede = 1;
@@ -7162,10 +7213,10 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
                                             inativoColetor(aux, arqRede, inativo, narq);
                                             inativoAfluente(aux, arqRede, inativo);
                                             if (valor < -1e9) {
-                                                aviso(aux);
+                                                aviso(aux, malha[aux].arq.impfile);
                                                 (*arqRede.vg1dSP).iterRede = 200;
                                             } else {
-                                                aviso2(aux);
+                                                aviso2(aux, malha[aux].arq.impfile);
                                                 (*arqRede.vg1dSP).iterRede = 200;
                                             }
                                             (*arqRede.vg1dSP).restartRede = 1;
@@ -7220,10 +7271,10 @@ double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indati
                                                 inativoColetor(aux, arqRede, inativo, narq);
                                                 inativoAfluente(aux, arqRede, inativo);
                                                 if (valor < -1e9) {
-                                                    aviso(aux);
+                                                    aviso(aux, malha[aux].arq.impfile);
                                                     (*arqRede.vg1dSP).iterRede = 200;
                                                 } else {
-                                                    aviso2(aux);
+                                                    aviso2(aux, malha[aux].arq.impfile);
                                                     (*arqRede.vg1dSP).iterRede = 200;
                                                 }
                                                 (*arqRede.vg1dSP).restartRede = 1;
@@ -7528,8 +7579,8 @@ double permanenteSimples(SProd &sistem1, double inichute = -1.) {
                                 // a busca permanente
                                 ciclo = 1.1e10;
                                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
-                                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                           "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################",
+                                logger.log(LOGGER_AVISO, LOG_WARN_STEADY_STATE_NOT_CONVERGED,
+                                           "a busca do permanente nao encontrou solucao",
                                            "", "");
                             }
                         }
@@ -7601,8 +7652,8 @@ double permanenteSimples(SProd &sistem1, double inichute = -1.) {
                                 // a busca permanente
                                 ciclo = 1.1e10;
                                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
-                                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                                           "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################",
+                                logger.log(LOGGER_AVISO, LOG_WARN_STEADY_STATE_NOT_CONVERGED,
+                                           "a busca do permanente nao encontrou solucao",
                                            "", "");
                             }
                         }
@@ -8058,6 +8109,7 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
                 sistem1.ImprimeTrendG(i);
             }
         }
+        WriteSnapShot(sistem1, (*sistem1.vg1dSP).lixo5);
     }
     if ((*sistem1.vg1dSP).chaverede == 0 && sistem1.arq.transiente == 0) { // impressao do arquivo de log, quando a
         // opcao transiente nao esta ativa
@@ -8071,8 +8123,8 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
         ofstream escreveIni(tmp.c_str(), ios_base::out);
         if (fabs(saida) > 1e9) {
             escreveIni << "    PROBLEMAS NA CONVERGENCIA DO PERMANENTE     " << endl;
-            logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-                       "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################",
+            logger.log(LOGGER_AVISO, LOG_WARN_STEADY_STATE_NOT_CONVERGED,
+                       "a busca do permanente nao encontrou solucao",
                        "", "");
         }
         if (sistem1.arq.saidaClassica == 1) {
@@ -8177,11 +8229,30 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
     return saida;
 }
 
+// Na varredura, uma falha numerica descarta so a sequencia corrente (falha > 0.9e10, como no retorno normal).
+double SolveTramoSolteiroAP(SProd &sistema, double chute = -1.) {
+    try {
+        return SolveTramoSolteiro(sistema, chute);
+    } catch (const std::exception &e) {
+        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION, e.what(), "", "");
+        return 1.1e10;
+    }
+}
+
+void registraSequenciaDescartada(int iSeq) {
+    if (logger.registrarParcial("sequenciaAP", to_string(iSeq)))
+        logger.log(LOGGER_AVISO, LOG_WARN_UNIT_DISCARDED, "sequencia " + to_string(iSeq), "sequenciaAP",
+                   to_string(iSeq));
+}
+
 void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidacaoJson_t validacaoJson, SProd &sistem1) {
     // metodo em que e feita a sequencia de simulacoes de analise parametrica, observando que a analise parametrica e
     // feita apenas para tramos simples.
     APara analisePara(sistem1.vg1dSP, nomeArquivoAP, sistem1.ncel, sistem1.arq.celp,
                       sistem1.arq.flup, sistem1.arq.bcs, sistem1.arq.multiBcs, sistem1.arq.fonteg); // construtor do sistema de analise parametrica, ver a classe LerAP. Neste cosntrutor é lido um arquivo
+    logger.setEtapa(ETAPA_PERMANENTE);
+    logger.entrarVarredura();
+    logger.definirTotalUnidades("sequenciaAP", analisePara.nVariaveis);
     // json onde se esta registradoas variaveis que estao envolvidas na analise parametrica e os valores que se
     // testara destas variaveis na analise parametrica
     int imprime = 0;
@@ -8241,7 +8312,7 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
     }
     double chute=-1;
     if(sistem1.arq.pocinjec==0){
-    	double falha0=SolveTramoSolteiro(sistem1);
+    	double falha0=SolveTramoSolteiroAP(sistem1);
     	if(fabs(falha0)<1e9){
     		if(sistem1.arq.ConContEntrada==0)chute=sistem1.celula[0].pres;
     		else{
@@ -8264,8 +8335,12 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         QGFundo[iSeq]=0;
         QLFundo[iSeq]=0;
     }
+    {
+    CapturaExcecao capturaOmp;
     #pragma omp parallel for num_threads(analisePara.nthrdAP)
-	for(int iSeq=0;iSeq<analisePara.nVariaveis;iSeq++){//laco onde e calculado o permanente de cada combinacao
+	for(int iSeq=0;iSeq<analisePara.nVariaveis;iSeq++){
+        try {//laco onde e calculado o permanente de cada combinacao
+		logger.setSequenciaAP(iSeq);
 		//algumas variaveis ja se encontram na condicao correta para se apolicar no sistema de simulacao,
 		//outras precisam de um "pos procesaamento"
 		double vazgasG;
@@ -8358,9 +8433,9 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 			double chuteSeq2=-1;
 			double chuteSeq3=-1;
 			double chuteSeq1b=-1;
-		falha=SolveTramoSolteiro(sistem2,chute);
+		falha=SolveTramoSolteiroAP(sistem2,chute);
 		if(fabs(falha)>(0.9e10) && chute!=-1){
-				falha=SolveTramoSolteiro(sistem2);
+				falha=SolveTramoSolteiroAP(sistem2);
 		}
 		if(iSeq>0 && fabs(falha)>(0.9e10)){
 			if(indfalha[iSeq-1]==1){
@@ -8371,7 +8446,7 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 	    			else if(sistem2.celula[0].acsr.tipo==2)
 	    				chuteSeq1=QLFundo[iSeq-1];
 	    		}
-	    		falha=SolveTramoSolteiro(sistem2,chuteSeq1);
+	    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1);
 			}
 		}
 		if(iSeq<analisePara.nVariaveis-1 && fabs(falha)>(0.9e10)){
@@ -8383,7 +8458,7 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		    		else if(sistem2.celula[0].acsr.tipo==2)
 		    			chuteSeq2=QLFundo[iSeq+1];
 		    	}
-		    	if(chuteSeq2!=-1)falha=SolveTramoSolteiro(sistem2,chuteSeq2);
+		    	if(chuteSeq2!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq2);
 			}
 		}
 		if(fabs(falha)>(0.9e10) && iSeq>1){
@@ -8395,7 +8470,7 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		    			else if(sistem2.celula[0].acsr.tipo==2)
 		    				chuteSeq1b=QLFundo[iSeq-2];
 		    		}
-		    		falha=SolveTramoSolteiro(sistem2,chuteSeq1b);
+		    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1b);
 				}
 		}
 		if(fabs(falha)>(0.9e10)){
@@ -8410,13 +8485,14 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		    		else if(sistem2.celula[0].acsr.tipo==2)
 		    			chuteSeq3=QLFundo[testaI];
 		    	}
-		    	if(chuteSeq3!=-1)falha=SolveTramoSolteiro(sistem2,chuteSeq3);
+		    	if(chuteSeq3!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
 			}
 		}
 		if(fabs(falha)>1e9){
 			//caso ocorre uma falha nma busca da solucao para um caso da analise parametrica
 			#pragma omp critical
 				cout<<"----------------------------- falha no caso "<<iSeq<<" -------------------------------"<<endl;
+			registraSequenciaDescartada(iSeq);
 		}
 
         if (fabs(falha) < 1e9){
@@ -8468,6 +8544,11 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         	}
         }
         (*sistem2.vg1dSP).contaExit = 0;
+            } catch (...) {
+            capturaOmp.guarda();
+        }
+    }
+    capturaOmp.relanca();
     }
 
     // saidaAP << "sucessoAP.dat";//arquivo com o relatorio de sucessos e falhas da AP
@@ -8585,6 +8666,9 @@ void leituraAPparaleloReserva(string nomeArquivoAP, string nomeArquivoLog, tipoV
     // feita apenas para tramos simples.
     APara analisePara(sistem1.vg1dSP, nomeArquivoAP, sistem1.ncel, sistem1.arq.celp,
                       sistem1.arq.flup, sistem1.arq.bcs, sistem1.arq.multiBcs, sistem1.arq.fonteg); // construtor do sistema de analise parametrica, ver a classe LerAP. Neste cosntrutor é lido um arquivo
+    logger.setEtapa(ETAPA_PERMANENTE);
+    logger.entrarVarredura();
+    logger.definirTotalUnidades("sequenciaAP", analisePara.nVariaveis);
     // json onde se esta registradoas variaveis que estao envolvidas na analise parametrica e os valores que se
     // testara destas variaveis na analise parametrica
     int imprime = 0;
@@ -8609,7 +8693,7 @@ void leituraAPparaleloReserva(string nomeArquivoAP, string nomeArquivoLog, tipoV
 
     int indfalha[analisePara.nVariaveis];
     if (analisePara.vfp != 1 || analisePara.tipoAP != 0) {
-        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                    "Parâmetros inadequados para a analise parametrica em paralelo",
                    "", "");
     }
@@ -8619,8 +8703,11 @@ void leituraAPparaleloReserva(string nomeArquivoAP, string nomeArquivoLog, tipoV
         string nomeArquivoLogAP = nomeArquivoLog;
         sistem2[iSeq].loadSection(SProd(sistem1.arq.impfile, nomeArquivoLogAP, validacaoJson, sistem1.arq.tipoSimulacao, &vg1dTramo[iSeq]));
     }
+{
+CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(analisePara.nthrdAP)
-    for (int iSeq = 0; iSeq < analisePara.nVariaveis; iSeq++) { // laco onde e calculado o permanente de cada combinacao
+    for (int iSeq = 0; iSeq < analisePara.nVariaveis; iSeq++) {
+    try { // laco onde e calculado o permanente de cada combinacao
         // algumas variaveis ja se encontram na condicao correta para se apolicar no sistema de simulacao,
         // outras precisam de um "pos procesaamento"
         double vazgasG;
@@ -8694,10 +8781,11 @@ void leituraAPparaleloReserva(string nomeArquivoAP, string nomeArquivoLog, tipoV
         }
         cout << "Resolvendo Sequencia " << iSeq << " da analise parametrica" << endl;
         (*sistem2[iSeq].vg1dSP).sequenciaAP = iSeq;
-        falha = SolveTramoSolteiro(sistem2[iSeq]);
+        falha = SolveTramoSolteiroAP(sistem2[iSeq]);
         if (fabs(falha) > 0.9e10) {
             // caso ocorre uma falha nma busca da solucao para um caso da analise parametrica
             cout << "----------------------------- falha no caso -------------------------------" << endl;
+            registraSequenciaDescartada(iSeq);
         }
 
         if (fabs(falha) < 1e9)
@@ -8733,7 +8821,12 @@ void leituraAPparaleloReserva(string nomeArquivoAP, string nomeArquivoLog, tipoV
             }
         }
         (*sistem2[iSeq].vg1dSP).contaExit = 0;
+        } catch (...) {
+        capturaOmp.guarda();
     }
+}
+capturaOmp.relanca();
+}
 
     // saidaAP << "sucessoAP.dat";//arquivo com o relatorio de sucessos e falhas da AP
 
@@ -8804,6 +8897,9 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
     // feita apenas para tramos simples.
     APara analisePara(sistem1.vg1dSP, nomeArquivoAP, sistem1.ncel, sistem1.arq.celp,
                       sistem1.arq.flup, sistem1.arq.bcs,sistem1.arq.multiBcs, sistem1.arq.fonteg); // construtor do sistema de analise parametrica, ver a classe LerAP. Neste cosntrutor é lido um arquivo
+    logger.setEtapa(ETAPA_PERMANENTE);
+    logger.entrarVarredura();
+    logger.definirTotalUnidades("sequenciaAP", analisePara.nVariaveis);
     // json onde se esta registradoas variaveis que estao envolvidas na analise parametrica e os valores que se
     // testara destas variaveis na analise parametrica
     double vazgasG;
@@ -8895,10 +8991,11 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
         double chute = -1.;
         cout << "Resolvendo Sequencia " << iSeq << " da analise parametrica" << endl;
         (*sistem1.vg1dSP).sequenciaAP = iSeq;
+        logger.setSequenciaAP(iSeq);
         if (iSeq == 0 || sistem1.arq.ConContEntrada == 2 || sistem1.arq.pocinjec == 1) {
             // se for o primeiro caso da analise parametrica, não se usa nenhum valor para o chute, chute=-1
             chute = -1.;
-            falha = SolveTramoSolteiro(sistem1, chute);
+            falha = SolveTramoSolteiroAP(sistem1, chute);
         } else {
             // para os casos de analise parametrica subsequentes, se usa o valor da solução da analise parametrica anterior como chute
             int tipoChute = sistem1.arq.ConContEntrada;
@@ -8919,15 +9016,16 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
             if (fabs(falha) > 1e9) {
                 chute = -1;
             }
-            falha = SolveTramoSolteiro(sistem1, chute);
+            falha = SolveTramoSolteiroAP(sistem1, chute);
             // caso a solucao com chute tenha falhado, tenta-se uma nova solucao sem o chute
             if (fabs(falha) > 1e9 && chute > 0) {
-                falha = SolveTramoSolteiro(sistem1);
+                falha = SolveTramoSolteiroAP(sistem1);
             }
         }
         if (fabs(falha) > 0.9e10) {
             // caso ocorre uma falha nma busca da solucao para um caso da analise parametrica
             cout << "----------------------------- falha no caso -------------------------------" << endl;
+            registraSequenciaDescartada(iSeq);
         }
 
         ostringstream saidaAP;
@@ -9280,6 +9378,7 @@ void preparaRedeProd(span<SProd> malha, Rede &arqRede, int narq, string nomeArqu
             if ((*arqRede.vg1dSP).fluidoRede == 0)
                 (*arqRede.vg1dSP).tipoFluidoRedeGlob = 1; // tipoFluidoRede==1 implica em que a rede será uma rede dominada pela fase líquida
             // construtor do tramo temporario com as caracteristicas basicas do tramo i da rede
+            logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
             SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
                              tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, bloqR, arqRede.malha[i].reverso, 0, 0, 0, arqRede.malha[i].perm);
 
@@ -9570,6 +9669,7 @@ void preparaRedeProd(span<SProd> malha, Rede &arqRede, int narq, string nomeArqu
     } else {
         int i = 0;
         int tD = arqRede.tabelaDinamica;
+        logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
         SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
                          tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD);
         temporario.noextremo = 1;
@@ -10036,6 +10136,7 @@ void RedeProd(span<SProd> malha, Rede &arqRede, int narq,
             if ((*arqRede.vg1dSP).fluidoRede == 0)
                 (*arqRede.vg1dSP).tipoFluidoRedeGlob = 1; // tipoFluidoRede==1 implica em que a rede será uma rede dominada pela fase líquida
             // construtor do tramo temporario com as caracteristicas basicas do tramo i da rede
+            logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
             SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
                              tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, bloqR, arqRede.malha[i].reverso, 0, 0, 0, arqRede.malha[i].perm);
 
@@ -10562,6 +10663,7 @@ void RedeProd(span<SProd> malha, Rede &arqRede, int narq,
 
         int i = 0;
         int tD = arqRede.tabelaDinamica;
+        logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
         SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
                          tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD);
         temporario.noextremo = 1;
@@ -10660,6 +10762,8 @@ void RedeProd(span<SProd> malha, Rede &arqRede, int narq,
 
 void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfonte, int indAnel,
                vector<fonteposic> dreno, span<SProd> malha, Rede &arqRede) {
+    logger.setEtapa(ETAPA_TRANSIENTE);
+    logger.setRelogio(&(*arqRede.vg1dSP).lixo5R); // instante simulado da rede
 
     Vcr<double> razMast0(narq);
     Vcr<double> razMast(narq);
@@ -11056,6 +11160,8 @@ double chutePresRedeParalelaSec(span<SProd> malha, int iP, int iS, double pchute
 }
 
 void SolveRedeParalelaTrans(span<SProd> malha, Rede &arqRede, int nrede) {
+    logger.setEtapa(ETAPA_TRANSIENTE);
+    logger.setRelogio(&(*arqRede.vg1dSP).lixo5R); // instante simulado da rede
     int narq = arqRede.nsisprod;
     Vcr<int> celpos(narq);
     Vcr<int> kontasnp(narq, 1);
@@ -11412,6 +11518,7 @@ void RedeParalela(span<SProd> malha, Rede &arqRede, int narq,
     int iP = arqRede.tramoPrimario;
     int tD = arqRede.tabelaDinamica;
     for (int i = 0; i < narq; i++) {
+        logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
         SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
                          tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, 0, 0, 0, arqRede.malha[i].perm);
         malha[i].loadSection(temporario);
@@ -11501,6 +11608,7 @@ void RedeParalela(span<SProd> malha, Rede &arqRede, int narq,
         malha[iS].hidroTramoSecundario(titSec);
     }
 
+    logger.setEtapa(ETAPA_PERMANENTE);
     double erro = 1000.;
     double resulP = 1000;
     double resulP0 = 0.;
@@ -11770,6 +11878,7 @@ void RedeAnelGL(span<SProd> malha, Rede &arqRede, int narq,
     int tD = arqRede.tabelaDinamica;
     for (int i = 0; i < narq; i++) {
         if (arqRede.malha[i].tipoanel == 0) {
+            logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
             SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
                              tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, 0, 0, 0, arqRede.malha[i].perm);
             compfonte[konta] = arqRede.malha[i].compfonte;
@@ -11815,6 +11924,7 @@ void RedeAnelGL(span<SProd> malha, Rede &arqRede, int narq,
     posicdreno = new int[dreno.size()];
     for (int i = 0; i < dreno.size(); i++)
         compdreno[i] = dreno[i].posicmani;
+    logger.setTramo(arqRede.impfiles[indAnel], (*arqRede.vg1dSP).qualRede);
     SProd temporario(pathArqEntrada + arqRede.impfiles[indAnel], nomeArquivoLog,
                      tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, compdreno, posicdreno, dreno.size(), arqRede.malha[indAnel].perm);
     for (int i = 0; i < dreno.size(); i++)
@@ -11840,6 +11950,7 @@ void RedeAnelGL(span<SProd> malha, Rede &arqRede, int narq,
         malha[indAnel].betaE = malha[indAnel].arq.CCPres.bet[0];
     }
 
+    logger.setEtapa(ETAPA_PERMANENTE);
     for (int i = 0; i < narq; i++) {
         malha[i].modoPerm = 1;
         if (arqRede.malha[i].tipoanel == 0) {
@@ -12152,10 +12263,10 @@ double cicloRedeInj(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int ind
                     inativo[i] = 1;
                     inativoColetor(i, arqRede, inativo, narq);
                     if (valor < -1e9) {
-                        aviso(i);
+                        aviso(i, malha[i].arq.impfile);
                         (*arqRede.vg1dSP).iterRede = 200;
                     } else {
-                        aviso2(i);
+                        aviso2(i, malha[i].arq.impfile);
                         (*arqRede.vg1dSP).iterRede = 200;
                     }
                     (*arqRede.vg1dSP).restartRede = 1;
@@ -12275,10 +12386,10 @@ double cicloRedeInj(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int ind
                                 inativoColetor(aux, arqRede, inativo, narq);
                                 inativoAfluente(aux, arqRede, inativo);
                                 if (valor < -1e9) {
-                                    aviso(aux);
+                                    aviso(aux, malha[aux].arq.impfile);
                                     (*arqRede.vg1dSP).iterRede = 200;
                                 } else {
-                                    aviso2(aux);
+                                    aviso2(aux, malha[aux].arq.impfile);
                                     (*arqRede.vg1dSP).iterRede = 200;
                                 }
                                 (*arqRede.vg1dSP).restartRede = 1;
@@ -12342,10 +12453,10 @@ double cicloRedeInj(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int ind
                                 inativoColetor(aux, arqRede, inativo, narq);
                                 inativoAfluente(aux, arqRede, inativo);
                                 if (valor < -1e9) {
-                                    aviso(aux);
+                                    aviso(aux, malha[aux].arq.impfile);
                                     (*arqRede.vg1dSP).iterRede = 200;
                                 } else {
-                                    aviso2(aux);
+                                    aviso2(aux, malha[aux].arq.impfile);
                                     (*arqRede.vg1dSP).iterRede = 200;
                                 }
                                 (*arqRede.vg1dSP).restartRede = 1;
@@ -12370,6 +12481,7 @@ void RedeInj(span<SProd> malha, Rede &arqRede, int narq, string nomeArquivoLog, 
              tipoSimulacao_t tipoSimulacaoMrt, SimulationContext *vG1d) {
     int testaFlashComp = 0;
     for (int i = 0; i < narq; i++) {
+        logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
         SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog, tipoValidacaoMrt, tipoSimulacaoMrt, vG1d);
 
         if (arqRede.malha[i].ncoleta > 0)
@@ -12394,6 +12506,7 @@ void RedeInj(span<SProd> malha, Rede &arqRede, int narq, string nomeArquivoLog, 
     }
     if (testaFlashComp != 0 && testaFlashComp != narq && testaFlashComp != 2 * narq)
         NumError("Rede com modelos de fluido diferentes");
+    logger.setEtapa(ETAPA_PERMANENTE);
     Vcr<int> inativo(narq, 0);
     int indativo = 0;
     while ((*arqRede.vg1dSP).restartRede == 1) {
@@ -12585,6 +12698,13 @@ void determinarPathSaida(string path) {
  * sigNumber - numero que indica o tipo de sinal de interrupcao
  */
 void signalHandler(int sigNumber) {
+    // sinais repetidos (ex.: timeout envia ao processo e ao grupo) nao duplicam o registro
+    static volatile sig_atomic_t tratando = 0;
+    signal(SIGINT, SIG_IGN);
+    signal(SIGTERM, SIG_IGN);
+    if (tratando)
+        std::_Exit(EXIT_FAILURE);
+    tratando = 1;
     string signalDescription = "";
     int exitCode = EXIT_FAILURE;
     switch (sigNumber) {
@@ -12610,19 +12730,21 @@ void signalHandler(int sigNumber) {
         break;
     }
 
-    if (tipoSimulacao == tipoSimulacao_t::transiente) {
+    if (exitCode == EXIT_SUCCESS)
+        logger.log(LOGGER_AVISO, LOG_WARN_SIMULATION_CANCELLED, to_string(sigNumber), "", signalDescription);
+    else
+        logger.log(LOGGER_FALHA, LOG_ERR_UNEXPECTED_EXCEPTION, to_string(sigNumber), "", signalDescription);
+    // gravar o log antes do snapshot, que pode falhar com a memoria corrompida
+    logger.writeOutputLog();
+    if (tipoSimulacao == tipoSimulacao_t::transiente && ptrSistemaProducao != nullptr) {
         WriteSnapShot(*ptrSistemaProducao);
     }
-    // incluir log INFO de cancelamento da simulacao
-    logger.log(LOGGER_FALHA, LOG_INFO_SIMULATION_CANCELLED, to_string(sigNumber), "", signalDescription);
-    // gravar arquivo de log
-    logger.writeOutputLog();
     // caso nao seja simulacao POCO_INJETOR
     if (tipoSimulacao != tipoSimulacao_t::poco_injetor && tipoSimulacao != tipoSimulacao_t::convecNatural) {
         // fechar arquivo de registro dos arquivos de saida de dados da simulacao
         arqRelatorioPerfis.close();
     }
-    exit(exitCode);
+    exit(logger.codigoSaida());
 }
 
 int main(int argc, char **argv) {
@@ -12829,6 +12951,7 @@ int main(int argc, char **argv) {
             Rede arqRede(nomeArquivoEntrada, nomeArquivoLog, validacaoJson, tipoSimulacao, &vg1dRedeSimples); // leitura
             // do arquivo rede
             int narq = arqRede.nsisprod; // numero de tramos
+            logger.definirTotalUnidades("tramo", narq);
             vg1dRedeSimples.narq = narq;
             vg1dRedeSimples.chaveredeT = arqRede.chaveredeT; // indica se vai haver simulacao de rede transiente
             vg1dRedeSimples.chaveAnelGL = arqRede.anelGL;    // indica se a rede e do tipo anel de gas-lift
@@ -12837,6 +12960,8 @@ int main(int argc, char **argv) {
             vg1dRedeSimples.ntrd = arqRede.nthrRede;
             if (vg1dRedeSimples.chaveredeT > 0)
                 vg1dRedeSimples.TmaxR = arqRede.TmaxR; // tempo maximo de simulacao transiente para rede
+            if (vg1dRedeSimples.chaveredeT > 0)
+                logger.setTempoFinal(arqRede.TmaxR);
             else
                 vg1dRedeSimples.TmaxR = 1;
 
@@ -12903,14 +13028,19 @@ int main(int argc, char **argv) {
                             preparaRedeProd(span<SProd>(malha[i].get(), networkContexts[i].narq), arqRedeTemp[i], networkContexts[i].narq, nomeArquivoLog, validacaoJson,
                                             tipoSimulacao_t::transiente, i, contapermRede[i], &networkContexts[i]);
                         }
+                        logger.setTramo("", -1); // a montagem deixou o ultimo tramo no contexto global
+{
+CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(vg1dRedeSimples.ntrdGlob)
                         for (int i = 0; i < redeLeitura; i++) {
-                            Vcr<int> inativo(networkContexts[i].narq, 0); // indica se algum tramo falhou na sua busca pela solu�ao transiente
+    try {
+                            Vcr<int> inativo(networkContexts[i].narq, 0); // indica se algum tramo falhou na sua busca pela solução transiente
                             int indativo = 0;                      // indica o numero de tramso que foram inativados na solucao permanente por
                             // falha de convergencia
                             cout << "!!!!!! Resolvendo REDE INTERNA " << i << "!!!!!!" << "\n";
                             vector<noRede> normaEvol;
                             vector<tramoPart> bloq;
+                            logger.setEtapa(ETAPA_PERMANENTE); // vale so para esta thread se em paralelo
                             solveRedeProd(span<SProd>(malha[i].get(), networkContexts[i].narq), arqRedeTemp[i], networkContexts[i].narq, inativo, indativo, nomeArquivoLog, validacaoJson,
                                           tipoSimulacao_t::transiente, i, contapermRede[i], &networkContexts[i], normaEvol, bloq); // construcao dos objetos tramos de uma rede
                             // neste metodo e criado o vetor de tramos da rede, avaliado se algum tramo encontra-se em uma condicao sem vazao,
@@ -12938,7 +13068,17 @@ int main(int argc, char **argv) {
 
                             normaEvol.clear();
                             bloq.clear();
-                        }
+                            // limpa o contexto da thread (ou o relogio global, se serial)
+                            logger.setEtapa(ETAPA_HERDADA);
+                            logger.setRelogio(nullptr);
+                            logger.setTramo("", -1);
+                            } catch (...) {
+        capturaOmp.guarda();
+    }
+}
+capturaOmp.relanca();
+}
+                        logger.setEtapa(ETAPA_POS);
 
                         if (redeLeitura > 0) {
                             if (saidaClassica == 1) {
@@ -12991,6 +13131,8 @@ int main(int argc, char **argv) {
                     auto malha = make_unique<SProd[]>(narq); // the branches, released at the end of this block
                     RedeInj(span<SProd>(malha.get(), narq), arqRede, narq, nomeArquivoLog, validacaoJson, tipoSimulacao_t::poco_injetor, &vg1dRedeSimples); // construcao
                     // dos objetos tramos de uma rede de injecao e busca de sua solucao permanente
+                    logger.setEtapa(ETAPA_POS);
+                    logger.setTramo("", -1);
                     if (saidaClassica == 1) {
                         cout << "*******************************************************************************" << endl;
                         cout << "                                  UFA!!!!!!!!                                  " << endl;
@@ -13014,6 +13156,9 @@ int main(int argc, char **argv) {
                     // de uma rede de anel de GL, dentro deste metodo e feita a solucao permanente e
                     // eventualmente a solucao transiente tambem
 
+                    logger.setEtapa(ETAPA_POS);
+                    logger.setRelogio(nullptr);
+                    logger.setTramo("", -1);
                     saidaClassica = malha[0].arq.saidaClassica;
                     if (saidaClassica == 1) {
                         cout << "*******************************************************************************" << endl;
@@ -13034,6 +13179,9 @@ int main(int argc, char **argv) {
                                  inativo, indativo, nomeArquivoLog, validacaoJson, arqRede.chaveredeT,
                                  tipoSimulacao_t::transiente, &vg1dRedeSimples);
 
+                    logger.setEtapa(ETAPA_POS);
+                    logger.setRelogio(nullptr);
+                    logger.setTramo("", -1);
                     saidaClassica = malha[0].arq.saidaClassica;
                     if (saidaClassica == 1) {
                         cout << "*******************************************************************************" << endl;
@@ -13060,8 +13208,18 @@ int main(int argc, char **argv) {
 
             // caso habilitado o calculo do permanente
             if (sistem1.arq.perm == 1) {
-                if (sistem1.arq.AP == 0)
-                    SolveTramoSolteiro(sistem1, sistem1.arq.chutePerm); // solucao simples de permanente para um tramo simples
+                if (sistem1.arq.AP == 0) {
+                    logger.setEtapa(ETAPA_PERMANENTE);
+                    const double resulPerm = SolveTramoSolteiro(sistem1, sistem1.arq.chutePerm); // solucao simples de permanente para um tramo simples
+                    if (fabs(resulPerm) > 0.9e10) {
+                        if (sistem1.arq.transiente == 1)
+                            logger.log(LOGGER_AVISO, LOG_WARN_STEADY_STATE_NOT_CONVERGED,
+                                       "pre-processador permanente nao convergiu; o transiente parte do ultimo estado calculado", "", "");
+                        else
+                            logger.log(LOGGER_FALHA, LOG_ERR_NUMERICAL_FAILURE,
+                                       "o resultado do permanente nao e valido", "", "");
+                    }
+                }
                 else {
     			ostringstream arquivoAPtemp;
     			arquivoAPtemp<<pathArqEntrada<<sistem1.arq.arquivoAP;
@@ -13070,6 +13228,8 @@ int main(int argc, char **argv) {
                     leituraAP(arquivoAP, sistem1);//solucao de analise parametrica para tramo simples
     			else
                     leituraAPparalelo(arquivoAP, nomeArquivoLog, validacaoJson, sistem1);//solucao de analise parametrica para tramo simples
+                    logger.setSequenciaAP(-1);
+                    logger.sairVarredura();
                 }
 
             } else if (sistem1.arq.perm == 2) { // quando a condicao de contorno nao e o resultado de um regime permanente mas a "foto" em algum momento de
@@ -13078,6 +13238,9 @@ int main(int argc, char **argv) {
                 ReadSnapShot(sistem1);
             }
             if (sistem1.arq.transiente == 1) { // opcao transiente ativa, inicio do processo transiente
+                logger.setEtapa(ETAPA_TRANSIENTE);
+                logger.setRelogio(&(*sistem1.vg1dSP).lixo5); // instante simulado do tramo
+                logger.setTempoFinal(sistem1.transient.tfinal);
                 // preparacao de algumas variaveis para a partida na simulacao transiente:
                 if (sistem1.arq.ConContEntrada == 1) {
                     if (sistem1.celula[0].acsr.tipo == 2) {
@@ -13248,6 +13411,7 @@ int main(int argc, char **argv) {
                 }
                 WriteSnapShot(sistem1, (*sistem1.vg1dSP).lixo5); // registro do SNP do tempo final
             }
+            logger.setEtapa(ETAPA_POS);
             if (saidaClassica == 1) {
                 cout << "*******************************************************************************" << endl;
                 cout << "                                  UFA!!!!!!!!                                  " << endl;
@@ -13266,6 +13430,8 @@ int main(int argc, char **argv) {
             solv2D resolucao(nomeArquivoEntrada, nomeArquivoLog, &vg1dConvec2D);
             // solver do problema de conveccao natural em espaco confinado 2D
             resolucao.resolve();
+            logger.setEtapa(ETAPA_POS);
+            logger.setRelogio(nullptr);
         }
     } catch (exception &excInt) {
         cout << "EXCECAO INESPERADA: " << excInt.what() << endl;
@@ -13274,7 +13440,7 @@ int main(int argc, char **argv) {
         // gravar arquivo de log
         logger.writeOutputLog();
         // encerrar a aplicacao
-        exit(EXIT_SUCCESS);
+        exit(logger.codigoSaida());
     }
 
     // incluir log INFO de conclusao da simulacao
@@ -13288,5 +13454,5 @@ int main(int argc, char **argv) {
         arqRelatorioPerfis.close();
     }
 
-    return EXIT_SUCCESS;
+    return logger.codigoSaida();
 }

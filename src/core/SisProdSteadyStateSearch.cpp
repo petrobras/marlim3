@@ -20,6 +20,11 @@ namespace sisprod::steady {
 
 namespace {
 
+/// True when a march residual is zero to round-off: the guess already solves the search.
+bool isExactRoot(double residual) {
+    return fabs(residual) < 1e-15;
+}
+
 /// Estimates inlet mixture velocity from the current cell properties and a standard source flow rate.
 double estimateInletMixtureVelocity(const SteadyStateSearchState &state, double standardFlowRateGuess) {
     double bet = state.march.celula[1].bet;
@@ -236,6 +241,7 @@ double bracketReverseRoot(const SteadyStateSearchState &state, const SteadyDepen
 }
 
 /// Walks the guess until the reverse march stops returning a sentinel.
+/// Returns true when the search ends here, with its result in abortValue.
 bool retryUntilReverseMarchCompletes(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double pchuteAux0, int &kontaiter, double &val, double &pchuteAux, double &pchute, double chute, double &abortValue) {
     if ((val < -kSteadyMarchSentinelThreshold || val > kSteadyMarchSentinelThreshold) && kontaiter <= 100) {
         double valtemp;
@@ -287,7 +293,7 @@ bool retryUntilReverseMarchCompletes(const SteadyStateSearchState &state, const 
                             "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
                     else {
                         // only shows a warning
-                        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                         // if in a network iteration, after the first iteration
                         if ((*state.march.vg1dSP).iterRede > 0)
                             {
@@ -506,6 +512,7 @@ void estimateInitialReverseBottomHolePressure(const SteadyStateSearchState &stat
 ///
 /// Inner loop of bracketFromLowGuess: the outer loop moves the guess, this one
 /// backs off when the move overshot and the march returned a sentinel.
+/// Returns true when the search ends here, with its result in abortValue.
 bool raisePressureUntilMarchCompletes(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double &chutePos, int &kontaiter, double &val, double pchuteAux, double &pchute2, double chute, int kontaTenta, double &abortValue) {
     // reach the end without the pressure rising above the static pressure
     // of an IPR along the march, or above the maximum pressure
@@ -514,12 +521,16 @@ bool raisePressureUntilMarchCompletes(const SteadyStateSearchState &state, const
     pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the highest pressure
     // that gives val>0 and the pressure that is too high
     val = marchProductionSteady(state.march, dependencies, pchute2);
+    if (isExactRoot(val)) {
+        abortValue = pchute2;
+        return true;
+    }
     if (fabs(val) > kSteadyConvergenceFailureThreshold) {
         if (kontaTenta < 0)
-            logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+            logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                        "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                        "", "");
-        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
         if ((*state.march.vg1dSP).iterRede > 0)
             {
                 abortValue = -kSteadyConvergenceFailure;
@@ -538,12 +549,12 @@ bool raisePressureUntilMarchCompletes(const SteadyStateSearchState &state, const
         if ((*state.march.vg1dSP).chaverede == 0) {
             if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0) {
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
-                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                            "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                            "", "");
             } else {
                 if (kontaTenta < 0)
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
@@ -578,6 +589,7 @@ bool raisePressureUntilMarchCompletes(const SteadyStateSearchState &state, const
 /// Brackets the root upward when the first march came back positive.
 ///
 /// Applies the upward-search pressure limits and convergence criteria.
+/// Returns true when the search ends here, with its result in abortValue.
 bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double &amplifica, double &reduz, int &reversao, double &val0, double &chutePos, double &chuteNeg, int &kontaiter, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, int kontaTenta, double &abortValue) {
     // computed by the
     // march: the pressure guess is low, so now look for
@@ -609,12 +621,16 @@ bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDepend
             limpres = 1;
         }
         val = marchProductionSteady(state.march, dependencies, pchute2);
+        if (isExactRoot(val)) {
+            abortValue = pchute2;
+            return true;
+        }
         if (fabs(val) > kSteadyConvergenceFailureThreshold) {
             if (kontaTenta < 0)
-                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                            "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                            "", "");
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 {
                     abortValue = -kSteadyConvergenceFailure;
@@ -632,12 +648,12 @@ bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDepend
                 if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0) {
                     NumError(
                         "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 } else {
                     if (kontaTenta < 0)
-                        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                    "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                    "", "");
                     cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
@@ -677,12 +693,12 @@ bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDepend
             if ((*state.march.vg1dSP).chaverede == 0) {
                 if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0) {
                     NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 } else {
                     if (kontaTenta < 0)
-                        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                    "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                    "", "");
                     cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
@@ -722,6 +738,7 @@ bool bracketFromLowGuess(const SteadyStateSearchState &state, const SteadyDepend
 /// Brackets the root downward when the first march came back negative.
 ///
 /// One arm of the sign split that ends searchProductionBottomHolePressure.
+/// Returns true when the search ends here, with its result in abortValue.
 bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double &amplifica, double &reduz, int &reversao, double &val0, double &chutelim, double &chuteNeg, int &kontaiter, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, int kontaTenta, double &abortValue) {
     // march: the pressure guess is high, so now look for
     // a low pressure guess that makes val positive, to start the
@@ -742,12 +759,16 @@ bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDepen
         // (pressure below 0.5 somewhere in the march); then chutelim becomes this value of
         // pchute2, as it is then known that one cannot go below chutelim
         val = marchProductionSteady(state.march, dependencies, pchute2);
+        if (isExactRoot(val)) {
+            abortValue = pchute2;
+            return true;
+        }
         if (fabs(val) > kSteadyConvergenceFailureThreshold) {
             if (kontaTenta < 0)
-                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                            "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                            "", "");
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 {
                     abortValue = -kSteadyConvergenceFailure;
@@ -781,12 +802,12 @@ bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDepen
             if ((*state.march.vg1dSP).chaverede == 0) {
                 if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0) {
                     NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 } else {
                     if (kontaTenta < 0)
-                        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                    "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                    "", "");
                     cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
@@ -821,9 +842,13 @@ bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDepen
             pchute2 = 0.5 * (pchute2 + pchuteAux); // intermediate value between the lowest pressure
             // that gives val<0 and the pressure that is too low
             val = marchProductionSteady(state.march, dependencies, pchute2);
+            if (isExactRoot(val)) {
+                abortValue = pchute2;
+                return true;
+            }
             if (fabs(val) > kSteadyConvergenceFailureThreshold) {
                 if (kontaTenta < 0)
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
@@ -846,7 +871,7 @@ bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDepen
                 if ((*state.march.vg1dSP).chaverede == 0) {
                     if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0) {
                         if (kontaTenta < 0)
-                            logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                            logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                        "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                        "", "");
                         else {
@@ -885,14 +910,19 @@ bool bracketFromHighGuess(const SteadyStateSearchState &state, const SteadyDepen
 ///
 /// The march reports failure by returning 1e10 or -1e10 rather than by any other
 /// means, so the search has to read the magnitude to know what happened.
+/// Returns true when the search ends here, with its result in abortValue.
 bool retryUntilMarchCompletes(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double pchuteAux0, int &kontaiter, double &val, double &pchuteAux, double &pchute, double chute, int kontaTenta, double &abortValue) {
     if ((val < -kSteadyMarchSentinelThreshold || val > kSteadyMarchSentinelThreshold) && kontaiter < 50) {
         double valtemp;
         valtemp = marchProductionSteady(state.march, dependencies, pchuteAux); // march with pchuteAux
+        if (isExactRoot(valtemp)) {
+            abortValue = pchuteAux;
+            return true;
+        }
         if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if (kontaTenta < 0)
-                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                            "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                            "", "");
             if ((*state.march.vg1dSP).iterRede > 0)
@@ -909,10 +939,14 @@ bool retryUntilMarchCompletes(const SteadyStateSearchState &state, const SteadyD
         while (valtemp > kSteadyMarchSentinelThreshold && val > kSteadyMarchSentinelThreshold) { // bottom-hole pressure estimate still high
             pchuteAux *= 0.99;                     // lowering the estimate
             valtemp = marchProductionSteady(state.march, dependencies, pchuteAux);
+            if (isExactRoot(valtemp)) {
+                abortValue = pchuteAux;
+                return true;
+            }
             if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if (kontaTenta < 0)
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 if ((*state.march.vg1dSP).iterRede > 0)
@@ -951,10 +985,14 @@ bool retryUntilMarchCompletes(const SteadyStateSearchState &state, const SteadyD
             if (state.march.arq.usaTabela == 1 && (state.march.arq.tabent.pmax - pchuteAux) < (*state.march.vg1dSP).localtiny)
                 pchuteAux = 0.9 * state.march.arq.tabent.pmax;
             valtemp = marchProductionSteady(state.march, dependencies, pchuteAux); // new attempt
+            if (isExactRoot(valtemp)) {
+                abortValue = pchuteAux;
+                return true;
+            }
             if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if (kontaTenta < 0)
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 if ((*state.march.vg1dSP).iterRede > 0)
@@ -975,10 +1013,14 @@ bool retryUntilMarchCompletes(const SteadyStateSearchState &state, const SteadyD
                     // at most 10 iterations
                     pchuteAux *= 1.001;
                     valtemp = marchProductionSteady(state.march, dependencies, pchuteAux);
+                    if (isExactRoot(valtemp)) {
+                        abortValue = pchuteAux;
+                        return true;
+                    }
                     if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-                        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                         if (kontaTenta < 0)
-                            logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                            logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                        "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                        "", "");
                         if ((*state.march.vg1dSP).iterRede > 0)
@@ -1002,14 +1044,14 @@ bool retryUntilMarchCompletes(const SteadyStateSearchState &state, const SteadyD
                         // to run next and this is not a network
                         NumError(
                             "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
-                        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                    "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                    "", "");
                     } else {
                         // only shows a warning
-                        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                        cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                         if (kontaTenta < 0)
-                            logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                            logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                        "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                        "", "");
                         // if in a network iteration, after the first iteration
@@ -1248,6 +1290,7 @@ void estimateInitialBottomHolePressure(const SteadyStateSearchState &state, doub
 }
 
 /// Brackets the root when the choke passes less than the column delivers.
+/// Returns true when the search ends here, with its result in abortValue.
 bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double amplifica, double &positiveResidualGuess, double &negativeResidualGuess, int &kontaiter, double mult2, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, double &abortValue) {
     // this means the pressure guess is low, so now look for
     // a high pressure guess that makes val negative, to start the
@@ -1281,8 +1324,12 @@ bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const Ste
             limpres = 1;
         }
         val = marchProductionSteadySecondary(state.march, dependencies, pchute2);
+        if (isExactRoot(val)) {
+            abortValue = pchute2;
+            return true;
+        }
         if (fabs(val) > kSteadyConvergenceFailureThreshold) {
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 {
                     abortValue = -kSteadyConvergenceFailure;
@@ -1299,8 +1346,12 @@ bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const Ste
             while (val > 0 && iterpres < 10) {
                 pchute2 *= 1.001;
                 val = marchProductionSteadySecondary(state.march, dependencies, pchute2);
+                if (isExactRoot(val)) {
+                    abortValue = pchute2;
+                    return true;
+                }
                 if (fabs(val) > kSteadyConvergenceFailureThreshold) {
-                    cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                    cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                     if ((*state.march.vg1dSP).iterRede > 0)
                         {
                             abortValue = -kSteadyConvergenceFailure;
@@ -1384,8 +1435,12 @@ bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const Ste
                     pchute2 = 0.999 * state.march.celula[0].acsr.ipr.Pres;
             }
             val = marchProductionSteadySecondary(state.march, dependencies, pchute2);
+            if (isExactRoot(val)) {
+                abortValue = pchute2;
+                return true;
+            }
             if (fabs(val) > kSteadyConvergenceFailureThreshold) {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     {
                         abortValue = -kSteadyConvergenceFailure;
@@ -1439,6 +1494,7 @@ bool bracketFromLowGuessSecondary(const SteadyStateSearchState &state, const Ste
 }
 
 /// Brackets the root when the pressure guess was too high.
+/// Returns true when the search ends here, with its result in abortValue.
 bool bracketFromHighGuessSecondary(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double reduz, double &negativeResidualGuess, double &guessLowerBound, int &kontaiter, double mult1, double &val, double &pchuteAux, double &pchute2, double pchute, double chute, double &abortValue) {
     // choke flow rate > mixture flow rate in the pipe
     // computed by the march: the pressure guess is high, so now look for
@@ -1470,8 +1526,12 @@ bool bracketFromHighGuessSecondary(const SteadyStateSearchState &state, const St
                 pchute2 = 0.999 * state.march.celula[0].acsr.ipr.Pres;
         }
         val = marchProductionSteadySecondary(state.march, dependencies, pchute2);
+        if (isExactRoot(val)) {
+            abortValue = pchute2;
+            return true;
+        }
         if (fabs(val) > kSteadyConvergenceFailureThreshold) {
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 {
                     abortValue = -kSteadyConvergenceFailure;
@@ -1532,8 +1592,12 @@ bool bracketFromHighGuessSecondary(const SteadyStateSearchState &state, const St
                     pchute2 = 0.999 * state.march.celula[0].acsr.ipr.Pres;
             }
             val = marchProductionSteadySecondary(state.march, dependencies, pchute2);
+            if (isExactRoot(val)) {
+                abortValue = pchute2;
+                return true;
+            }
             if (fabs(val) > kSteadyConvergenceFailureThreshold) {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     {
                         abortValue = -kSteadyConvergenceFailure;
@@ -1585,12 +1649,13 @@ bool bracketFromHighGuessSecondary(const SteadyStateSearchState &state, const St
 }
 
 /// Walks the guess until the march stops returning a sentinel.
+/// Returns true when the search ends here, with its result in abortValue.
 bool retryUntilMarchCompletesSecondary(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, double pchuteAux0, int &kontaiter, double &val, double &pchuteAux, double &pchute, double &abortValue) {
     if (val < -kSteadyMarchSentinelThreshold || val > kSteadyMarchSentinelThreshold) {
         double valtemp;
         valtemp = marchProductionSteadySecondary(state.march, dependencies, pchuteAux); // march with pchuteAux
         if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 {
                     abortValue = -kSteadyConvergenceFailure;
@@ -1606,7 +1671,7 @@ bool retryUntilMarchCompletesSecondary(const SteadyStateSearchState &state, cons
             pchuteAux *= 0.99;                                       // lowering the estimate
             valtemp = marchProductionSteadySecondary(state.march, dependencies, pchuteAux);
             if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     {
                         abortValue = -kSteadyConvergenceFailure;
@@ -1639,7 +1704,7 @@ bool retryUntilMarchCompletesSecondary(const SteadyStateSearchState &state, cons
                 pchuteAux = 0.9 * state.march.arq.tabent.pmax;
             valtemp = marchProductionSteadySecondary(state.march, dependencies, pchuteAux); // new attempt
             if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     {
                         abortValue = -kSteadyConvergenceFailure;
@@ -1658,7 +1723,7 @@ bool retryUntilMarchCompletesSecondary(const SteadyStateSearchState &state, cons
         }
         valtemp = marchProductionSteadySecondary(state.march, dependencies, pchuteAux);
         if (fabs(valtemp) > kSteadyConvergenceFailureThreshold) {
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 {
                     abortValue = -kSteadyConvergenceFailure;
@@ -1861,6 +1926,7 @@ void estimateInitialBottomHolePressureSecondary(const SteadyStateSearchState &st
 /// Walks the column cell by cell for the tertiary search.
 ///
 /// Applies the tertiary search pressure limits and coupled thermal updates.
+/// Returns true when the search ends here, with its result in abortValue.
 bool advanceTertiaryCells(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, int &i, double &abortValue) {
 
                 advanceUpstreamSteadyPressure(state.march, i, 0); // march step to get the pressure at the left boundary
@@ -1990,6 +2056,7 @@ bool advanceTertiaryCells(const SteadyStateSearchState &state, const SteadyDepen
 ///
 /// Not a search: it calls no solver and no march, and inlines a march of its
 /// own.
+/// Returns true when the search ends here, with its result in abortValue.
 bool marchTertiaryCellsUntilConverged(const SteadyStateSearchState &state, const SteadyDependencies &dependencies, int &guessNeedsCorrection, int &i, double betini, double alfini, double pentrada, double &abortValue) {
     while (guessNeedsCorrection == 1) {
         // Complete the column march or return its failure sentinel.
@@ -2106,6 +2173,8 @@ double bracketTertiaryPressureToPressureRoot(const SteadyStateSearchState &state
             mchuteAux = mchute2;
             mchute2 *= (1. - state.march.arq.buscaFC);
             val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+            if (isExactRoot(val))
+                return mchute2;
             if (val < 0 && val > -kSteadyMarchSentinelThreshold)
                 chuteNeg = mchute2;
             kontaiter++;
@@ -2128,6 +2197,8 @@ double bracketTertiaryPressureToPressureRoot(const SteadyStateSearchState &state
             while (val < -kSteadyMarchSentinelThreshold) {
                 mchute2 = 0.5 * (mchute2 + mchuteAux);
                 val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+                if (isExactRoot(val))
+                    return mchute2;
                 if (val < 0 && val > -kSteadyMarchSentinelThreshold)
                     chuteNeg = mchute2;
                 kontaiter++;
@@ -2151,6 +2222,8 @@ double bracketTertiaryPressureToPressureRoot(const SteadyStateSearchState &state
             mchuteAux = mchute2;
             mchute2 *= (1. + state.march.arq.buscaFC);
             val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+            if (isExactRoot(val))
+                return mchute2;
             if ((*state.march.vg1dSP).chaverede != 0 && mchute2 > maxvaz && maxvaz > 0) {
                 testaEscoa = 0;
                 val = -1.;
@@ -2172,6 +2245,8 @@ double bracketTertiaryPressureToPressureRoot(const SteadyStateSearchState &state
             while (val > kSteadyMarchSentinelThreshold) {
                 mchute2 = 0.5 * (mchute2 + mchuteAux);
                 val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+                if (isExactRoot(val))
+                    return mchute2;
                 if (val > 0 && val < kSteadyMarchSentinelThreshold)
                     chutePos = mchute2;
                 kontaiter++;
@@ -2380,6 +2455,8 @@ double searchGasPressureSteadySecondary(const SteadyStateSearchState &state, con
             while (delmas < 0 && kontaiter < 800) {
                 pchute2 *= 1.1;
                 delmas = marchGasSteadySecondary(state.march, dependencies, pchute2);
+                if (isExactRoot(delmas))
+                    return pchute2;
                 if (delmas < 0 && delmas > -kSteadyMarchSentinelThreshold)
                     chuteNeg = pchute2;
                 kontaiter++;
@@ -2401,6 +2478,8 @@ double searchGasPressureSteadySecondary(const SteadyStateSearchState &state, con
             while (delmas > 0 && kontaiter < 800) {
                 pchute2 *= 0.9;
                 delmas = marchGasSteadySecondary(state.march, dependencies, pchute2);
+                if (isExactRoot(delmas))
+                    return pchute2;
                 if (delmas > 0 && delmas < kSteadyMarchSentinelThreshold)
                     chutePos = pchute2;
                 kontaiter++;
@@ -2448,6 +2527,8 @@ double searchGasPressureSteadyTertiary(const SteadyStateSearchState &state, cons
                 if (pchute > state.march.chokeInj.presEstag)
                     pchute = state.march.chokeInj.presEstag;
                 delmas = marchGasSteadyTertiary(state.march, dependencies, pchute);
+                if (isExactRoot(delmas))
+                    return pchute;
                 if (delmas < 0 && delmas > -kSteadyMarchSentinelThreshold)
                     chuteNeg = pchute;
                 kontaiter++;
@@ -2459,6 +2540,8 @@ double searchGasPressureSteadyTertiary(const SteadyStateSearchState &state, cons
             while (delmas > 0 && kontaiter < 800) {
                 pchute *= 0.9;
                 delmas = marchGasSteadyTertiary(state.march, dependencies, pchute);
+                if (isExactRoot(delmas))
+                    return pchute;
                 if (delmas > 0 && delmas < kSteadyMarchSentinelThreshold)
                     chutePos = pchute;
                 kontaiter++;
@@ -2472,6 +2555,8 @@ double searchGasPressureSteadyTertiary(const SteadyStateSearchState &state, cons
             while (delmas2 > 0 && kontaiter < 800) {
                 pchute2 *= 0.9;
                 delmas2 = marchGasSteadyTertiary(state.march, dependencies, pchute2);
+                if (isExactRoot(delmas2))
+                    return pchute2;
                 if (delmas2 > 0 && delmas2 < kSteadyMarchSentinelThreshold)
                     chutePos = pchute2;
                 kontaiter++;
@@ -2495,6 +2580,8 @@ double searchGasPressureSteadyTertiary(const SteadyStateSearchState &state, cons
                 if (pchute2 > state.march.chokeInj.presEstag)
                     pchute2 = state.march.chokeInj.presEstag;
                 delmas2 = marchGasSteadyTertiary(state.march, dependencies, pchute2);
+                if (isExactRoot(delmas2))
+                    return pchute2;
                 if (delmas2 < 0 && delmas2 > -kSteadyMarchSentinelThreshold)
                     chuteNeg = pchute2;
                 kontaiter++;
@@ -2558,7 +2645,7 @@ double searchReverseProductionBottomHolePressure(const SteadyStateSearchState &s
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
             else {
                 // only shows a warning
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 // if in a network iteration, after the first iteration
                 if ((*state.march.vg1dSP).iterRede > 0)
                     return -kSteadyConvergenceFailure;
@@ -2602,7 +2689,7 @@ double searchReverseProductionBottomHolePressure(const SteadyStateSearchState &s
             if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0)
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
             else {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     return -kSteadyConvergenceFailure;
                 else
@@ -2674,14 +2761,14 @@ double searchProductionBottomHolePressure(const SteadyStateSearchState &state, c
             // to run next and this is not a network
             if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0) {
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
-                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                            "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                            "", "");
             } else {
                 // only shows a warning
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if (kontaTenta < 0)
-                    logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                    logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                                "", "");
                 // if in a network iteration, after the first iteration
@@ -2720,12 +2807,14 @@ double searchProductionBottomHolePressure(const SteadyStateSearchState &state, c
             pchuteAux = pchute;
         }
         val = marchProductionSteady(state.march, dependencies, pchute);
+        if (isExactRoot(val))
+            return pchute;
         if (fabs(val) > kSteadyConvergenceFailureThreshold) {
             if (kontaTenta < 0)
-                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                            "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                            "", "");
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 return -kSteadyConvergenceFailure;
             else
@@ -2737,11 +2826,11 @@ double searchProductionBottomHolePressure(const SteadyStateSearchState &state, c
         if ((*state.march.vg1dSP).chaverede == 0) {
             if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0) {
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
-                logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+                logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                            "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
                            "", "");
             } else {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     return -kSteadyConvergenceFailure;
                 else
@@ -2832,7 +2921,7 @@ double searchProductionBottomHolePressureSecondary(const SteadyStateSearchState 
             if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0)
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
             else {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     return -kSteadyConvergenceFailure;
                 else
@@ -2868,8 +2957,10 @@ double searchProductionBottomHolePressureSecondary(const SteadyStateSearchState 
         }
 
         val = marchProductionSteadySecondary(state.march, dependencies, pchute);
+        if (isExactRoot(val))
+            return pchute;
         if (fabs(val) > kSteadyConvergenceFailureThreshold) {
-            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+            cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
             if ((*state.march.vg1dSP).iterRede > 0)
                 return -kSteadyConvergenceFailure;
             else
@@ -2882,7 +2973,7 @@ double searchProductionBottomHolePressureSecondary(const SteadyStateSearchState 
             if (state.march.arq.transiente == 0 && chute < 0 && state.march.arq.AP == 0)
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
             else {
-                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÃŠNCIA##############################" << endl;
+                cout << "#################PERMANENTE FALHOU EM SUA CONVERGÊNCIA##############################" << endl;
                 if ((*state.march.vg1dSP).iterRede > 0)
                     return -kSteadyConvergenceFailure;
                 else
@@ -3055,7 +3146,7 @@ double searchProductionBottomHolePressureTertiary(const SteadyStateSearchState &
         // convergence acceleration option is off
         state.march.iterperm++; // updates the march iteration
         if (state.march.iterperm > 200 && state.march.arq.AP == 0)
-            NumError("ConvergÃƒÂªncia em marchaProdPerm1 atingiu maximo de iteracoes");
+            NumError("Convergência em marchaProdPerm1 atingiu maximo de iteracoes");
         else if (state.march.iterperm > 200)
             return kSteadyConvergenceFailure;
     }
@@ -3398,6 +3489,8 @@ double searchProductionPressureToPressureSecondary(const SteadyStateSearchState 
                 mchuteAux = mchute2;
                 mchute2 *= (1. - state.march.arq.buscaFC);
                 val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+                if (isExactRoot(val))
+                    return mchute2;
                 if (val < 0 && val > -kSteadyMarchSentinelThreshold)
                     chuteNeg = mchute2;
                 kontaiter++;
@@ -3420,6 +3513,8 @@ double searchProductionPressureToPressureSecondary(const SteadyStateSearchState 
                 while (val < -kSteadyMarchSentinelThreshold) {
                     mchute2 = 0.5 * (mchute2 + mchuteAux);
                     val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+                    if (isExactRoot(val))
+                        return mchute2;
                     if (val < 0 && val > -kSteadyMarchSentinelThreshold)
                         chuteNeg = mchute2;
                     kontaiter++;
@@ -3443,6 +3538,8 @@ double searchProductionPressureToPressureSecondary(const SteadyStateSearchState 
                 mchuteAux = mchute2;
                 mchute2 *= (1. + state.march.arq.buscaFC);
                 val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+                if (isExactRoot(val))
+                    return mchute2;
                 if ((*state.march.vg1dSP).chaverede != 0 && mchute2 > maximumFlowRate) {
                     testaEscoa = 0;
                     val = -1.;
@@ -3464,6 +3561,8 @@ double searchProductionPressureToPressureSecondary(const SteadyStateSearchState 
                 while (val < -kSteadyMarchSentinelThreshold) {
                     mchute2 = 0.5 * (mchute2 + mchuteAux);
                     val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute2);
+                    if (isExactRoot(val))
+                        return mchute2;
                     if (val > 0 && val > -kSteadyMarchSentinelThreshold)
                         chutePos = mchute2;
                     kontaiter++;
@@ -3530,6 +3629,11 @@ double searchProductionPressureToPressureTertiary(const SteadyStateSearchState &
                 pchute = -(10 / state.march.celula[i - 1].acsr.ipr.ip) + state.march.celula[i - 1].acsr.ipr.Pres;
                 if (pchute < 0.99 * state.march.celula[i - 1].acsr.ipr.Pres)
                     pchute = 0.99 * state.march.celula[i - 1].acsr.ipr.Pres;
+            } else if (state.march.celula[i].acsr.tipo == kAccessoryRadialPorous && ((state.march.celula[i].acsr.radialPoro.pRes[0] - pchute) > 0.0) && i == state.march.ncel - 1) {
+
+                pchute = -(10 / state.march.celula[i - 1].acsr.radialPoro.ip) + state.march.celula[i - 1].acsr.radialPoro.pRes[0];
+                if (pchute < 0.99 * state.march.celula[i - 1].acsr.radialPoro.pRes[0])
+                    pchute = 0.99 * state.march.celula[i - 1].acsr.radialPoro.pRes[0];
             }
             double adVaz = 0.;
             if (state.march.celula[i].acsr.tipo == kAccessoryInflowPerformance)
@@ -3543,6 +3647,8 @@ double searchProductionPressureToPressureTertiary(const SteadyStateSearchState &
             } else if (state.march.celula[i].acsr.tipo == kAccessoryLeak && state.march.celula[0].acsr.tipo == kAccessoryLiquidInjection) {
                 adVaz = 1000.;
             }
+            if (state.march.celula[i].acsr.tipo == kAccessoryRadialPorous)
+                adVaz = -(state.march.celula[i].acsr.radialPoro.pRes[0] - pchute) * state.march.celula[i].acsr.radialPoro.ip;
 
             vazTot += adVaz;
             if (vazTot < 0)
@@ -3562,6 +3668,8 @@ double searchProductionPressureToPressureTertiary(const SteadyStateSearchState &
         while (val < -kSteadyMarchSentinelThreshold && kontaiter < 400) {
             mchute *= (1. - state.march.arq.buscaFC);
             val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute);
+            if (isExactRoot(val))
+                return mchute;
             if (mchute < 1e-5) {
                 if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
                     NumError(
@@ -3574,6 +3682,8 @@ double searchProductionPressureToPressureTertiary(const SteadyStateSearchState &
                 }
             }
             val = marchProductionPressureToPressureSecondary(state.march, dependencies, mchute);
+            if (isExactRoot(val))
+                return mchute;
             kontaiter++;
         }
     }
@@ -3675,7 +3785,7 @@ double searchInjectionBottomHolePressure1(const SteadyStateSearchState &state, c
             if (kontaiter > 200) {
                 if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
                     NumError(
-                        "PoÃ§o injetor com problemas na iteracao na busca de um chute de vazao inicial, perda de carga muito alta");
+                        "Poço injetor com problemas na iteracao na busca de um chute de vazao inicial, perda de carga muito alta");
                 else {
                     if ((*state.march.vg1dSP).iterRede > 0)
                         return -kSteadyConvergenceFailure;
@@ -3692,7 +3802,7 @@ double searchInjectionBottomHolePressure1(const SteadyStateSearchState &state, c
             if (kontaiter > 200) {
                 if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
                     NumError(
-                        "PoÃ§o injetor com problemas na iteracao na busca de um chute de vazao inicial, Vazao muito baixa");
+                        "Poço injetor com problemas na iteracao na busca de um chute de vazao inicial, Vazao muito baixa");
                 else {
                     if ((*state.march.vg1dSP).iterRede > 0)
                         return -kSteadyConvergenceFailure;
@@ -3874,7 +3984,7 @@ double searchInjectionBottomHolePressure2(const SteadyStateSearchState &state, c
             if (kontaiter > 200) {
                 if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
                     NumError(
-                        "PoÃ§o injetor com problemas na iteracao na busca de um chute de pressao inicial, perda de carga muito alta");
+                        "Poço injetor com problemas na iteracao na busca de um chute de pressao inicial, perda de carga muito alta");
                 else {
                     if ((*state.march.vg1dSP).iterRede > 0)
                         return -kSteadyConvergenceFailure;
@@ -3891,7 +4001,7 @@ double searchInjectionBottomHolePressure2(const SteadyStateSearchState &state, c
             if (kontaiter > 200) {
                 if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
                     NumError(
-                        "PoÃ§o injetor com problemas na iteracao na busca de um chute de vazao inicial, pressao muito alta");
+                        "Poço injetor com problemas na iteracao na busca de um chute de vazao inicial, pressao muito alta");
                 else {
                     if ((*state.march.vg1dSP).iterRede > 0)
                         return -kSteadyConvergenceFailure;
@@ -3916,7 +4026,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
     state.march.celula[state.march.ncel].pres = state.march.arq.condpocinj.presfundo;
     if (state.march.celula[state.march.ncel].pres < state.march.celula[state.march.ncel].acsr.ipr.Pres) {
         if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-            NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
+            NumError("Valor de pressao de fundo menor que a pressao de reservatório");
         else {
             if ((*state.march.vg1dSP).iterRede > 0)
                 return -kSteadyConvergenceFailure;
@@ -3940,7 +4050,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 state.march.celula[i - 1].pres = state.march.celula[i].pres + rhol * 9.81 * sin(state.march.celula[i].duto.teta) * dxmed / units::kPascalPerKgfPerCm2;
                 if (state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i + 1].pres) > -(*state.march.vg1dSP).localtiny) {
                     if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-                        NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
+                        NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                     else {
                         if ((*state.march.vg1dSP).iterRede > 0)
                             return -kSteadyConvergenceFailure;
@@ -3967,9 +4077,9 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 double rhol = state.march.celula[i].flui.MasEspGas(state.march.celula[i].pres, taux);
                 double dxmed = 0.5 * (state.march.celula[i].dx + state.march.celula[i - 1].dx);
                 state.march.celula[i - 1].pres = state.march.celula[i].pres + rhol * 9.81 * sin(state.march.celula[i].duto.teta) * dxmed / units::kPascalPerKgfPerCm2;
-                if (state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i + 1].pres) > -(*state.march.vg1dSP).localtiny) {
+                if (state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i - 1].pres) > -(*state.march.vg1dSP).localtiny) {
                     if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-                        NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
+                        NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                     else {
                         if ((*state.march.vg1dSP).iterRede > 0)
                             return -kSteadyConvergenceFailure;
@@ -3994,7 +4104,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
     if (val < -kSteadyMarchSentinelThreshold) {
         if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
             NumError(
-                "PoÃ§o injetor com problemas na iteracao na busca de um chute de pressao inicial, perda de carga muito alta");
+                "Poço injetor com problemas na iteracao na busca de um chute de pressao inicial, perda de carga muito alta");
         else {
             if ((*state.march.vg1dSP).iterRede > 0)
                 return -kSteadyConvergenceFailure;
@@ -4005,7 +4115,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
     if (val > kSteadyMarchSentinelThreshold) {
         if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
             NumError(
-                "PoÃ§o injetor com problemas na iteracao na busca de um chute de vazao inicial, pressao muito alta");
+                "Poço injetor com problemas na iteracao na busca de um chute de vazao inicial, pressao muito alta");
         else {
             if ((*state.march.vg1dSP).iterRede > 0)
                 return -kSteadyConvergenceFailure;
@@ -4023,9 +4133,9 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 mchute = -(state.march.celula[state.march.ncel].acsr.ipr.ij * state.march.celula[state.march.ncel].fluicol.MasEspFlu(state.march.celula[state.march.ncel].pres, state.march.celula[state.march.ncel].temp) / state.march.celula[state.march.ncel].fluicol.MasEspFlu(1.01, 15.)) * (state.march.celula[state.march.ncel].acsr.ipr.Pres - state.march.celula[state.march.ncel].pres);
             for (int i = state.march.ncel; i > 0; i--) {
                 state.march.celula[i - 1].pres = state.march.celula[i].pres + gaslift::steadyInjectionPressureDrop(dependencies.gasLift, i);
-                if (state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i + 1].pres) > -(*state.march.vg1dSP).localtiny) {
+                if (state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i - 1].pres) > -(*state.march.vg1dSP).localtiny) {
                     if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-                        NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
+                        NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                     else {
                         if ((*state.march.vg1dSP).iterRede > 0)
                             return -kSteadyConvergenceFailure;
@@ -4047,9 +4157,9 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
                 mchute = -(state.march.celula[state.march.ncel].acsr.ipr.ij * state.march.celula[state.march.ncel].flui.MasEspGas(state.march.celula[state.march.ncel].pres, state.march.celula[state.march.ncel].temp) / (state.march.celula[0].flui.Deng * kAirDensityAtStandardConditions)) * (state.march.celula[state.march.ncel].acsr.ipr.Pres - state.march.celula[state.march.ncel].pres);
             for (int i = state.march.ncel; i > 0; i--) {
                 state.march.celula[i - 1].pres = state.march.celula[i].pres + gaslift::steadyInjectionPressureDrop(dependencies.gasLift, i);
-                if (state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i + 1].pres) > -(*state.march.vg1dSP).localtiny) {
+                if (state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i - 1].pres) > -(*state.march.vg1dSP).localtiny) {
                     if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-                        NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
+                        NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                     else {
                         if ((*state.march.vg1dSP).iterRede > 0)
                             return -kSteadyConvergenceFailure;
@@ -4071,7 +4181,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
         if (val < -kSteadyMarchSentinelThreshold) {
             if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
                 NumError(
-                    "PoÃ§o injetor com problemas na iteracao na busca de um chute de pressao inicial, perda de carga muito alta");
+                    "Poço injetor com problemas na iteracao na busca de um chute de pressao inicial, perda de carga muito alta");
             else {
                 if ((*state.march.vg1dSP).iterRede > 0)
                     return -kSteadyConvergenceFailure;
@@ -4082,7 +4192,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
         if (val > kSteadyMarchSentinelThreshold) {
             if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
                 NumError(
-                    "PoÃ§o injetor com problemas na iteracao na busca de um chute de pressao inicial, pressao muito alta");
+                    "Poço injetor com problemas na iteracao na busca de um chute de pressao inicial, pressao muito alta");
             else {
                 if ((*state.march.vg1dSP).iterRede > 0)
                     return -kSteadyConvergenceFailure;
@@ -4093,7 +4203,7 @@ double searchInjectionBottomHolePressure3(const SteadyStateSearchState &state, c
     }
     if (konta >= 200) {
         if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-            NumError("PoÃ§o injetor com problemas na iteracao");
+            NumError("Poço injetor com problemas na iteracao");
         else {
             if ((*state.march.vg1dSP).iterRede > 0)
                 return -kSteadyConvergenceFailure;
@@ -4216,7 +4326,7 @@ double searchInjectionBottomHolePressure4(const SteadyStateSearchState &state, c
                 }
             } else if ((state.march.celula[i - 1].acsr.tipo == kAccessoryInflowPerformance && (state.march.celula[i - 1].acsr.ipr.Pres - state.march.celula[i - 1].pres) > -(*state.march.vg1dSP).localtiny)) {
                 if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-                    NumError("Valor de pressao de fundo menor que a pressao de reservatÃ³rio");
+                    NumError("Valor de pressao de fundo menor que a pressao de reservatório");
                 else {
                     if ((*state.march.vg1dSP).iterRede > 0)
                         return -kSteadyConvergenceFailure;
@@ -4225,7 +4335,7 @@ double searchInjectionBottomHolePressure4(const SteadyStateSearchState &state, c
                 }
             } else if (i < (state.march.ncel + 1) && masfim < -(*state.march.vg1dSP).localtiny) {
                 if ((*state.march.vg1dSP).chaverede == 0 && state.march.arq.AP == 0)
-                    NumError("Vazao massica de injeÃ§Ã£o menor que 0");
+                    NumError("Vazao massica de injeção menor que 0");
                 else {
                     if ((*state.march.vg1dSP).iterRede > 0)
                         return -kSteadyConvergenceFailure;

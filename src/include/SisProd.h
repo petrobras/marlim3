@@ -303,6 +303,8 @@ struct TransientRun {
     int tempoabertoini = 0;
     /// Signals a surface-choke operating-mode transition.
     bool chokeModeChanged = false;
+    /// Gas mass fraction last used by the surface choke; shown on the console progress line.
+    double titVerifica = 1.;
     /// Selects the interphase mass-transfer model: 0 = complete, 1 = fully explicit, 2 = simplified, and 3 =
     /// disabled.
     int TransMassModel = 0;
@@ -824,6 +826,8 @@ class SProd {
     sisprod::thermal::ThermalState thermalStateOf();
     /// Binds the current trend data without copying simulation state.
     trendoutput::TrendState trendStateOf() const;
+    /// While an internal network is solved, records this branch in the log context.
+    void setLogBranch() const;
 
     /// Assembles the system from arq: the property tables and the steady-state search as declared, the solution
     /// buffers sized for arq's cells, carried's place in the network, and the production section with the extra gas

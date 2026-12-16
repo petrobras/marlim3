@@ -231,6 +231,7 @@ template <ObjectiveFunction Objective, ResidualMonitor Monitor>
             if (s == 0.0) {
                 fmin = objective(xmin);
                 if(j>minit)return xmin;
+                continue;
             }
             double xnew = xm + (xm - xl) * ((fl >= fh ? 1.0 : -1.0) * fm / s);
             if (fabs(xnew - ans) <= xacc) {

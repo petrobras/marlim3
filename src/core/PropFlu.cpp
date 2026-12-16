@@ -1993,16 +1993,22 @@ double ProFlu::interpolaVarProd(double pres, double temp, double** Var/*,int ren
     if(pres<presMin || pres>=presMax || temp<tempMin || temp>=tempMax){
     	varprop=1.225*Deng;
 		if(pres>=presMax|| temp<tempMin || temp>=tempMax){
-#pragma omp critical(marlim_property_iteration_limit)
-            {
             // incluir falha
-            string complementoFalha = string("Limite alto na tabela ") + to_string((*vg1dSP).contaExit);
+            if (logger.emVarredura())
+                throw ErroNumerico("Pressão ou temperatura excedeu o limite máximo da tabela de Flash");
+            // exit does not return: the first thread to get here records the failure and ends the run
+#pragma omp critical(marlim_property_failure_exit)
+            {
+            int falhas;
+#pragma omp atomic read
+            falhas = (*vg1dSP).contaExit;
+            string complementoFalha = string("Limite alto na tabela ") + to_string(falhas);
             logger.log(LOGGER_FALHA, LOG_ERR_UNEXPECTED_EXCEPTION, "Pressão ou temperatura excedeu o limite máximo da tabela de Flash", "N/A",
                 complementoFalha);
             // gravar arquivo de log
             logger.writeOutputLog();
             // encerrar a aplicacao
-            exit(EXIT_SUCCESS);
+            exit(logger.codigoSaida());
             }
     		int para;
     		para++;
@@ -2564,6 +2570,9 @@ double ProFlu::RS(double pres, double temp, double varPb) const{
          else pbtemp=varPb;
 
          double P_psi = ipres - 14.69;
+         // a correlacao usa pressao manometrica: na pressao atmosferica ou abaixo (estado de tanque), Rs = 0
+         if (P_psi < 0.)
+             P_psi = 0.;
          PbLivia=pbtemp-14.69;
 
          double Pr = P_psi/PbLivia; //eq. 2b do paper
@@ -3223,19 +3232,27 @@ double ProFlu::FalsaCorda(double a,double b,double PR,double TR,double delta ,do
             ((u>0&&w<0)||(u<0&&w>0))?(b=c):(a=c,u=w);
             controla++;
           }
-#pragma omp critical(marlim_property_iteration_limit)
-          {
-              if(controla>=maxit)(*vg1dSP).contaExit++;
-              if((*vg1dSP).contaExit>400) {
-                  // incluir falha
-                  string complementoFalha = string("Maximo falhas atingido: ") + to_string((*vg1dSP).contaExit);
-                  logger.log(LOGGER_FALHA, LOG_ERR_UNEXPECTED_EXCEPTION, "Falsa corda em PropFlu atingiu numero maximo de iteracoes", "N/A",
-                      complementoFalha);
-                  // gravar arquivo de log
-                  logger.writeOutputLog();
-                  // encerrar a aplicacao
-                  exit(EXIT_SUCCESS);
+          if(controla>=maxit){
+            // cells evaluate their properties in parallel, so the count is updated atomically
+            int falhas;
+#pragma omp atomic capture
+            falhas = ++(*vg1dSP).contaExit;
+            if(falhas>400) {
+              // incluir falha
+              if (logger.emVarredura())
+                  throw ErroNumerico("Falsa corda em PropFlu atingiu numero maximo de iteracoes");
+              // exit does not return: the first thread to get here records the failure and ends the run
+#pragma omp critical(marlim_property_failure_exit)
+              {
+              string complementoFalha = string("Maximo falhas atingido: ") + to_string(falhas);
+              logger.log(LOGGER_FALHA, LOG_ERR_NUMERICAL_FAILURE, "Falsa corda em PropFlu atingiu numero maximo de iteracoes", "N/A",
+                  complementoFalha);
+              // gravar arquivo de log
+              logger.writeOutputLog();
+              // encerrar a aplicacao
+              exit(logger.codigoSaida());
               }
+            }
           }
           return c;
 }
@@ -4846,11 +4863,11 @@ double ProFlu::JTL(double pres,double temp) const{
 	double fw=BSW/(bo+BSW-BSW*bo);
 	double jtl;
 	jtl=-(1./roIS+(1.- JTLiquidoSimple)*(temp+units::kZeroCelsiusInKelvin)*(DrholDT(pres, temp)/(roIS*roIS)));
-	double jtw;
+	double jtw=0.;
 	double corrjtw=1;
 	if(Modeljtl==2)corrjtw=0;
 	if(flashCompleto!=1 || modelaAgua==1)jtw=(-1/(1000.*Denag)+corrjtw*(temp+units::kZeroCelsiusInKelvin)*(3*1e-4)/(1000.*Denag));
-	else{
+	else if(jtw>0.){
 		double drhowdt=interpolaVarProd(pres, temp, DrhowDtF);
 		jtw=-1/(1000.*Denag)+(temp+units::kZeroCelsiusInKelvin)*drhowdt/(1000.*Denag*1000*Denag);
 	}

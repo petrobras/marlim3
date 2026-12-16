@@ -4524,10 +4524,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/tempoAberturaMon: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["tempoAberturaMon"].Size(); i++) {
-                    if (!valvula_json[i]["tempoAberturaMon"][i].IsNumber()) {
+                for (SizeType j = 0; j< valvula_json[i]["tempoAberturaMon"].Size(); j++) {
+                    if (!valvula_json[i]["tempoAberturaMon"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/tempoAberturaMon[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/tempoAberturaMon[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -4539,10 +4539,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/aberturaMon: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["aberturaMon"].Size(); i++) {
-                    if (!valvula_json[i]["aberturaMon"][i].IsNumber()) {
+                for (SizeType j = 0; j < valvula_json[i]["aberturaMon"].Size(); j++) {
+                    if (!valvula_json[i]["aberturaMon"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/aberturaMon[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/aberturaMon[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -4554,10 +4554,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/tempoAberturaJus: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["tempoAberturaJus"].Size(); i++) {
-                    if (!valvula_json[i]["tempoAberturaJus"][i].IsNumber()) {
+                for (SizeType j = 0; j < valvula_json[i]["tempoAberturaJus"].Size(); j++) {
+                    if (!valvula_json[i]["tempoAberturaJus"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/tempoAberturaJus[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/tempoAberturaJus[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -4569,10 +4569,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/aberturaJus: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["aberturaJus"].Size(); i++) {
-                    if (!valvula_json[i]["aberturaJus"][i].IsNumber()) {
+                for (SizeType j = 0; j < valvula_json[i]["aberturaJus"].Size(); j++) {
+                    if (!valvula_json[i]["aberturaJus"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/aberturaJus[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/aberturaJus[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -4592,10 +4592,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/tempoFonte: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["tempoFonte"].Size(); i++) {
-                    if (!valvula_json[i]["tempoFonte"][i].IsNumber()) {
+                for (SizeType j = 0; j < valvula_json[i]["tempoFonte"].Size(); j++) {
+                    if (!valvula_json[i]["tempoFonte"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/tempoFonte[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/tempoFonte[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -4607,10 +4607,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/massLiqP: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["massLiqP"].Size(); i++) {
-                    if (!valvula_json[i]["massLiqP"][i].IsNumber()) {
+                for (SizeType j = 0; j < valvula_json[i]["massLiqP"].Size(); j++) {
+                    if (!valvula_json[i]["massLiqP"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/massLiqP[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/massLiqP[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -4622,10 +4622,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/massLiqC: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["massLiqC"].Size(); i++) {
-                    if (!valvula_json[i]["massLiqC"][i].IsNumber()) {
+                for (SizeType j = 0; j < valvula_json[i]["massLiqC"].Size(); j++) {
+                    if (!valvula_json[i]["massLiqC"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/massLiqC[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/massLiqC[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -4637,10 +4637,10 @@ void validadorTipo::valida_valv(Value &valvula_json, std::vector<std::string> &e
                 sucesso = false;
                 erros.push_back("valvula/massGas: deve ser do tipo array");
             } else {
-                for (SizeType i = 0; i < valvula_json[i]["massGas"].Size(); i++) {
-                    if (!valvula_json[i]["massGas"][i].IsNumber()) {
+                for (SizeType j = 0; j < valvula_json[i]["massGas"].Size(); j++) {
+                    if (!valvula_json[i]["massGas"][j].IsNumber()) {
                         sucesso = false;
-                        erros.push_back("valvula/massGas[" + std::to_string(i) + "]: deve ser do tipo number");
+                        erros.push_back("valvula/massGas[" + std::to_string(j) + "]: deve ser do tipo number");
                     }
                 }
             }
@@ -6573,6 +6573,6 @@ void validadorTipo::validaGeral(Document &jsonDoc) {
         std::string mensagem;
         int nele = erros.size();
         for (int i = 0; i < nele; i++)
-            logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_UNEXPECTED_EXCEPTION, "validacao de tipo " + erros[i], "jsonDoc", "erro de tipo");
+            logger.log_write_logs_and_exit(LOGGER_FALHA, LOG_ERR_PARSE_SCHEMA_VALIDATION, "validacao de tipo " + erros[i], "jsonDoc", "erro de tipo");
     }
 }

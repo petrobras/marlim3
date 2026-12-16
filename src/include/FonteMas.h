@@ -44,12 +44,15 @@ class IPR : public AbsFonte {
     double Tres;      // Reservoir temperature in degrees Celsius.
     double ip;        // Productivity index in m3/(day.kgf/cm2).
     double qMax;      // Maximum flow rate.
+    double aForch;
+    double bForch;
     double ij;        // Injectivity index in m3/(day.kgf/cm2).
     double Psat;      // Fluid saturation pressure at reservoir temperature in kgf/cm2.
     double deriP;     // Pressure-related derivative.
     double deriG;     // Gas-related derivative.
     double deriC;     // Additional model derivative or coefficient.
     int tipoIPR;      // IPR model type.
+    int modoTituloInj;
     int ICV;
     choke chokeICV;
     ProFlu FluidoPro; // Production-fluid properties.
@@ -57,10 +60,10 @@ class IPR : public AbsFonte {
     double presAnul;
 
     //! Construct an IPR source using explicit fluid properties.
-    IPR(double, double, double, double, double, ProFlu, int tipoip = 1, int vICV=0,int vncv=0, choke vchoke=choke());
+    IPR(double, double, double, double, double, double, double, ProFlu, int tipoip = 1, int vICV=0,int vncv=0, choke vchoke=choke());
 
     //! Construct an IPR source using default fluid properties.
-    IPR(double = 0, double = 0, double = 0, double = 0, double = 0, int tipoip = 1);
+    IPR(double = 0, double = 0, double = 0, double = 0, double = 0,  double = 0, double = 0, int tipoip = 1);
 
     //! Copy constructor.
     IPR(const IPR &);

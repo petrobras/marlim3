@@ -820,4 +820,72 @@ class tabelaPresCapGO {
     }
 };
 
+/*!
+ * Store the gas-water capillary-pressure curve as a function of
+ * water saturation.
+ *
+ * The class owns its tabulated arrays and performs deep copies.
+ */
+class tabelaPresCapGA {
+  public:
+    int npont;         // Number of tabulated points.
+    double *satW;      // Water-saturation values.
+    double *presCapGW; // Gas capillary-pressure values.
+    //! Initialize an empty table.
+    tabelaPresCapGA() {
+        npont = 0;
+        satW = 0;
+        presCapGW = 0;
+    }
+    //! Deep-copy constructor.
+    tabelaPresCapGA(const tabelaPresCapGA &tabela) {
+        npont = tabela.npont;
+        if (npont > 0) {
+            satW = new double[npont];
+            presCapGW = new double[npont];
+            for (int itab = 0; itab < npont; itab++)
+                satW[itab] = tabela.satW[itab];
+            for (int itab = 0; itab < npont; itab++)
+                presCapGW[itab] = tabela.presCapGW[itab];
+        } else {
+            satW = 0;
+            presCapGW = 0;
+        }
+    }
+    //! Release the owned tabulated arrays.
+    ~tabelaPresCapGA() {
+        if (npont > 0) {
+            delete[] satW;
+            delete[] presCapGW;
+            npont = 0;
+        }
+    }
+
+//! Deep-copy assignment operator.
+tabelaPresCapGA &operator=(const tabelaPresCapGA &tabela) {
+    if (this != &tabela) {
+        if (npont > 0) {
+            delete[] satW;
+            delete[] presCapGW;
+            npont = 0;
+        }
+
+        npont = tabela.npont;
+        if (npont > 0) {
+            satW = new double[npont];
+            presCapGW = new double[npont];
+            for (int itab = 0; itab < npont; itab++)
+                satW[itab] = tabela.satW[itab];
+            for (int itab = 0; itab < npont; itab++)
+                presCapGW[itab] = tabela.presCapGW[itab];
+        } else {
+            satW = 0;
+            presCapGW = 0;
+            npont = 0;
+        }
+    }
+    return *this;
+}
+};
+
 #endif /* ESTRUTURASPOROSO_H_ */

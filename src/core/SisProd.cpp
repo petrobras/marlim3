@@ -82,6 +82,11 @@ SProd::CarriedState SProd::carriedState() const {
             .dtCicMin = transient.dtCicMin};
 }
 
+void SProd::setLogBranch() const {
+    if ((*vg1dSP).chaverede == 1)
+        logger.setTramo(arq.impfile, (*vg1dSP).qualRede);
+}
+
 void SProd::renova(int explicitScheme) {
     const auto transientStep = transientStateOf();
     transient::updateCells(transientStep, explicitScheme);
@@ -198,6 +203,7 @@ void SProd::AtualizaPig() {
 }
 
 void SProd::SolveAcopPV(int explicitScheme, int cycle) {
+    setLogBranch();
     const auto transientStep = transientStateOf();
     transient::solvePressureVolumeCoupling(transientStep, explicitScheme, cycle);
 }
@@ -220,6 +226,7 @@ void SProd::atualizaCC1() {
 
 void SProd::SolveTrans(double titRev, double alfRev, double reverseLiquidFraction, int nrede,
                        const ProFlu *collectorFluid) {
+    setLogBranch();
     const auto models = transientCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies, transient::HydrateEnvelopeSolver{*this});
@@ -255,6 +262,7 @@ double SProd::marchaProdPerm1(double pchute) {
 }
 
 double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -262,6 +270,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
 }
 
 double SProd::buscaProdPfundoPermRev(double guess) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -269,6 +278,7 @@ double SProd::buscaProdPfundoPermRev(double guess) {
 }
 
 double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -276,6 +286,7 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
 }
 
 double SProd::buscaProdPfundoPerm3(double inletPressure) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -290,6 +301,7 @@ double SProd::marchaProdPresPres1(double mchute) {
 }
 
 double SProd::buscaProdPresPresPerm(double chute, double maxvaz, int kontaiter) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -298,6 +310,7 @@ double SProd::buscaProdPresPresPerm(double chute, double maxvaz, int kontaiter) 
 }
 
 double SProd::buscaProdPresPresPermRev(double chute, double maxvaz, int kontaiter) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -306,6 +319,7 @@ double SProd::buscaProdPresPresPermRev(double chute, double maxvaz, int kontaite
 }
 
 double SProd::buscaProdPresPresPerm2(double massFlowRateGuess, double maximumFlowRate) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -313,6 +327,7 @@ double SProd::buscaProdPresPresPerm2(double massFlowRateGuess, double maximumFlo
 }
 
 double SProd::buscaProdPresPresPerm3(double chute, double maxvaz) {
+    setLogBranch();
     const auto models = steadyCallStateOf();
     const auto thermalDependencies = models.thermalDependencies();
     const auto dependencies = models.dependencies(thermalDependencies);
@@ -555,6 +570,7 @@ sisprod::transient::TransientStepState SProd::transientStateOf() {
         .reinicia = transient.reinicia,
         .timeStepRestricted = transient.timeStepRestricted,
         .tempoaberto = transient.tempoaberto,
+        .titVerifica = transient.titVerifica,
         .productionSolution = transient.rightHandSide,
         .titE = titE,
         .valveAreaRatiosBeforeUpdate = transient.valveAreaRatiosBeforeUpdate.data(),

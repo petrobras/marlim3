@@ -338,7 +338,7 @@ void caixaValv::propDeri(double p, double t, double& FW, double& bo, double& rs,
     // BSW in-situ da celula anterior, na marcha, a i-esima celula
     FW = FluidoPro.BSW * ba / (bo + ba * FluidoPro.BSW - FluidoPro.BSW * bo);
     termoRS=(1-FW)*rs*FluidoPro.Deng*1.225/bo;
-    rhop=FluidoPro.MasEspLiq(p, t, rs);
+    rhop=FluidoPro.MasEspLiq(p, t, rs*35.31467/6.29);
     rhoc=fluidocol.MasEspFlu(p, t);
 }
 
@@ -850,7 +850,7 @@ void caixaValv::estadotermo(Cel& celulaM,Cel& celulaJ){
 		transfer.rhoint=rhomix;
 		transfer.dt=dt;
 		transfer.Vextern1=celulaM.calor.Vextern1;
-		if(transfer.ambext!=1 || transfer.ambext!=2){
+		if(transfer.ambext!=1 && transfer.ambext!=2){
 			transfer.Textern1=celulaM.calor.Textern1;
 			transfer.Textern2=celulaM.calor.Textern2;
 			transfer.cpextern1=celulaM.calor.cpextern1;
@@ -910,7 +910,7 @@ void caixaValv::estadotermo(Cel& celulaM,Cel& celulaJ){
 		transfer.rhoint=rhomix;
 		transfer.dt=dt;
 		transfer.Vextern1=celulaM.calor.Vextern1;
-		if(transfer.ambext!=1 || transfer.ambext!=2){
+		if(transfer.ambext!=1 && transfer.ambext!=2){
 			transfer.Textern1=celulaM.calor.Textern1;
 			transfer.Textern2=celulaM.calor.Textern2;
 			transfer.cpextern1=celulaM.calor.cpextern1;
@@ -968,7 +968,7 @@ void caixaValv::estadotermo(Cel& celulaM,Cel& celulaJ){
 		transfer.rhoint=rhomix;
 		transfer.dt=dt;
 		transfer.Vextern1=celulaM.calor.Vextern1;
-		if(transfer.ambext!=1 || transfer.ambext!=2){
+		if(transfer.ambext!=1 && transfer.ambext!=2){
 			transfer.Textern1=celulaM.calor.Textern1;
 			transfer.Textern2=celulaM.calor.Textern2;
 			transfer.cpextern1=celulaM.calor.cpextern1;
@@ -1019,7 +1019,7 @@ void caixaValv::estadotermo(Cel& celulaM,Cel& celulaJ){
 		transfer.kint=kpmix;
 		transfer.rhoint=rhomix;
 		transfer.Vextern1=celulaM.calor.Vextern1;
-		if(transfer.ambext!=1 || transfer.ambext!=2){
+		if(transfer.ambext!=1 && transfer.ambext!=2){
 			transfer.Textern1=celulaM.calor.Textern1;
 			transfer.Textern2=celulaM.calor.Textern2;
 			transfer.cpextern1=celulaM.calor.cpextern1;
@@ -1099,9 +1099,9 @@ void caixaValv::estadotermo(Cel& celulaM,Cel& celulaJ){
 		double temp0;
 		pres1=pres;
 		temp1=temp;
-		double DrhocVP=(fluidocol.MasEspFlu(pres*1.001, temp)-rhoc)/(pres*0.001);
+		double DrhocVP=(fluidocol.MasEspFlu(pres*1.001, temp)-rhoc)/(pres*0.001* 98066.5);
 		double DrhocVT=(fluidocol.MasEspFlu(pres, temp*1.001)-rhoc)/(temp*0.001);
-		double DrhopVP=(FluidoPro.MasEspLiq(pres*1.001, temp)-rhoc)/(pres*0.001);
+		double DrhopVP=(FluidoPro.MasEspLiq(pres*1.001, temp)-rhoc)/(pres*0.001* 98066.5);
 		double DrhopVT=(FluidoPro.MasEspLiq(pres, temp*1.001)-rhoc)/(temp*0.001);
 
 		double fonteP=0.;

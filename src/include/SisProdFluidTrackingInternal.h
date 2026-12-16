@@ -27,7 +27,6 @@ struct BlackOilFace {
     double denag;
     double viscL;
     double viscH;
-    double razdgd;
     double razdgl;
     double rhogST;
     double dgG;
@@ -40,7 +39,6 @@ struct BlackOilFace {
 struct BlackOilCell {
     double liquidHoldup;
     double complementaryFraction;
-    double rholST;
     double rhog;
     double rhogST;
     double solutionGasRatio;
@@ -75,7 +73,6 @@ struct BlackOilSource {
     double yco2G;
     double viscL;
     double viscH;
-    double rholST;
     double rhogST;
     double razdgl;
     double stockTankQuality;
@@ -188,10 +185,17 @@ void transportBlackOilBalances(const FluidTrackingState &state, const BlackOilFa
                                Vcr<double> &API, Vcr<double> &BSW, Vcr<double> &denag, Vcr<double> &VISCL,
                                Vcr<double> &VISCH, double dt);
 
+/// Turns the liquid mass rate of a source of fluid fluF into the rate of the gas
+/// dissolved in its oil, with rsF the solution gas-oil ratio of the source.
+void scaleDissolvedGasSource(const FluidTrackingState &state, BlackOilSource &source, const ProFlu &fluF,
+                             int i, double rsF);
+
 /// Prepares a source carried by a local or upstream choke or volumetric pump.
 /// The inlet and upstream paths retain their individual property expressions.
-void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &source, int i,
-                             double temperatureHigh, double tL);
+/// accessoryFluid is the source fluid, which no accessory sets for this cell; the
+/// dissolved-gas rate is taken with it.
+void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &source,
+                             const ProFlu &accessoryFluid, int i, double temperatureHigh, double tL);
 
 /// Prepares the 2D porous source using its transfer BSW and the selected
 /// radialPoro.flup or cell fluid; selection follows the signed source mass rate.
@@ -203,7 +207,7 @@ void blackOilSourceRadialPorous(const FluidTrackingState &state, BlackOilSource 
                                 double temperatureHigh, double tL);
 
 /// Prepares an annulus leak from the higher-pressure side using a local working
-/// fluid. The ambient-gas rule controls the dissolved-gas source.
+/// fluid.
 void blackOilSourceLeak(const FluidTrackingState &state, BlackOilSource &source, int i,
                         double temperatureHigh, double tL);
 

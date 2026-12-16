@@ -271,36 +271,54 @@ double computeKineticTemperatureTerm(const ThermalState &state, int cellIndex,
     else
         alf0 = cell.alf;
 
-    if (alf0 > 1e-3) {
+    if (alf0 > 1e-2) {
         leftFaceMeanGasVelocity = cell.QG / (areaaux);
         leftFaceMeanGasVelocity /= alf0;
     }
 
-    if (alf0 < 1. - 1e-3) {
+    if (alf0 < 1. - 1e-2) {
         leftFaceMeanLiquidVelocity = cell.QL / (areaaux);
         leftFaceMeanLiquidVelocity /= (1. - alf0);
     }
 
-    if (alf > 1e-3) {
+    if (alf > 1e-2) {
         ugmed = balance.ugsmed;
         ugmed /= alf;
     }
 
-    if (alf < 1. - 1e-3) {
+    if (alf < 1. - 1e-2) {
         ulmed = balance.ulsmed;
         ulmed /= (1. - alf);
     }
 
-    if (alfini > 1e-3) {
+    if (alfini > 1e-2) {
 
         ugmedini = rightCell.QGini / (areaaux);
         ugmedini /= alfini;
     }
 
-    if (alfini < 1. - 1e-3) {
+    if (alfini < 1. - 1e-2) {
 
         ulmedini = rightCell.QLini / (areaaux);
         ulmedini /= (1. - alfini);
+    }
+    // Velocities below 1e-5 m/s are taken as zero, together with the velocity they are
+    // compared with.
+    if (fabs(ugmed) < 1e-5 || fabs(ugmedini) < 1e-5) {
+        ugmed = 0.;
+        ugmedini = 0.;
+    }
+    if (fabs(ugmed) < 1e-5 || fabs(leftFaceMeanGasVelocity) < 1e-5) {
+        ugmed = 0.;
+        leftFaceMeanGasVelocity = 0.;
+    }
+    if (fabs(ulmed) < 1e-5 || fabs(ulmedini) < 1e-5) {
+        ulmed = 0.;
+        ulmedini = 0.;
+    }
+    if (fabs(ulmed) < 1e-5 || fabs(leftFaceMeanLiquidVelocity) < 1e-5) {
+        ulmed = 0.;
+        leftFaceMeanLiquidVelocity = 0.;
     }
 
     cinetico = rholcin * (1. - alf) * areaaux * (0.5 * (ulmed * ulmed - ulmedini * ulmedini)) / cell.dt +
@@ -335,7 +353,7 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
     } else if (cell.acsr.tipo == kAccessoryLiquidInjection) {
         tfonte = cell.acsr.injl.temp;
         cpgF = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
-        razcpF = cell.acsr.injl.FluidoPro.CalorGas(cell.presini, cell.temp);
+        razcpF = cell.acsr.injl.FluidoPro.ConstAdG(cell.presini, cell.temp);
         cplF = (1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.presini, cell.temp) + cell.acsr.injl.bet * cell.acsr.injl.fluidocol.CalorLiq(cell.presini, cell.temp); //(1. - cell.acsr.injl.bet) * cell.acsr.injl.FluidoPro.CalorLiq(cell.pres, cell.temp)
     } else if (cell.acsr.tipo == kAccessoryMultipleSource) {
         tfonte = cell.acsr.injm.temp;
@@ -357,6 +375,14 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
         cpgF = cell.acsr.radialPoro.flup.CalorGas(cell.presini, cell.temp);
         razcpF = cell.acsr.radialPoro.flup.ConstAdG(cell.presini, cell.temp);
         cplF = cell.acsr.radialPoro.flup.CalorLiq(cell.presini, cell.temp);
+        // The liquid specific heat includes the free water produced by the reservoir.
+        double cpaF = cell.acsr.radialPoro.fluc.CalorLiq(cell.presini, cell.temp);
+        double beta = 0.;
+        double fracA = cell.acsr.radialPoro.celula[0].AguaLivreFrac;
+        double alfa = cell.acsr.radialPoro.celula[0].alf;
+        if ((fracA + (1. - alfa) * (1. - fracA)) > 0.)
+            beta = fracA / (fracA + (1. - alfa) * (1. - fracA));
+        cplF = beta * cpaF + (1. - beta) * cplF;
     } else if (cell.acsr.tipo == kAccessoryLeak) {
         double betM = cell.acsr.fontechk.betISamb;
         double pamb = cell.acsr.fontechk.pamb;
@@ -410,8 +436,10 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
             double ypres = (cell.pres) / (leftCell.pres);
             tfonte = leftCell.tempini * pow(ypres, (n - 1) / n);
         } else {
-            clearSourceSpecificHeats(cpgF, razcpF,
-                                     cplF);
+            cpgF = cell.flui.CalorGas(cell.presini, cell.temp);
+            razcpF = cell.flui.ConstAdG(cell.presini, cell.temp);
+            cplF = (1 - cell.bet) * cell.flui.CalorLiq(cell.presini, cell.temp) +
+                   cell.bet * cell.fluicol.CalorLiq(cell.presini, cell.temp);
         }
     } else if (cellIndex == state.ncel && (cell.fontemassLR + cell.fontemassCR + cell.fontemassGR) > 0.) {
         if ((*state.vg1dSP).chaverede == 0 || state.noextremo == 1 || (*state.vg1dSP).chaveRedeParalela == 1)
@@ -439,7 +467,7 @@ TemperatureSourceTerms computeTemperatureSourceTerms(const ThermalState &state,
 
     double fontemassG = cell.fontemassGR / dx;
     if (fontemassG > 0.)
-        fontemassG *= (cpgF / razcpF) * (tfonte - cell.temp);
+        fontemassG *= (cpgF) * (tfonte - cell.temp);
     else
         fontemassG = 0;
 
@@ -1126,6 +1154,16 @@ void selectAndApplyInteriorFlowRegime(
                 bif[i] = 1;
         }
     }
+    // Keeps liquid from being trapped on an inclined section during slow segregation
+    // once the gas velocity reaches zero.
+    if ((ugs) <= globals.localtiny * 1e-5 &&
+        leftCell.alfPigD >= (1. - globals.localtiny) &&
+        cell.alfPigE < (1. - globals.localtiny) && cell.duto.teta > 0.)
+        bif[i] = 1;
+    if ((ugs) >= -globals.localtiny * 1e-5 &&
+        leftCell.alfPigD < (1. - globals.localtiny) &&
+        cell.alfPigE >= (1. - globals.localtiny) && leftCell.duto.teta < 0.)
+        bif[i] = 1;
 
     if (bif[i] == 1) {
         applyInteriorDriftPartition(
@@ -1699,16 +1737,30 @@ void refreshTemperatureCell(const ThermalState &state, int i) {
 void refreshPoissonTemperatures(const ThermalState &state) {
     if (state.poisson2DCellCount <= 1)
         return;
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
-    for (int index = 0; index < state.poisson2DCellCount; ++index)
-        refreshTemperatureCell(state, state.indCelPoisson2D[index]);
+    for (int index = 0; index < state.poisson2DCellCount; ++index) {
+        try {
+            refreshTemperatureCell(state, state.indCelPoisson2D[index]);
+        } catch (...) {
+            capturaOmp.guarda();
+        }
+    }
+    capturaOmp.relanca();
 }
 
 void refreshRegularTemperatures(const ThermalState &state) {
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
-    for (int index = 0; index <= state.ncel; ++index)
-        if (state.celula[index].calor.difus2D == 0)
-            refreshTemperatureCell(state, index);
+    for (int index = 0; index <= state.ncel; ++index) {
+        try {
+            if (state.celula[index].calor.difus2D == 0)
+                refreshTemperatureCell(state, index);
+        } catch (...) {
+            capturaOmp.guarda();
+        }
+    }
+    capturaOmp.relanca();
 }
 
 void refreshTemperatureField(const ThermalState &state) {
@@ -1774,7 +1826,7 @@ TemperatureSourceTerms computeSteadySourceTerms(const ThermalState &state,
 
     double fontemassG = leftCell.fontemassGR / dx;
     if (fontemassG > 0.)
-        fontemassG *= (cpgF / razcpF) * (tfonte - leftCell.temp);
+        fontemassG *= (cpgF) * (tfonte - leftCell.temp);
     else
         fontemassG = 0;
     return TemperatureSourceTerms{.fontemassG = fontemassG,
@@ -2575,17 +2627,23 @@ void prepareTransientOutletFlow(const ThermalState &state) {
 }
 
 void advanceCoupledThermalField(const ThermalState &state, int cycle, int maximumCycle) {
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int cellIndex = 0; cellIndex <= state.ncel; cellIndex++) {
-        const int coupled = thermalCouplingIndexOf(state, cellIndex);
-        if (coupled != -1) {
-            prepareNonDimensionalHeatDiffusion(state, cellIndex);
-            const int nextCouplingIndex = state.acertaIndAcop[coupled];
-            state.poisson3D.dados.tInt[nextCouplingIndex] = state.celula[cellIndex].temp;
-            const double cellInterfaceCoefficient = state.celula[cellIndex].calor.hInt();
-            state.poisson3D.dados.hI[nextCouplingIndex] = cellInterfaceCoefficient;
+        try {
+            const int coupled = thermalCouplingIndexOf(state, cellIndex);
+            if (coupled != -1) {
+                prepareNonDimensionalHeatDiffusion(state, cellIndex);
+                const int nextCouplingIndex = state.acertaIndAcop[coupled];
+                state.poisson3D.dados.tInt[nextCouplingIndex] = state.celula[cellIndex].temp;
+                const double cellInterfaceCoefficient = state.celula[cellIndex].calor.hInt();
+                state.poisson3D.dados.hI[nextCouplingIndex] = cellInterfaceCoefficient;
+            }
+        } catch (...) {
+            capturaOmp.guarda();
         }
     }
+    capturaOmp.relanca();
     if (cycle < maximumCycle || maximumCycle == 0 || state.dtCicMin != state.dt) {
         if (cycle == maximumCycle && maximumCycle > 0)
             state.poisson3D.FeiticoDoTempo();

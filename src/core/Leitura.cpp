@@ -763,14 +763,18 @@ Ler& Ler::operator =(const Ler& vler) {
 				delete[] IPRS[i].tpres;
 				delete[] IPRS[i].temp;
 				delete[] IPRS[i].ttemp;
-				if(IPRS[i].tipoIPR==0 || IPRS[i].tipoIPR==1){
-					  delete [] IPRS[i].ip;
-					  delete [] IPRS[i].tip;
-				}
-				else{
-					  delete [] IPRS[i].qMax;
-					  delete [] IPRS[i].tqMax;
-				}
+                if (IPRS[i].tipoIPR == 0 || IPRS[i].tipoIPR == 1) {
+                    delete[] IPRS[i].ip;
+                    delete[] IPRS[i].tip;
+                } else if(IPRS[i].tipoIPR == 2){
+                    delete[] IPRS[i].qMax;
+                    delete[] IPRS[i].tqMax;
+                }
+                else{
+                    delete[] IPRS[i].aForchheimer;
+                    delete[] IPRS[i].bForchheimer;
+                    delete[] IPRS[i].tempoForchheimer;
+                }
 				delete[] IPRS[i].jp;
 				delete[] IPRS[i].tjp;
                 ////////////////////////////////////////////////////////////
@@ -1687,9 +1691,9 @@ void Ler::testaTipo() {
 	FILE *mr3InFile = NULL;
 	char mr3InBuf[65536];
 	logger.setNomeArqEntrada(impfile);
-	    // abrir arquivo de entrada da simulaÃ§Ã£o
+	    // abrir arquivo de entrada da simulação
 	mr3InFile = fopen(impfile.c_str(), "r");
-    // criar stream para o arquivo de entrada da simulaÃ§Ã£o
+    // criar stream para o arquivo de entrada da simulação
 	FileReadStream mr3InStream(mr3InFile, mr3InBuf, sizeof(mr3InBuf));
 	// realizar o parse do Rede de entrada
 	doc.ParseStream(mr3InStream);
@@ -1816,13 +1820,13 @@ void Ler::validateVsSchema(Document *schemaDoc,
  * \return bool Flag indicating whether the property is active.
  */
 template<typename T> bool is_ativo(T& propriedade_json) {
-	// caso a propriedade nÃ£o esteja vazia e exista uma chave "ativo"
+	// caso a propriedade não esteja vazia e exista uma chave "ativo"
 	if (propriedade_json.ativo().exists()) {
 		// retorna o valor da chave "ativo" da propriedade
 		return propriedade_json.ativo();
 	} else {
 		// TODO: alterar quando tratar os erros no JSON.
-		// habilita a propriedade, caso nÃ£o exista a chave "ativo"
+		// habilita a propriedade, caso não exista a chave "ativo"
 		return true;
 	}
 }
@@ -1892,7 +1896,7 @@ int Ler::identificarMaterial(int identificador) {
 		}
 		if(i==nmaterial) logger.log_write_logs_and_exit(LOGGER_FALHA,
 				LOG_ERR_UNEXPECTED_EXCEPTION, "identificarMaterial", "",
-						"Material nÃ£o encontrado");
+						"Material não encontrado");
 	} catch (exception& e) {
 		// incluir falha
 		logger.log_write_logs_and_exit(LOGGER_FALHA,
@@ -1916,7 +1920,7 @@ int Ler::identificarCorte(int identificador) {
 		}
 		if(i==ncorte) logger.log_write_logs_and_exit(LOGGER_FALHA,
 				LOG_ERR_UNEXPECTED_EXCEPTION, "identificarSecaoTransversal", "",
-						"Secao Transversal nÃ£o encontrada");
+						"Secao Transversal não encontrada");
 	} catch (exception& e) {
 		// incluir falha
 		logger.log_write_logs_and_exit(LOGGER_FALHA,
@@ -1940,7 +1944,7 @@ int Ler::identificarFormacao(int identificador) {
 		}
 		if(i==nform) logger.log_write_logs_and_exit(LOGGER_FALHA,
 				LOG_ERR_UNEXPECTED_EXCEPTION, "identificarFormacao", "",
-						"formacao nÃ£o encontrada");
+						"formacao não encontrada");
 	} catch (exception& e) {
 		// incluir falha
 		logger.log_write_logs_and_exit(LOGGER_FALHA,
@@ -1964,7 +1968,7 @@ int Ler::identificarFluidoProducao(int identificador) {
 		}
 		if(i==nfluP) logger.log_write_logs_and_exit(LOGGER_FALHA,
 				LOG_ERR_UNEXPECTED_EXCEPTION, "identificarFluidoProducao", "",
-						"fluido nÃ£o encontrado");
+						"fluido não encontrado");
 	} catch (exception& e) {
 		// incluir falha
 		logger.log_write_logs_and_exit(LOGGER_FALHA,
@@ -2154,7 +2158,7 @@ bool Ler::verificarUnicidade(const std::vector<int>& identificadores) {
     // Encontrar o maior elemento
     int maiorElemento = *std::max_element(identificadores.begin(), identificadores.end());
 
-    // Usar vector para unicidade (gerencia memÃ³ria automaticamente)
+    // Usar vector para unicidade (gerencia memória automaticamente)
     std::vector<bool> unicidade(maiorElemento + 1, false);
 
     // percorrer os elementos do array
@@ -2166,15 +2170,15 @@ bool Ler::verificarUnicidade(const std::vector<int>& identificadores) {
         }
     }
 
-    return true; // todos os elementos sÃ£o Ãºnicos
+    return true; // todos os elementos são únicos
 }
 
 
-// FunÃ§Ã£o auxiliar para ler uma linha "lÃ³gica" com continuaÃ§Ãµes com barra invertida (\)
+// Função auxiliar para ler uma linha "lógica" com continuações com barra invertida (\)
 std::string Ler::ler_linha_continua(std::ifstream& in) {
 	std::string linha, temp;
 	while (std::getline(in, temp)) {
-		// Remove espaÃ§os e caracteres de fim de linha (como \r)
+		// Remove espaços e caracteres de fim de linha (como \r)
 		temp.erase(std::find_if(temp.rbegin(), temp.rend(),
 			[](unsigned char ch) { return !std::isspace(ch); }).base(), temp.end());
 
@@ -2361,27 +2365,27 @@ void Ler::parse_configuracao_inicial(
 					if (configuracao_inicial_json.modeloJTL().exists())
 						modelJTL = configuracao_inicial_json.modeloJTL();
 					if(modelcp==1 || modelJTL==1 || latente==1){
-						// Verificar extensÃ£o .tab
+						// Verificar extensão .tab
 						if (pvtsimarq.empty()){
 							logger.log(LOGGER_FALHA,
 									LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
 									"Chave requerida: latente, modeloCp ou modeloJTL",
-									chaveJson, "black-oil com uso hÃ­brido de tabelas, Ã© necessÃ¡ria uma tabela do tipo .tab, nÃ£o se estÃ¡ indicando o arquivo");
+									chaveJson, "black-oil com uso híbrido de tabelas, é necessária uma tabela do tipo .tab, não se está indicando o arquivo");
 						}
-						// Verificar extensÃ£o .ctm
+						// Verificar extensão .ctm
 						else if (pvtsimarq.length() >= 4 && (pvtsimarq.substr(pvtsimarq.length() - 4) == ".ctm" ||
 								pvtsimarq.substr(pvtsimarq.length() - 4) == ".CTM") ) {
-						    // Ã‰ um arquivo .ctm
+						    // É um arquivo .ctm
 							logger.log(LOGGER_FALHA,
 									LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
 									"Chave requerida: latente, modeloCp ou modeloJTL",
-									chaveJson, "black-oil com uso hÃ­brido de tabelas, Ã© necessÃ¡ria uma tabela do tipo .tab nÃ£o um arquivo ctm");
+									chaveJson, "black-oil com uso híbrido de tabelas, é necessária uma tabela do tipo .tab não um arquivo ctm");
 						}
 						else if (pvtsimarq.length() >= 4 && pvtsimarq.substr(pvtsimarq.length() - 4) != ".tab") {
 							logger.log(LOGGER_FALHA,
 									LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
 									"Chave requerida: latente, modeloCp ou modeloJTL",
-									chaveJson, "black-oil com uso hÃ­brido de tabelas, Ã© necessÃ¡ria uma tabela do tipo .tab, se indicou um arquivo de extensÃ£o desconhecida");
+									chaveJson, "black-oil com uso híbrido de tabelas, é necessária uma tabela do tipo .tab, se indicou um arquivo de extensão desconhecida");
 						}
 
 					}
@@ -2635,7 +2639,7 @@ void Ler::parse_configuracao_inicial(
 					if(configuracao_inicial_json.transiente().exists()){
 						transiente = configuracao_inicial_json.transiente();
 						if(transiente==1)
-						logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+						logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
 		  	      		    		"Tentando rodar transiente  com correlacoes caixa preta, transiente sera desconsiderado",
 		  	      		          "", "");
 					}
@@ -3189,7 +3193,7 @@ void Ler::parse_condcont_pocinjec(JSON_entrada_CondicaoContPocInjec& condcont_js
 				if (condcont_json.presInjec().exists()) {
 					condpocinj.presinj = condcont_json.presInjec();
 				} else {
-					// RN-019: Chave "presInjec" requerida para as condiÃ§Ãµes de contorno (CC = 1, 3 ou 4)
+					// RN-019: Chave "presInjec" requerida para as condições de contorno (CC = 1, 3 ou 4)
 					// incluir falha
 					logger.log(LOGGER_FALHA,
 					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
@@ -3206,7 +3210,7 @@ void Ler::parse_condcont_pocinjec(JSON_entrada_CondicaoContPocInjec& condcont_js
 					condpocinj.presfundo =
 							condcont_json.presFundo();
 				} else {
-					// RN-020: Chave "presFundo" requerida para as condiÃ§Ãµes de contorno (CC = 2, 3 ou 5)
+					// RN-020: Chave "presFundo" requerida para as condições de contorno (CC = 2, 3 ou 5)
 					// incluir falha
 					logger.log(LOGGER_FALHA,
 					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
@@ -3435,7 +3439,7 @@ void Ler::parse_parafina(JSON_entrada_parafina& parafina_json) {
 /*!
  * Converter o elemento "fluidosProducao" do arquivo Json do MRT em struct flup.
  *
- * \tparam Objeto JSON correspondente Ã  fluidos producao
+ * \tparam Objeto JSON correspondente à fluidos producao
  */
 void Ler::parse_fluidos_producao(
 		JSON_entrada_fluidosProducao& fluidos_producao_json) {
@@ -3497,13 +3501,13 @@ void Ler::parse_fluidos_producao(
 			if (flashCompleto == 0) {
 				// loop para carga do vetor do JSON
 				for (int i = 0; i < nfluP; i++) {
-					// enquanto a propriedade "ativo" do fluido de producao esteja desabilitada, avanÃ§a
+					// enquanto a propriedade "ativo" do fluido de producao esteja desabilitada, avança
 					while (!is_ativo(fluidos_producao_json[++indAtivo]))
 						;
 					// obter maior identificador
 					indFlup[i]=identificadores[i] =
 							fluidos_producao_json[indAtivo].id();
-					// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+					// caso o identificador seja maior que o último selecionado, substitui
 					if (identificadores[i] > maiorIdentificador) {
 						maiorIdentificador = identificadores[i];
 					}
@@ -3692,7 +3696,7 @@ void Ler::parse_fluidos_producao(
 				double testatok;
 				char line[50000];
 
-				// LÃª linha com possÃ­vel quebra
+				// Lê linha com possível quebra
 
 				lendoPVTSimPre >> chave;
 				while (chave != "PRESSURE") {
@@ -3707,7 +3711,7 @@ void Ler::parse_fluidos_producao(
 				}
 
 
-				// LÃª novamente linha com quebra e monta linha unificada
+				// Lê novamente linha com quebra e monta linha unificada
 				std::string linha_completa = ler_linha_continua(lendoPVTSimPre);
 				strcpy(line, linha_completa.c_str());
 
@@ -3798,13 +3802,13 @@ void Ler::parse_fluidos_producao(
 
 				flash = new tabelaFlash[nfluP];
 				for (int i = 0; i < nfluP; i++) {
-					// enquanto a propriedade "ativo" do fluido de producao esteja desabilitada, avanÃ§a
+					// enquanto a propriedade "ativo" do fluido de producao esteja desabilitada, avança
 					while (!is_ativo(fluidos_producao_json[++indAtivo]))
 						;
 					// obter maior identificador
 					indFlup[i]=identificadores[i] =
 							fluidos_producao_json[indAtivo].id();
-					// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+					// caso o identificador seja maior que o último selecionado, substitui
 					if (identificadores[i] > maiorIdentificador) {
 						maiorIdentificador = identificadores[i];
 					}
@@ -4042,7 +4046,7 @@ void Ler::parse_fluidos_producao(
 					else dadosMR=condpocinj.pvtsimarqInj;
 					ifstream lendoPVTSim(dadosMR.c_str(), ios_base::in);
 
-					// LÃª novamente linha com quebra e monta linha unificada
+					// Lê novamente linha com quebra e monta linha unificada
 					linha_completa = ler_linha_continua(lendoPVTSim);
 					strcpy(line, linha_completa.c_str());
 
@@ -4364,12 +4368,12 @@ void Ler::parse_fluidos_producao(
                 }
                 double fractemp[npseudo];
                 for(int i=0; i<nfluP;i++){
-                	// enquanto a propriedade "ativo" do fluido de producao esteja desabilitada, avanÃ§a
+                	// enquanto a propriedade "ativo" do fluido de producao esteja desabilitada, avança
                 	while (!is_ativo(fluidos_producao_json[++indAtivo]));
  					// obter maior identificador
                 	indFlup[i]=identificadores[i] =
 							fluidos_producao_json[indAtivo].id();
-					// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+					// caso o identificador seja maior que o último selecionado, substitui
 					if (identificadores[i] > maiorIdentificador) {
 						maiorIdentificador = identificadores[i];
 					}
@@ -4461,7 +4465,7 @@ void Ler::parse_fluidos_producao(
 
 
 					int modelovisc = 1;  // modelo viscosidade tabela flash
-					//!!!!!!!!!!!!!!!!!!!!!!!!!!!momentaneamente, sera desconsiderada esta opÃ§Ã£o para composicional!!!!!!!!!!!!
+					//!!!!!!!!!!!!!!!!!!!!!!!!!!!momentaneamente, sera desconsiderada esta opção para composicional!!!!!!!!!!!!
 								//fluidos_producao_json[indAtivo].modeloViscBlackOil(); //alteracao6
 					if (modelovisc == 1) {  //modelo viscosidade black oil
 						vcorrOM = 0;
@@ -4793,7 +4797,7 @@ void Ler::parse_fluidos_producao(
 /*!
  * Converter o elemento "fluidoComplementar" do arquivo Json do MRT em struct fluc.
  *
- * \tparam Objeto JSON correspondente Ã  fluidos producao
+ * \tparam Objeto JSON correspondente à fluidos producao
  */
 void Ler::parse_fluido_complementar(
 		JSON_entrada_fluidoComplementar& fluido_complementar_json) {
@@ -4840,7 +4844,7 @@ void Ler::parse_fluido_complementar(
 /*!
  * Converter o elemento "fluidoGas" do arquivo Json do MRT em struct flug.
  *
- * \tparam Objeto JSON correspondente Ã  fluidos producao
+ * \tparam Objeto JSON correspondente à fluidos producao
  */
 void Ler::parse_fluido_gas(JSON_entrada_fluidoGas& fluido_gas_json) {
 	double api = 60.0;
@@ -4986,13 +4990,13 @@ void Ler::parse_materiais(JSON_entrada_material& material_json) {
 			// iniciar vetor de inteiros para armazenar os ids
 			identificadores.resize(nmaterial);
 			for (int i = 0; i < nmaterial; i++) {
-				// enquanto a propriedade "ativo" do material esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do material esteja desabilitada, avança
 				while (!is_ativo(material_json[++indAtivo]))
 					;
 
 				// obter maior identificador
 				identificadores[i] = material_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -5003,7 +5007,7 @@ void Ler::parse_materiais(JSON_entrada_material& material_json) {
 				mat[i].tipo = material_json[indAtivo].tipo();
 				else mat[i].tipo =0;
 				// TODO: Remover BACALHAU
-				// caso poÃ§o injetor e material liquido, altera para Ã¡gua
+				// caso poço injetor e material liquido, altera para água
 				if (pocinjec == 1 && mat[i].tipo == 1)
 					mat[i].tipo = 2;
 				// de-para do elemento "material" do json para o struct material
@@ -5096,7 +5100,7 @@ void Ler::parse_materiais(JSON_entrada_material& material_json) {
 /*!
  * Converter o elemento "secaoTransversal" do arquivo Json do MRT em struct material.
  *
- * \tparam Objeto JSON correspondente a secÃ£o transversal / corte
+ * \tparam Objeto JSON correspondente a secão transversal / corte
  */
 void Ler::parse_corte(JSON_entrada_secaoTransversal& corte_json) {
 	// criar variavel para o nome da propriedade json em processo de parse
@@ -5104,7 +5108,7 @@ void Ler::parse_corte(JSON_entrada_secaoTransversal& corte_json) {
 	try {
 		// obter o tamanho do elemento do Json
 		ncorte = 0;
-		// percorre o array de seÃ§Ãµes transversais
+		// percorre o array de seções transversais
 		for (size_t i = 0; i < corte_json.size(); i++) {
 			// caso a secao transversal esteja ativo
 			if (is_ativo(corte_json[i]))
@@ -5118,20 +5122,20 @@ void Ler::parse_corte(JSON_entrada_secaoTransversal& corte_json) {
 
 		// caso o tamanho do elemento seja maior que zero
 		if (ncorte > 0) {
-			// vetor de seÃ§Ãµes transversais
+			// vetor de seções transversais
 			corte = new corteduto[ncorte];
 			// iniciar vetor de inteiros para armazenar os ids
 			identificadores.resize(ncorte);
 			// loop para carga do vetor do JSON
 			int indAtivo = -1;
 			for (int i = 0; i < ncorte; i++) {
-				// enquanto a propriedade "ativo" da secao transversal esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da secao transversal esteja desabilitada, avança
 				while (!is_ativo(corte_json[++indAtivo]))
 					;
 
 				// obter maior identificador
 				identificadores[i] = corte_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -5161,7 +5165,7 @@ void Ler::parse_corte(JSON_entrada_secaoTransversal& corte_json) {
 				corte[i].rug = corte_json[indAtivo].rugosidade();
 				// obter vetor de camadas da secao transversal
 				corte[i].ncam = (int) corte_json[indAtivo].camadas().size();
-				// alocar memÃ³ria para os elementos das camadas
+				// alocar memória para os elementos das camadas
 				corte[i].diam = new double[corte[i].ncam];
 				corte[i].indmat = new int[corte[i].ncam];
 				corte[i].discre = new int[corte[i].ncam];
@@ -5256,7 +5260,7 @@ void Ler::parse_corte(JSON_entrada_secaoTransversal& corte_json) {
 /*!
  * Converter os elementos "dutosProducao" e "dutosServico" do arquivo Json do MRT em struct detduto.
  *
- * \tparam Objeto JSON correspondente Ã  fluidos producao
+ * \tparam Objeto JSON correspondente à fluidos producao
  */
 void Ler::parse_unidades_producao(
 		JSON_entrada_dutosProducao& dutos_producao_json) {
@@ -5277,7 +5281,7 @@ void Ler::parse_unidades_producao(
 			// loop para carga do vetor de unidades de producao do JSON
 			int indAtivo = -1;
 			for (int i = 0; i < nunidadep; i++) {
-				// enquanto a propriedade "ativo" do duto de producao esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do duto de producao esteja desabilitada, avança
 				while (!is_ativo(dutos_producao_json[++indAtivo]))
 					;
 
@@ -5287,7 +5291,7 @@ void Ler::parse_unidades_producao(
 				// obter maior identificador
 				identificadores[i] =
 						dutos_producao_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -5300,6 +5304,15 @@ void Ler::parse_unidades_producao(
 				if(tipoModeloDrift==0)unidadeP[ind].correlacaoMR2 = dutos_producao_json[indAtivo].correlacaoMR2();
 				else unidadeP[ind].correlacaoMR2 =-1;
 				validarDisponibilidadeTuffp(unidadeP[ind].correlacaoMR2);
+
+				unidadeP[ind].enterramento =-1.;
+				unidadeP[ind].materialEnterramento=-1;
+				if(dutos_producao_json[indAtivo].enterramento().exists()){
+					unidadeP[ind].enterramento = dutos_producao_json[indAtivo].enterramento();
+					unidadeP[ind].materialEnterramento=-1;
+					if(unidadeP[ind].enterramento>0)
+						unidadeP[ind].materialEnterramento = dutos_producao_json[indAtivo].materialEnterramento();
+				}
 
 				double lxy=0.;
 				if(modoXY==0){
@@ -5426,7 +5439,7 @@ void Ler::parse_unidades_producao(
 				}
 				if(unidadeP[ind].acopcol==1 || unidadeP[ind].acopcolRede==1)unidadeP[ind].dirconv=1;
 
-				// caso poÃ§o injetor e formacao desabilitada
+				// caso poço injetor e formacao desabilitada
 				if (pocinjec == 1 && unidadeP[ind].formacDuto == 0) {
 					// habilita ambiente externo automaticamente - workaround por causa da alteracao pendente da PUC
 					unidadeP[ind].ambext = 1;
@@ -5472,15 +5485,15 @@ void Ler::parse_unidades_producao(
 						unidadeP[ind].ncel +=
 							dutos_producao_json[indAtivo].discretizacao()[j].nCelulas();
 					}
-					// quantidade de cÃ©lulas total da unidade de producao
+					// quantidade de células total da unidade de producao
 					ncelp += unidadeP[ind].ncel;
-					// vetor de comprimentos de cada cÃ©lula desta unidade de producao
+					// vetor de comprimentos de cada célula desta unidade de producao
 					unidadeP[ind].dx = new double[unidadeP[ind].ncel];
 
 					int ndx;
 					double tempdx;
 					int totaliza = 0;
-					// percorre o vetor de discretizaÃ§Ãµes
+					// percorre o vetor de discretizações
 					for (int kontadiscre = 0;
 							kontadiscre
 								< (int) dutos_producao_json[indAtivo].discretizacao().size();
@@ -5557,23 +5570,26 @@ void Ler::parse_unidades_producao(
 				for (int j = 0; j < unidadeP[ind].ncel; j++)
 					unidadeP[ind].comp += unidadeP[ind].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
-									"'comprimento total da discretizaÃ§Ã£o diferente dos limites X e Y indicados"
+									"'comprimento total da discretização diferente dos limites X e Y indicados"
 									" '#/configuracaoInicial/modoXY' true");
 				}
 
 				// comprimento total da linha de producao
 				nCompTotalUnidadesP += unidadeP[ind].comp;
 
-				// tamanho do vetor das condiÃ§Ãµes iniciais
+				// tamanho do vetor das condições iniciais
 				int npontsTeste=0;
 				unidadeP[ind].nponts = 0;
 				// caso uma das chaves 'condicoesIniciais', 'condicoesIniciais/compInter' inexista
 				if ((unidadeP[ind].acopcol == 0 || (perm == 0 && descarga == 0)) && (!dutos_producao_json[indAtivo].condicoesIniciais().exists()
 						)) {
-					// validar obrigatoriedade das condiÃ§Ãµes iniciais e do vetor compInter
+					// validar obrigatoriedade das condições iniciais e do vetor compInter
 					// RN-069: Chaves 'condicoesIniciais', 'condicoesIniciais/compInter' requeridas
 					logger.log(LOGGER_FALHA,
 					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
@@ -5919,7 +5935,7 @@ void Ler::parse_unidades_producaoAmb(
 			// loop para carga do vetor de unidades de producao do JSON
 			int indAtivo = -1;
 			for (int i = 0; i < nunidadep; i++) {
-				// enquanto a propriedade "ativo" do duto de producao esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do duto de producao esteja desabilitada, avança
 				while (!is_ativo(dutos_producao_json[++indAtivo]))
 					;
 
@@ -5929,7 +5945,7 @@ void Ler::parse_unidades_producaoAmb(
 				// obter maior identificador
 				identificadores[i] =
 						dutos_producao_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -5942,6 +5958,15 @@ void Ler::parse_unidades_producaoAmb(
 				if(tipoModeloDrift==0)unidadeP[ind].correlacaoMR2 = dutos_producao_json[indAtivo].correlacaoMR2();
 				else unidadeP[ind].correlacaoMR2 =-1;
 				validarDisponibilidadeTuffp(unidadeP[ind].correlacaoMR2);
+
+				unidadeP[ind].enterramento =-1.;
+				unidadeP[ind].materialEnterramento=-1;
+				if(dutos_producao_json[indAtivo].enterramento().exists()){
+					unidadeP[ind].enterramento = dutos_producao_json[indAtivo].enterramento();
+					unidadeP[ind].materialEnterramento=-1;
+					if(unidadeP[ind].enterramento>0)
+						unidadeP[ind].materialEnterramento = dutos_producao_json[indAtivo].materialEnterramento();
+				}
 
 				double lxy=0.;
 				if(modoXY==0){
@@ -6067,7 +6092,7 @@ void Ler::parse_unidades_producaoAmb(
 				}
 				if(unidadeP[ind].acopcol==1 || unidadeP[ind].acopcolRede==1)unidadeP[ind].dirconv=1;
 
-				// caso poÃ§o injetor e formacao desabilitada
+				// caso poço injetor e formacao desabilitada
 				if (pocinjec == 1 && unidadeP[ind].formacDuto == 0) {
 					// habilita ambiente externo automaticamente - workaround por causa da alteracao pendente da PUC
 					unidadeP[ind].ambext = 1;
@@ -6113,15 +6138,15 @@ void Ler::parse_unidades_producaoAmb(
 						unidadeP[ind].ncel +=
 							dutos_producao_json[indAtivo].discretizacao()[j].nCelulas();
 					}
-					// quantidade de cÃ©lulas total da unidade de producao
+					// quantidade de células total da unidade de producao
 					ncelp += unidadeP[ind].ncel;
-					// vetor de comprimentos de cada cÃ©lula desta unidade de producao
+					// vetor de comprimentos de cada célula desta unidade de producao
 					unidadeP[ind].dx = new double[unidadeP[ind].ncel];
 
 					int ndx;
 					double tempdx;
 					int totaliza = 0;
-					// percorre o vetor de discretizaÃ§Ãµes
+					// percorre o vetor de discretizações
 					for (int kontadiscre = 0;
 							kontadiscre
 								< (int) dutos_producao_json[indAtivo].discretizacao().size();
@@ -6198,23 +6223,26 @@ void Ler::parse_unidades_producaoAmb(
 				for (int j = 0; j < unidadeP[ind].ncel; j++)
 					unidadeP[ind].comp += unidadeP[ind].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeP[ind].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
-									"'comprimento total da discretizaÃ§Ã£o diferente dos limites X e Y indicados"
+									"'comprimento total da discretização diferente dos limites X e Y indicados"
 									" '#/configuracaoInicial/modoXY' true");
 				}
 
 				// comprimento total da linha de producao
 				nCompTotalUnidadesP += unidadeP[ind].comp;
 
-				// tamanho do vetor das condiÃ§Ãµes iniciais
+				// tamanho do vetor das condições iniciais
 				int npontsTeste=0;
 				unidadeP[ind].nponts = 0;
 				// caso uma das chaves 'condicoesIniciais', 'condicoesIniciais/compInter' inexista
 				if ((unidadeP[ind].acopcol == 0 || (perm == 0 && descarga == 0)) && (!dutos_producao_json[indAtivo].condicoesIniciaisEAmbiente().exists()
 						)) {
-					// validar obrigatoriedade das condiÃ§Ãµes iniciais e do vetor compInter
+					// validar obrigatoriedade das condições iniciais e do vetor compInter
 					// RN-069: Chaves 'condicoesIniciais', 'condicoesIniciais/compInter' requeridas
 					logger.log(LOGGER_FALHA,
 					LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
@@ -6556,7 +6584,7 @@ void Ler::parse_unidades_servico(
 			// loop para carga do vetor de unidades de servico do JSON
 			int indAtivo = -1;
 			for (int i = 0; i < nunidadeg; i++) {
-				// enquanto a propriedade "ativo" do duto de servico esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do duto de servico esteja desabilitada, avança
 				while (!is_ativo(dutos_servico_json[++indAtivo]))
 					;
 
@@ -6566,7 +6594,7 @@ void Ler::parse_unidades_servico(
 				// obter maior identificador
 				identificadores[i] =
 						dutos_servico_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -6638,6 +6666,16 @@ void Ler::parse_unidades_servico(
 					unidadeG[i].inddTdL=dutos_servico_json[indAtivo].dTdL();
 					unidadeG[i].dTdL = correcao.dTdL[unidadeG[i].inddTdL];
 				}
+
+				unidadeG[i].enterramento =-1.;
+				unidadeG[i].materialEnterramento=-1;
+				if(dutos_servico_json[indAtivo].enterramento().exists()){
+					unidadeG[i].enterramento = dutos_servico_json[indAtivo].enterramento();
+					unidadeG[i].materialEnterramento=-1;
+					if(unidadeG[i].enterramento>0)
+						unidadeG[i].materialEnterramento = dutos_servico_json[indAtivo].materialEnterramento();
+				}
+
 				if (dutos_servico_json[indAtivo].idFormacao().exists()
 						&& (dutos_servico_json[indAtivo].idFormacao()
 								!= -1)) {
@@ -6664,7 +6702,7 @@ void Ler::parse_unidades_servico(
 					}
 				}
 
-				// caso poÃ§o injetor e formacao desabilitada
+				// caso poço injetor e formacao desabilitada
 				if (pocinjec == 1 && unidadeG[i].formacDuto == 0) {
 					// habilita ambiente externo automaticamente - workaround por causa da alteracao pendente da PUC
 					unidadeG[i].ambext = 1;
@@ -6706,12 +6744,12 @@ void Ler::parse_unidades_servico(
 					}
 					// quantidade de celulas total da unidade de servico
 					ncelg += unidadeG[i].ncel;
-					// vetor de comprimentos de cada cÃ©lula desta unidade de producao
+					// vetor de comprimentos de cada célula desta unidade de producao
 					unidadeG[i].dx = new double[unidadeG[i].ncel];
 					int ndx;
 					double tempdx;
 					int totaliza = 0;
-					// percorre o vetor de discretizaÃ§Ãµes
+					// percorre o vetor de discretizações
 					for (int kontadiscre = 0;
 						kontadiscre
 								< (int) dutos_servico_json[indAtivo].discretizacao().size();
@@ -6755,20 +6793,23 @@ void Ler::parse_unidades_servico(
 				for (int j = 0; j < unidadeG[i].ncel; j++)
 					unidadeG[i].comp += unidadeG[i].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
-									"'comprimento total da discretizaÃ§Ã£o diferente dos limites X e Y indicados"
+									"'comprimento total da discretização diferente dos limites X e Y indicados"
 									" '#/configuracaoInicial/modoXY' true");
 				}
 
 				// comprimento total da linha de servico
 				nCompTotalUnidadesG += unidadeG[i].comp;
 
-				// tamanho do vetor das condiÃ§Ãµes iniciais
+				// tamanho do vetor das condições iniciais
 				unidadeG[i].nponts = 0;
 				int npontsTeste=0;
-				// validar obrigatoriedade das condiÃ§Ãµes iniciais e do vetor compInter
+				// validar obrigatoriedade das condições iniciais e do vetor compInter
 				if (!dutos_servico_json[indAtivo].condicoesIniciais().exists()
 						) {
 					// RN-028: Chaves 'condicoesIniciais', 'condicoesIniciais/compInter' requeridas para simulacao nao permanente (#configuracaoInicial/permanente = 0) e sem descarga
@@ -6791,7 +6832,7 @@ void Ler::parse_unidades_servico(
 								new double[npontsTeste];
 				}
 
-				// caso nÃ£o permanente e sem descarga
+				// caso não permanente e sem descarga
 				if ((perm == 0 && descarga == 0)
 						|| ((*vg1dSP).chaverede == 1 )) {
 					// caso uma das chaves "temp", "pressao", "vazaoMassicaGas" inexista
@@ -7042,7 +7083,7 @@ void Ler::parse_unidades_servicoAmb(
 			// loop para carga do vetor de unidades de servico do JSON
 			int indAtivo = -1;
 			for (int i = 0; i < nunidadeg; i++) {
-				// enquanto a propriedade "ativo" do duto de servico esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do duto de servico esteja desabilitada, avança
 				while (!is_ativo(dutos_servico_json[++indAtivo]))
 					;
 
@@ -7052,7 +7093,7 @@ void Ler::parse_unidades_servicoAmb(
 				// obter maior identificador
 				identificadores[i] =
 						dutos_servico_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -7124,6 +7165,16 @@ void Ler::parse_unidades_servicoAmb(
 					unidadeG[i].inddTdL=dutos_servico_json[indAtivo].dTdL();
 					unidadeG[i].dTdL = correcao.dTdL[unidadeG[i].inddTdL];
 				}
+
+				unidadeG[i].enterramento =-1.;
+				unidadeG[i].materialEnterramento=-1;
+				if(dutos_servico_json[indAtivo].enterramento().exists()){
+					unidadeG[i].enterramento = dutos_servico_json[indAtivo].enterramento();
+					unidadeG[i].materialEnterramento=-1;
+					if(unidadeG[i].enterramento>0)
+						unidadeG[i].materialEnterramento = dutos_servico_json[indAtivo].materialEnterramento();
+				}
+
 				if (dutos_servico_json[indAtivo].idFormacao().exists()
 						&& (dutos_servico_json[indAtivo].idFormacao()
 								!= -1)) {
@@ -7150,7 +7201,7 @@ void Ler::parse_unidades_servicoAmb(
 					}
 				}
 
-				// caso poÃ§o injetor e formacao desabilitada
+				// caso poço injetor e formacao desabilitada
 				if (pocinjec == 1 && unidadeG[i].formacDuto == 0) {
 					// habilita ambiente externo automaticamente - workaround por causa da alteracao pendente da PUC
 					unidadeG[i].ambext = 1;
@@ -7192,12 +7243,12 @@ void Ler::parse_unidades_servicoAmb(
 					}
 					// quantidade de celulas total da unidade de servico
 					ncelg += unidadeG[i].ncel;
-					// vetor de comprimentos de cada cÃ©lula desta unidade de producao
+					// vetor de comprimentos de cada célula desta unidade de producao
 					unidadeG[i].dx = new double[unidadeG[i].ncel];
 					int ndx;
 					double tempdx;
 					int totaliza = 0;
-					// percorre o vetor de discretizaÃ§Ãµes
+					// percorre o vetor de discretizações
 					for (int kontadiscre = 0;
 						kontadiscre
 								< (int) dutos_servico_json[indAtivo].discretizacao().size();
@@ -7241,20 +7292,23 @@ void Ler::parse_unidades_servicoAmb(
 				for (int j = 0; j < unidadeG[i].ncel; j++)
 					unidadeG[i].comp += unidadeG[i].dx[j];
 				if(modoXY==1){
-					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-15)	logger.log(LOGGER_FALHA,
+                    ////////////////////////////////////////////////////////////////////////////////////////////////
+                    ///teste para verificar se o erro entre o calculo dos comprimentos de celula estão 
+					//compatíveis com o tamanho total do trecho de duto
+					if(fabs(unidadeG[i].comp-lxy)/lxy>1e-5)	logger.log(LOGGER_FALHA,
 							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "modo de preenchimento X-Y",
 									chaveDutoIndice,
-									"'comprimento total da discretizaÃ§Ã£o diferente dos limites X e Y indicados"
+									"'comprimento total da discretização diferente dos limites X e Y indicados"
 									" '#/configuracaoInicial/modoXY' true");
 				}
 
 				// comprimento total da linha de servico
 				nCompTotalUnidadesG += unidadeG[i].comp;
 
-				// tamanho do vetor das condiÃ§Ãµes iniciais
+				// tamanho do vetor das condições iniciais
 				unidadeG[i].nponts = 0;
 				int npontsTeste=0;
-				// validar obrigatoriedade das condiÃ§Ãµes iniciais e do vetor compInter
+				// validar obrigatoriedade das condições iniciais e do vetor compInter
 				if (!dutos_servico_json[indAtivo].condicoesIniciaisEAmbiente().exists()
 						) {
 					// RN-028: Chaves 'condicoesIniciais', 'condicoesIniciais/compInter' requeridas para simulacao nao permanente (#configuracaoInicial/permanente = 0) e sem descarga
@@ -7277,7 +7331,7 @@ void Ler::parse_unidades_servicoAmb(
 								new double[npontsTeste];
 				}
 
-				// caso nÃ£o permanente e sem descarga
+				// caso não permanente e sem descarga
 				if ((perm == 0 && descarga == 0)
 						|| ((*vg1dSP).chaverede == 1 )) {
 					// caso uma das chaves "temp", "pressao", "vazaoMassicaGas" inexista
@@ -7581,7 +7635,7 @@ void Ler::parse_hidrato(JSON_entrada_hidrato& hidrato_json) {
 			}
 
 			if (hidrato_json.Hammerschmidt().exists()) {
-				// carregar os parÃ¢metros da chave
+				// carregar os parâmetros da chave
 				MMH =
 						hidrato_json.Hammerschmidt().MMH();
 				MMG =
@@ -7604,7 +7658,7 @@ void Ler::parse_hidrato(JSON_entrada_hidrato& hidrato_json) {
 			}
 
 			if (hidrato_json.PropFluHidrato().exists()) {
-				// carregar os parÃ¢metros da chave
+				// carregar os parâmetros da chave
 
 				coefEsteq =
 						hidrato_json.PropFluHidrato().coefEsteq();
@@ -7618,7 +7672,7 @@ void Ler::parse_hidrato(JSON_entrada_hidrato& hidrato_json) {
 
 
 			if (hidrato_json.ModeloTurner().exists()) {
-				// carregar os parÃ¢metros da chave
+				// carregar os parâmetros da chave
 
 				estruturaHidratos =
 						hidrato_json.ModeloTurner().estruturaHidratos();
@@ -7687,13 +7741,13 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 			// loop para parse das estruturas do ipr
 			int indAtivo = -1;
 			for (int i = 0; i < nipr; i++) {
-				// enquanto a propriedade "ativo" do ipr esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do ipr esteja desabilitada, avança
 				while (!is_ativo(ipr_json[++indAtivo]))
 					;
 
 				// obter maior identificador
 				identificadores[i] = ipr_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -7707,9 +7761,11 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 					IPRS[i].comp = 0.0;
 				double lverif = IPRS[i].comp;
 				IPRS[i].indcel = buscaIndiceMeioP(lverif);
-				// parse do vetor de pressÃµes estÃ¡ticas
+				// parse do vetor de pressões estáticas
 				IPRS[i].tipoIPR=1;
 				if (ipr_json[indAtivo].tipoIPR().exists())IPRS[i].tipoIPR=ipr_json[indAtivo].tipoIPR();
+				IPRS[i].modoTituloInj=0;
+				if (ipr_json[indAtivo].modoTituloInj().exists())IPRS[i].modoTituloInj=ipr_json[indAtivo].modoTituloInj();
 				IPRS[i].seriep =
 						(int) ipr_json[indAtivo].pressaoEstatica().size();
 				if(IPRS[i].seriep>0){
@@ -7729,7 +7785,7 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 							chaveJson,
 							"Chaves #/ipr/pressaoEstatica e #/ipr/tempoPressaoEstatica com tamanhos diferentes");
 				} else {
-					// loop para parse do vetor de pressÃµes estÃ¡ticas
+					// loop para parse do vetor de pressões estáticas
 					for (int j = 0; j < IPRS[i].seriep; j++) {
 						IPRS[i].pres[j] =
 								ipr_json[indAtivo].pressaoEstatica()[j];
@@ -7771,6 +7827,9 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 				IPRS[i].serieqm=0;
 				IPRS[i].qMax=0;
 				IPRS[i].tqMax=0;
+				IPRS[i].aForchheimer=0;
+				IPRS[i].bForchheimer=0;
+				IPRS[i].tempoForchheimer=0;
 				if(IPRS[i].tipoIPR==0 || IPRS[i].tipoIPR==1){
 					// parse do vetor de ip
 					IPRS[i].serieip = (int) ipr_json[indAtivo].ip().size();
@@ -7821,6 +7880,23 @@ void Ler::parse_ipr(JSON_entrada_ipr& ipr_json) {
 							IPRS[i].tqMax[j] =
 									ipr_json[indAtivo].tempoqMax()[j];
 						}
+					}
+				}
+				else if(IPRS[i].tipoIPR==3){
+					IPRS[i].serieForch = (int) ipr_json[indAtivo].tempoForchheimer().size();
+					if(IPRS[i].serieForch!=ipr_json[indAtivo].aForchheimer().size() ||
+					   IPRS[i].serieForch!=ipr_json[indAtivo].bForchheimer().size())
+						logger.log(LOGGER_FALHA,
+						LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, chaveJson,
+						chaveJson,
+						"Chaves #Forchheimer com tamanhos diferentes");
+					IPRS[i].aForchheimer = new double[IPRS[i].serieForch];
+					IPRS[i].bForchheimer = new double[IPRS[i].serieForch];
+					IPRS[i].tempoForchheimer = new double[IPRS[i].serieForch];
+					for (int j = 0; j < IPRS[i].serieForch; j++) {
+						IPRS[i].aForchheimer[j] = ipr_json[indAtivo].aForchheimer()[j];
+						IPRS[i].bForchheimer[j] = ipr_json[indAtivo].bForchheimer()[j];
+						IPRS[i].tempoForchheimer[j] =ipr_json[indAtivo].tempoForchheimer()[j];
 					}
 				}
 				if (ipr_json[indAtivo].ii().exists()){
@@ -8135,11 +8211,11 @@ void Ler::parse_fonte_gaslift(JSON_entrada_fonteGasLift& fonte_gaslift_json) {
 	int colEanul=1;
 
 	try {
-		// tamanho do vetor de fontes de gÃ¡s lift
+		// tamanho do vetor de fontes de gás lift
 		nvalvgas = 0;
-		// percorre o array de fontes de gÃ¡s lift
+		// percorre o array de fontes de gás lift
 		for (size_t i = 0; i < fonte_gaslift_json.size(); i++) {
-			// caso a fonte de gÃ¡s lift esteja ativo
+			// caso a fonte de gás lift esteja ativo
 			if (is_ativo(fonte_gaslift_json[i]))
 				nvalvgas++;
 		}
@@ -8150,7 +8226,7 @@ void Ler::parse_fonte_gaslift(JSON_entrada_fonteGasLift& fonte_gaslift_json) {
 
 			int indAtivo = -1;
 			for (int i = 0; i < nvalvgas; i++) {
-				// enquanto a propriedade "ativo" da fonte de gÃ¡s lift esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de gás lift esteja desabilitada, avança
 				while (!is_ativo(fonte_gaslift_json[++indAtivo]))
 					;
 
@@ -8346,9 +8422,9 @@ void Ler::parse_fonte_gas(JSON_entrada_fonteGas& fonte_gas_json) {
 	try {
 		// tamanho do vetor fonteGas
 		ninjgas = 0;
-		// percorre o array de fontes de gÃ¡s
+		// percorre o array de fontes de gás
 		for (size_t i = 0; i < fonte_gas_json.size(); i++) {
-			// caso a fonte de gÃ¡s esteja ativo
+			// caso a fonte de gás esteja ativo
 			if (is_ativo(fonte_gas_json[i]))
 				ninjgas++;
 		}
@@ -8367,13 +8443,13 @@ void Ler::parse_fonte_gas(JSON_entrada_fonteGas& fonte_gas_json) {
 			// loop para parse das estruturas do fonteGas
 			int indAtivo = -1;
 			for (int i = 0; i < ninjgas; i++) {
-				// enquanto a propriedade "ativo" da fonte de gÃ¡s esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de gás esteja desabilitada, avança
 				while (!is_ativo(fonte_gas_json[++indAtivo]))
 					;
 
 				// obter maior identificador
 				identificadores[i] = fonte_gas_json[indAtivo].id();
-				// caso o identificador seja maior que o Ãºltimo selecionado, substitui
+				// caso o identificador seja maior que o último selecionado, substitui
 				if (identificadores[i] > maiorIdentificador) {
 					maiorIdentificador = identificadores[i];
 				}
@@ -8387,7 +8463,7 @@ void Ler::parse_fonte_gas(JSON_entrada_fonteGas& fonte_gas_json) {
 					fonteg[i].comp = 0.0;
 				double lverif = fonteg[i].comp;
 				fonteg[i].posicP = buscaIndiceMeioP(lverif);
-				// parse do vetor de pressÃµes estÃ¡ticas
+				// parse do vetor de pressões estáticas
 				fonteg[i].parserie =
 						(int) fonte_gas_json[indAtivo].tempo().size();
 				fonteg[i].temp = new double[fonteg[i].parserie];
@@ -8475,7 +8551,7 @@ void Ler::parse_fonte_gas(JSON_entrada_fonteGas& fonte_gas_json) {
 /*!
  * Converter o elemento "valvula" do arquivo Json do MRT em struct .
  *
- * \tparam Objeto JSON correspondente Ã  fonte de liquido
+ * \tparam Objeto JSON correspondente à fonte de liquido
  */
 void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 	// criar variavel para o nome da propriedade json em processo de parse
@@ -8505,7 +8581,7 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 			// loop para parse das estruturas do valv
 			int indAtivo = -1;
 			for (int i = iIni; i < nvalv; i++) {
-				// enquanto a propriedade "ativo" da valvula esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da valvula esteja desabilitada, avança
 				while (!is_ativo(valvula_json[++indAtivo]))
 					;
 
@@ -8522,6 +8598,9 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 				valv[i].ncv=0;
 				if (valvula_json[indAtivo].curvaCV().exists())
 					valv[i].curvaCV = valvula_json[indAtivo].curvaCV();
+				valv[i].modoTitulo=0;
+				if (valvula_json[indAtivo].modoTitulo().exists())
+					valv[i].modoTitulo = valvula_json[indAtivo].modoTitulo();
 				if (valvula_json[indAtivo].curvaDinamic().exists())
 					valv[i].curvaDinamic = valvula_json[indAtivo].curvaDinamic();
 				if(valv[i].curvaCV==1){
@@ -8590,6 +8669,8 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 					valv[i].cxv.ambiente=0;
 					valv[i].cxv.tamb=0;
 					valv[i].cxv.velAmb=0;
+					valv[i].cxv.enterramento=-1;
+					valv[i].cxv.materialEnterramento=-1;
 					valv[i].cxv.nMon=0;
 					valv[i].cxv.serieAberturaMon=0;
 					valv[i].cxv.tempMon=0;
@@ -8619,6 +8700,12 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 					valv[i].cxv.ambiente=valvula_json[indAtivo].ambiente();
 					valv[i].cxv.tamb=valvula_json[indAtivo].tempAmbiente();
 					valv[i].cxv.velAmb=valvula_json[indAtivo].velAmbiente();
+					valv[i].cxv.enterramento=-1.;
+					valv[i].cxv.materialEnterramento=-1;
+					if (valvula_json[indAtivo].enterramento().exists()){
+						valv[i].cxv.enterramento=valvula_json[indAtivo].enterramento();
+						if(valv[i].cxv.enterramento>0.)valv[i].cxv.materialEnterramento=valvula_json[indAtivo].materialEnterramento();
+					}
 					valv[i].cxv.nMon=valvula_json[indAtivo].aberturaMon().size();
 					valv[i].cxv.serieAberturaMon=new double [valv[i].cxv.nMon];
 					valv[i].cxv.tempMon=new double [valv[i].cxv.nMon];
@@ -8733,7 +8820,7 @@ void Ler::parse_valv(JSON_entrada_valvula& valvula_json) {
 /*!
  * Converter o elemento "fonteLiquido" do arquivo Json do MRT em struct .
  *
- * \tparam Objeto JSON correspondente Ã  fonte de liquido
+ * \tparam Objeto JSON correspondente à fonte de liquido
  */
 void Ler::parse_fonte_liquido(JSON_entrada_fonteLiquido& fonte_liquido_json) {
 	// criar variavel para o nome da propriedade json em processo de parse
@@ -8741,9 +8828,9 @@ void Ler::parse_fonte_liquido(JSON_entrada_fonteLiquido& fonte_liquido_json) {
 	try {
 		// tamanho do vetor fonte_liquido
 		ninjliq = 0;
-		// percorre o array de fontes de lÃ­quido
+		// percorre o array de fontes de líquido
 		for (size_t i = 0; i < fonte_liquido_json.size(); i++) {
-			// caso a fonte de lÃ­quido esteja ativo
+			// caso a fonte de líquido esteja ativo
 			if (is_ativo(fonte_liquido_json[i]))
 				ninjliq++;
 		}
@@ -8784,7 +8871,7 @@ void Ler::parse_fonte_liquido(JSON_entrada_fonteLiquido& fonte_liquido_json) {
 			// loop para parse das estruturas do fontel
 			int indAtivo = -1;
 			for (int i = iIni; i < ninjliq; i++) {
-				// enquanto a propriedade "ativo" da fonte de lÃ­quido esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de líquido esteja desabilitada, avança
 				while (!is_ativo(fonte_liquido_json[++indAtivo]))
 					;
 
@@ -8877,9 +8964,9 @@ void Ler::parse_fonte_massa(JSON_entrada_fonteMassa& fonte_massa_json) {
 
 	    if(ConContEntrada!=2)ninjmass = 0;
 	    else ninjmass = 1;
-		// percorre o array de fontes de lÃ­quido
+		// percorre o array de fontes de líquido
 		for (size_t i = 0; i < fonte_massa_json.size(); i++) {
-			// caso a fonte de lÃ­quido esteja ativo
+			// caso a fonte de líquido esteja ativo
 			if (is_ativo(fonte_massa_json[i]))
 				ninjmass++;
 		}
@@ -8929,7 +9016,7 @@ void Ler::parse_fonte_massa(JSON_entrada_fonteMassa& fonte_massa_json) {
 			// loop para parse das estruturas do fontel
 			int indAtivo = -1;
 			for (int i = iIni; i < ninjmass; i++) {
-				// enquanto a propriedade "ativo" da fonte de lÃ­quido esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de líquido esteja desabilitada, avança
 				while (!is_ativo(fonte_massa_json[++indAtivo]))
 					;
 
@@ -9032,9 +9119,9 @@ void Ler::parse_fonte_PoroRadial(JSON_entrada_fontePoroRadial& fonte_poroRadial_
 	try {
 		// tamanho do vetor fonte_liquido
 		nPoroRad = 0;
-		// percorre o array de fontes de lÃ­quido
+		// percorre o array de fontes de líquido
 		for (size_t i = 0; i < fonte_poroRadial_json.size(); i++) {
-			// caso a fonte de lÃ­quido esteja ativo
+			// caso a fonte de líquido esteja ativo
 			if (is_ativo(fonte_poroRadial_json[i]))
 				nPoroRad++;
 		}
@@ -9055,7 +9142,7 @@ void Ler::parse_fonte_PoroRadial(JSON_entrada_fontePoroRadial& fonte_poroRadial_
 			// loop para parse das estruturas do fontel
 			int indAtivo = -1;
 			for (int i = iIni; i < nPoroRad; i++) {
-				// enquanto a propriedade "ativo" da fonte de lÃ­quido esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de líquido esteja desabilitada, avança
 				while (!is_ativo(fonte_poroRadial_json[++indAtivo]))
 					;
 
@@ -9105,9 +9192,9 @@ void Ler::parse_fonte_Poro2D(JSON_entrada_fontePoro2D& fonte_poro2D_json) {
 	try {
 		// tamanho do vetor fonte_liquido
 		nPoro2D = 0;
-		// percorre o array de fontes de lÃ­quido
+		// percorre o array de fontes de líquido
 		for (size_t i = 0; i < fonte_poro2D_json.size(); i++) {
-			// caso a fonte de lÃ­quido esteja ativo
+			// caso a fonte de líquido esteja ativo
 			if (is_ativo(fonte_poro2D_json[i]))
 				nPoro2D++;
 		}
@@ -9128,7 +9215,7 @@ void Ler::parse_fonte_Poro2D(JSON_entrada_fontePoro2D& fonte_poro2D_json) {
 			// loop para parse das estruturas do fontel
 			int indAtivo = -1;
 			for (int i = iIni; i < nPoro2D; i++) {
-				// enquanto a propriedade "ativo" da fonte de lÃ­quido esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de líquido esteja desabilitada, avança
 				while (!is_ativo(fonte_poro2D_json[++indAtivo]))
 					;
 
@@ -9185,9 +9272,9 @@ void Ler::parse_furo(JSON_entrada_fontePressao &fontePressao_json) {
 	try {
 		// tamanho do vetor fonte_liquido
 		nfuro = 0;
-		// percorre o array de fontes de lÃ­quido
+		// percorre o array de fontes de líquido
 		for (size_t i = 0; i < fontePressao_json.size(); i++) {
-		 // caso a fonte de lÃ­quido esteja ativo
+		 // caso a fonte de líquido esteja ativo
 			nfuro++;
 		}
 
@@ -9208,7 +9295,7 @@ void Ler::parse_furo(JSON_entrada_fontePressao &fontePressao_json) {
 			// loop para parse das estruturas do fontel
 			int indAtivo = -1;
 			for (int i = iIni; i < nfuro; i++) {
-				// enquanto a propriedade "ativo" da fonte de lÃ­quido esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de líquido esteja desabilitada, avança
 				while (!is_ativo(fontePressao_json[++indAtivo]))
 				;
 				indAtivo = i;//??????????????????????????ESTA CERTO???????????????????????????????????????????
@@ -9266,6 +9353,11 @@ void Ler::parse_furo(JSON_entrada_fontePressao &fontePressao_json) {
 				furo[i].titAmb=0;
 				if (fontePressao_json[indAtivo].titAmb().exists() && furo[i].recircula==0){
 					furo[i].titAmb=fontePressao_json[indAtivo].titAmb();
+				}
+
+				furo[i].modoTitulo=0;
+				if (fontePressao_json[indAtivo].modoTitulo().exists()){
+					furo[i].modoTitulo=fontePressao_json[indAtivo].modoTitulo();
 				}
 
 				// caso os tamanhos dos vetores das chaves difiram entre si
@@ -9389,7 +9481,7 @@ void Ler::parse_bcs(JSON_entrada_bcs& bcs_json) {
 			// loop para parse das estruturas do bcs
 			int indAtivo = -1;
 			for (int i = 0; i < nbcs; i++) {
-				// enquanto a propriedade "ativo" do bcs esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do bcs esteja desabilitada, avança
 				while (!is_ativo(bcs_json[++indAtivo]))
 					;
 
@@ -9526,7 +9618,7 @@ void Ler::parse_multibcs(JSON_entrada_multibcs& multibcs_json) {
 			// loop para parse das estruturas do bcs
 			int indAtivo = -1;
 			for (int i = 0; i < nmultibcs; i++) {
-				// enquanto a propriedade "ativo" do bcs esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do bcs esteja desabilitada, avança
 				while (!is_ativo(multibcs_json[++indAtivo]))
 					;
 
@@ -9696,11 +9788,11 @@ void Ler::parse_bomba_volumetrica(
 	// criar variavel para o maior identificador encontrado
 	int maiorIdentificador = -99999;
 	try {
-		// tamanho do array de bombas volumÃ©tricas
+		// tamanho do array de bombas volumétricas
 		nbvol = 0;
-		// percorre o array de bombas volumÃ©tricas
+		// percorre o array de bombas volumétricas
 		for (size_t i = 0; i < bomba_volumetrica_json.size(); i++) {
-			// caso a bomba volumÃ©trica esteja ativo
+			// caso a bomba volumétrica esteja ativo
 			if (is_ativo(bomba_volumetrica_json[i]))
 				nbvol++;
 		}
@@ -9708,10 +9800,10 @@ void Ler::parse_bomba_volumetrica(
 			bvol = new detBVOL[nbvol]();
 			// criar vetor de inteiros para armazenar os ids
 			identificadores.resize(nbvol);
-			// loop para parse das estruturas de bombas volumÃ©tricas
+			// loop para parse das estruturas de bombas volumétricas
 			int indAtivo = -1;
 			for (int i = 0; i < nbvol; i++) {
-				// enquanto a propriedade "ativo" da bomba volumÃ©trica esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da bomba volumétrica esteja desabilitada, avança
 				while (!is_ativo(bomba_volumetrica_json[++indAtivo]))
 					;
 
@@ -9792,11 +9884,11 @@ void Ler::parse_delta_pressao(JSON_entrada_deltaPressao& delta_pressao_json) {
 	// criar variavel para o maior identificador encontrado
 	int maiorIdentificador = -99999;
 	try {
-		// tamanho do array de deltas de pressÃ£o
+		// tamanho do array de deltas de pressão
 		ndpreq = 0;
-		// percorre o array de deltas de pressÃ£o
+		// percorre o array de deltas de pressão
 		for (size_t i = 0; i < delta_pressao_json.size(); i++) {
-			// caso o delta de pressÃ£o esteja ativo
+			// caso o delta de pressão esteja ativo
 			if (is_ativo(delta_pressao_json[i]))
 				ndpreq++;
 		}
@@ -9804,10 +9896,10 @@ void Ler::parse_delta_pressao(JSON_entrada_deltaPressao& delta_pressao_json) {
 			dpreq = new detDPREQ[ndpreq]();
 			// criar vetor de inteiros para armazenar os ids
 			identificadores.resize(ndpreq);
-			// loop para parse das estruturas de deltas de pressÃ£o
+			// loop para parse das estruturas de deltas de pressão
 			int indAtivo = -1;
 			for (int i = 0; i < ndpreq; i++) {
-				// enquanto a propriedade "ativo" do delta de pressÃ£o esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do delta de pressão esteja desabilitada, avança
 				while (!is_ativo(delta_pressao_json[++indAtivo]))
 					;
 
@@ -9895,11 +9987,11 @@ void Ler::parse_fonteCalor(JSON_entrada_fonteCalor& fonteCalor_json) {
 	// criar variavel para o maior identificador encontrado
 	int maiorIdentificador = -99999;
 	try {
-		// tamanho do array de deltas de pressÃ£o
+		// tamanho do array de deltas de pressão
 		ncalor = 0;
-		// percorre o array de deltas de pressÃ£o
+		// percorre o array de deltas de pressão
 		for (size_t i = 0; i < fonteCalor_json.size(); i++) {
-			// caso o delta de pressÃ£o esteja ativo
+			// caso o delta de pressão esteja ativo
 			if (is_ativo(fonteCalor_json[i]))
 				ncalor++;
 		}
@@ -9907,10 +9999,10 @@ void Ler::parse_fonteCalor(JSON_entrada_fonteCalor& fonteCalor_json) {
 			fonteCal = new detCalor[ncalor]();
 			// criar vetor de inteiros para armazenar os ids
 			identificadores.resize(ncalor);
-			// loop para parse das estruturas de deltas de pressÃ£o
+			// loop para parse das estruturas de deltas de pressão
 			int indAtivo = -1;
 			for (int i = 0; i < ncalor; i++) {
-				// enquanto a propriedade "ativo" do delta de pressÃ£o esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do delta de pressão esteja desabilitada, avança
 				while (!is_ativo(fonteCalor_json[++indAtivo]));
 
 				// obter maior identificador
@@ -10010,6 +10102,9 @@ void Ler::parse_master1(JSON_entrada_master1& master1_json) {
 		master1.razareaativ = 0.4;
 		if (master1_json.razaoAreaAtiva().exists())
 			master1.razareaativ = master1_json.razaoAreaAtiva();
+		master1.modoTitulo = 0;
+		if (master1_json.modoTitulo().exists())
+			master1.modoTitulo = master1_json.modoTitulo();
 		master1.comp = master1_json.comprimentoMedido();
 		// sentido plataforma para fundo-poco
 		if (!sentidoGeometriaSegueEscoamento && reverso<2){
@@ -10075,6 +10170,8 @@ void Ler::parse_master1(JSON_entrada_master1& master1_json) {
 			master1.cxv.ambiente=0;
 			master1.cxv.tamb=0;
 			master1.cxv.velAmb=0;
+			master1.cxv.enterramento=-1.;
+			master1.cxv.materialEnterramento=-1;
 			master1.cxv.nMon=0;
 			master1.cxv.serieAberturaMon=0;
 			master1.cxv.tempMon=0;
@@ -10104,6 +10201,12 @@ void Ler::parse_master1(JSON_entrada_master1& master1_json) {
 			master1.cxv.ambiente=master1_json.ambiente();
 			master1.cxv.tamb=master1_json.tempAmbiente();
 			master1.cxv.velAmb=master1_json.velAmbiente();
+			master1.cxv.enterramento=-1.;
+			master1.cxv.materialEnterramento=-1;
+			if (master1_json.enterramento().exists()){
+				master1.cxv.enterramento=master1_json.enterramento();
+				if(master1.cxv.enterramento>0.)master1.cxv.materialEnterramento=master1_json.materialEnterramento();
+			}
 			master1.cxv.nMon=master1_json.aberturaMon().size();
 			master1.cxv.serieAberturaMon=new double [master1.cxv.nMon];
 			master1.cxv.tempMon=new double [master1.cxv.nMon];
@@ -10216,9 +10319,8 @@ void Ler::parse_master2(JSON_entrada_master2& master2_json) {
 	string chaveJson("#/master2");
 	try {
 		// caso a propriedade "ativo" esteja habilitada
-		// without points (an absent block is active by default) it takes the inactive default below
 		if (is_ativo(master2_json)
-				&& (master2_json.tempo().size() > 0 || master2_json.abertura().size() > 0)) {
+				&& (master2_json.tempo().size() > 0 || master2_json.abertura().size()> 0)) {
 			master2.curvaCV=0;
 			master2.ncv=0;
 			// caso os tamanhos dos vetores das chaves difiram entre si
@@ -10272,6 +10374,8 @@ void Ler::parse_master2(JSON_entrada_master2& master2_json) {
 		master2.cxv.ambiente=0;
 		master2.cxv.tamb=0;
 		master2.cxv.velAmb=0;
+		master2.cxv.enterramento=-1.;
+		master2.cxv.materialEnterramento=-1;
 		master2.cxv.nMon=0;
 		master2.cxv.serieAberturaMon=0;
 		master2.cxv.tempMon=0;
@@ -10446,6 +10550,10 @@ void Ler::parse_chokeSup(JSON_entrada_chokeSup& chokeSup_json) {
 					if (chokeSup_json.modelo().exists())
 					chokep.modelo = chokeSup_json.modelo();
 
+					chokep.modoTitulo = 1;
+					if (chokeSup_json.modoTitulo().exists())
+					chokep.modoTitulo = chokeSup_json.modoTitulo();
+
 					for (int i = 0; i < chokep.parserie; i++) {
 						chokep.abertura[i] =
 								chokeSup_json.abertura()[i];
@@ -10618,7 +10726,7 @@ void Ler::parse_pig(JSON_entrada_pig& pig_json) {
 			// loop para parse das estruturas de pigs
 			int indAtivo = -1;
 			for (int i = 0; i < npig; i++) {
-				// enquanto a propriedade "ativo" do pig esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do pig esteja desabilitada, avança
 				while (!is_ativo(pig_json[++indAtivo]))
 					;
 
@@ -10685,9 +10793,9 @@ void Ler::parse_intermitencia(JSON_entrada_intermitenciaSevera& intermitencia_js
 	try {
 		// tamanho do vetor fonte_liquido
 		nintermi = 0;
-		// percorre o array de fontes de lÃ­quido
+		// percorre o array de fontes de líquido
 		for (size_t i = 0; i < intermitencia_json.size(); i++) {
-			// caso a fonte de lÃ­quido esteja ativo
+			// caso a fonte de líquido esteja ativo
 			if (is_ativo(intermitencia_json[i]))
 				nintermi++;
 		}
@@ -10708,7 +10816,7 @@ void Ler::parse_intermitencia(JSON_entrada_intermitenciaSevera& intermitencia_js
 			// loop para parse das estruturas do fontel
 			int indAtivo = -1;
 			for (int i = iIni; i < nintermi; i++) {
-				// enquanto a propriedade "ativo" da fonte de lÃ­quido esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da fonte de líquido esteja desabilitada, avança
 				while (!is_ativo(intermitencia_json[++indAtivo]))
 					;
 
@@ -10800,7 +10908,7 @@ void Ler::parse_celulaUnitaria(JSON_entrada_detalheCelulaUnitaria& celulaUnitari
 			// loop para parse das estruturas do celUnit
 			int indAtivo = -1;
 			for (int i = 0; i < nCelUnit; i++) {
-				// enquanto a propriedade "ativo" do celUnit esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" do celUnit esteja desabilitada, avança
 				while (!is_ativo(celulaUnitaria_json[++indAtivo]))
 					;
 
@@ -11779,7 +11887,7 @@ void Ler::parse_tendencia_producao(
 			// loop para parse das estruturas de tendencias de producao
 			int indAtivo = -1;
 			for (int i = 0; i < ntendp; i++) {
-				// enquanto a propriedade "ativo" da tendencia de producao esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da tendencia de producao esteja desabilitada, avança
 				while (!is_ativo(tendencia_producao_json[++indAtivo]))
 					;
 
@@ -11808,6 +11916,7 @@ void Ler::parse_tendencia_producao(
 				trendp[i].calor = 0;
 				trendp[i].masstrans = 0;
 				trendp[i].qlst = 0;
+				trendp[i].qlwst = 0;
 				trendp[i].qlstTot = 0;
 				trendp[i].qgst = 0;
 				trendp[i].api = 0;
@@ -12391,7 +12500,7 @@ void Ler::parse_tendencia_servico(
 			// loop para parse das estruturas de tendencias de servico
 			int indAtivo = -1;
 			for (int i = 0; i < ntendg; i++) {
-				// enquanto a propriedade "ativo" da tendencia de servico esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da tendencia de servico esteja desabilitada, avança
 				while (!is_ativo(tendencia_servico_json[++indAtivo]))
 					;
 
@@ -12845,7 +12954,7 @@ void Ler::parse_tendencia_trans_producao(
 			// loop para parse das estruturas de tendencias trans producao
 			int indAtivo = -1;
 			for (int i = 0; i < ntendtransp; i++) {
-				// enquanto a propriedade "ativo" da tendencia trans producao esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da tendencia trans producao esteja desabilitada, avança
 				while (!is_ativo(tendencia_trans_producao_json[++indAtivo]))
 					;
 				double lComp =
@@ -12926,7 +13035,7 @@ void Ler::parse_tendencia_trans_servico(
 			// loop para parse das estruturas de tendencias trans servico
 			int indAtivo = -1;
 			for (int i = 0; i < ntendtransg; i++) {
-				// enquanto a propriedade "ativo" da tendencia trans servico esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da tendencia trans servico esteja desabilitada, avança
 				while (!is_ativo(tendencia_trans_servico_json[++indAtivo]))
 					;
 				double lComp =
@@ -13003,7 +13112,7 @@ void Ler::parse_tela(JSON_entrada_tela& tela_json) {
 			// loop para parse das estruturas de tela
 			int indAtivo = -1;
 			for (int i = 0; i < ntela; i++) {
-				// enquanto a propriedade "ativo" da tela esteja desabilitada, avanÃ§a
+				// enquanto a propriedade "ativo" da tela esteja desabilitada, avança
 				while (!is_ativo(tela_json[++indAtivo]))
 					;
 
@@ -13237,6 +13346,13 @@ void Ler::lerArq() {
 			flup[0] = ProFlu(vg1dSP, 20, 100., 0.7, 0., 1., 20, 10, 40,
 					2, 0, 0.8, tabp, 0, 0);
 			flup[0].npontos = npontos;
+			// the default fluid has id 0 and no viscosity table, like the first fluid of a parsed list
+			indFlup = new int [nfluP];
+			indFlup[0] = 0;
+			tabVisc = new detTabVisc[nfluP];
+			tabVisc[0].parserie = 0;
+			tabVisc[0].temp = 0;
+			tabVisc[0].visc = 0;
 		}
 
 		for (int i = 0; i < nfluP; i++) {
@@ -13418,30 +13534,18 @@ void Ler::lerArq() {
 					tabentCrit.tmin);
 		}
 
-		// geracelp usa flup[indfluPIni] mesmo com permanente: o id precisa virar indice em qualquer caso
-		{
-			int iflu;
-			for(iflu=0;iflu<nfluP;iflu++){
-				if(indFlup[iflu]==indfluPIni){
-					indfluPIni=iflu;
-					break;
-				}
-			}
-			if(iflu==nfluP){
-				if(perm==0 || indfluPIni<0 || indfluPIni>=nfluP)
-					logger.log(LOGGER_FALHA,
-							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION, "#/configuracaoInicial",
-							"#/configuracaoInicial",
-								"Chaves #/indice de fluido de producao inexistente");
-				else
-					logger.log(LOGGER_AVISO,
-							LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION, "iniFluidoP nao corresponde a um id de fluido; usado como posicao na lista de fluidos",
-							"#/configuracaoInicial/iniFluidoP", to_string(indfluPIni));
-			}
+		// iniFluidoP e condicaoPressao/indFluido sao ids de fluidosProducao; geracelp, fontem e o permanente
+		// usam a posicao em flup. Converter uma unica vez, depois de ler os fluidos, como IPR e fontes.
+		// O injetor nao le essas chaves; indFluido -1 (ausente) e o fluido da primeira celula.
+		if (pocinjec == 0) {
+			if (flashCompleto == 0 && jsonDoc.configuracaoInicial().iniFluidoP().exists())
+				indfluPIni = identificarFluidoProducao(indfluPIni);
+			if (ConContEntrada == 1 && CCPres.indFluido != -1)
+				CCPres.indFluido = identificarFluidoProducao(CCPres.indFluido);
 		}
 
 
-		// caso o atributo "tabG" do elemento "configuracaoInicial" seja true e exista elemento "fonteGas" nÃ£o vazio
+		// caso o atributo "tabG" do elemento "configuracaoInicial" seja true e exista elemento "fonteGas" não vazio
 
 		// caso simulacao de poco de injecao e tipo de fluido CO2
 		if (pocinjec == 1 && condpocinj.tipoFlui == 2 && flashCompleto!=1) {
@@ -13509,6 +13613,8 @@ void Ler::lerArq() {
 				int kontauni = j - tempncel;
 				celp[j].duto = unidadeP[i].duto;
 				celp[j].correlacaoMR2 = unidadeP[i].correlacaoMR2;
+				celp[j].enterramento=unidadeP[i].enterramento;
+				celp[j].materialEnterramento=unidadeP[i].materialEnterramento;
 				celp[j].dirconv = unidadeP[i].dirconv;
 				celp[j].acopcol = unidadeP[i].acopcol;
 				celp[j].acopcolRede = unidadeP[i].acopcolRede;
@@ -13652,7 +13758,7 @@ void Ler::lerArq() {
 			if(conINIAmbS==0)parse_unidades_servico(jsonDoc.dutosServico());
 			else if(conINIAmbS==1)parse_unidades_servicoAmb(jsonDoc.dutosServico());
 
-			// gerar as cÃ©lulas da linha de servico
+			// gerar as células da linha de servico
 			celg = new detcelg[ncelg]();
 			int tempncel = 0;
 			int para = 0;
@@ -13676,6 +13782,8 @@ void Ler::lerArq() {
 					celg[j].inddPdLHidro=unidadeG[i].inddPdLHidro;
 					celg[j].inddPdLFric=unidadeG[i].inddPdLFric;
 					celg[j].inddTdL=unidadeG[i].inddTdL;
+					celg[j].enterramento=unidadeG[i].enterramento;
+					celg[j].materialEnterramento=unidadeG[i].materialEnterramento;
 					if (para == 0) {
 						if (j > 1) {
 							if (celg[j].acopcol == 1
@@ -13966,6 +14074,9 @@ void Ler::lerArq() {
 			Tevento = new double[master1.parserie];
 			Teventof = new double[master1.parserie];
 
+			master1.curvaCV=0;
+			master1.ncv=0;
+
 			int testaMaster = 1;
 			int indMaster = 0;
 			while (testaMaster) {
@@ -14254,6 +14365,8 @@ void Ler::copiaArq(Ler& arqAntigo) {
 		for (int j = tempncel; j < (tempncel + unidadeP[i].ncel); j++) {
 			int kontauni = j - tempncel;
 			celp[j].correlacaoMR2 = unidadeP[i].correlacaoMR2;
+			celp[j].enterramento=unidadeP[i].enterramento;
+			celp[j].materialEnterramento=unidadeP[i].materialEnterramento;
 			celp[j].duto = unidadeP[i].duto;
 			celp[j].dirconv = unidadeP[i].dirconv;
 			celp[j].acopcol = unidadeP[i].acopcol;
@@ -14421,6 +14534,8 @@ void Ler::copiaArq(Ler& arqAntigo) {
 				celg[j].inddPdLHidro=unidadeG[i].inddPdLHidro;
 				celg[j].inddPdLFric=unidadeG[i].inddPdLFric;
 				celg[j].inddTdL=unidadeG[i].inddTdL;
+				celg[j].enterramento=unidadeG[i].enterramento;
+				celg[j].materialEnterramento=unidadeG[i].materialEnterramento;
 				if (para == 0) {
 					if (j > 1) {
 						if (celg[j].acopcol == 1
@@ -14575,7 +14690,7 @@ int Ler::retornaNTab(){
 		if(lendoPVTSimPre.eof( )){
 			logger.log_write_logs_and_exit(LOGGER_FALHA,
 			LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-					"Arquivo PVTSIM com problemas", "busca de nÃºmero de pontos na tabela flash",
+					"Arquivo PVTSIM com problemas", "busca de número de pontos na tabela flash",
 					"pvtsimArq");
 			break;
 		}
@@ -14583,7 +14698,7 @@ int Ler::retornaNTab(){
 
 
 
-	// LÃª novamente linha com quebra e monta linha unificada
+	// Lê novamente linha com quebra e monta linha unificada
 	std::string linha_completa = ler_linha_continua(lendoPVTSimPre);
 	strcpy(line, linha_completa.c_str());
 
@@ -14598,7 +14713,7 @@ int Ler::retornaNTab(){
 		if(lendoPVTSimPre.eof( )){
 			logger.log_write_logs_and_exit(LOGGER_FALHA,
 			LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-					"Arquivo PVTSIM com problemas",  "busca de nÃºmero de pontos na tabela flash",
+					"Arquivo PVTSIM com problemas",  "busca de número de pontos na tabela flash",
 					"pvtsimArq");
 		}
 
@@ -14607,14 +14722,14 @@ int Ler::retornaNTab(){
 			if(lendoPVTSimPre.eof( )){
 				logger.log_write_logs_and_exit(LOGGER_FALHA,
 				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-						"Arquivo PVTSIM com problemas",  "busca de nÃºmero de pontos na tabela flash",
+						"Arquivo PVTSIM com problemas",  "busca de número de pontos na tabela flash",
 						"pvtsimArq");
 			}
 			tenta = strtok(NULL, " ,)/");
 			if(lendoPVTSimPre.eof( )){
 				logger.log_write_logs_and_exit(LOGGER_FALHA,
 				LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-						"Arquivo PVTSIM com problemas",  "busca de nÃºmero de pontos na tabela flash",
+						"Arquivo PVTSIM com problemas",  "busca de número de pontos na tabela flash",
 						"pvtsimArq");
 			}
 		}
@@ -15498,7 +15613,7 @@ int Ler::buscaIndiceUnidade(int iniSeg, int nuni,
 			// gerar o arquivo de saida da simulacao
 			logger.writeOutputLog();
 			// encerrar a aplicacao
-			exit(EXIT_SUCCESS);
+			exit(logger.codigoSaida());
 		}
 	}
 	return iniSeg;
@@ -15523,7 +15638,7 @@ int Ler::buscaIndiceUnidadeG(int iniSeg, int nuni,
 			// gerar o arquivo de saida da simulacao
 			logger.writeOutputLog();
 			// encerrar a aplicacao
-			exit(EXIT_SUCCESS);
+			exit(logger.codigoSaida());
 		}
 	}
 	return iniSeg;
@@ -15714,10 +15829,10 @@ void Ler::geraevento(int inic, int extrem) {
 							e.duracao = IPRS[i].tqMax[j + 1] - IPRS[i].tqMax[j];
 							if (IPRS[i].qMax[j] > IPRS[i].qMax[j + 1])
 								e.descricao =
-										"Diminuindo vazÃ£o mÃ¡xima de IPR";
+										"Diminuindo vazão máxima de IPR";
 							else
 								e.descricao =
-										"Aumentando vazÃ£o mÃ¡xima de IPR";
+										"Aumentando vazão máxima de IPR";
 							e.estIni = IPRS[i].qMax[j];
 							e.estFim = IPRS[i].qMax[j + 1];
 							logevento.push_back(e);
@@ -16387,6 +16502,7 @@ void Ler::novatrans(TransCal& transfer,
 		double dt, double ki, double cpi, double rhoi,
 		double visci, double ke, double cpe, double rhoe,
 		double visce, int vformacao, int litologia, int ambext,
+		double enterra, int matEnterra,
 		double pres, double dx) {
 
 	int* vncamada;
@@ -16426,10 +16542,13 @@ void Ler::novatrans(TransCal& transfer,
 
 	if (equilterm == 1 && fabs(vint)<1e-15)vint=0.1;
 
+	double condEnterra=-1.;
+	if(matEnterra>=0)condEnterra=mat[matEnterra].cond;
+
 	transfer = TransCal(vg1dSP,geom, perm, vncamada, vdrcamada, vTcamada,
 			tint, text, 0., vint, vext, dircon, dt, ki, cpi, rhoi, visci, ke,
 			cpe, rhoe, visce, vformacao, ambext, formacPoc[kL].tempo,
-			formacPoc[kL].cond, formacPoc[kL].cp, formacPoc[kL].rho, pres);
+			formacPoc[kL].cond, formacPoc[kL].cp, formacPoc[kL].rho,enterra, condEnterra, pres);
 	if (equilterm == 1)
 		transfer.transperm();
 	delete[] vncamada;
@@ -16779,7 +16898,7 @@ void Ler::geracelp(Cel* celula) {
 				celp[i].textern, celp[i].vextern, jmix, celp[i].dirconv, dtmax,
 				vkint, vcpint, vrhomix, vviscint, celp[i].kextern,
 				celp[i].cpextern, celp[i].rhoextern, celp[i].viscextern,
-				celp[i].formacCel, celp[i].lito, celp[i].ambext,
+				celp[i].formacCel, celp[i].lito, celp[i].ambext,celp[i].enterramento,celp[i].materialEnterramento,
 				1.0197 + celp[i].profundiM * 1000 * 9.81 / 98066.52, dxC);
 		celula[i] = Cel(vg1dSP,dutosMRT[idutoL], dutosMRT[iduto],
 				dutosMRT[idutoR], flup[indfluPIni], fluc, tmedL, tmed, tmedR,
@@ -16901,7 +17020,7 @@ void Ler::geracelg(CelG* celula) {
 				celg[i].textern, celg[i].vextern, jmix, 0, dtmax, vkint, vcpint,
 				vrhog, vviscint, celg[i].kextern, celg[i].cpextern,
 				celg[i].rhoextern, celg[i].viscextern, celg[i].formacCel,
-				celg[i].lito, celg[i].ambext,
+				celg[i].lito, celg[i].ambext,celg[i].enterramento, celg[i].materialEnterramento,
 				1.0197 + celg[i].profundiM * 1000 * 9.81 / 98066.52,dxC);
 		entrada.coluna = celg[i].acopcol;
 
@@ -17043,16 +17162,23 @@ void Ler::geraipr(Cel* celula) {
 
 		double ip=0.;
 		double qm=0.;
+		double vbF=0.;
+		double vaF=0.;
 		if(IPRS[i].tipoIPR==0 || IPRS[i].tipoIPR==1) ip=IPRS[i].ip[0];
 		else if(IPRS[i].tipoIPR==2)qm=IPRS[i].qMax[0];
+		else if(IPRS[i].tipoIPR==3){
+			vaF=IPRS[i].aForchheimer[0];
+			vbF=IPRS[i].bForchheimer[0];
+		}
 
 		if(flashCompleto==2){
 			flup[IPRS[i].indfluP].atualizaPropComp(celula[IPRS[i].indcel].pres,celula[IPRS[i].indcel].temp,-1,NULL,NULL,pocinjec);
 		}
 		IPR iprMRT(IPRS[i].pres[0], IPRS[i].temp[0], ip,
-				IPRS[i].jp[0],qm, flup[IPRS[i].indfluP],IPRS[i].tipoIPR, IPRS[i].ICV,IPRS[i].ncv);
+				IPRS[i].jp[0],qm,vaF,vbF, flup[IPRS[i].indfluP],IPRS[i].tipoIPR, IPRS[i].ICV,IPRS[i].ncv);
 		celula[IPRS[i].indcel].acsr.tipo = 3;
 		celula[IPRS[i].indcel].acsr.ipr = iprMRT;
+		celula[IPRS[i].indcel].acsr.ipr.modoTituloInj=IPRS[i].modoTituloInj;
 		if(IPRS[i].ICV==1){
 			double area = celula[IPRS[i].indcel].duto.area;
 			double abertura=IPRS[i].abertura[0];
@@ -17175,7 +17301,6 @@ void Ler::gerafPoroRadFonte(Cel* celula) {
 		celula[iposp].acsr.radialPoro = poroRadMR3;
 		celula[iposp].acsr.radialPoro.posicMarlim=porosoRad[i].comp;
 	}
-
 }
 
 void Ler::gerafPoro2DFonte(Cel* celula) {
@@ -17212,6 +17337,7 @@ void Ler::geraFuro(Cel* celula) {
 				            celula[iposp].duto.area, 0.,0.,furo[i].beta, celula[iposp].temp, celula[iposp].pres,
 				            furo[i].temp, furo[i].pres,flup[0],fluAmb, fluc, furo[i].check[0],furo[i].ambGas);
 		celula[iposp].acsr.fontechk = furoMRT;
+		celula[iposp].acsr.fontechk.modoTitulo=furo[i].modoTitulo;
 		if(furo[i].recircula==0) celula[iposp].acsr.tipo = 9;
 		else{
 			celula[iposp].acsr.tipo = 19;
@@ -17343,6 +17469,7 @@ void Ler::geraValv(Cel* celula) {
 		choke valvula(area, razarea * area,valv[i].cd);
 		celula[posicM].acsr.tipo = 5;
 		celula[posicM].acsr.chk = valvula;
+		celula[posicM].acsr.chk.modoTitulo=valv[i].modoTitulo;
 		if (posicM < ncelp - 1)
 			celula[posicM + 1].acsrL = &celula[posicM].acsr;
 		if(posicM > 1)
@@ -17398,7 +17525,7 @@ void Ler::geraValv(Cel* celula) {
 					valv[i].cxv.tamb, valv[i].cxv.velAmb, celula[posicM].calor.Vint, celp[posicM].dirconv, dtmax,
 					celula[posicM].calor.kint, celula[posicM].calor.cpint, celula[posicM].calor.rhoint, celula[posicM].calor.viscint,
 					celp[posicM].kextern,celp[posicM].cpextern, celp[posicM].rhoextern, celp[posicM].viscextern,
-					valv[i].cxv.formac, valv[i].cxv.lito, valv[i].cxv.ambiente,
+					valv[i].cxv.formac, valv[i].cxv.lito, valv[i].cxv.ambiente,valv[i].cxv.enterramento,valv[i].cxv.materialEnterramento,
 					1.0197 + celp[posicM].profundiM * 1000 * 9.81 / 98066.52, valv[i].cxv.lCaixa);
 			caixaValv cxvTemp(posicM,valv[i].cxv.lCaixa, valv[i].cxv.nMon,valv[i].cxv.nJus,valv[i].cxv.nfonte, valv[i].cxv.temperaturaFonte, valv[i].cxv.formac, valv[i].cxv.lito,
 					          dutosCXV,entrada,vg1dSP);
@@ -17457,6 +17584,7 @@ void Ler::geraMaster1(Cel* celula) {
 	choke master(area, razarea * area, master1.cd);
 	celula[posicM].acsr.tipo = 5;
 	celula[posicM].acsr.chk = master;
+	celula[posicM].acsr.chk.modoTitulo=master1.modoTitulo;
 	if (posicM < ncelp - 1)
 		celula[posicM + 1].acsrL = &celula[posicM].acsr;
 	if(posicM > 1)
@@ -17511,7 +17639,7 @@ void Ler::geraMaster1(Cel* celula) {
 				master1.cxv.tamb, master1.cxv.velAmb, celula[posicM].calor.Vint, celp[posicM].dirconv, dtmax,
 				celula[posicM].calor.kint, celula[posicM].calor.cpint, celula[posicM].calor.rhoint, celula[posicM].calor.viscint,
 				celp[posicM].kextern,celp[posicM].cpextern, celp[posicM].rhoextern, celp[posicM].viscextern,
-				master1.cxv.formac, master1.cxv.lito, master1.cxv.ambiente,
+				master1.cxv.formac, master1.cxv.lito, master1.cxv.ambiente,master1.cxv.enterramento,master1.cxv.materialEnterramento,
 				1.0197 + celp[posicM].profundiM * 1000 * 9.81 / 98066.52, master1.cxv.lCaixa);
 		vecCaixa.push_back(caixaValv(posicM,master1.cxv.lCaixa, master1.cxv.nMon,
 				master1.cxv.nJus,master1.cxv.nfonte, master1.cxv.temperaturaFonte, master1.cxv.formac, master1.cxv.lito, dutosCXV,	entrada,vg1dSP));
@@ -17602,6 +17730,7 @@ void Ler::gerachokesup(choke& chokeSup) {
 		chokeSup.AreaGarg = chokep.abertura[0] * area;
 	chokeSup.AreaTub = area;
 	chokeSup.cdchk = chokep.cd;
+	chokeSup.modoTitulo = chokep.modoTitulo;
 }
 
 void Ler::gerachokeinj(ChokeGas& chokeInj) {
@@ -18121,6 +18250,22 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 				sup = IPRS[i].qMax[ind];
 			celula[celpos].acsr.ipr.qMax = inf * raz + (1 - raz) * sup;
 		}
+		else if(IPRS[i].tipoIPR==3){
+			indraz(ind, raz, tempo, IPRS[i].serieForch, IPRS[i].tempoForchheimer);
+				inf = IPRS[i].aForchheimer[ind];
+			if (ind < IPRS[i].serieForch - 1)
+				sup = IPRS[i].aForchheimer[ind + 1];
+			else
+				sup = IPRS[i].aForchheimer[ind];
+			celula[celpos].acsr.ipr.aForch = inf * raz + (1 - raz) * sup;
+
+			inf = IPRS[i].bForchheimer[ind];
+			if (ind < IPRS[i].serieForch - 1)
+				sup = IPRS[i].bForchheimer[ind + 1];
+			else
+				sup = IPRS[i].bForchheimer[ind];
+			celula[celpos].acsr.ipr.bForch = inf * raz + (1 - raz) * sup;
+		}
 
 		indraz(ind, raz, tempo, IPRS[i].seriejp, IPRS[i].tjp);
 		inf = IPRS[i].jp[ind];
@@ -18366,14 +18511,14 @@ double Ler::interpolaTempEnvelope(double pres){
 	double temp=-10000.;
 
 	if(pres<=envelopeHidra[0][0]){
- 		logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
- 			      		    		"Valor da pressao abaixo do limite inferior do envelope de hidratos cadastrado, valor assumido serÃ¡ a menor pressao",
+ 		logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
+ 			      		    		"Valor da pressao abaixo do limite inferior do envelope de hidratos cadastrado, valor assumido será a menor pressao",
  			      		          "", "");
  		return envelopeHidra[0][1];
 	}
 	else if(pres>=envelopeHidra[nparEnvelope-1][0]){
- 		logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
- 			      		    		"Valor da pressao acima do limite inferior do envelope de hidratos cadastrado, valor assumido serÃ¡ a maior pressao",
+ 		logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
+ 			      		    		"Valor da pressao acima do limite inferior do envelope de hidratos cadastrado, valor assumido será a maior pressao",
  			      		          "", "");
  		return envelopeHidra[nparEnvelope-1][1];
 	}
@@ -19320,8 +19465,8 @@ void Ler::resumoPermanente(Cel* const celula, CelG* const celulaG, double pGsup,
 	escreveIni << t(" P_JUS_CKP (kgf/cm2);", " P_DOWN_CKP (kgf/cm2);");
 	if(lingas==1){
 		escreveIni << t(" Vazao volumetrica standard de gas injetado (Sm3/(d));", " Standard injected gas flow rate (Sm3/(d));");
-		escreveIni << t(" Pressao de injeÃ§Ã£o a montante do choke (kgf/cm2);", " Upstream injection pressure at choke (kgf/cm2);");
-		escreveIni << t(" Pressao de injeÃ§Ã£o a jusante do choke (kgf/cm2);", " Downstream injection pressure at choke (kgf/cm2);");
+		escreveIni << t(" Pressao de injeção a montante do choke (kgf/cm2);", " Upstream injection pressure at choke (kgf/cm2);");
+		escreveIni << t(" Pressao de injeção a jusante do choke (kgf/cm2);", " Downstream injection pressure at choke (kgf/cm2);");
 	}
 	if(nbcs>0){
 		for(int ibcs=0;ibcs<nbcs;ibcs++){
@@ -19509,7 +19654,7 @@ void Ler::resumoIntermitencia(Cel* const celula, int indTramo, int nrede){
 	string tmp = saidaR.str();
 	ofstream escreveIni(tmp.c_str(), ios_base::out);
 
-	escreveIni << t(" Ã�ndice do Teste ", " Index Test ") << " ;";
+	escreveIni << t(" Índice do Teste ", " Index Test ") << " ;";
 	escreveIni << t(" Criterio do teste de Intermitencia Severa ", " Severe Intermittency test criterion ") << " ;";
 	escreveIni << t(" Qualidade do Arranjo estratificado para Trecho de Acumulacao ", " Stratified pattern quality for accumulation section ") <<  t(", (-);", ", (-);");
 	escreveIni << t(" Fator de compressibilidade medio zona de acumulo ", " Average compressibility factor in accumulation zone ") << t(", (-);", ", (-);");
@@ -19592,22 +19737,22 @@ void Ler::relatorioCelulaUnitaria(Cel *const celula, int posic, int indTramo, in
 	string tmp = saidaR.str();
 	ofstream escreveIni(tmp.c_str(), ios_base::out);
 	escreveIni << "us (m/s) Velocidade da mistura ; ";
-	escreveIni << "C  (-)   ParÃ¢metro de distribuiÃ§Ã£o ; ";
+	escreveIni << "C  (-)   Parâmetro de distribuição ; ";
 	escreveIni << "ud (m/s) Velocidade de drift ; ";
 	escreveIni << "ut (m/s) Velocidade translacional ; ";
 	escreveIni << "HG (-)   Holdup na golfada ; ";
-	escreveIni << "alpha_s (-) FraÃ§Ã£o de vazio na golfada ; ";
+	escreveIni << "alpha_s (-) Fração de vazio na golfada ; ";
 	escreveIni << "ub (m/s) Velocidade bolhas dispersas ; ";
-	escreveIni << "uL (m/s) Velocidade do lÃ­quido na golfada ; ";
+	escreveIni << "uL (m/s) Velocidade do líquido na golfada ; ";
 	escreveIni << "ls (m) Comprimento da golfada ; ";
 	escreveIni << "lf (m) Comprimento do filme ; ";
 	escreveIni << "lu (m) Comprimento do slug unit ; ";
-	escreveIni << "freq (Hz) FrequÃªncia da golfada ; ";
-	escreveIni << "hfe  (m)  NÃ­vel/espessura no final do filme ; ";
+	escreveIni << "freq (Hz) Frequência da golfada ; ";
+	escreveIni << "hfe  (m)  Nível/espessura no final do filme ; ";
 	escreveIni << "Rfe  (-)  Holdup no final do filme ; ";
 	escreveIni << "ufe  (m/s) Velocidade do filme final ; ";
-	escreveIni << "hE   (m)   NÃ­vel de equilÃ­brio ; ";
-	escreveIni << "alpha_u (-) FraÃ§Ã£o de vazio mÃ©dia do slug unit ; ";
+	escreveIni << "hE   (m)   Nível de equilíbrio ; ";
+	escreveIni << "alpha_u (-) Fração de vazio média do slug unit ; ";
 	escreveIni << "flowGeometry (-) Vertical annular ou stratified ; ";
 	escreveIni << "Indicador de Arranjo (-) ; ";
 	escreveIni << "Convergencia ; ";
@@ -19624,8 +19769,8 @@ void Ler::relatorioCelulaUnitaria(Cel *const celula, int posic, int indTramo, in
 	escreveIni << "////////////////////////////////////////////////////////////////////////////////";
 	escreveIni << "                                    Perfil Filme                               "<<"\n";
 
-	escreveIni<<"indice da posicao ; "<<"z (m) PosiÃ§Ã£o axial desde o tail da golfada ; "<<"hf (m) Nivel (estratif.) ou espessura Î´ (anular) ; "<<
-		"Holf (-) Holdup do filme ; "<<	"uf (m/s) Velocidade do lÃ­quido no filme ; "<<"uG (m/s) Velocidade do gÃ¡s"<<"\n";
+	escreveIni<<"indice da posicao ; "<<"z (m) Posição axial desde o tail da golfada ; "<<"hf (m) Nivel (estratif.) ou espessura Î´ (anular) ; "<<
+		"Holf (-) Holdup do filme ; "<<	"uf (m/s) Velocidade do líquido no filme ; "<<"uG (m/s) Velocidade do gás"<<"\n";
 	int nPerf=celUnitResults.profile.z.size();
 	for(int iPerf=0;iPerf<nPerf;iPerf++){
 		escreveIni<<iPerf<<" ; "<<celUnitResults.profile.z[iPerf]<<" ; "<<celUnitResults.profile.hf[iPerf]<<" ; "<<
@@ -20880,7 +21025,7 @@ void Ler::copia_corte(Ler& arqAntigo) {
 
 		// caso o tamanho do elemento seja maior que zero
 		if (ncorte > 0) {
-			// vetor de seÃ§Ãµes transversais
+			// vetor de seções transversais
 			corte = new corteduto[ncorte];
 			for(int i=0; i< ncorte; i++){
 				corte[i].id = arqAntigo.corte[i].id;
@@ -21379,6 +21524,8 @@ void Ler::copia_unidades_producao(Ler& arqAntigo) {
 	nCompTotalUnidadesP=arqAntigo.nCompTotalUnidadesP;
 	for (int ind = 0; ind < nunidadep; ind++) {
 		unidadeP[ind].correlacaoMR2 =arqAntigo.unidadeP[ind].correlacaoMR2;
+		unidadeP[ind].enterramento=arqAntigo.unidadeP[ind].enterramento;
+		unidadeP[ind].materialEnterramento=arqAntigo.unidadeP[ind].materialEnterramento;
 		duto[ind].ang =arqAntigo.duto[ind].ang;
 		duto[ind].indcorte = arqAntigo.duto[ind].indcorte;
 		duto[ind].servico = arqAntigo.duto[ind].servico;
@@ -21470,6 +21617,9 @@ void Ler::copia_unidades_servico(Ler& arqAntigo) {
 			unidadeG[i].dTdL=arqAntigo.unidadeG[i].dTdL;
 			unidadeG[i].inddTdL=arqAntigo.unidadeG[i].inddTdL;
 
+			unidadeG[i].enterramento=arqAntigo.unidadeG[i].enterramento;
+			unidadeG[i].materialEnterramento=arqAntigo.unidadeG[i].materialEnterramento;
+
 			unidadeG[i].Lini = arqAntigo.unidadeG[i].Lini;
 			unidadeG[i].acopcol =arqAntigo.unidadeG[i].acopcol;
 			unidadeG[i].agrupaDiscre=arqAntigo.unidadeG[i].agrupaDiscre;
@@ -21544,7 +21694,9 @@ void Ler::copia_ipr(Ler& arqAntigo) {
 		IPRS[i].serieip=arqAntigo.IPRS[i].serieip;
 		IPRS[i].serieqm=arqAntigo.IPRS[i].serieqm;
 		IPRS[i].seriejp =arqAntigo.IPRS[i].seriejp;
+		IPRS[i].serieForch =arqAntigo.IPRS[i].serieForch;
 		IPRS[i].indfluP=arqAntigo.IPRS[i].indfluP;
+		IPRS[i].modoTituloInj=arqAntigo.IPRS[i].modoTituloInj;
 
 		IPRS[i].pres = 0;
 		IPRS[i].tpres =0;
@@ -21556,6 +21708,9 @@ void Ler::copia_ipr(Ler& arqAntigo) {
 		IPRS[i].tqMax=0;
 		IPRS[i].jp = 0;
 		IPRS[i].tjp = 0;
+		IPRS[i].aForchheimer = 0;
+		IPRS[i].bForchheimer = 0;
+		IPRS[i].tempoForchheimer = 0;
 		if(IPRS[i].seriep>0){
 			IPRS[i].pres = new double[IPRS[i].seriep];
 			IPRS[i].tpres = new double[IPRS[i].seriep];
@@ -21588,6 +21743,16 @@ void Ler::copia_ipr(Ler& arqAntigo) {
 				IPRS[i].tqMax[j] =arqAntigo.IPRS[i].tqMax[j];
 			}
 
+		}
+		if(IPRS[i].serieForch >0){
+			IPRS[i].aForchheimer = new double[IPRS[i].serieForch];
+			IPRS[i].bForchheimer = new double[IPRS[i].serieForch];
+			IPRS[i].tempoForchheimer = new double[IPRS[i].serieForch];
+			for (int j = 0; j < IPRS[i].serieForch; j++) {
+				IPRS[i].aForchheimer[j] = arqAntigo.IPRS[i].aForchheimer[j];
+				IPRS[i].bForchheimer[j] = arqAntigo.IPRS[i].bForchheimer[j];
+				IPRS[i].tempoForchheimer[j] =arqAntigo.IPRS[i].tempoForchheimer[j];
+			}
 		}
 		if(IPRS[i].seriejp >0){
 			IPRS[i].jp = new double[IPRS[i].seriejp];
@@ -21696,6 +21861,7 @@ void Ler::copia_chokeSup(Ler& arqAntigo) {
 		chokep.tempo = new double[chokep.parserie];
 		chokep.cd = arqAntigo.chokep.cd;
 		chokep.modelo = arqAntigo.chokep.modelo;
+		chokep.modoTitulo = arqAntigo.chokep.modoTitulo;
 
 		for (int i = 0; i < chokep.parserie; i++) {
 			chokep.abertura[i] = arqAntigo.chokep.abertura[i];
@@ -21741,6 +21907,7 @@ void Ler::copia_master1(Ler& arqAntigo) {
 	master1.cd=arqAntigo.master1.cd;
 	master1.comp = arqAntigo.master1.comp;
 	master1.posic = arqAntigo.master1.posic;
+	master1.modoTitulo = arqAntigo.master1.modoTitulo;
 
 	if(master1.curvaCV==1){
 		master1.cvCurv= new detCV [master1.ncv]();
@@ -21775,6 +21942,8 @@ void Ler::copia_master1(Ler& arqAntigo) {
 		master1.cxv.ambiente=arqAntigo.master1.cxv.ambiente;
 		master1.cxv.tamb=arqAntigo.master1.cxv.tamb;
 		master1.cxv.velAmb=arqAntigo.master1.cxv.velAmb;
+		master1.cxv.enterramento=arqAntigo.master1.cxv.enterramento;
+		master1.cxv.materialEnterramento=arqAntigo.master1.cxv.materialEnterramento;
 		master1.cxv.nMon=arqAntigo.master1.cxv.nMon;
 		if(master1.cxv.nMon>0){
 			master1.cxv.serieAberturaMon=new double [master1.cxv.nMon];
@@ -21825,6 +21994,8 @@ void Ler::copia_master1(Ler& arqAntigo) {
 		master1.cxv.ambiente=0;
 		master1.cxv.tamb=0;
 		master1.cxv.velAmb=0;
+		master1.cxv.enterramento=-1.;
+		master1.cxv.materialEnterramento=-1;
 		master1.cxv.nMon=0;
 		master1.cxv.serieAberturaMon=0;
 		master1.cxv.tempMon=0;
@@ -21867,6 +22038,8 @@ void Ler::copia_master2(Ler& arqAntigo) {
 		master2.cxv.ambiente=0;
 		master2.cxv.tamb=0;
 		master2.cxv.velAmb=0;
+		master2.cxv.enterramento=-1.;
+		master2.cxv.materialEnterramento=-1;
 		master2.cxv.nMon=0;
 		master2.cxv.serieAberturaMon=0;
 		master2.cxv.tempMon=0;
@@ -21905,6 +22078,7 @@ void Ler::copia_valv(Ler& arqAntigo) {
 			valv[i].abertura = new double[valv[i].parserie];
 			valv[i].tempo = new double[valv[i].parserie];
 			valv[i].cd=arqAntigo.valv[i].cd;
+			valv[i].modoTitulo=arqAntigo.valv[i].modoTitulo;
 			// parse does vetores
 			for (int j = 0; j < valv[i].parserie; j++) {
 				valv[i].abertura[j] =arqAntigo.valv[i].abertura[j];
@@ -21921,6 +22095,8 @@ void Ler::copia_valv(Ler& arqAntigo) {
 				valv[i].cxv.ambiente=arqAntigo.valv[i].cxv.ambiente;
 				valv[i].cxv.tamb=arqAntigo.valv[i].cxv.tamb;
 				valv[i].cxv.velAmb=arqAntigo.valv[i].cxv.velAmb;
+				valv[i].cxv.enterramento=arqAntigo.valv[i].cxv.enterramento;
+				valv[i].cxv.materialEnterramento=arqAntigo.valv[i].cxv.materialEnterramento;
 				valv[i].cxv.nMon=arqAntigo.valv[i].cxv.nMon;
 				if(valv[i].cxv.nMon>0){
 					valv[i].cxv.serieAberturaMon=new double [valv[i].cxv.nMon];
@@ -21970,6 +22146,8 @@ void Ler::copia_valv(Ler& arqAntigo) {
 				valv[i].cxv.ambiente=0;
 				valv[i].cxv.tamb=0;
 				valv[i].cxv.velAmb=0;
+				valv[i].cxv.enterramento=-1.;
+				valv[i].cxv.materialEnterramento=-1;
 				valv[i].cxv.nMon=0;
 				valv[i].cxv.serieAberturaMon=0;
 				valv[i].cxv.tempMon=0;
@@ -22161,6 +22339,7 @@ void Ler::copia_furo(Ler& arqAntigo) {
 			furo[i].compR=arqAntigo.furo[i].compR;
 			furo[i].indJus=arqAntigo.furo[i].indJus;
 			furo[i].indMon=arqAntigo.furo[i].indMon;
+			furo[i].modoTitulo=arqAntigo.furo[i].modoTitulo;
 		}
 	}
 }
@@ -22625,6 +22804,7 @@ void Ler::copia_tendencia_producao(Ler& arqAntigo) {
 				trendp[i].calor = arqAntigo.trendp[i].calor;
 				trendp[i].masstrans = arqAntigo.trendp[i].masstrans;
 				trendp[i].qlst = arqAntigo.trendp[i].qlst;
+				trendp[i].qlwst = arqAntigo.trendp[i].qlwst;
 				trendp[i].qlstTot = arqAntigo.trendp[i].qlstTot;
 				trendp[i].qgst = arqAntigo.trendp[i].qgst;
 				trendp[i].api = arqAntigo.trendp[i].api;

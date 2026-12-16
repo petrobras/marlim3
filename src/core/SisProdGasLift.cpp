@@ -651,9 +651,9 @@ void updateMaster2Source(const GasLiftState &state) {
     const double rhoM = upstreamCell.flui.MasEspGas(upstreamCell.pres, upstreamCell.temp);
     const double rhoJ = downstreamCell.flui.MasEspGas(downstreamCell.pres, downstreamCell.temp);
     const double hidroM =
-        -0.5 * rhoM * upstreamCell.dx0 * sin(upstreamCell.duto.teta) / 98066.52;
+        -0.5 * rhoM * upstreamCell.dx0 * sin(upstreamCell.duto.teta) * 9.80665 / 98066.52;
     const double hidroJ =
-        0.5 * rhoJ * downstreamCell.dx0 * sin(downstreamCell.duto.teta) / 98066.52;
+        0.5 * rhoJ * downstreamCell.dx0 * sin(downstreamCell.duto.teta) * 9.80665 / 98066.52;
     if (downstreamCell.pres < upstreamCell.pres) {
         choke.presEstag = upstreamCell.pres + hidroM;
         choke.presGarg = downstreamCell.pres + hidroJ;
@@ -721,20 +721,26 @@ void assembleAndSolveGasSystem(const GasLiftState &state) {
     const double chokeOpeningFraction = withGasInletCondition(
         state.celulaG[0].tipoCC,
         [&](auto condition) { return injectionChokeOpening(state, condition); });
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(state.vg1dSP->ntrd)
     for (int gasCellIndex = 0; gasCellIndex <= state.ncelGas; gasCellIndex++) {
-        CelG &cell = state.celulaG[gasCellIndex];
-        cell.GeraLocal(state.ncelGas, state.presiniG, state.tempiniG, chokeOpeningFraction);
-        const int firstRow = kGasLineUnknownsPerCell * gasCellIndex;
-        for (int bandIndex = 0; bandIndex < kGasLineStencilCoefficients; bandIndex++) {
-            state.gasSystemMatrix[firstRow][bandIndex - kGasLineUnknownsPerCell] = cell.local[0][bandIndex];
-            state.gasSystemMatrix[firstRow + 1][bandIndex - kGasLineUnknownsPerCell - 1] = cell.local[1][bandIndex];
-            state.gasSystemMatrix[firstRow + 2][bandIndex - kGasLineUnknownsPerCell - 2] = cell.local[2][bandIndex];
+        try {
+            CelG &cell = state.celulaG[gasCellIndex];
+            cell.GeraLocal(state.ncelGas, state.presiniG, state.tempiniG, chokeOpeningFraction);
+            const int firstRow = kGasLineUnknownsPerCell * gasCellIndex;
+            for (int bandIndex = 0; bandIndex < kGasLineStencilCoefficients; bandIndex++) {
+                state.gasSystemMatrix[firstRow][bandIndex - kGasLineUnknownsPerCell] = cell.local[0][bandIndex];
+                state.gasSystemMatrix[firstRow + 1][bandIndex - kGasLineUnknownsPerCell - 1] = cell.local[1][bandIndex];
+                state.gasSystemMatrix[firstRow + 2][bandIndex - kGasLineUnknownsPerCell - 2] = cell.local[2][bandIndex];
+            }
+            state.gasRightHandSide[firstRow] = cell.TL[0];
+            state.gasRightHandSide[firstRow + 1] = cell.TL[1];
+            state.gasRightHandSide[firstRow + 2] = cell.TL[2];
+        } catch (...) {
+            capturaOmp.guarda();
         }
-        state.gasRightHandSide[firstRow] = cell.TL[0];
-        state.gasRightHandSide[firstRow + 1] = cell.TL[1];
-        state.gasRightHandSide[firstRow + 2] = cell.TL[2];
     }
+    capturaOmp.relanca();
     state.gasSystemMatrix.GaussElimPP(state.gasRightHandSide);
 }
 
@@ -767,20 +773,32 @@ void updateGasTemperatures(const GasLiftState &state, const thermal::ThermalStat
     inletCell.dTdt = (inletCell.temp - inletCell.tempini) / state.dt;
     if (outletCell.VGasR < 0.)
         outletCell.temp = kReverseFlowOutletTemperatureCelsius;
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(state.vg1dSP->ntrd)
     for (int gasCellIndex = 1; gasCellIndex < gasLoopEnd; gasCellIndex++) {
-        CelG &cell = state.celulaG[gasCellIndex];
-        thermal::computeGasTemperature(dependencies, gasCellIndex, state.celulaG[gasCellIndex - 1].tempini, 0);
-        cell.dTdt = (cell.temp - cell.tempini) / state.dt;
+        try {
+            CelG &cell = state.celulaG[gasCellIndex];
+            thermal::computeGasTemperature(dependencies, gasCellIndex, state.celulaG[gasCellIndex - 1].tempini, 0);
+            cell.dTdt = (cell.temp - cell.tempini) / state.dt;
+        } catch (...) {
+            capturaOmp.guarda();
+        }
     }
+    capturaOmp.relanca();
 }
 
 void updateGasDensities(const GasLiftState &state, int gasLoopEnd) {
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(state.vg1dSP->ntrd)
     for (int gasCellIndex = 0; gasCellIndex < gasLoopEnd; gasCellIndex++) {
-        CelG &cell = state.celulaG[gasCellIndex];
-        cell.rg = cell.flui.MasEspGas(cell.pres, cell.temp);
+        try {
+            CelG &cell = state.celulaG[gasCellIndex];
+            cell.rg = cell.flui.MasEspGas(cell.pres, cell.temp);
+        } catch (...) {
+            capturaOmp.guarda();
+        }
     }
+    capturaOmp.relanca();
 
     for (int gasCellIndex = 0; gasCellIndex < gasLoopEnd; gasCellIndex++) {
         CelG &cell = state.celulaG[gasCellIndex];

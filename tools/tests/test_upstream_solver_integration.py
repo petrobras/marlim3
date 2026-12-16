@@ -24,14 +24,14 @@ def production_model():
     return model
 
 
-def run_model(engine, directory, model, environment=None):
+def run_model(engine, directory, model, environment=None, expected_returncode=0):
     directory.mkdir()
     (directory / "model.mr3").write_text(json.dumps(model), encoding="utf-8")
     process = subprocess.run(
         [str(engine), "-d", str(directory), "-i", "model.mr3", "-t", "1"],
         cwd=directory, env=environment, capture_output=True, text=True, errors="replace", timeout=60,
     )
-    assert process.returncode == 0, process.stdout[-3000:] + process.stderr[-3000:]
+    assert process.returncode == expected_returncode, process.stdout[-3000:] + process.stderr[-3000:]
     return json.loads((directory / "simulacao.log").read_text(encoding="utf-8"))["resultadoSimulacao"]
 
 
@@ -64,8 +64,10 @@ def select_tuffp(model):
 def test_tuffp_is_rejected_during_input_when_library_is_missing(engine, production_model, tmp_path):
     select_tuffp(production_model)
     environment = {**os.environ, "MARLIM3_TUFFP_LIB": str(tmp_path / "missing-tuffp-library")}
-    result = run_model(engine, tmp_path / "missing", production_model, environment)
+    # A failure ends the run with the code of the stage it happened in: 1 while reading the input.
+    result = run_model(engine, tmp_path / "missing", production_model, environment, expected_returncode=1)
     assert result["status"] == "falha"
+    assert result["etapa"] == "PRE" and result["codigoSaida"] == 1
     assert any(event["log"] == "FALHA" and "TUFFP" in event["descricao"] for event in result["logs"])
 
 

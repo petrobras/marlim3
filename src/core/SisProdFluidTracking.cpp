@@ -117,10 +117,13 @@ void transportBlackOilBalances(const FluidTrackingState &state, const BlackOilFa
                       cell.BSWini * (state.celula[i].VolAguaST + state.celula[i].VolPesaST) * flowArea) /
                      ((balance.volaguaFim + balance.volpesFim) * flowArea -
                       0. * (balance.residuoA + balance.residuoP) * dt);
-            denag[i] = (dt * (source.denag * (source.water) / dx + 1. * cell.denagini * (balance.residuoA) -
-                              (right.denag * (balance.MultAd) - left.denag * (balance.MultAe)) / dx) +
-                        cell.denagini * (state.celula[i].VolAguaST) * flowArea) /
-                       ((balance.volaguaFim) * flowArea - 0. * (balance.residuoA) * dt);
+            if ((balance.volaguaFim) > 1e-3)
+                denag[i] = (dt * (source.denag * (source.water) / dx + 1. * cell.denagini * (balance.residuoA) -
+                                  (right.denag * (balance.MultAd) - left.denag * (balance.MultAe)) / dx) +
+                            cell.denagini * (state.celula[i].VolAguaST) * flowArea) /
+                           ((balance.volaguaFim) * flowArea - 0. * (balance.residuoA) * dt);
+            else
+                denag[i] = state.celula[i].flui.Denag;
             if (BSW[i] < 0.)
                 BSW[i] = 0.;
             else if (BSW[i] > 1.)
@@ -133,25 +136,29 @@ void transportBlackOilBalances(const FluidTrackingState &state, const BlackOilFa
     }
 }
 
-void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &source, int i,
-                             double temperatureHigh, double tL) {
+void scaleDissolvedGasSource(const FluidTrackingState &state, BlackOilSource &source, const ProFlu &fluF,
+                             int i, double rsF) {
+    double fwF = fluF.FracAguaInSitu(state.celula[i].pres, state.celula[i].temp, rsF);
+    double boF = fluF.BOFunc(state.celula[i].pres, state.celula[i].temp, rsF);
+    double rhoLF = fluF.MasEspLiq(state.celula[i].pres, state.celula[i].temp, rsF);
+    if (fluF.BSW < 1 - (*state.vg1dSP).localtiny)
+        source.dissolvedGas *= ((1. - fwF) / rhoLF) * rsF / (boF);
+    else
+        source.dissolvedGas = 0.;
+}
+
+void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &source,
+                             const ProFlu &accessoryFluid, int i, double temperatureHigh, double tL) {
     if (state.celula[i].acsr.tipo == kAccessoryChoke || state.celula[i].acsr.tipo == kAccessoryVolumetricPump) {
         source.dgO = state.celula[i].flui.Deng;
         source.yco2O = state.celula[i].flui.yco2;
-        double sourceGasOilRatio = state.celula[i].flui.RGO;
         source.stockTankQuality = state.celula[i].flui.dStockTankVaporMassFraction;
-        double rholiq = (1 - state.celula[i].flui.BSW) * (1000 * 141.5 / (131.5 + state.celula[i].flui.API)) +
-                        state.celula[i].flui.BSW * 1000 * state.celula[i].flui.Denag;
         double rhogas = state.celula[i].flui.Deng * kAirDensityAtStandardConditions;
-        source.rholST = rholiq + rhogas * sourceGasOilRatio * (1. - state.celula[i].flui.BSW);
         source.rhogST = rhogas;
         double rsF = state.celula[i].flui.RS(state.celula[i].pres, state.celula[i].temp) *
                                         (6.29 / 35.31467);
-        double dissolvedGasDensityRatio = 1 / state.celula[i].flui.rDgD;
         source.razdgl = 1 / state.celula[i].flui.rDgL;
-        source.dissolvedGas =
-            (source.dissolvedGas + source.freeGas) * (dissolvedGasDensityRatio * rsF *
-                                                      (1. - state.celula[i].flui.BSW) / source.rholST);
+        scaleDissolvedGasSource(state, source, accessoryFluid, i, rsF);
         if (hasMultipleFluidsOrNetwork(state)) {
             double rhoPSTF =
                 (1 - state.celula[i].flui.BSW) * (1000 * 141.5 / (131.5 + state.celula[i].flui.API)) +
@@ -165,28 +172,19 @@ void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &so
         }
     } else if ((*state.celula[i].acsrL).tipo == kAccessoryChoke ||
                (*state.celula[i].acsrL).tipo == kAccessoryVolumetricPump) {
-        double rholiq;
         double rhogas;
 
         if (i > 0) {
             source.dgO = state.celula[i - 1].flui.Deng;
             source.yco2O = state.celula[i - 1].flui.yco2;
-            double sourceGasOilRatio = state.celula[i - 1].flui.RGO;
-            rholiq =
-                (1 - state.celula[i - 1].flui.BSW) * (1000 * 141.5 / (131.5 + state.celula[i - 1].flui.API)) +
-                state.celula[i - 1].flui.BSW * 1000 * state.celula[i - 1].flui.Denag;
             rhogas = state.celula[i - 1].flui.Deng * kAirDensityAtStandardConditions;
             source.stockTankQuality = state.celula[i - 1].flui.dStockTankVaporMassFraction;
-            source.rholST = rholiq + rhogas * sourceGasOilRatio * (1. - state.celula[i - 1].flui.BSW);
             source.rhogST = rhogas;
             double rsF =
                 state.celula[i - 1].flui.RS(state.celula[i].pres, state.celula[i].temp) *
                 (6.29 / 35.31467);
-            double dissolvedGasDensityRatio = 1 / state.celula[i - 1].flui.rDgD;
             source.razdgl = 1 / state.celula[i - 1].flui.rDgL;
-            source.dissolvedGas =
-                (source.dissolvedGas + source.freeGas) * (dissolvedGasDensityRatio * rsF *
-                                                          (1. - state.celula[i - 1].flui.BSW) / source.rholST);
+            scaleDissolvedGasSource(state, source, accessoryFluid, i, rsF);
             if (hasMultipleFluidsOrNetwork(state)) {
                 double rhoPSTF = (1 - state.celula[i - 1].flui.BSW) *
                                      (1000 * 141.5 / (131.5 + state.celula[i - 1].flui.API)) +
@@ -202,22 +200,13 @@ void blackOilSourceCellFluid(const FluidTrackingState &state, BlackOilSource &so
         } else {
             source.dgO = state.celula[i].flui.Deng;
             source.yco2O = state.celula[i].flui.yco2;
-            double sourceGasOilRatio = state.celula[i].flui.RGO;
-            rholiq = (1 - state.celula[i].flui.BSW) * (1000 * 141.5 / (131.5 + state.celula[i].flui.API)) +
-                     state.celula[i].flui.BSW * 1000 * state.celula[i].flui.Denag;
             rhogas = state.celula[i].flui.Deng * kAirDensityAtStandardConditions;
             source.stockTankQuality = state.celula[i].flui.dStockTankVaporMassFraction;
-            source.rholST = rholiq + rhogas * sourceGasOilRatio * (1. - state.celula[i].flui.BSW);
             source.rhogST = rhogas;
-            (void)(state.celula[i].flui.RS(state.celula[i].pres, state.celula[i].temp) *
-                   (6.29 / 35.31467));
-            double dissolvedGasDensityRatio = 1 / state.celula[i].flui.rDgD;
+            double rsF = state.celula[i].flui.RS(state.celula[i].pres, state.celula[i].temp) *
+                         (6.29 / 35.31467);
             source.razdgl = 1 / state.celula[i].flui.rDgL;
-            source.dissolvedGas =
-                (source.dissolvedGas + source.freeGas) *
-                (dissolvedGasDensityRatio * state.celula[i].flui.RS(state.celula[i].pres, state.celula[i].temp) *
-                 (6.29 / 35.31467) *
-                 (1. - state.celula[i].flui.BSW) / source.rholST);
+            scaleDissolvedGasSource(state, source, accessoryFluid, i, rsF);
             if (hasMultipleFluidsOrNetwork(state)) {
                 double rhoPSTF =
                     (1 - state.celula[i].flui.BSW) * (1000 * 141.5 / (131.5 + state.celula[i].flui.API)) +
@@ -244,21 +233,11 @@ void blackOilSourcePorous2D(const FluidTrackingState &state, BlackOilSource &sou
     source.stockTankQuality = fluF.dStockTankVaporMassFraction;
     source.dgO = fluF.Deng;
     source.yco2O = fluF.yco2;
-    double sourceGasOilRatio = fluF.RGO;
 
-    source.rholST =
-        (1 - state.celula[i].acsr.poroso2D.dados.transfer.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) +
-        state.celula[i].acsr.poroso2D.dados.transfer.BSW * 1000 * fluF.Denag +
-        fluF.Deng * kAirDensityAtStandardConditions * sourceGasOilRatio *
-            (1. - state.celula[i].acsr.poroso2D.dados.transfer.BSW);
     double rsF = fluF.RS(state.celula[i].pres, state.celula[i].temp) *
                                     (6.29 / 35.31467);
-    double dissolvedGasDensityRatio = 1 / fluF.rDgD;
     source.razdgl = 1 / fluF.rDgL;
-    source.dissolvedGas = (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio *
-                          (fluF.RS(state.celula[i].pres, state.celula[i].temp) *
-                           (6.29 / 35.31467) *
-                           (1. - state.celula[i].acsr.poroso2D.dados.transfer.BSW) / source.rholST);
+    scaleDissolvedGasSource(state, source, fluF, i, rsF);
     if (hasMultipleFluidsOrNetwork(state)) {
         convertBlackOilPorousRates(state, source, fluF, state.celula[i].acsr.poroso2D.dados.transfer.BSW,
                                    rsF, temperatureHigh, tL);
@@ -275,22 +254,13 @@ void blackOilSourceRadialPorous(const FluidTrackingState &state, BlackOilSource 
     source.stockTankQuality = fluF.dStockTankVaporMassFraction;
     source.dgO = fluF.Deng;
     source.yco2O = fluF.yco2;
-    double sourceGasOilRatio = fluF.RGO;
 
-    source.rholST = (1 - state.celula[i].acsr.radialPoro.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) +
-                    state.celula[i].acsr.radialPoro.BSW * 1000 * fluF.Denag +
-                    fluF.Deng * kAirDensityAtStandardConditions * sourceGasOilRatio *
-                        (1. - state.celula[i].acsr.radialPoro.BSW);
     double rsF = fluF.RS(state.celula[i].pres, state.celula[i].temp) *
                                     (6.29 / 35.31467);
-    double dissolvedGasDensityRatio = 1 / fluF.rDgD;
     source.razdgl = 1 / fluF.rDgL;
-    source.dissolvedGas = (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio *
-                          (fluF.RS(state.celula[i].pres, state.celula[i].temp) *
-                           (6.29 / 35.31467) *
-                           (1. - state.celula[i].acsr.radialPoro.BSW) / source.rholST);
+    scaleDissolvedGasSource(state, source, fluF, i, rsF);
     if (hasMultipleFluidsOrNetwork(state)) {
-        convertBlackOilPorousRates(state, source, fluF, state.celula[i].acsr.radialPoro.BSW,
+        convertBlackOilPorousRates(state, source, fluF, state.celula[i].acsr.radialPoro.flup.BSW,
                                    rsF, temperatureHigh, tL);
     }
 }
@@ -305,26 +275,12 @@ void blackOilSourceLeak(const FluidTrackingState &state, BlackOilSource &source,
     }
     source.dgO = fluF.Deng;
     source.yco2O = fluF.yco2;
-    double sourceGasOilRatio = fluF.RGO;
     source.stockTankQuality = fluF.dStockTankVaporMassFraction;
-
-    if (fluF.BSW < 1 - (*state.vg1dSP).localtiny)
-        source.rholST = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag +
-                        fluF.Deng * kAirDensityAtStandardConditions * sourceGasOilRatio * (1. - fluF.BSW);
-    else
-        source.rholST = fluF.BSW * 1000 * fluF.Denag;
 
     double rsF = fluF.RS(state.celula[i].pres, state.celula[i].temp) *
                                     (6.29 / 35.31467);
-    double dissolvedGasDensityRatio = 1 / fluF.rDgD;
     source.razdgl = 1 / fluF.rDgL;
-    if (state.celula[i].acsr.fontechk.ambGas != 1 || (source.dissolvedGas + source.freeGas) < 0.)
-        source.dissolvedGas = (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio *
-                              (fluF.RS(state.celula[i].pres, state.celula[i].temp) *
-                               (6.29 / 35.31467) *
-                               (1. - fluF.BSW) / source.rholST);
-    else
-        source.dissolvedGas = 0.;
+    scaleDissolvedGasSource(state, source, fluF, i, rsF);
     if (hasMultipleFluidsOrNetwork(state)) {
         double bswaux = fluF.BSW;
         double contrabsw = 1. - bswaux;
@@ -361,18 +317,11 @@ void blackOilSourceInflowPerformance(const FluidTrackingState &state, BlackOilSo
     source.stockTankQuality = fluF.dStockTankVaporMassFraction;
     source.dgO = fluF.Deng;
     source.yco2O = fluF.yco2;
-    double sourceGasOilRatio = fluF.RGO;
 
-    source.rholST = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag +
-                    fluF.Deng * kAirDensityAtStandardConditions * sourceGasOilRatio * (1. - fluF.BSW);
     double solutionGasRatioSource = fluF.RS(state.celula[i].pres, state.celula[i].temp) *
                                     (6.29 / 35.31467);
-    double dissolvedGasDensityRatio = 1 / fluF.rDgD;
     source.razdgl = 1 / fluF.rDgL;
-    source.dissolvedGas =
-        (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio *
-        (fluF.RS(state.celula[i].pres, state.celula[i].temp) *
-         (6.29 / 35.31467) * (1. - fluF.BSW) / source.rholST);
+    scaleDissolvedGasSource(state, source, fluF, i, solutionGasRatioSource);
     if (hasMultipleFluidsOrNetwork(state)) {
         convertBlackOilPorousRates(state, source, fluF, fluF.BSW, solutionGasRatioSource, temperatureHigh,
                                    tL);
@@ -390,18 +339,11 @@ void blackOilSourceMultipleSource(const FluidTrackingState &state, BlackOilSourc
     source.stockTankQuality = fluF.dStockTankVaporMassFraction;
     source.dgO = fluF.Deng;
     source.yco2O = fluF.yco2;
-    double sourceGasOilRatio = fluF.RGO;
 
     double rsF = fluF.RS(state.celula[i].pres, state.celula[i].temp) *
                                     (6.29 / 35.31467);
-    double dissolvedGasDensityRatio = 1 / fluF.rDgD;
     source.razdgl = 1 / fluF.rDgL;
-    source.rholST = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag +
-                    fluF.Deng * kAirDensityAtStandardConditions * sourceGasOilRatio * (1. - fluF.BSW);
-    source.dissolvedGas =
-        (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio *
-        (fluF.RS(state.celula[i].pres, state.celula[i].temp) *
-         (6.29 / 35.31467) * (1. - fluF.BSW) / source.rholST);
+    scaleDissolvedGasSource(state, source, fluF, i, rsF);
 
     if (hasMultipleFluidsOrNetwork(state)) {
         convertBlackOilInjectionRates(state, source, fluF, rsF, temperatureHigh,
@@ -419,21 +361,11 @@ void blackOilSourceLiquidInjection(const FluidTrackingState &state, BlackOilSour
     source.stockTankQuality = fluF.dStockTankVaporMassFraction;
     source.dgO = fluF.Deng;
     source.yco2O = fluF.yco2;
-    double sourceGasOilRatio = fluF.RGO;
 
     double rsF = fluF.RS(state.celula[i].pres, state.celula[i].temp) *
                                     (6.29 / 35.31467);
-    double dissolvedGasDensityRatio = 1 / fluF.rDgD;
     source.razdgl = 1 / fluF.rDgL;
-    if (fluF.BSW < 1 - (*state.vg1dSP).localtiny)
-        source.rholST = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag +
-                        fluF.Deng * kAirDensityAtStandardConditions * sourceGasOilRatio * (1. - fluF.BSW);
-    else
-        source.rholST = fluF.BSW * 1000 * fluF.Denag;
-    source.dissolvedGas =
-        (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio *
-        (fluF.RS(state.celula[i].pres, state.celula[i].temp) *
-         (6.29 / 35.31467) * (1. - fluF.BSW) / source.rholST);
+    scaleDissolvedGasSource(state, source, fluF, i, rsF);
 
     if (hasMultipleFluidsOrNetwork(state)) {
         convertBlackOilInjectionRates(state, source, fluF, rsF, temperatureHigh,
@@ -451,21 +383,11 @@ void blackOilSourceWetGasInjection(const FluidTrackingState &state, BlackOilSour
     source.stockTankQuality = fluF.dStockTankVaporMassFraction;
     source.dgO = fluF.Deng;
     source.yco2O = fluF.yco2;
-    double sourceGasOilRatio = fluF.RGO;
 
     double rsF = fluF.RS(state.celula[i].pres, state.celula[i].temp) *
                                     (6.29 / 35.31467);
-    double dissolvedGasDensityRatio = 1 / fluF.rDgD;
     source.razdgl = 1 / fluF.rDgL;
-    if (state.celula[i].acsr.injg.FluidoPro.BSW < 1 - (*state.vg1dSP).localtiny)
-        source.rholST = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag +
-                        fluF.Deng * kAirDensityAtStandardConditions * sourceGasOilRatio * (1. - fluF.BSW);
-    else
-        source.rholST = fluF.BSW * 1000 * fluF.Denag;
-    source.dissolvedGas =
-        (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio *
-        (fluF.RS(state.celula[i].pres, state.celula[i].temp) *
-         (6.29 / 35.31467) * (1. - fluF.BSW) / source.rholST);
+    scaleDissolvedGasSource(state, source, fluF, i, rsF);
 
     if (hasMultipleFluidsOrNetwork(state)) {
         double bswaux = fluF.BSW;
@@ -628,7 +550,6 @@ void prepareBlackOilLiquidFace(BlackOilFace &face, const ProFlu &fluid, const do
     face.solutionGasRatio =
         face.solutionGasRatio * 6.29 / 35.31467;
     face.dgO = fluid.Deng;
-    face.razdgd = 1 / fluid.rDgD;
     face.razdgl = 1 / fluid.rDgL;
     face.yco2O = fluid.yco2;
     face.API = fluid.API;
@@ -766,7 +687,6 @@ void prepareBlackOilFaces(const FluidTrackingState &state, BlackOilFace &left, B
     right.denag = state.celula[i].flui.Denag;
     right.viscL = state.celula[i].flui.VisOM(temperatureLow);
     right.viscH = state.celula[i].flui.VisOM(temperatureHigh);
-    right.razdgd = 1 / state.celula[i].flui.rDgD;
     right.razdgl = 1 / state.celula[i].flui.rDgL;
 
     upwindRightFaceLiquidProperties(state, right, i, temperatureHigh, temperatureLow);
@@ -790,8 +710,6 @@ void prepareBlackOilCellSourceBasis(const FluidTrackingState &state, BlackOilCel
                                     double temperatureLow) {
     cell.liquidHoldup = 1. - state.celula[i].alf;
     cell.complementaryFraction = state.celula[i].bet;
-    cell.rholST = (1 - state.celula[i].flui.BSW) * (1000 * 141.5 / (131.5 + state.celula[i].flui.API)) +
-                  state.celula[i].flui.BSW * 1000 * state.celula[i].flui.Denag;
     cell.rhog = state.celula[i].rgC;
     cell.rhogST = state.celula[i].flui.Deng * kAirDensityAtStandardConditions;
     cell.solutionGasRatio = state.celula[i].flui.RS(state.celula[i].pres, state.celula[i].temp);
@@ -826,7 +744,6 @@ void prepareBlackOilCellSourceBasis(const FluidTrackingState &state, BlackOilCel
     cell.viscHini = state.celula[i].flui.VisOM(temperatureHigh);
     source.viscL = cell.viscLini;
     source.viscH = cell.viscHini;
-    source.rholST = cell.rholST;
     source.rhogST = cell.rhogST;
     source.razdgl = 1.;
     source.stockTankQuality = 0.;
@@ -844,16 +761,10 @@ void blackOilSourceRecirculation(const FluidTrackingState &state, BlackOilSource
             source.stockTankQuality = fluF.dStockTankVaporMassFraction;
             source.dgO = fluF.Deng;
             source.yco2O = fluF.yco2;
-            double sourceGasOilRatio = fluF.RGO;
 
             double rsF = fluF.RS(state.celula[i].pres, state.celula[i].temp) * (6.29 / 35.31467);
-            double dissolvedGasDensityRatio = 1 / fluF.rDgD;
             source.razdgl = 1 / fluF.rDgL;
-            if (fluF.BSW < 1 - (*state.vg1dSP).localtiny)
-                source.rholST = (1 - fluF.BSW) * (1000 * 141.5 / (131.5 + fluF.API)) + fluF.BSW * 1000 * fluF.Denag + fluF.Deng * 1.225 * sourceGasOilRatio * (1. - fluF.BSW);
-            else
-                source.rholST = fluF.BSW * 1000 * fluF.Denag;
-            source.dissolvedGas = (source.dissolvedGas + source.freeGas) * dissolvedGasDensityRatio * (fluF.RS(state.celula[i].pres, state.celula[i].temp) * (6.29 / 35.31467) * (1. - fluF.BSW) / source.rholST);
+            scaleDissolvedGasSource(state, source, fluF, i, rsF);
 
             if (state.arq.nfluP > 1 || (*state.vg1dSP).chaverede != 0) {
                 double bswaux = fluF.BSW;
@@ -921,7 +832,7 @@ void prepareBlackOilAccessorySource(const FluidTrackingState &state, BlackOilSou
                 state.celula[i].acsr.tipo != kAccessoryLeak &&
                 state.celula[i].acsr.tipo != kAccessoryRadialPorous &&
                 state.celula[i].acsr.tipo != kAccessoryPorous2D)) {
-        blackOilSourceCellFluid(state, source, i, temperatureHigh, temperatureLow);
+        blackOilSourceCellFluid(state, source, fluF, i, temperatureHigh, temperatureLow);
     }
     source.freeGas *= (source.razdgl / (source.rhogST));
 
@@ -938,11 +849,11 @@ void prepareBlackOilStockTankBalances(const FluidTrackingState &state, const Bla
                                       double flowArea, int i, double dt) {
     balance.MultOe = 0.;
     if (state.celula[i].flui.dStockTankVaporMassFraction < 1. - 1e-15)
-        balance.MultOe = state.celula[i].QL * (1 - left.betI) * (1 - left.bsw) * left.razdgd *
+        balance.MultOe = state.celula[i].QL * (1 - left.betI) * (1 - left.bsw) *
                          left.solutionGasRatio / left.oilVolumeFactor;
     balance.MultOd = 0.;
     if (state.celula[i + 1].flui.dStockTankVaporMassFraction < 1. - 1e-15)
-        balance.MultOd = state.celula[i + 1].QL * (1 - right.betI) * (1 - right.bsw) * right.razdgd *
+        balance.MultOd = state.celula[i + 1].QL * (1 - right.betI) * (1 - right.bsw) *
                          right.solutionGasRatio / right.oilVolumeFactor;
     balance.MultGe = (state.celula[i].MC - state.celula[i].Mliqini) * left.razdgl / (left.rhogST);
     balance.MultGd = (state.celula[i + 1].MC - state.celula[i + 1].Mliqini) * right.razdgl / (right.rhogST);
@@ -1297,15 +1208,21 @@ void transportBlackOilProperties(const FluidTrackingState &state, ProFlu fluiRev
         imin = 0;
     if (state.celula[0].acsr.tipo == kAccessoryRadialPorous &&
         (state.celula[0].fontemassCR + state.celula[0].fontemassGR + state.celula[0].fontemassLR) > 0.)
-        state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.BSW;
+        state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.flup.BSW;
     else if (state.celula[0].acsr.tipo == kAccessoryPorous2D &&
              (state.celula[0].fontemassCR + state.celula[0].fontemassGR + state.celula[0].fontemassLR) > 0.)
         state.celula[0].flui.BSW = state.celula[0].acsr.poroso2D.dados.transfer.BSW;
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int i = imin; i < state.ncel; i++) {
-        transportCellBlackOilProperties(state, i, rgo, dg, yco2, API, BSW, denag, VISCL, VISCH,
-                                        temperatureHigh, tL, dt);
+        try {
+            transportCellBlackOilProperties(state, i, rgo, dg, yco2, API, BSW, denag, VISCL, VISCH,
+                                            temperatureHigh, tL, dt);
+        } catch (...) {
+            capturaOmp.guarda();
+        }
     }
+    capturaOmp.relanca();
     for (int i = imin; i <= state.ncel - 1; i++) {
         publishBlackOilCellProperties(state, i, rgo, dg, yco2, API, BSW, denag, VISCL, VISCH, temperatureHigh,
                                       tL);
@@ -1384,10 +1301,13 @@ void transportPhaseVolumesAndViscosities(const FluidTrackingState &state, const 
                       cell.BSWini * (state.celula[i].VolAguaST + state.celula[i].VolPesaST) * flowArea) /
                      ((balance.volaguaFim + balance.volpesFim) * flowArea -
                       0. * dt * (balance.residuoA + balance.residuoP));
-            denag[i] = (dt * (source.denag * (source.water) / dx + 1. * cell.denagini * (balance.residuoA) -
-                              (right.denag * (balance.MultAd) - left.denag * (balance.MultAe)) / dx) +
-                        cell.denagini * (state.celula[i].VolAguaST) * flowArea) /
-                       ((balance.volaguaFim) * flowArea - 0. * dt * (balance.residuoA));
+            if ((balance.volaguaFim) > 1e-3)
+                denag[i] = (dt * (source.denag * (source.water) / dx + 1. * cell.denagini * (balance.residuoA) -
+                                  (right.denag * (balance.MultAd) - left.denag * (balance.MultAe)) / dx) +
+                            cell.denagini * (state.celula[i].VolAguaST) * flowArea) /
+                           ((balance.volaguaFim) * flowArea - 0. * dt * (balance.residuoA));
+            else
+                denag[i] = state.celula[i].flui.Denag;
             if (BSW[i] < 0.)
                 BSW[i] = 0.;
             else if (BSW[i] > 1.)
@@ -1465,7 +1385,7 @@ void phaseSourceStandardRatesByAccessory(const FluidTrackingState &state, PhaseS
             (6.29 / 35.31467);
         if (hasProductionFluidOrNetwork(state)) {
             convertPhasePorousRates(state, source, state.celula[i].acsr.radialPoro.flup,
-                                    state.celula[i].acsr.radialPoro.BSW, rsF,
+                                    state.celula[i].acsr.radialPoro.flup.BSW, rsF,
                                     tH, tL);
         }
     } else if (state.celula[i].acsr.tipo == kAccessoryPorous2D) {
@@ -1860,7 +1780,7 @@ void transportPhaseMolarFractions(const FluidTrackingState &state, ProFlu fluiRe
     Vcr<double> fracMolF(ncomp);
     if (state.celula[0].acsr.tipo == kAccessoryRadialPorous &&
         (state.celula[0].fontemassCR + state.celula[0].fontemassGR + state.celula[0].fontemassLR) > 0.)
-        state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.BSW;
+        state.celula[0].flui.BSW = state.celula[0].acsr.radialPoro.flup.BSW;
     else if (state.celula[0].acsr.tipo == kAccessoryPorous2D &&
              (state.celula[0].fontemassCR + state.celula[0].fontemassGR + state.celula[0].fontemassLR) > 0.)
         state.celula[0].flui.BSW = state.celula[0].acsr.poroso2D.dados.transfer.BSW;

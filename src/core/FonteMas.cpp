@@ -1,11 +1,13 @@
 #include "FonteMas.h"
 
-IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, ProFlu vfluido, int tipoip,
+IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, double vaF, double vbF, ProFlu vfluido, int tipoip,
 		int vICV,int vncv, choke vchoke) {
     Pres = vpres;
     Tres = vtres;
     ip = vip;
     qMax = vqm;
+    aForch=vaF;
+    bForch=vbF;
     ij = vij;
     deriP = 0.;
     deriG = 0.;
@@ -13,17 +15,20 @@ IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, ProFlu 
     tipoIPR = tipoip;
     this->FluidoPro = vfluido;
     fluidocol=ProFluCol();
+    modoTituloInj=0;
     Psat = vfluido.PB(Pres, Tres) / (0.9678411 * 14.69595);
     ICV=vICV;
     chokeICV=vchoke;
     presAnul=-1.;
 }
 
-IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, int tipoip) {
+IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, double vaF, double vbF, int tipoip) {
     Pres = vpres;
     Tres = vtres;
     ip = vip;
     qMax = vqm;
+    aForch=vaF;
+    bForch=vbF;
     ij = vij;
     Psat = 0;
     deriP = 0.;
@@ -32,17 +37,20 @@ IPR::IPR(double vpres, double vtres, double vip, double vij, double vqm, int tip
     tipoIPR = tipoip;
     this->FluidoPro = ProFlu();
     fluidocol=ProFluCol();
+    modoTituloInj=0;
     Psat = 0.;
     ICV=0;
     chokeICV=choke();
     presAnul=-1.;
 }
 
-IPR::IPR(const IPR &vipr) { // construtor de c�pia
+IPR::IPR(const IPR &vipr) { // construtor de cópia
     Pres = vipr.Pres;
     Tres = vipr.Tres;
     ip = vipr.ip;
     qMax = vipr.qMax;
+    aForch=vipr.aForch;
+    bForch=vipr.bForch;
     ij = vipr.ij;
     deriP = vipr.deriP;
     deriG = vipr.deriG;
@@ -50,6 +58,7 @@ IPR::IPR(const IPR &vipr) { // construtor de c�pia
     tipoIPR = vipr.tipoIPR;
     this->FluidoPro = vipr.FluidoPro;
     fluidocol=ProFluCol();
+    modoTituloInj=vipr.modoTituloInj;
     Psat = vipr.Psat;
     chokeICV=vipr.chokeICV;
     ICV=vipr.ICV;
@@ -61,6 +70,8 @@ IPR &IPR::operator=(const IPR &vipr) {
     Tres = vipr.Tres;
     ip = vipr.ip;
     qMax = vipr.qMax;
+    aForch=vipr.aForch;
+    bForch=vipr.bForch;
     ij = vipr.ij;
     deriP = vipr.deriP;
     deriG = vipr.deriG;
@@ -68,6 +79,7 @@ IPR &IPR::operator=(const IPR &vipr) {
     tipoIPR = vipr.tipoIPR;
     this->FluidoPro = vipr.FluidoPro;
     fluidocol=ProFluCol();
+    modoTituloInj=vipr.modoTituloInj;
     Psat = vipr.Psat;
     chokeICV=vipr.chokeICV;
     ICV=vipr.ICV;
@@ -179,6 +191,25 @@ double IPR::VMas(const double &pfundo, const double &tfundo) {
             multiplicador = 1. / 86400;
         }
     }
+    else if (tipoIPR == 3) {
+        double Rhogs;
+        double Rhols;
+        if (pfundo <= Pres) {
+        	var=(-aForch+sqrt(aForch*aForch+4.*bForch*(Pres-pfundo)))/(2.*bForch);
+        	deriG = deriP = -1./(sqrt(aForch*aForch+4.*bForch*(Pres-pfundo)));
+        	deriC = 0.;
+        	Rhogs = this->FluidoPro.Deng * 1.225; // this->FluidoPro.MasEspGas(1, 15);
+        	Rhols = ((1000 * 141.5 / (131.5 + this->FluidoPro[1])) * (1 - this->FluidoPro[4]) +
+                 1000. * this->FluidoPro[5] * this->FluidoPro[4]);
+        	multiplicador = (Rhols + this->FluidoPro[2] * Rhogs * (1 - this->FluidoPro[4])) / 86400;
+        } else {
+            var = ij * (Pres - pfundo);
+            deriC = deriG = deriP = -ij;
+            Rhols = (1000 * 141.5 / (131.5 + this->FluidoPro[1])) * (1 - this->FluidoPro[4]) +
+                    1000. * this->FluidoPro[5] * this->FluidoPro[4];
+            multiplicador = 1. / 86400;
+        }
+    }
 
     deriG = deriP = multiplicador * deriP;
     deriC *= multiplicador;
@@ -275,8 +306,8 @@ double IPR::preparaChoke(double presM, double presJ, double tempJ, double alfa, 
 	    ypres = 1. / ypres;
 	    sense = -1;
 	    tit=titJ;
-	    tit = alfa * FluidoPro.MasEspGas(presJ, tempJ) /
-	    		(FluidoPro.MasEspGas(presJ, tempJ) * alfa + FluidoPro.MasEspLiq(presJ, tempJ) * (1. - alfa));
+	    //tit = alfa * FluidoPro.MasEspGas(presJ, tempJ) /
+	    		//(FluidoPro.MasEspGas(presJ, tempJ) * alfa + FluidoPro.MasEspLiq(presJ, tempJ) * (1. - alfa));
 	    masChk = sense *chokeICV.vazmassSachd(ypres, presJ, tempJ, tit, 0., tit, FluidoPro,fluidocol);
 	    maxSup = sense *chokeICV.vazmaxSachd(presJ, tempJ, tit, 0., tit, FluidoPro,fluidocol);
 	}
@@ -305,8 +336,8 @@ double IPR::buscaRaiz(double pfundo, double tfundo, double alfa, double beta,
 	}
 	if (chokeICV.AreaGarg >= (1e-3 + 0.5) * chokeICV.AreaTub){
 		presAnul=pfundo;
-		massL=MasL(pfundo,temp);
-		massG=MasG(pfundo,temp);
+		massL=MasL(presAnul, temp);
+		massG=MasG(presAnul, temp);
 	}
 	double massIPR=VMas(presAnul, temp);
 	double rhomix=1.;
@@ -491,7 +522,7 @@ InjGas::InjGas(double qgij, double vtemp, double vqcomp) {
     this->fluidocol = ProFluCol();
 }
 
-InjGas::InjGas(const InjGas &vinj) { // construtor de c�pia
+InjGas::InjGas(const InjGas &vinj) { // construtor de cópia
     QGas = vinj.QGas;
     razCompGas = vinj.razCompGas;
     temp = vinj.temp;
@@ -534,7 +565,7 @@ InjLiq::InjLiq(double qlij, double vtemp, double vbet) {
     fluidocol = ProFluCol();
 }
 
-InjLiq::InjLiq(const InjLiq &vinj) { // construtor de c�pia
+InjLiq::InjLiq(const InjLiq &vinj) { // construtor de cópia
     QLiq = vinj.QLiq;
     temp = vinj.temp;
     bet = vinj.bet;
@@ -577,7 +608,7 @@ InjMult::InjMult(double vmp, double vmc, double vmg, double vtemp) {
     fluidocol = ProFluCol();
 }
 
-InjMult::InjMult(const InjMult &vinj) { // construtor de c�pia
+InjMult::InjMult(const InjMult &vinj) { // construtor de cópia
     MassP = vinj.MassP;
     MassC = vinj.MassC;
     MassG = vinj.MassG;

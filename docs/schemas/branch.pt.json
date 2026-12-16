@@ -728,15 +728,15 @@
           "description": "Nome do arquivo JSON complementar que contém as informações do modelo de troca térmica axissimétrica na formação (camadas radiais, propriedades térmicas, discretização radial, etc.). Válido apenas quando pocoTermAxiSim = true. A estrutura deste JSON complementar não é definida neste schema."
         },
         "imprimeInventario": {
-      	   "type": "boolean",
-           "default": false,
-           "description": "Indica se o inventário de líquido e gás de um trecho será impresso no arquivo logEvento.dat junto com a impressão de outros eventos. Ao final de uma simulação, estes inventários são registrados independentemente desta opção. Quando true, tem-se uma visão mais frequente destes inventários, mas a integração contínua de inventário pode diminuir o desempenho do simulador. O default é false."
-         },
+          "type": "boolean",
+          "default": false,
+          "description": "Indica se o inventário de líquido e gás de um trecho será impresso no arquivo logEvento.dat junto com a impressão de outros eventos. Ao final de uma simulação, estes inventários são registrados independentemente desta opção. Quando true, tem-se uma visão mais frequente destes inventários, mas a integração contínua de inventário pode diminuir o desempenho do simulador. O default é false."
+        },
         "fatorFric": {
-      	   "type": "integer",
-           "default": 0,
-           "description": "Opção de se usar a aproximação de Serghides que calcula o fator de fricção sem a necessidade de processos iterativos. Se zero, utiliza-se o fator de fricção usual com iterações; se 1, utiliza-se Serghides. O default é zero."
-         }
+          "type": "integer",
+          "default": 0,
+          "description": "Opção de se usar a aproximação de Serghides que calcula o fator de fricção sem a necessidade de processos iterativos. Se zero, utiliza-se o fator de fricção usual com iterações; se 1, utiliza-se Serghides. O default é zero."
+        }
       }
     },
     "tabela": {
@@ -1236,22 +1236,32 @@
           "aberturaMon": {
             "type": "array",
             "description": "Série de abertura da válvula hipotética a montante da caixa de válvula.",
-            "items": { "type": "number" }
+            "items": {
+              "type": "number"
+            }
           },
           "tempoAberturaMon": {
             "type": "array",
             "description": "Tempo de abertura da válvula hipotética a montante.",
-            "items": { "type": "number", "unit": "s" }
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
           },
           "aberturaJus": {
             "type": "array",
             "description": "Série de abertura da válvula hipotética a jusante da caixa de válvula.",
-            "items": { "type": "number" }
+            "items": {
+              "type": "number"
+            }
           },
           "tempoAberturaJus": {
             "type": "array",
             "description": "Tempo de abertura da válvula hipotética a jusante.",
-            "items": { "type": "number", "unit": "s" }
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
           },
           "temperaturaFonte": {
             "type": "number",
@@ -1261,23 +1271,45 @@
           "tempoFonte": {
             "type": "array",
             "description": "Tempos para eventuais fontes de massa no espaço confinado.",
-            "items": { "type": "number", "unit": "s" }
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
           },
           "massLiqP": {
             "type": "array",
             "description": "Fonte de massa de líquido produzido no espaço confinado.",
-            "items": { "type": "number", "unit": "kg/s" }
+            "items": {
+              "type": "number",
+              "unit": "kg/s"
+            }
           },
           "massLiqC": {
             "type": "array",
             "description": "Fonte de massa de líquido complementar no espaço confinado.",
-            "items": { "type": "number", "unit": "kg/s" }
+            "items": {
+              "type": "number",
+              "unit": "kg/s"
+            }
           },
           "massGas": {
             "type": "array",
             "description": "Fonte de massa de gás no espaço confinado.",
-            "items": { "type": "number", "unit": "kg/s" }
-          }																
+            "items": {
+              "type": "number",
+              "unit": "kg/s"
+            }
+          },
+          "modoTitulo": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "default": 0,
+            "description": "Define como será calculado o título de gás da corrente bifásica que entra no acessório. 0: título calculado pela relação de equilíbrio termodinâmico entre as fases, com pouca influência do escorregamento e da separação observada na célula; 1: título calculado a partir das frações volumétricas e das condições de pressão e temperatura da célula que contém o acessório; 2: título calculado pela razão entre as vazões mássicas das fases a jusante do acessório (método anteriormente utilizado)."
+          }
         }
       }
     },
@@ -1604,36 +1636,42 @@
       }
     },
     "fonteCalor": {
-  	"type": "array",
-  	"description": "Cada objeto dentro dessa array corresponde a uma fonte de calor posicionada no centro de uma célula do duto. A célula é escolhida como aquela cujo centro está mais próximo do comprimento informado em 'comprimentoMedido'.",
-  	"items": {
-    		"type": "object",
-    		"properties": {
-      			"ativo": {
-        		"type": "boolean",
-        		"description": "Indica se esta fonte de calor será considerada ou não. Se true, será considerada."
-      			},
-      			"id": {
-        			"type": "integer",
-        			"description": "Inteiro identificador da fonte de calor."
-      			},
-      			"comprimentoMedido": {
-        			"type": "number",
-        			"description": "Posição onde se encontra a fonte de calor no duto. Com este valor de comprimento, o código busca a célula cujo centro está mais próximo deste comprimento e posiciona a fonte de calor nesta célula.",
-        			"unit": "m"
-      			},
-      			"tempo": {
-        			"type": "array",
-        			"description": "Vetor com os tempos em que serão cadastradas as variações da fonte de calor nesta posição.",
-        			"items": { "type": "number", "unit": "s" }
-      			},
-      			"calor": {
-        			"type": "array",
-        			"description": "Vetor com os valores da potência da fonte de calor que varia com o tempo. Deve ter a mesma dimensão do vetor 'tempo'. Valores positivos indicam fornecimento de calor ao fluido; valores negativos, remoção.",
-        			"items": { "type": "number", "unit": "kW" }
-      			}
-    		}
-  	}
+      "type": "array",
+      "description": "Cada objeto dentro dessa array corresponde a uma fonte de calor posicionada no centro de uma célula do duto. A célula é escolhida como aquela cujo centro está mais próximo do comprimento informado em 'comprimentoMedido'.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ativo": {
+            "type": "boolean",
+            "description": "Indica se esta fonte de calor será considerada ou não. Se true, será considerada."
+          },
+          "id": {
+            "type": "integer",
+            "description": "Inteiro identificador da fonte de calor."
+          },
+          "comprimentoMedido": {
+            "type": "number",
+            "description": "Posição onde se encontra a fonte de calor no duto. Com este valor de comprimento, o código busca a célula cujo centro está mais próximo deste comprimento e posiciona a fonte de calor nesta célula.",
+            "unit": "m"
+          },
+          "tempo": {
+            "type": "array",
+            "description": "Vetor com os tempos em que serão cadastradas as variações da fonte de calor nesta posição.",
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
+          },
+          "calor": {
+            "type": "array",
+            "description": "Vetor com os valores da potência da fonte de calor que varia com o tempo. Deve ter a mesma dimensão do vetor 'tempo'. Valores positivos indicam fornecimento de calor ao fluido; valores negativos, remoção.",
+            "items": {
+              "type": "number",
+              "unit": "kW"
+            }
+          }
+        }
+      }
     },
     "material": {
       "type": "array",
@@ -2082,6 +2120,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "enterramento": {
+            "type": "number",
+            "unit": "m",
+            "default": 0,
+            "description": "Profundidade de enterramento do duto, medida entre o centro do duto e a superfície do solo. Se não informada (ou igual a zero), considera-se que a linha não é enterrada. Quando o enterramento está ativo, a temperatura ambiente é considerada diretamente como a temperatura da superfície do solo e não se calcula a resistência térmica da convecção externa; portanto, velExterna não é necessária."
+          },
+          "materialEnterramento": {
+            "type": "integer",
+            "description": "Índice do material do solo, correspondente a um elemento do campo material do JSON. Utilizado para obter as propriedades térmicas do solo quando o duto está enterrado."
           }
         }
       }
@@ -2282,6 +2330,16 @@
           "dTdL": {
             "type": "integer",
             "description": "Índice do elemento do vetor dTdL do objeto 'correcao' usado como fator de ajuste para corrigir o gradiente de temperatura no presente duto."
+          },
+          "enterramento": {
+            "type": "number",
+            "unit": "m",
+            "default": 0,
+            "description": "Profundidade de enterramento do duto, medida entre o centro do duto e a superfície do solo. Se não informada (ou igual a zero), considera-se que a linha não é enterrada. Quando o enterramento está ativo, a temperatura ambiente é considerada diretamente como a temperatura da superfície do solo e não se calcula a resistência térmica da convecção externa; portanto, velExterna não é necessária."
+          },
+          "materialEnterramento": {
+            "type": "integer",
+            "description": "Índice do material do solo, correspondente a um elemento do campo material do JSON. Utilizado para obter as propriedades térmicas do solo quando o duto está enterrado."
           }
         }
       }
@@ -2318,10 +2376,11 @@
             "enum": [
               0,
               1,
-              2
+              2,
+              3
             ],
             "default": 1,
-            "description": "Modelo IPR: 0-> IPR linear; 1->Vogel combinada; 2-> Vogel."
+            "description": "Modelo IPR: 0: IPR linear; 1: Vogel combinada; 2: Vogel; 3: Forchheimer. No modelo Forchheimer, que representa uma variação quadrática do drawdown, devem ser informados os vetores aForchheimer, bForchheimer e tempoForchheimer, obrigatoriamente com a mesma dimensão."
           },
           "tempoPressaoEstatica": {
             "type": "array",
@@ -2403,42 +2462,88 @@
               "unit": "(sm3/d)/(kgf/cm2)"
             }
           },
-         "ICV": {
-           "type": "boolean",
-           "default": false,
-           "description": "Indica se a opção ICV (válvula de controle de injeção acoplada à IPR) será utilizada. Quando true, distingue-se a pressão de fundo em frente à ICV e a pressão no anular, que efetivamente define o draw down da IPR. As propriedades tempoICV, abertura, cd, curvaCV, x1 e cv1 passam a ser consideradas."
-         },
-         "tempoICV": {
-           "type": "array",
-           "description": "Instantes de tempo em que são informados os eventos de operação (abertura/fechamento/restrição) da ICV.",
-           "items": { "type": "number", "unit": "s" }
-         },
-         "abertura": {
-           "type": "array",
-           "description": "Abertura da ICV ao longo do tempo (razão entre áreas ou deslocamento da haste, a depender da variável 'curvaCV').",
-           "items": { "type": "number" }
-         },
-         "cd": {
-           "type": "number",
-           "default": 0.84,
-           "description": "Coeficiente de descarga da ICV."
-         },
-         "curvaCV": {
-           "type": "integer",
-           "enum": [0, 1],
-           "default": 0,
-           "description": "Indicativo do significado da curva na variável 'abertura'. Se 0, corresponde às razões entre a área livre da válvula e a área da tubulação ao longo do tempo. Se 1, corresponde ao deslocamento da haste da válvula ao longo do tempo."
-         },
-         "x1": {
-           "type": "array",
-           "description": "Abcissa da curva CV (porcentagem do deslocamento da haste da válvula). Válido para curvaCV = 1.",
-           "items": { "type": "number" }
-         },
-         "cv1": {
-           "type": "array",
-           "description": "Ordenada da curva CV (coeficiente de válvula; capacidade de vazão de válvula para uma unidade de pressão tomando-se como referência a água). Usada para correlacionar deslocamento de haste com abertura de válvula. Válido para curvaCV = 1.",
-           "items": { "type": "number", "unit": "(gal/min)/(psi)" }
-         }
+          "ICV": {
+            "type": "boolean",
+            "default": false,
+            "description": "Indica se a opção ICV (válvula de controle de injeção acoplada à IPR) será utilizada. Quando true, distingue-se a pressão de fundo em frente à ICV e a pressão no anular, que efetivamente define o draw down da IPR. As propriedades tempoICV, abertura, cd, curvaCV, x1 e cv1 passam a ser consideradas."
+          },
+          "tempoICV": {
+            "type": "array",
+            "description": "Instantes de tempo em que são informados os eventos de operação (abertura/fechamento/restrição) da ICV.",
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
+          },
+          "abertura": {
+            "type": "array",
+            "description": "Abertura da ICV ao longo do tempo (razão entre áreas ou deslocamento da haste, a depender da variável 'curvaCV').",
+            "items": {
+              "type": "number"
+            }
+          },
+          "cd": {
+            "type": "number",
+            "default": 0.84,
+            "description": "Coeficiente de descarga da ICV."
+          },
+          "curvaCV": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "Indicativo do significado da curva na variável 'abertura'. Se 0, corresponde às razões entre a área livre da válvula e a área da tubulação ao longo do tempo. Se 1, corresponde ao deslocamento da haste da válvula ao longo do tempo."
+          },
+          "x1": {
+            "type": "array",
+            "description": "Abcissa da curva CV (porcentagem do deslocamento da haste da válvula). Válido para curvaCV = 1.",
+            "items": {
+              "type": "number"
+            }
+          },
+          "cv1": {
+            "type": "array",
+            "description": "Ordenada da curva CV (coeficiente de válvula; capacidade de vazão de válvula para uma unidade de pressão tomando-se como referência a água). Usada para correlacionar deslocamento de haste com abertura de válvula. Válido para curvaCV = 1.",
+            "items": {
+              "type": "number",
+              "unit": "(gal/min)/(psi)"
+            }
+          },
+          "modoTituloInj": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "Define o modo de cálculo do título de gás quando a IPR representa uma condição de injeção bifásica no poço, em particular quando o poço recebe (\"bebe\") os fluidos que se encontram na coluna, como em situações de shut-in. São aceitos os valores 0 e 1; valor padrão: 0. Para 0, assume-se que a corrente bifásica que entra na válvula é dividida, entre a fase gás e a fase líquida, por um título calculado meramente pela relação de equilíbrio termodinâmico destas fases, é um modelo em que se admite pouca influência do escorregamento das fases e da condição de separação observada na célula que abriga o acessório em questão. Para a opção 1, o título é calculado a partir das frações volumétricas e da condição de pressão e temperatura da célula que contém o acessório."
+          },
+          "aForchheimer": {
+            "type": "array",
+            "description": "Vetor com os valores do coeficiente a da correlação de Forchheimer. Deve ter a mesma dimensão que bForchheimer e tempoForchheimer.",
+            "items": {
+              "type": "number",
+              "unit": "(kgf/cm2)^2/(sm3/d)"
+            }
+          },
+          "bForchheimer": {
+            "type": "array",
+            "description": "Vetor com os valores do coeficiente b da correlação de Forchheimer. Deve ter a mesma dimensão que aForchheimer e tempoForchheimer.",
+            "items": {
+              "type": "number",
+              "unit": "(kgf/cm2)^2/(sm3/d)^2"
+            }
+          },
+          "tempoForchheimer": {
+            "type": "array",
+            "description": "Instantes de tempo associados aos coeficientes aForchheimer e bForchheimer. Os três vetores devem ter a mesma dimensão.",
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
+          }
         }
       }
     },
@@ -2543,106 +2648,123 @@
       }
     },
     "multibcs": {
-  	"type": "array",
-  	"description": "Cada objeto dentro desta array corresponde a uma bomba centrífuga submersa (BCS) modelada com marcha estágio a estágio (multibcs). Diferentemente do objeto 'bcs', no qual o cálculo de incremento de pressão e potência é feito de forma direta (multiplicando-se os valores de um estágio pelo número de estágios), no multibcs faz-se uma marcha interna, estágio a estágio, percorrendo todo o conjunto da BCS. Isso permite corrigir, a cada estágio, variáveis como título de gás livre e temperatura do fluido, com eventual impacto na viscosidade e na degradação do head indicado pela curva de bomba (geralmente obtida com água). Permite também definir curvas distintas dentro do conjunto (array 'curva'), o que é útil para BCS com estágios iniciais mais axiais (para manipular altas frações de gás na sucção) seguidos de estágios mais radiais. Ao longo da marcha, é possível calcular o ganho de temperatura devido às ineficiências de cada estágio. Para correntes bifásicas óleo-gás, pode-se desligar o equilíbrio termodinâmico (equilTerm = false), evitando a dissolução do gás no óleo a cada estágio e considerando-a apenas após a marcha.",
-  	"items": {
-    	   "type": "object",
-    	   "properties": {
-      	   	"id": {
-        	   "type": "integer",
-        	   "description": "Inteiro identificador da multibcs."
-      	   	},
-      	   "comprimentoMedido": {
-        	  "type": "number",
-        	  "description": "Comprimento onde a multibcs se encontra no sistema de produção.",
-        	   "unit": "m"
-      	   	},
-      	   	"EficienciaMotor": {
-        	   "type": "number",
-        	   "default": 100,
-        	   "description": "Eficiência do motor.",
-        	   "unit": "%"
-      	   	},
-      	   	"freqref": {
-        	   "type": "number",
-        	   "description": "Frequência de referência em que foram levantadas as curvas do fabricante.",
-        	   "unit": "Hz"
-      	   	},
-      	   	"equilTerm": {
-        	   "type": "boolean",
-        	   "default": true,
-        	   "description": "Indica se há equilíbrio termodinâmico na marcha nos estágios. Se true, a dissolução do gás no óleo é considerada a cada estágio. Se false, o equilíbrio é desligado durante a marcha e a dissolução é considerada apenas após a marcha, quando se lida com correntes bifásicas óleo-gás."
-      	   	},
-      	   	"fracTermMotorEfic": {
-        	   "type": "number",
-        	   "default": 0,
-        	   "description": "Fração de calor do motor da BCS que é transferida para o fluido (afeta o balanço térmico)."
-      	   	},
-      	   	"ativo": {
-        	   "type": "boolean",
-        	   "description": "Indica se a multibcs está ou não ativa."
-      	   	},
-      	   	"tempo": {
-        	   "type": "array",
-        	   "description": "Instantes de tempo em que são definidas as variações de frequência da bomba em uma simulação.",
-        	   "items": { "type": "number", "unit": "s" }
-      	   	},
-      	   	"frequencia": {
-        	   "type": "array",
-        	   "description": "Frequências que são alteradas no tempo ao longo da simulação.",
-        	   "items": { "type": "number", "unit": "Hz" }
-      	   	},
-      	   	"FrequenciaMinima": {
-        	   "type": "number",
-        	   "description": "Frequência mínima de operação da BCS.",
-        	   "unit": "Hz"
-      	   	},
-      	   	"correcHI": {
-        	   "type": "boolean",
-        	   "default": true,
-        	   "description": "Correção da curva devido à degradação do head por meio da norma do Hydraulic Institute."
-      	   	},
-      	   	"curva": {
-        	   "type": "array",
-        	   "description": "Array com as curvas cadastradas dentro do conjunto multibcs. A lógica é que o conjunto seja cadastrado de montante a jusante.",
-        	   "items": {
-          	      "type": "object",
-          	      "properties": {
-            	      	"vazao": {
-              		      "type": "array",
-              		      "description": "Vazões da curva do fabricante.",
-              	      	      "items": { "type": "number", "unit": "BPD" }
-            	      	},
-            	      	"head": {
-              		      "type": "array",
-              		      "description": "Head levantado para a curva do fabricante. O array deve ter a mesma dimensão do array 'vazao'.",
-              		      "items": { "type": "number", "unit": "ft" }
-            	      	},
-            	      	"potencia": {
-              		      "type": "array",
-              		      "description": "Potência levantada para a curva do fabricante. O array deve ter a mesma dimensão do array 'vazao'.",
-              		      "items": { "type": "number", "unit": "hp" }
-            	      	},
-            	      	"eficiencia": {
-              		      "type": "array",
-              		      "description": "Eficiência levantada para a curva do fabricante. O array deve ter a mesma dimensão do array 'vazao'.",
-              		      "items": { "type": "number", "unit": "%" }
-            	      	},
-            	      	"nestag": {
-              		      "type": "integer",
-              		      "description": "Número de estágios deste conjunto da multibcs."
-            	      	},
-            	      	"nestagFab": {
-              		      "type": "integer",
-              		      "default": 1,
-              		      "description": "Número de estágios com que o fabricante levantou a curva da bomba."
-            	      	}
-          	      }
-                   }
-          
-           	}
-           }
+      "type": "array",
+      "description": "Cada objeto dentro desta array corresponde a uma bomba centrífuga submersa (BCS) modelada com marcha estágio a estágio (multibcs). Diferentemente do objeto 'bcs', no qual o cálculo de incremento de pressão e potência é feito de forma direta (multiplicando-se os valores de um estágio pelo número de estágios), no multibcs faz-se uma marcha interna, estágio a estágio, percorrendo todo o conjunto da BCS. Isso permite corrigir, a cada estágio, variáveis como título de gás livre e temperatura do fluido, com eventual impacto na viscosidade e na degradação do head indicado pela curva de bomba (geralmente obtida com água). Permite também definir curvas distintas dentro do conjunto (array 'curva'), o que é útil para BCS com estágios iniciais mais axiais (para manipular altas frações de gás na sucção) seguidos de estágios mais radiais. Ao longo da marcha, é possível calcular o ganho de temperatura devido às ineficiências de cada estágio. Para correntes bifásicas óleo-gás, pode-se desligar o equilíbrio termodinâmico (equilTerm = false), evitando a dissolução do gás no óleo a cada estágio e considerando-a apenas após a marcha.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Inteiro identificador da multibcs."
+          },
+          "comprimentoMedido": {
+            "type": "number",
+            "description": "Comprimento onde a multibcs se encontra no sistema de produção.",
+            "unit": "m"
+          },
+          "EficienciaMotor": {
+            "type": "number",
+            "default": 100,
+            "description": "Eficiência do motor.",
+            "unit": "%"
+          },
+          "freqref": {
+            "type": "number",
+            "description": "Frequência de referência em que foram levantadas as curvas do fabricante.",
+            "unit": "Hz"
+          },
+          "equilTerm": {
+            "type": "boolean",
+            "default": true,
+            "description": "Indica se há equilíbrio termodinâmico na marcha nos estágios. Se true, a dissolução do gás no óleo é considerada a cada estágio. Se false, o equilíbrio é desligado durante a marcha e a dissolução é considerada apenas após a marcha, quando se lida com correntes bifásicas óleo-gás."
+          },
+          "fracTermMotorEfic": {
+            "type": "number",
+            "default": 0,
+            "description": "Fração de calor do motor da BCS que é transferida para o fluido (afeta o balanço térmico)."
+          },
+          "ativo": {
+            "type": "boolean",
+            "description": "Indica se a multibcs está ou não ativa."
+          },
+          "tempo": {
+            "type": "array",
+            "description": "Instantes de tempo em que são definidas as variações de frequência da bomba em uma simulação.",
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
+          },
+          "frequencia": {
+            "type": "array",
+            "description": "Frequências que são alteradas no tempo ao longo da simulação.",
+            "items": {
+              "type": "number",
+              "unit": "Hz"
+            }
+          },
+          "FrequenciaMinima": {
+            "type": "number",
+            "description": "Frequência mínima de operação da BCS.",
+            "unit": "Hz"
+          },
+          "correcHI": {
+            "type": "boolean",
+            "default": true,
+            "description": "Correção da curva devido à degradação do head por meio da norma do Hydraulic Institute."
+          },
+          "curva": {
+            "type": "array",
+            "description": "Array com as curvas cadastradas dentro do conjunto multibcs. A lógica é que o conjunto seja cadastrado de montante a jusante.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "vazao": {
+                  "type": "array",
+                  "description": "Vazões da curva do fabricante.",
+                  "items": {
+                    "type": "number",
+                    "unit": "BPD"
+                  }
+                },
+                "head": {
+                  "type": "array",
+                  "description": "Head levantado para a curva do fabricante. O array deve ter a mesma dimensão do array 'vazao'.",
+                  "items": {
+                    "type": "number",
+                    "unit": "ft"
+                  }
+                },
+                "potencia": {
+                  "type": "array",
+                  "description": "Potência levantada para a curva do fabricante. O array deve ter a mesma dimensão do array 'vazao'.",
+                  "items": {
+                    "type": "number",
+                    "unit": "hp"
+                  }
+                },
+                "eficiencia": {
+                  "type": "array",
+                  "description": "Eficiência levantada para a curva do fabricante. O array deve ter a mesma dimensão do array 'vazao'.",
+                  "items": {
+                    "type": "number",
+                    "unit": "%"
+                  }
+                },
+                "nestag": {
+                  "type": "integer",
+                  "description": "Número de estágios deste conjunto da multibcs."
+                },
+                "nestagFab": {
+                  "type": "integer",
+                  "default": 1,
+                  "description": "Número de estágios com que o fabricante levantou a curva da bomba."
+                }
+              }
+            }
+          }
         }
+      }
     },
     "bombaVolumetrica": {
       "type": "array",
@@ -2808,9 +2930,18 @@
             "type": "number",
             "unit": "(gal/min)/(psi)"
           }
+        },
+        "modoTitulo": {
+          "type": "integer",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "default": 0,
+          "description": "Define como será calculado o título de gás da corrente bifásica que entra no acessório. 0: título calculado pela relação de equilíbrio termodinâmico entre as fases, com pouca influência do escorregamento e da separação observada na célula; 1: título calculado a partir das frações volumétricas e das condições de pressão e temperatura da célula que contém o acessório; 2: título calculado pela razão entre as vazões mássicas das fases a jusante do acessório (método anteriormente utilizado)."
         }
       },
-
       "caixaValvula": {
         "type": "boolean",
         "default": false,
@@ -2846,22 +2977,32 @@
       "aberturaMon": {
         "type": "array",
         "description": "Série de abertura da válvula hipotética a montante da caixa de válvula.",
-        "items": { "type": "number" }
+        "items": {
+          "type": "number"
+        }
       },
       "tempoAberturaMon": {
         "type": "array",
         "description": "Tempo de abertura da válvula hipotética a montante.",
-        "items": { "type": "number", "unit": "s" }
+        "items": {
+          "type": "number",
+          "unit": "s"
+        }
       },
       "aberturaJus": {
         "type": "array",
         "description": "Série de abertura da válvula hipotética a jusante da caixa de válvula.",
-        "items": { "type": "number" }
+        "items": {
+          "type": "number"
+        }
       },
       "tempoAberturaJus": {
         "type": "array",
         "description": "Tempo de abertura da válvula hipotética a jusante.",
-        "items": { "type": "number", "unit": "s" }
+        "items": {
+          "type": "number",
+          "unit": "s"
+        }
       },
       "temperaturaFonte": {
         "type": "number",
@@ -2871,22 +3012,34 @@
       "tempoFonte": {
         "type": "array",
         "description": "Tempos para eventuais fontes de massa no espaço confinado.",
-        "items": { "type": "number", "unit": "s" }
+        "items": {
+          "type": "number",
+          "unit": "s"
+        }
       },
       "massLiqP": {
         "type": "array",
         "description": "Fonte de massa de líquido produzido no espaço confinado.",
-        "items": { "type": "number", "unit": "kg/s" }
+        "items": {
+          "type": "number",
+          "unit": "kg/s"
+        }
       },
       "massLiqC": {
         "type": "array",
         "description": "Fonte de massa de líquido complementar no espaço confinado.",
-        "items": { "type": "number", "unit": "kg/s" }
+        "items": {
+          "type": "number",
+          "unit": "kg/s"
+        }
       },
       "massGas": {
         "type": "array",
         "description": "Fonte de massa de gás no espaço confinado.",
-        "items": { "type": "number", "unit": "kg/s" }
+        "items": {
+          "type": "number",
+          "unit": "kg/s"
+        }
       }
     },
     "master2": {
@@ -3074,6 +3227,15 @@
             "type": "number",
             "description": "Comprimento do ponto a montante da recirculação. Válido quando recircula = true.",
             "unit": "m"
+          },
+          "modoTitulo": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "Seleciona o modo de cálculo do título de gás para a corrente bifásica que entra na fonte de pressão. São aceitos os valores 0 e 1; valor padrão: 0. Para 0, assume-se que a corrente bifásica que entra na fontePressao é dividida, entre a fase gás e a fase líquida, por um título calculado meramente pela relação de equilíbrio termodinâmico destas fases, é um modelo em que se admite pouca influência do escorregamento das fases e da condição de separação observada na célula que abriga o acessório. Para a opção 1, o título é calculado a partir das frações volumétricas e da condição de pressão e temperatura da célula que contém o acessório"
           }
         }
       }
@@ -3191,6 +3353,16 @@
           "items": {
             "type": "number"
           }
+        },
+        "modoTitulo": {
+          "type": "integer",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "default": 1,
+          "description": "Define como será calculado o título de gás da corrente bifásica que entra no acessório. 0: título calculado pela relação de equilíbrio termodinâmico entre as fases, com pouca influência do escorregamento e da separação observada na célula; 1: título calculado a partir das frações volumétricas e das condições de pressão e temperatura da célula que contém o acessório; 2: título calculado pela razão entre as vazões mássicas das fases a jusante do acessório (método anteriormente utilizado)."
         }
       }
     },
@@ -3402,7 +3574,7 @@
         "viscosidadeLiquido": {
           "type": "boolean",
           "description": "Viscosidade do líquido (cP)."
-        },        
+        },
         "viscosidadeOleoMorto": {
           "type": "boolean",
           "default": false,
@@ -4467,31 +4639,34 @@
       }
     },
     "detalheCelulaUnitaria": {
-  		"type": "array",
-  		"description": "Cada objeto dentro dessa array corresponde a um detalhamento de célula unitária de golfada hidrodinâmica (conjunto bolha + pistão de líquido) em uma posição do duto. Não se confunde com golfadas de longo período induzidas por terreno (golfadas severas). Utiliza-se os valores médios de escoamento na posição solicitada (velocidade superficial de gás e líquido, pressão, temperatura e fração de vazio) e, com modelos padrões de células unitárias, obtém-se um possível detalhamento da golfada hidrodinâmica que eventualmente esteja passando por esta posição. A célula é escolhida como aquela cujo centro está mais próximo do comprimento informado em 'comprimentoMedido'.",
-  		"items": {
-    			"type": "object",
-    			"properties": {
-      				"ativo": {
-        			"type": "boolean",
-        			"description": "Indica se deve ser feito o detalhamento da célula unitária na posição indicada. Se true, será feito o detalhamento."
-      				},
-      				"id": {
-        				"type": "integer",
-        				"description": "Inteiro identificador do detalhamento."
-      				},
-      				"comprimentoMedido": {
-        				"type": "number",
-        				"description": "Posição onde será feito o detalhamento da célula unitária no duto. Com este valor de comprimento, o código busca a célula cujo centro está mais próximo deste comprimento e faz o detalhamento de célula unitária nesta célula.",
-        				"unit": "m"
-      				},
-      				"tempoImpres": {
-        				"type": "array",
-        				"description": "Série de tempos que indica em que momentos este detalhamento de célula unitária será feito e registrado. Como são muitas informações, não é viável registrar o detalhamento a todo passo de tempo; o usuário escolhe os momentos de impressão. A cada momento de impressão, é gravado um arquivo do tipo .dat com o padrão de nome 'relatCelUnit-Pos-<posição da célula>Tempo-<momento em que foi gravado>.dat'.",
-        				"items": { "type": "number", "unit": "s" }
-      				}
-    			}
-  		}
+      "type": "array",
+      "description": "Cada objeto dentro dessa array corresponde a um detalhamento de célula unitária de golfada hidrodinâmica (conjunto bolha + pistão de líquido) em uma posição do duto. Não se confunde com golfadas de longo período induzidas por terreno (golfadas severas). Utiliza-se os valores médios de escoamento na posição solicitada (velocidade superficial de gás e líquido, pressão, temperatura e fração de vazio) e, com modelos padrões de células unitárias, obtém-se um possível detalhamento da golfada hidrodinâmica que eventualmente esteja passando por esta posição. A célula é escolhida como aquela cujo centro está mais próximo do comprimento informado em 'comprimentoMedido'.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ativo": {
+            "type": "boolean",
+            "description": "Indica se deve ser feito o detalhamento da célula unitária na posição indicada. Se true, será feito o detalhamento."
+          },
+          "id": {
+            "type": "integer",
+            "description": "Inteiro identificador do detalhamento."
+          },
+          "comprimentoMedido": {
+            "type": "number",
+            "description": "Posição onde será feito o detalhamento da célula unitária no duto. Com este valor de comprimento, o código busca a célula cujo centro está mais próximo deste comprimento e faz o detalhamento de célula unitária nesta célula.",
+            "unit": "m"
+          },
+          "tempoImpres": {
+            "type": "array",
+            "description": "Série de tempos que indica em que momentos este detalhamento de célula unitária será feito e registrado. Como são muitas informações, não é viável registrar o detalhamento a todo passo de tempo; o usuário escolhe os momentos de impressão. A cada momento de impressão, é gravado um arquivo do tipo .dat com o padrão de nome 'relatCelUnit-Pos-<posição da célula>Tempo-<momento em que foi gravado>.dat'.",
+            "items": {
+              "type": "number",
+              "unit": "s"
+            }
+          }
+        }
+      }
     },
     "intermitenciaSevera": {
       "type": "array",

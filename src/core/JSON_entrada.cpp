@@ -1070,6 +1070,8 @@ JSON_entrada_valvula_Item::JSON_entrada_valvula_Item(){
 	contents["ambiente"] = make_shared<JSON_entrada_valvula_Item_ambiente>();
 	contents["velAmbiente"] = make_shared<JSON_entrada_valvula_Item_velAmbiente>();
 	contents["tempAmbiente"] = make_shared<JSON_entrada_valvula_Item_tempAmbiente>();
+	contents["enterramento"] = make_shared<JSON_entrada_valvula_Item_enterramento>();
+	contents["materialEnterramento"] = make_shared<JSON_entrada_valvula_Item_materialEnterramento>();
 	contents["indFluido"] = make_shared<JSON_entrada_valvula_Item_indFluido>();
 	contents["aberturaMon"] = make_shared<JSON_entrada_valvula_Item_aberturaMon>();
 	contents["tempoAberturaMon"] = make_shared<JSON_entrada_valvula_Item_tempoAberturaMon>();
@@ -1081,6 +1083,8 @@ JSON_entrada_valvula_Item::JSON_entrada_valvula_Item(){
 	contents["massGas"] = make_shared<JSON_entrada_valvula_Item_massGas>();
 	contents["massLiqC"] = make_shared<JSON_entrada_valvula_Item_massLiqC>();
 	contents["tempoFonte"] = make_shared<JSON_entrada_valvula_Item_tempoFonte>();
+
+	contents["modoTitulo"] = make_shared<JSON_entrada_valvula_Item_modoTitulo>();
 }
 
 JSON_entrada_valvula_Item_ativo& JSON_entrada_valvula_Item::ativo(){
@@ -1155,6 +1159,14 @@ JSON_entrada_valvula_Item_tempAmbiente& JSON_entrada_valvula_Item::tempAmbiente(
 	return static_cast<JSON_entrada_valvula_Item_tempAmbiente&>(*contents["tempAmbiente"].get());
 }
 
+JSON_entrada_valvula_Item_enterramento& JSON_entrada_valvula_Item::enterramento(){
+	return static_cast<JSON_entrada_valvula_Item_enterramento&>(*contents["enterramento"].get());
+}
+
+JSON_entrada_valvula_Item_materialEnterramento& JSON_entrada_valvula_Item::materialEnterramento(){
+	return static_cast<JSON_entrada_valvula_Item_materialEnterramento&>(*contents["materialEnterramento"].get());
+}
+
 JSON_entrada_valvula_Item_indFluido& JSON_entrada_valvula_Item::indFluido(){
 	return static_cast<JSON_entrada_valvula_Item_indFluido&>(*contents["indFluido"].get());
 }
@@ -1193,6 +1205,10 @@ JSON_entrada_valvula_Item_massLiqC& JSON_entrada_valvula_Item::massLiqC(){
 
 JSON_entrada_valvula_Item_tempoFonte& JSON_entrada_valvula_Item::tempoFonte(){
 	return static_cast<JSON_entrada_valvula_Item_tempoFonte&>(*contents["tempoFonte"].get());
+}
+
+JSON_entrada_valvula_Item_modoTitulo& JSON_entrada_valvula_Item::modoTitulo(){
+	return static_cast<JSON_entrada_valvula_Item_modoTitulo&>(*contents["modoTitulo"].get());
 }
 
 JSON_entrada_fonteLiquido_Item::JSON_entrada_fonteLiquido_Item(){
@@ -1767,6 +1783,8 @@ JSON_entrada_dutosProducao_Item::JSON_entrada_dutosProducao_Item(){
 	contents["id"] = make_shared<JSON_entrada_dutosProducao_Item_id>();
 	contents["correlacaoMR2"] = make_shared<JSON_entrada_dutosProducao_Item_correlacaoMR2>();
 	contents["angulo"] = make_shared<JSON_entrada_dutosProducao_Item_angulo>();
+	contents["enterramento"] = make_shared<JSON_entrada_dutosProducao_Item_enterramento>();
+	contents["materialEnterramento"] = make_shared<JSON_entrada_dutosProducao_Item_materialEnterramento>();
 	contents["idCorte"] = make_shared<JSON_entrada_dutosProducao_Item_idCorte>();
 	contents["idFormacao"] = make_shared<JSON_entrada_dutosProducao_Item_idFormacao>();
 	contents["ambienteExterno"] = make_shared<JSON_entrada_dutosProducao_Item_ambienteExterno>();
@@ -1801,6 +1819,14 @@ JSON_entrada_dutosProducao_Item_id& JSON_entrada_dutosProducao_Item::id(){
 
 JSON_entrada_dutosProducao_Item_angulo& JSON_entrada_dutosProducao_Item::angulo(){
 	return static_cast<JSON_entrada_dutosProducao_Item_angulo&>(*contents["angulo"].get());
+}
+
+JSON_entrada_dutosProducao_Item_enterramento& JSON_entrada_dutosProducao_Item::enterramento(){
+	return static_cast<JSON_entrada_dutosProducao_Item_enterramento&>(*contents["enterramento"].get());
+}
+
+JSON_entrada_dutosProducao_Item_materialEnterramento& JSON_entrada_dutosProducao_Item::materialEnterramento(){
+	return static_cast<JSON_entrada_dutosProducao_Item_materialEnterramento&>(*contents["materialEnterramento"].get());
 }
 
 JSON_entrada_dutosProducao_Item_correlacaoMR2& JSON_entrada_dutosProducao_Item::correlacaoMR2(){
@@ -2019,6 +2045,8 @@ JSON_entrada_dutosServico_Item::JSON_entrada_dutosServico_Item(){
 	contents["ativo"] = make_shared<JSON_entrada_dutosServico_Item_ativo>();
 	contents["id"] = make_shared<JSON_entrada_dutosServico_Item_id>();
 	contents["angulo"] = make_shared<JSON_entrada_dutosServico_Item_angulo>();
+	contents["enterramento"] = make_shared<JSON_entrada_dutosServico_Item_enterramento>();
+	contents["materialEnterramento"] = make_shared<JSON_entrada_dutosServico_Item_materialEnterramento>();
 	contents["idCorte"] = make_shared<JSON_entrada_dutosServico_Item_idCorte>();
 	contents["idFormacao"] = make_shared<JSON_entrada_dutosServico_Item_idFormacao>();
 	contents["ambienteExterno"] = make_shared<JSON_entrada_dutosServico_Item_ambienteExterno>();
@@ -2047,6 +2075,14 @@ JSON_entrada_dutosServico_Item_id& JSON_entrada_dutosServico_Item::id(){
 
 JSON_entrada_dutosServico_Item_angulo& JSON_entrada_dutosServico_Item::angulo(){
 	return static_cast<JSON_entrada_dutosServico_Item_angulo&>(*contents["angulo"].get());
+}
+
+JSON_entrada_dutosServico_Item_enterramento& JSON_entrada_dutosServico_Item::enterramento(){
+	return static_cast<JSON_entrada_dutosServico_Item_enterramento&>(*contents["enterramento"].get());
+}
+
+JSON_entrada_dutosServico_Item_materialEnterramento& JSON_entrada_dutosServico_Item::materialEnterramento(){
+	return static_cast<JSON_entrada_dutosServico_Item_materialEnterramento&>(*contents["materialEnterramento"].get());
 }
 
 JSON_entrada_dutosServico_Item_idCorte& JSON_entrada_dutosServico_Item::idCorte(){
@@ -2265,6 +2301,10 @@ JSON_entrada_ipr_Item::JSON_entrada_ipr_Item(){
 	contents["tempoii"] = make_shared<JSON_entrada_ipr_Item_tempoii>();
 	contents["indFluidoPro"] = make_shared<JSON_entrada_ipr_Item_indFluidoPro>();
 	contents["indiFluidoPro"] = make_shared<JSON_entrada_ipr_Item_indiFluidoPro>();
+	contents["modoTituloInj"] = make_shared<JSON_entrada_ipr_Item_modoTituloInj>();
+	contents["aForchheimer"] = make_shared<JSON_entrada_ipr_Item_aForchheimer>();
+	contents["bForchheimer"] = make_shared<JSON_entrada_ipr_Item_aForchheimer>();
+	contents["tempoForchheimer"] = make_shared<JSON_entrada_ipr_Item_tempoForchheimer>();
 	//////////////////////////////////////////////////////////////////////////////////////
 	contents["ICV"] = make_shared<JSON_entrada_ipr_Item_ICV>();
 	contents["curvaCV"] = make_shared<JSON_entrada_ipr_Item_curvaCV>();
@@ -2338,6 +2378,22 @@ JSON_entrada_ipr_Item_indFluidoPro& JSON_entrada_ipr_Item::indFluidoPro(){
 
 JSON_entrada_ipr_Item_indiFluidoPro& JSON_entrada_ipr_Item::indiFluidoPro(){
 	return static_cast<JSON_entrada_ipr_Item_indiFluidoPro&>(*contents["indiFluidoPro"].get());
+}
+
+JSON_entrada_ipr_Item_modoTituloInj& JSON_entrada_ipr_Item::modoTituloInj(){
+	return static_cast<JSON_entrada_ipr_Item_modoTituloInj&>(*contents["modoTituloInj"].get());
+}
+
+JSON_entrada_ipr_Item_aForchheimer& JSON_entrada_ipr_Item::aForchheimer(){
+	return static_cast<JSON_entrada_ipr_Item_aForchheimer&>(*contents["aForchheimer"].get());
+}
+
+JSON_entrada_ipr_Item_bForchheimer& JSON_entrada_ipr_Item::bForchheimer(){
+	return static_cast<JSON_entrada_ipr_Item_bForchheimer&>(*contents["bForchheimer"].get());
+}
+
+JSON_entrada_ipr_Item_tempoForchheimer& JSON_entrada_ipr_Item::tempoForchheimer(){
+	return static_cast<JSON_entrada_ipr_Item_tempoForchheimer&>(*contents["tempoForchheimer"].get());
 }
 /////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -2714,6 +2770,8 @@ JSON_entrada_master1::JSON_entrada_master1(){
 	contents["ambiente"] = make_shared<JSON_entrada_master1_ambiente>();
 	contents["velAmbiente"] = make_shared<JSON_entrada_master1_velAmbiente>();
 	contents["tempAmbiente"] = make_shared<JSON_entrada_master1_tempAmbiente>();
+	contents["enterramento"] = make_shared<JSON_entrada_master1_enterramento>();
+	contents["materialEnterramento"] = make_shared<JSON_entrada_master1_materialEnterramento>();
 	contents["indFluido"] = make_shared<JSON_entrada_master1_indFluido>();
 	contents["aberturaMon"] = make_shared<JSON_entrada_master1_aberturaMon>();
 	contents["tempoAberturaMon"] = make_shared<JSON_entrada_master1_tempoAberturaMon>();
@@ -2724,6 +2782,7 @@ JSON_entrada_master1::JSON_entrada_master1(){
 	contents["massGas"] = make_shared<JSON_entrada_master1_massGas>();
 	contents["massLiqC"] = make_shared<JSON_entrada_master1_massLiqC>();
 	contents["tempoFonte"] = make_shared<JSON_entrada_master1_tempoFonte>();
+	contents["modoTitulo"] = make_shared<JSON_entrada_master1_modoTitulo>();
 }
 
 JSON_entrada_master1_ativo& JSON_entrada_master1::ativo(){
@@ -2794,6 +2853,14 @@ JSON_entrada_master1_tempAmbiente& JSON_entrada_master1::tempAmbiente(){
 	return static_cast<JSON_entrada_master1_tempAmbiente&>(*contents["tempAmbiente"].get());
 }
 
+JSON_entrada_master1_enterramento& JSON_entrada_master1::enterramento(){
+	return static_cast<JSON_entrada_master1_enterramento&>(*contents["enterramento"].get());
+}
+
+JSON_entrada_master1_materialEnterramento& JSON_entrada_master1::materialEnterramento(){
+	return static_cast<JSON_entrada_master1_materialEnterramento&>(*contents["materialEnterramento"].get());
+}
+
 JSON_entrada_master1_indFluido& JSON_entrada_master1::indFluido(){
 	return static_cast<JSON_entrada_master1_indFluido&>(*contents["indFluido"].get());
 }
@@ -2834,6 +2901,10 @@ JSON_entrada_master1_tempoFonte& JSON_entrada_master1::tempoFonte(){
 	return static_cast<JSON_entrada_master1_tempoFonte&>(*contents["tempoFonte"].get());
 }
 
+JSON_entrada_master1_modoTitulo& JSON_entrada_master1::modoTitulo(){
+	return static_cast<JSON_entrada_master1_modoTitulo&>(*contents["modoTitulo"].get());
+}
+
 JSON_entrada_master2::JSON_entrada_master2(){
 	contents["ativo"] = make_shared<JSON_entrada_master2_ativo>();
 	contents["comprimentoMedido"] = make_shared<JSON_entrada_master2_comprimentoMedido>();
@@ -2848,6 +2919,8 @@ JSON_entrada_master2::JSON_entrada_master2(){
 	contents["ambiente"] = make_shared<JSON_entrada_master2_ambiente>();
 	contents["velAmbiente"] = make_shared<JSON_entrada_master2_velAmbiente>();
 	contents["tempAmbiente"] = make_shared<JSON_entrada_master2_tempAmbiente>();
+	contents["enterramento"] = make_shared<JSON_entrada_master2_enterramento>();
+	contents["materialEnterramento"] = make_shared<JSON_entrada_master2_materialEnterramento>();
 	contents["indFluido"] = make_shared<JSON_entrada_master2_indFluido>();
 	contents["aberturaMon"] = make_shared<JSON_entrada_master2_aberturaMon>();
 	contents["tempoAberturaMon"] = make_shared<JSON_entrada_master2_tempoAberturaMon>();
@@ -2901,6 +2974,14 @@ JSON_entrada_master2_velAmbiente& JSON_entrada_master2::velAmbiente(){
 
 JSON_entrada_master2_tempAmbiente& JSON_entrada_master2::tempAmbiente(){
 	return static_cast<JSON_entrada_master2_tempAmbiente&>(*contents["tempAmbiente"].get());
+}
+
+JSON_entrada_master2_enterramento& JSON_entrada_master2::enterramento(){
+	return static_cast<JSON_entrada_master2_enterramento&>(*contents["enterramento"].get());
+}
+
+JSON_entrada_master2_materialEnterramento& JSON_entrada_master2::materialEnterramento(){
+	return static_cast<JSON_entrada_master2_materialEnterramento&>(*contents["materialEnterramento"].get());
 }
 
 JSON_entrada_master2_indFluido& JSON_entrada_master2::indFluido(){
@@ -2985,6 +3066,7 @@ JSON_entrada_fontePressao_Item::JSON_entrada_fontePressao_Item(){
 	contents["check"] = make_shared<JSON_entrada_fontePressao_Item_check>();
 	contents["tempoChk"] = make_shared<JSON_entrada_fontePressao_Item_tempoChk>();
 	contents["ambGas"] = make_shared<JSON_entrada_fontePressao_Item_ambGas>();
+	contents["modoTitulo"] = make_shared<JSON_entrada_fontePressao_Item_modoTitulo>();
 }
 
 JSON_entrada_fontePressao_Item_ativo& JSON_entrada_fontePressao_Item::ativo(){
@@ -3041,6 +3123,10 @@ JSON_entrada_fontePressao_Item_tempo& JSON_entrada_fontePressao_Item::tempo(){
 
 JSON_entrada_fontePressao_Item_tipoFluido& JSON_entrada_fontePressao_Item::tipoFluido(){
 	return static_cast<JSON_entrada_fontePressao_Item_tipoFluido&>(*contents["tipoFluido"].get());
+}
+
+JSON_entrada_fontePressao_Item_modoTitulo& JSON_entrada_fontePressao_Item::modoTitulo(){
+	return static_cast<JSON_entrada_fontePressao_Item_modoTitulo&>(*contents["modoTitulo"].get());
 }
 
 JSON_entrada_fontePressao_Item_indiFluidoPro& JSON_entrada_fontePressao_Item::indiFluidoPro(){
@@ -4380,6 +4466,7 @@ JSON_entrada_chokeSup::JSON_entrada_chokeSup(){
 	contents["abertura"] = make_shared<JSON_entrada_chokeSup_abertura>();
 	contents["coeficienteDescarga"] = make_shared<JSON_entrada_chokeSup_coeficienteDescarga>();
 	contents["modelo"] = make_shared<JSON_entrada_chokeSup_modelo>();
+	contents["modoTitulo"] = make_shared<JSON_entrada_chokeSup_modoTitulo>();
 	contents["x1"] = make_shared<JSON_entrada_chokeSup_x1>();
 	contents["cv1"] = make_shared<JSON_entrada_chokeSup_cv1>();
 }
@@ -4410,6 +4497,10 @@ JSON_entrada_chokeSup_coeficienteDescarga& JSON_entrada_chokeSup::coeficienteDes
 
 JSON_entrada_chokeSup_modelo& JSON_entrada_chokeSup::modelo(){
 	return static_cast<JSON_entrada_chokeSup_modelo&>(*contents["modelo"].get());
+}
+
+JSON_entrada_chokeSup_modoTitulo& JSON_entrada_chokeSup::modoTitulo(){
+	return static_cast<JSON_entrada_chokeSup_modoTitulo&>(*contents["modoTitulo"].get());
 }
 
 JSON_entrada_chokeSup_x1& JSON_entrada_chokeSup::x1(){

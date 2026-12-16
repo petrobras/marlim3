@@ -62,7 +62,7 @@ multiBomCentSub::multiBomCentSub(int vnBCS ,BomCentSub* BCStemp ,int* nestagParc
        }
 }
 multiBomCentSub::multiBomCentSub(const multiBomCentSub& bombaantiga){
-//construtor de c�pia
+//construtor de cópia
 	nBCS=bombaantiga.nBCS;
 	equilTerm=bombaantiga.equilTerm;
 	if(nBCS>0){
@@ -86,7 +86,7 @@ multiBomCentSub::multiBomCentSub(const multiBomCentSub& bombaantiga){
 
     	dpB=bombaantiga.dpB;
     	potB=bombaantiga.potB;
-    	potBT=bombaantiga.dpB;
+    	potBT=bombaantiga.potBT;
     	potTermo=bombaantiga.potTermo;
        }
        else{
@@ -138,7 +138,7 @@ multiBomCentSub& multiBomCentSub::operator =(const multiBomCentSub& bombaantiga)
 
 			    	dpB=bombaantiga.dpB;
 			    	potB=bombaantiga.potB;
-			    	potBT=bombaantiga.dpB;
+			    	potBT=bombaantiga.potBT;
 			    	potTermo=bombaantiga.potTermo;
 			  }
 			  else{
@@ -174,6 +174,7 @@ void multiBomCentSub::marchaMultiBcs(double vazG, double vazL, double pres, doub
     double vismis;
     dpB=0.;
     double vpotB=0.;
+    potB=0.;
     potBT=0.;
     double coefdxT;
     double vazLIni=vazL;

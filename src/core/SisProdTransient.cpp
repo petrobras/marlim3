@@ -293,7 +293,8 @@ void writeTrends(const TransientSolveState &state, const TransientDependencies &
 
 void writeScreenOutput(const TransientSolveState &state, const chrono::steady_clock::time_point &begin, const chrono::steady_clock::time_point &end) {
     if (state.step.arq.saidaTela == 1) {
-        cout << state.step.kSP << "  " << (*state.step.vg1dSP).lixo5 << " " << state.step.dt;
+        cout << state.step.kSP << "  " << (*state.step.vg1dSP).lixo5 << " " << state.step.dt << " "
+             << state.step.titVerifica;
         for (int i = 0; i < state.step.arq.ntela; i++) {
             int posic = state.step.arq.tela[i].posic;
             if (state.step.arq.tela[i].col == 1) {
@@ -1014,27 +1015,44 @@ void preparePigFaceFractions(const TransientStepState &state) {
     }
 }
 
-double currentOutletGasMassFraction(const TransientStepState &state, double alfSup,
-                                    double massgas, double masentrada, double romix) {
+double surfaceChokeGasMassFraction(const TransientStepState &state, double alfSup, double betSup,
+                                   double massgas, double masentrada, const OutletDensities &densities,
+                                   double propertyPressure, double chokeInletPressure) {
+    const Cel &outlet = state.celula[state.ncel];
     double tit;
-    if ((massgas >= 0 && state.celula[state.ncel - 1].MliqiniR <= 0) || (massgas < 0 && state.celula[state.ncel - 1].MliqiniR == 0))
+    if (state.chokeSup.modoTitulo == 2) {
+        if ((massgas >= 0 && state.celula[state.ncel - 1].MliqiniR <= 0) || (massgas < 0 && state.celula[state.ncel - 1].MliqiniR == 0))
+            tit = 1.;
+        else if (massgas <= 0 && state.celula[state.ncel - 1].MliqiniR > 0)
+            tit = 0.;
+        else if (masentrada < 0) {
+            tit = 1.;
+        } else if (fabs(masentrada) < 1e-15)
+            tit = inSituGasMassFraction(outlet, alfSup, propertyPressure, densities.romix);
+        else
+            tit = flowQuality(massgas, masentrada);
+        if (tit == 0 && alfSup > 0.05)
+            tit = inSituGasMassFraction(outlet, alfSup, propertyPressure, densities.romix);
+    } else if (state.chokeSup.modoTitulo == 1) {
+        tit = inSituGasMassFraction(outlet, alfSup, propertyPressure, densities.romix);
+    } else if (alfSup > 1. - 1e-9) {
         tit = 1.;
-    else if (massgas <= 0 && state.celula[state.ncel - 1].MliqiniR > 0)
+    } else if (alfSup < 1e-9) {
         tit = 0.;
-    else if (masentrada < 0) {
-        tit = 1.;
-    } else if (fabs(masentrada) < 1e-15)
-        tit = inSituGasMassFraction(state.celula[state.ncel], alfSup, state.celula[state.ncel].pres, romix);
-    else
-        tit = flowQuality(massgas, masentrada);
+    } else {
+        double titBeta = (1 - betSup) * densities.rholp / densities.rholmix;
+        double titH = outlet.flui.FracMassHidra(propertyPressure, outlet.temp);
+        if (titBeta > 1e-9) {
+            tit = titH / (titH + (1. - titH) / titBeta);
+        } else {
+            tit = alfSup * outlet.flui.MasEspGas(propertyPressure, outlet.temp);
+            tit = tit / (tit + (1 - alfSup) * densities.rholc);
+        }
+    }
     if (tit > 1)
         tit = 1;
-    if (state.presfim < state.pGSup) {
+    if (chokeInletPressure < state.pGSup)
         tit = 1.;
-    }
-
-    if (tit == 0 && alfSup > 0.05)
-        tit = inSituGasMassFraction(state.celula[state.ncel], alfSup, state.celula[state.ncel].pres, romix);
     return tit;
 }
 
@@ -1434,7 +1452,7 @@ void supplyAbsentGasProperties(ProFlu &flui, const std::pair<double, int> (&titV
 void supplyAbsentLiquidProperties(ProFlu &flui, const std::pair<double, int> (&titVec)[4]) {
     if(titVec[3].first>1.-1e-3){
         int busca=2;
-        while(busca>=0 && titVec[busca].first>1.+1e-3)busca--;
+        while(busca>=0 && titVec[busca].first>1.-1e-3)busca--;
         if(busca>=0){
             const int jtroca = titVec[busca].second / 2;
             const int ktroca = titVec[busca].second % 2;
@@ -1805,7 +1823,9 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
     double rholmix = (1 - betSup) * rholp + betSup * rholc;
     double romix = alfSup * state.celula[state.ncel].rgC + (1 - alfSup) * rholmix;
 
-    double tit = currentOutletGasMassFraction(state, alfSup, massgas, masentrada, romix);
+    double tit = surfaceChokeGasMassFraction(state, alfSup, betSup, massgas, masentrada,
+                                             {rholp, rholc, rholmix, romix}, state.celula[state.ncel].pres,
+                                             state.presfim);
 
     romix = tit * (1. / state.celula[state.ncel].rgC) + (1 - tit) * (1. / rholmix);
     romix = 1 / romix;
@@ -1817,7 +1837,7 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
 
     double ypres = state.pGSup / state.presfim;
     if (surfaceChokeIsOpen(state) && ypres < 1.) {
-        double cplM = (1. - betSup) * state.celula[state.ncel].flui.CalorLiq(state.presfim, tESup) -
+        double cplM = (1. - betSup) * state.celula[state.ncel].flui.CalorLiq(state.presfim, tESup) +
                       betSup * state.celula[state.ncel].fluicol.CalorLiq(state.presfim, tESup);
         double jtlM = (1. - betSup) * state.celula[state.ncel].flui.JTL(state.presfim, tESup) - betSup / rholc;
         double cpg = state.celula[state.ncel].flui.CalorGas(state.presfim, tESup);
@@ -1847,8 +1867,16 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
     double sinal2 = 1.;
     pmon = state.presfim * 1.0001;
     ypres = state.pGSup / pmon;
+
+    double rholp2 = state.celula[state.ncel].flui.MasEspLiq(pmon, state.celula[state.ncel].temp);
+    double rholc2 = state.celula[state.ncel].fluicol.MasEspFlu(pmon, state.celula[state.ncel].temp);
+    double rholmix2 = (1 - betSup) * rholp2 + betSup * rholc2;
+    double romix2 = alfSup * state.celula[state.ncel].flui.MasEspGasComp(pmon, state.celula[state.ncel].temp) +
+                    (1 - alfSup) * rholmix2;
+    double tit2 = surfaceChokeGasMassFraction(state, alfSup, betSup, massgas, masentrada,
+                                              {rholp2, rholc2, rholmix2, romix2}, pmon, pmon);
     if (ypres > 1.) {
-        tit = 1;
+        tit2 = 1;
         pmon = state.pGSup;
         ypres = 1. / ypres;
         if (state.arq.chkv == 0)
@@ -1857,9 +1885,9 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
             sinal2 = 0.;
     }
 
-    double masChk2 = state.chokeSup.vazmassSachd(ypres, pmon, tESup, alfSup, betSup, tit, state.celula[state.ncel - 1].flui,
+    double masChk2 = state.chokeSup.vazmassSachd(ypres, pmon, tESup, alfSup, betSup, tit2, state.celula[state.ncel - 1].flui,
                                            state.celula[state.ncel - 1].fluicol);
-    double maxSup2 = state.chokeSup.vazmaxSachd(pmon, tESup, alfSup, betSup, tit, state.celula[state.ncel - 1].flui,
+    double maxSup2 = state.chokeSup.vazmaxSachd(pmon, tESup, alfSup, betSup, tit2, state.celula[state.ncel - 1].flui,
                                           state.celula[state.ncel - 1].fluicol);
 
     if (tit <= 0.01 || fabs(ypres) > fabs(state.chokeSup.razpres)) {
@@ -1867,7 +1895,6 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
     }
     if (surfaceChokeIsShut(state))
         maxSup2 = 0.;
-    double dmaxsup = (sinal2 * maxSup2 - sinal * maxSup) / (state.presfim * 0.0001);
 
     double masliq;
     double masgas;
@@ -1908,9 +1935,15 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
             masliq = sinal * maxSup * (1. - tit);
             masgas = sinal * maxSup * tit;
 
-            state.celula[state.ncel].DmasschokeG = -1 * (1. - tit) * dmaxsup;
-            state.celula[state.ncel].DmasschokeL = -1 * tit * ((1 - betSup) * rholp / rholmix) * dmaxsup;
-            state.celula[state.ncel].DmasschokeC = -1 * tit * (betSup * rholc / rholmix) * dmaxsup;
+            // Derivatives of the choke phase flows with pressure, by a finite difference
+            // between the current pressure and pmon.
+            state.celula[state.ncel].DmasschokeG = -1. * (tit2 * sinal2 * maxSup2 - tit * sinal * maxSup) / (state.presfim * 0.0001);
+            state.celula[state.ncel].DmasschokeL = -1. * ((1. - tit2) * ((1 - betSup) * rholp2 / rholmix2) * sinal2 * maxSup2 -
+                                                          (1. - tit) * ((1 - betSup) * rholp2 / rholmix) * sinal * maxSup) /
+                                                   (state.presfim * 0.0001);
+            state.celula[state.ncel].DmasschokeC = -1. * ((1. - tit2) * (betSup * rholc2 / rholmix2) * sinal2 * maxSup2 -
+                                                          (1. - tit) * (betSup * rholc / rholmix) * sinal * maxSup) /
+                                                   (state.presfim * 0.0001);
 
             state.masChkSup = 1;
             if (state.masChkSup != masChkSup0)
@@ -1946,6 +1979,7 @@ void applyOutletPressureCondition(const TransientStepState &state, [[maybe_unuse
         state.celula[state.ncel].fontemassLR = -sinal * (state.celula[state.ncel - 1].MliqiniR + state.celula[state.ncel].fontemassCR);
         state.celula[state.ncel].fontemassGR = -sinal * (state.celula[state.ncel - 1].MR - state.celula[state.ncel - 1].MliqiniR);
     }
+    state.titVerifica = tit;
 }
 
 void applyOutletBufferCondition(const TransientStepState &state, double titRev, double alfRev, double betRev) {
@@ -1955,30 +1989,13 @@ void applyOutletBufferCondition(const TransientStepState &state, double titRev, 
     double betSup = state.celula[state.ncel].bet;
 
     double masentrada = state.celula[state.ncel - 1].MRBuf;
-    double massgas = state.celula[state.ncel - 1].MRBuf - state.celula[state.ncel - 1].MliqiniRBuf;
 
     double rholp = state.celula[state.ncel].flui.MasEspLiq(state.celula[state.ncel].presBuf, state.celula[state.ncel].temp);
     double rholc = state.celula[state.ncel].fluicol.MasEspFlu(state.celula[state.ncel].presBuf, state.celula[state.ncel].temp);
     double rholmix = (1 - betSup) * rholp + betSup * rholc;
     double romix = alfSup * state.celula[state.ncel].flui.MasEspGas(state.celula[state.ncel].presBuf, state.celula[state.ncel].temp) + (1 - alfSup) * rholmix;
 
-    double tit;
-    if (massgas > 0 && state.celula[state.ncel - 1].MliqiniRBuf < 0)
-        tit = 1.;
-    else if (massgas <= 0 && state.celula[state.ncel - 1].MliqiniRBuf >= 0)
-        tit = 0.;
-    else if (masentrada < 0) {
-        if ((*state.vg1dSP).chaverede == 0 || state.noextremo == 1)
-            tit = 1.;
-        else {
-            tit = titRev;
-            alfSup = alfRev;
-            betSup = betRev;
-        }
-    } else if (fabs(masentrada) < 1e-15)
-        tit = inSituGasMassFraction(state.celula[state.ncel], alfSup, state.celula[state.ncel].presBuf, romix);
-    else
-        tit = flowQuality(massgas, masentrada);
+    double tit = inSituGasMassFraction(state.celula[state.ncel], alfSup, state.celula[state.ncel].presBuf, romix);
     if (tit > 1)
         tit = 1;
     if (state.celula[state.ncel].presBuf < state.pGSup) {
@@ -2303,33 +2320,51 @@ void restartFractionEvolution(const TransientStepState &state, const gaslift::Ga
 
 void evolveFractions(const TransientStepState &state, double alfrev, [[maybe_unused]] double betrev, [[maybe_unused]] int ciclo) {
 
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int i = 0; i < state.ncel; i++) {
-        state.celula[i].avancalf(state.reinicia, state.ncel);
+        try {
+            state.celula[i].avancalf(state.reinicia, state.ncel);
+        } catch (...) {
+            capturaOmp.guarda();
+        }
     }
+    capturaOmp.relanca();
     if (state.ncel >= 0) {
         updateOutletVoidFraction(state, state.ncel, alfrev);
+        if (state.celula[state.ncel].alf < 0.01 && state.aberto == 0)
+            state.celula[state.ncel].alf = 0.01;
     }
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int i = 0; i < state.ncel; i++) {
-        state.celula[i].avancbet(state.reinicia, state.ncel);
+        try {
+            state.celula[i].avancbet(state.reinicia, state.ncel);
+        } catch (...) {
+            capturaOmp.guarda();
+        }
     }
+    capturaOmp.relanca();
     if (state.ncel >= 0) {
         updateOutletComplementaryFraction(state, state.ncel);
     }
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int i = 0; i <= state.ncel; i++) {
-        if (i < state.ncel && state.celula[i].estadoPig == 1) {
-            state.celula[i].avancPig(state.reinicia);
-            state.celula[i].avancalfPig();
-            state.celula[i].avancbetPig();
-        } else {
-            state.celula[i].alfPigE = state.celula[i].alf;
-            state.celula[i].betPigE = state.celula[i].bet;
-            state.celula[i].alfPigD = state.celula[i].alf;
-            state.celula[i].betPigD = state.celula[i].bet;
+        try {
+            if (i < state.ncel && state.celula[i].estadoPig == 1) {
+                state.celula[i].avancPig(state.reinicia);
+                state.celula[i].avancalfPig();
+                state.celula[i].avancbetPig();
+            } else {
+                state.celula[i].alfPigE = state.celula[i].alf;
+                state.celula[i].betPigE = state.celula[i].bet;
+                state.celula[i].alfPigD = state.celula[i].alf;
+                state.celula[i].betPigD = state.celula[i].bet;
+            }
+        } catch (...) {
+            capturaOmp.guarda();
         }
     }
+    capturaOmp.relanca();
     for (int i = 0; i <= state.ncel; i++) {
         if (state.celula[i].correrGlobHol == 1) {
             if (state.celula[i].reiniciaAlf < 0 || state.celula[i].reiniciaBet < 0 || state.celula[i].reiniciaPig < 0)
@@ -2382,17 +2417,23 @@ void updatePig(const TransientStepState &state) {
 }
 
 void solvePressureVolumeCoupling(const TransientStepState &state, int vexpli, int ciclo) {
-#pragma omp parallel for default(none) shared(state) firstprivate(ciclo, vexpli) schedule(static) num_threads((*state.vg1dSP).ntrd)
+    CapturaExcecao capturaOmp;
+#pragma omp parallel for default(none) shared(state, capturaOmp) firstprivate(ciclo, vexpli) schedule(static) num_threads((*state.vg1dSP).ntrd)
     for (int i = 0; i <= state.ncel; i++) {
-        state.celula[i].GeraLocal(state.presfim, state.masChkSup, state.ncel, state.arq.master1.razareaativ, state.presE, state.tempE, state.titE, state.betaE, ciclo,
-                            state.modeloCompleto, state.noextremo, state.arq.corrigeContSep, state.chokeSup.AreaGarg, vexpli);
-        for (int j = 0; j < 6; j++) {
-            state.productionMatrix[2 * i][j - 3] = state.celula[i].local[0][j];
-            state.productionMatrix[2 * i + 1][j - 3] = state.celula[i].local[1][j];
+        try {
+            state.celula[i].GeraLocal(state.presfim, state.masChkSup, state.ncel, state.arq.master1.razareaativ, state.presE, state.tempE, state.titE, state.betaE, ciclo,
+                                state.modeloCompleto, state.noextremo, state.arq.corrigeContSep, state.chokeSup.AreaGarg, vexpli);
+            for (int j = 0; j < 6; j++) {
+                state.productionMatrix[2 * i][j - 3] = state.celula[i].local[0][j];
+                state.productionMatrix[2 * i + 1][j - 3] = state.celula[i].local[1][j];
+            }
+            state.productionSolution[2 * i] = state.celula[i].TL[0];
+            state.productionSolution[2 * i + 1] = state.celula[i].TL[1];
+        } catch (...) {
+            capturaOmp.guarda();
         }
-        state.productionSolution[2 * i] = state.celula[i].TL[0];
-        state.productionSolution[2 * i + 1] = state.celula[i].TL[1];
     }
+    capturaOmp.relanca();
 
     state.productionMatrix.GaussElimPP(state.productionSolution);
 }
@@ -2497,42 +2538,48 @@ void fillFluidMiniTable(const TransientStepState &state, ProFlu &flui) {
 
 void generateFluidMiniTables(const TransientStepState &state) {
     (*state.vg1dSP).modoTransiente = 0;
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int i = 0; i <= state.ncel; i++) {
-        double delp;
-        double delt;
-        delp = 0.5 * state.celula[i].pres;
-        if (delp > state.arq.miniTabDp)
-            delp = state.arq.miniTabDp;
-        if (delp < 5) {
-            state.celula[i].flui.miniTabDin.pmax = state.celula[i].pres + 5.;
-            state.celula[i].flui.miniTabDin.pmin = state.celula[i].pres - delp;
-            if (state.celula[i].flui.miniTabDin.pmin < 0.9)
-                state.celula[i].flui.miniTabDin.pmin = 0.9;
-        } else {
-            state.celula[i].flui.miniTabDin.pmax = state.celula[i].pres + delp;
-            state.celula[i].flui.miniTabDin.pmin = state.celula[i].pres - delp;
-        }
-        delt = state.arq.miniTabDt;
-        state.celula[i].flui.miniTabDin.tmax = state.celula[i].temp + delt;
-        state.celula[i].flui.miniTabDin.tmin = state.celula[i].temp - delt;
-        if(state.arq.miniTabAtraso > 0)fillFluidMiniTable(state, state.celula[i].flui);
-        if (state.celula[i].acsr.tipo == kAccessoryGasInjection) {
-            refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.injg.FluidoPro);
-        } else if (state.celula[i].acsr.tipo == kAccessoryLiquidInjection) {
-            refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.injl.FluidoPro);
-        } else if (state.celula[i].acsr.tipo == kAccessoryInflowPerformance) {
-            refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.ipr.FluidoPro);
-        } else if (state.celula[i].acsr.tipo == kAccessoryRadialPorous) {
-            if(state.arq.miniTabAtraso > 0)state.celula[i].acsr.radialPoro.geraMiniTabFlu();
-        } else if (state.celula[i].acsr.tipo == kAccessoryPorous2D) {
-            if(state.arq.miniTabAtraso > 0)state.celula[i].acsr.poroso2D.geraMiniTabFlu();
-        } else if (state.celula[i].acsr.tipo == kAccessoryLeak) {
-            refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.fontechk.fluidoP);
-        } else if (state.celula[i].acsr.tipo == kAccessoryMultipleSource) {
-            refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.injm.FluidoPro);
+        try {
+            double delp;
+            double delt;
+            delp = 0.5 * state.celula[i].pres;
+            if (delp > state.arq.miniTabDp)
+                delp = state.arq.miniTabDp;
+            if (delp < 5) {
+                state.celula[i].flui.miniTabDin.pmax = state.celula[i].pres + 5.;
+                state.celula[i].flui.miniTabDin.pmin = state.celula[i].pres - delp;
+                if (state.celula[i].flui.miniTabDin.pmin < 0.9)
+                    state.celula[i].flui.miniTabDin.pmin = 0.9;
+            } else {
+                state.celula[i].flui.miniTabDin.pmax = state.celula[i].pres + delp;
+                state.celula[i].flui.miniTabDin.pmin = state.celula[i].pres - delp;
+            }
+            delt = state.arq.miniTabDt;
+            state.celula[i].flui.miniTabDin.tmax = state.celula[i].temp + delt;
+            state.celula[i].flui.miniTabDin.tmin = state.celula[i].temp - delt;
+            if(state.arq.miniTabAtraso > 0)fillFluidMiniTable(state, state.celula[i].flui);
+            if (state.celula[i].acsr.tipo == kAccessoryGasInjection) {
+                refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.injg.FluidoPro);
+            } else if (state.celula[i].acsr.tipo == kAccessoryLiquidInjection) {
+                refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.injl.FluidoPro);
+            } else if (state.celula[i].acsr.tipo == kAccessoryInflowPerformance) {
+                refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.ipr.FluidoPro);
+            } else if (state.celula[i].acsr.tipo == kAccessoryRadialPorous) {
+                if(state.arq.miniTabAtraso > 0)state.celula[i].acsr.radialPoro.geraMiniTabFlu();
+            } else if (state.celula[i].acsr.tipo == kAccessoryPorous2D) {
+                if(state.arq.miniTabAtraso > 0)state.celula[i].acsr.poroso2D.geraMiniTabFlu();
+            } else if (state.celula[i].acsr.tipo == kAccessoryLeak) {
+                refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.fontechk.fluidoP);
+            } else if (state.celula[i].acsr.tipo == kAccessoryMultipleSource) {
+                refreshAccessoryFluidMiniTable(state, i, state.celula[i].acsr.injm.FluidoPro);
+            }
+        } catch (...) {
+            capturaOmp.guarda();
         }
     }
+    capturaOmp.relanca();
     (*state.vg1dSP).modoTransiente = 1;
 }
 
@@ -2586,6 +2633,7 @@ void storePreviousFractionsAndMovePigs(const TransientStepState &state) {
 
     for (int i = 0; i <= state.ncel; i++) {
         state.celula[i].estadoPigini = state.celula[i].estadoPig;
+        state.celula[i].dalfdt = (state.celula[i].alf - state.celula[i].alfini) / state.celula[i].dt;
         state.celula[i].alfini = state.celula[i].alf;
         if (i > 0)
             state.celula[i - 1].alfRini = state.celula[i].alfini;
@@ -2643,32 +2691,38 @@ void cacheCellAndFaceDensities(const TransientStepState &state) {
     state.celula[0].migC = state.celula[0].flui.ViscGas(state.celula[0].pres, state.celula[0].temp);
     state.celula[0].micC = state.celula[0].fluicol.VisFlu(state.celula[0].pres, state.celula[0].temp);
 
+    CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*state.vg1dSP).ntrd)
     for (int i = 1; i <= state.ncel; i++) {
-        double p;
-        double t;
-        p = state.celula[i].pres;
-        t = state.celula[i].temp;
-        state.celula[i].rpC = state.celula[i].flui.MasEspLiq(p, t);
-        state.celula[i].rgC = state.celula[i].flui.MasEspGas(p, t);
-        state.celula[i].rcC = state.celula[i].fluicol.MasEspFlu(p, t);
+        try {
+            double p;
+            double t;
+            p = state.celula[i].pres;
+            t = state.celula[i].temp;
+            state.celula[i].rpC = state.celula[i].flui.MasEspLiq(p, t);
+            state.celula[i].rgC = state.celula[i].flui.MasEspGas(p, t);
+            state.celula[i].rcC = state.celula[i].fluicol.MasEspFlu(p, t);
 
-        state.celula[i].mipC = state.celula[i].flui.ViscOleo(p, t);
-        state.celula[i].migC = state.celula[i].flui.ViscGas(p, t);
-        state.celula[i].micC = state.celula[i].fluicol.VisFlu(p, t);
+            state.celula[i].mipC = state.celula[i].flui.ViscOleo(p, t);
+            state.celula[i].migC = state.celula[i].flui.ViscGas(p, t);
+            state.celula[i].micC = state.celula[i].fluicol.VisFlu(p, t);
 
-        double tmed = state.celula[i - 1].temp;
-        if (state.celula[i].VTemper < 0.)
-            tmed = state.celula[i].temp;
-        ProFlu flu;
-        if (state.celula[i].QL < 0.)
-            flu = state.celula[i].flui;
-        else
-            flu = state.celula[i - 1].flui;
-        state.celula[i].rpCi = flu.MasEspLiq(state.celula[i].presaux, tmed);
-        state.celula[i].rgCi = flu.MasEspGas(state.celula[i].presaux, tmed);
-        state.celula[i].rcCi = state.celula[i].fluicol.MasEspFlu(state.celula[i].presaux, tmed);
+            double tmed = state.celula[i - 1].temp;
+            if (state.celula[i].VTemper < 0.)
+                tmed = state.celula[i].temp;
+            ProFlu flu;
+            if (state.celula[i].QL < 0.)
+                flu = state.celula[i].flui;
+            else
+                flu = state.celula[i - 1].flui;
+            state.celula[i].rpCi = flu.MasEspLiq(state.celula[i].presaux, tmed);
+            state.celula[i].rgCi = flu.MasEspGas(state.celula[i].presaux, tmed);
+            state.celula[i].rcCi = state.celula[i].fluicol.MasEspFlu(state.celula[i].presaux, tmed);
+        } catch (...) {
+            capturaOmp.guarda();
+        }
     }
+    capturaOmp.relanca();
     for (int i = 1; i <= state.ncel; i++) {
 
         state.celula[i - 1].rpR = state.celula[i].rpC;

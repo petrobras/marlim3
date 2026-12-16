@@ -95,6 +95,8 @@ double reducedSolutionGasRatio(double pres, double temp, double bubblePressure, 
     double a3 = C0 * pow(Deng, C1) * pow(API, C2) * pow(TFa, C3) * pow(pbtemp, C4);
 
     double Rsr = a1 * pow(pr, a2) + (1. - a1) * pow(pr, a3);
+    if (Rsr < 0.)
+        return 0.;
     if ((pres * 0.9678411) * 14.69595 > pbtemp)
         return 1.;
     return Rsr;
@@ -358,7 +360,7 @@ void SProd::buildProductionCells(double *compfonte, int *posicfonte, int nfontes
 void SProd::configureInletSourcesAndAccessories(int nfontes) {
     if (celula[0].acsr.tipo != kAccessoryNone && arq.ConContEntrada == 1) {
         // RN-302: The inlet has both a pressure boundary condition and a mass source. Report a warning.
-        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                    "Foi escolhida uma condicao de contorno de pressao no inicio da tubulacao e foi colocada uma fonte de massa neste inicio, isto pode causar inconsistencias",
                    "", "");
     }
@@ -366,10 +368,12 @@ void SProd::configureInletSourcesAndAccessories(int nfontes) {
                                   celula[0].acsr.tipo == kAccessoryNone;
     if (needsInletSource) {
         if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede == 0)) {
-            NumError("O simulador pede calculo de permanente com condicao de vazao na entrada, mas sem nenhuma fonte na entrada");
-        }
-        if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede > 0) ||
-            arq.CCPres.tit[0] < (1 - (*vg1dSP).localtiny)) {
+            // A zero-rate inlet source allows a steady-state solution when the sources
+            // are away from the start of the line.
+            celula[0].acsr.tipo = kAccessoryMultipleSource;
+            celula[0].acsr.injm = InjMult(0, 0, 0, arq.celp[0].textern, celula[0].flui, celula[0].fluicol);
+        } else if ((arq.ConContEntrada == 0 && nfontes == 0 && (*vg1dSP).chaverede > 0) ||
+                   arq.CCPres.tit[0] < (1 - (*vg1dSP).localtiny)) {
             celula[0].acsr.tipo = inletSourceKind(arq.tipoFluido);
             attachEmptySources(celula[0], celula[0]);
         } else if (nfontes == 0 || arq.ConContEntrada == 1) {
@@ -387,7 +391,7 @@ void SProd::configureInletSourcesAndAccessories(int nfontes) {
             celula[1].acsr.tipo = kAccessoryMultipleSource;
         attachEmptySources(celula[1], celula[0]);
     } else if (bloq == 1) {
-        logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+        logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                    "Foi escolhida uma condicao de bloqueio que afeta este tramo, para que a selecao de fontes seja"
                    "feita corretamente, e necessario que a segunda celula do tramo nao tenha fontes catalogadas",
                    "", "");
@@ -495,7 +499,7 @@ void SProd::validateSetupAndApplyInitialState() {
     if (!hasInletMassSource) {
         if (arq.perm == 0 && arq.ConContEntrada == 0) {
             // RN-300: No source is defined in the first production system cell. Report a warning.
-            logger.log(LOGGER_AVISO, LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+            logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                        "Nao existe nenhuma fonte na primeira celula do sistema de producao, esta nao e a condicao mais adequada para a simulacao transiente, problemas podem ocorrer nesta situacao, embora nao seja impeditivo para o modo",
                        "", "");
         } else {
@@ -666,35 +670,30 @@ void SProd::applyDensityCorrectionsAndInletFluid() {
             celula[i].flui.rDgL = 1.;
             celula[i].flui.PCis = celula[i].flui.PC;
             celula[i].flui.TCis = celula[i].flui.TC;
-            acessorio &source = celula[i].acsr;
-            if (source.tipo == kAccessoryRadialPorous) {
-                source.radialPoro.flup.rDgD = 1.;
-                for (int k = 0; k < source.radialPoro.ncel; k++)
-                    source.radialPoro.celula[k].flup.rDgD = 1.;
-            } else if (source.tipo == kAccessoryPorous2D) {
-                source.poroso2D.dados.flup.rDgD = 1.;
-                for (int k = 0; k < source.poroso2D.dados.transfer.ncel; k++) {
-                    source.poroso2D.dados.transfer.celula[k].flup.rDgD = 1.;
-                    source.poroso2D.dados.transfer.celula[k].flup.rDgL = 1.;
-                }
-                for (int k = 0; k < source.poroso2D.malha.nele; k++) {
-                    source.poroso2D.malha.mlh2d[k].flup.rDgD = 1.;
-                    source.poroso2D.malha.mlh2d[k].flup.rDgL = 1.;
-                }
-            } else {
-                forEachSourceFluid(celula[i], [](ProFlu &fluid) {
-                    fluid.rDgD = 1.;
-                    fluid.rDgL = 1.;
-                });
-            }
+            forEachSourceFluid(celula[i], [](ProFlu &fluid) {
+                fluid.rDgD = 1.;
+                fluid.rDgL = 1.;
+            });
         } else {
             celula[i].flui.razDegD(celula[i].pres, celula[i].temp);
             celula[i].flui.rzDegL(celula[i].pres, celula[i].temp);
             celula[i].flui.PcTcIS();
-            forEachSourceFluid(celula[i], [](ProFlu &fluid, double pres, double temp) {
-                fluid.razDegD(pres, temp);
-                fluid.rzDegL(pres, temp);
-            });
+            // Only the source fluid itself is corrected; the cells inside porous
+            // media keep their ratios, and a radial porous source is not corrected.
+            acessorio &source = celula[i].acsr;
+            ProFlu *sourceFluid = nullptr;
+            if (source.tipo == kAccessoryLiquidInjection)
+                sourceFluid = &source.injl.FluidoPro;
+            else if (source.tipo == kAccessoryInflowPerformance)
+                sourceFluid = &source.ipr.FluidoPro;
+            else if (source.tipo == kAccessoryMultipleSource)
+                sourceFluid = &source.injm.FluidoPro;
+            else if (source.tipo == kAccessoryPorous2D)
+                sourceFluid = &source.poroso2D.dados.flup;
+            if (sourceFluid != nullptr) {
+                sourceFluid->razDegD(celula[i].pres, celula[i].temp);
+                sourceFluid->rzDegL(celula[i].pres, celula[i].temp);
+            }
         }
     }
 
@@ -708,8 +707,10 @@ void SProd::applyDensityCorrectionsAndInletFluid() {
         celula[0].flui = celula[0].acsr.injm.FluidoPro;
     } else if (celula[0].acsr.tipo == kAccessoryRadialPorous) {
         celula[0].flui = celula[0].acsr.radialPoro.flup;
+        celula[0].flui.razDegD(celula[0].pres, celula[0].temp);
     } else if (celula[0].acsr.tipo == kAccessoryPorous2D) {
         celula[0].flui = celula[0].acsr.poroso2D.dados.flup;
+        celula[0].flui.razDegD(celula[0].pres, celula[0].temp);
     }
 }
 
@@ -949,6 +950,6 @@ void SProd::montasistema(double *compfonte, int *posicfonte, int nfontes) {
         // write the log file
         logger.writeOutputLog();
         // end the application
-        exit(EXIT_SUCCESS);
+        exit(logger.codigoSaida());
     }
 }

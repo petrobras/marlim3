@@ -148,6 +148,9 @@ struct TransientStepState {
     /// SProd::transient.tempoaberto -- written.
     int &tempoaberto;
 
+    /// SProd::transient.titVerifica -- written.
+    double &titVerifica;
+
     /// SProd::transient.rightHandSide -- written.
     Vcr<double> &productionSolution;
 

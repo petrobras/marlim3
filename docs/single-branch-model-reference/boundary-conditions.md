@@ -79,6 +79,8 @@ Typical source-based inlet choices:
 - `massSource` for total mass inflow
 - `gasSource` for gas inflow
 
+The first source does not have to be in the first cell. The section between the closed inlet and the first source, for example a sump below the perforations, has no flow in the steady state: it is full of liquid if the first pipe rises or is horizontal, and full of gas if it descends. Before version 3.11.0, such a steady state stopped with FALHA 1003 (`O simulador pede calculo de permanente com condicao de vazao na entrada, mas sem nenhuma fonte na entrada`). See the [simplifiedProduction-rathole demo](https://github.com/petrobras/marlim3/tree/main/demos/simplifiedProduction-rathole).
+
 See [accessories.md](accessories.md) for source configuration.
 
 ---

@@ -211,9 +211,22 @@ void updateOutletComplementaryFraction(const TransientStepState &state, int i);
 /// Prepares inlet and neighboring complementary-liquid fractions after serial pig transfers.
 void preparePigFaceFractions(const TransientStepState &state);
 
-/// Selects the current-state choke gas fraction with its current-flow and in-situ fallbacks.
-double currentOutletGasMassFraction(const TransientStepState &state, double alfSup,
-                                    double massgas, double masentrada, double romix);
+/// Phase densities of the outlet cell at one pressure: oil, collected fluid, their mixture,
+/// and the gas-liquid mixture.
+struct OutletDensities {
+    double rholp;
+    double rholc;
+    double rholmix;
+    double romix;
+};
+
+/// Gas mass fraction entering the surface choke under its quality mode: 2 uses the current
+/// flows with an in-situ fallback, 1 the in-situ fraction, and any other value the free-gas
+/// mass fraction of the mixture. Properties are evaluated at propertyPressure; the result is
+/// 1 when chokeInletPressure is below the separator pressure.
+double surfaceChokeGasMassFraction(const TransientStepState &state, double alfSup, double betSup,
+                                   double massgas, double masentrada, const OutletDensities &densities,
+                                   double propertyPressure, double chokeInletPressure);
 
 /// Tests the current-state liquid-dominated pressure-drop criterion without changing its thresholds.
 bool currentOutletUsesPressureDrop(const TransientStepState &state, double tit,

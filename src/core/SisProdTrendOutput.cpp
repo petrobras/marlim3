@@ -110,7 +110,7 @@ constexpr OptionalColumn<detTRENDG> kGasLineColumns[] = {
     {&detTRENDG::pGargVGL, " Pressao na Garganta VGL (kgf/cm²) ;", " VGL throat pressure (kgf/cm2) ;"},
     {&detTRENDG::tGargVGL, " Temperatura na Garganta VGL (C) ;", " VGL throat temperature (C) ;"},
     {&detTRENDG::velgarg, " Velocidade na VGL (m/s) ;", " Velocity in VGL (m/s) ;"},
-    {&detTRENDG::qVGL, " Vazao volumetrica na VGL (mÂ³/s) ;", " Volumetric flow rate in VGL (m3/s) ;"},
+    {&detTRENDG::qVGL, " Vazao volumetrica na VGL (m³/s) ;", " Volumetric flow rate in VGL (m3/s) ;"},
     {&detTRENDG::reyi, " Reynolds interno (-) ;", " Internal Reynolds (-) ;"},
     {&detTRENDG::reye, " Reynolds externo (-) ;", " External Reynolds (-) ;"},
     {&detTRENDG::grashi, " Grashof interno (-) ;", " Internal Grashof (-) ;"},
