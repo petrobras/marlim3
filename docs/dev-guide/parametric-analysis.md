@@ -187,7 +187,7 @@ The `APara` class ([`LerAP.h`](https://github.com/petrobras/marlim3/blob/main/sr
 ### Construction
 
 ```cpp
-APara analisePara(simulationContext, arquivoAP, ncel, celp, flup, bcs, multiBcs, fonteg);
+APara analisePara(vg1dSP, arquivoAP, ncel, celp, flup, bcs, multiBcs, fonteg);
 ```
 
 The constructor calls `lerArq()`, which:

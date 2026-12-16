@@ -538,7 +538,7 @@ After the steady-state solution converges, the transient solver advances the net
 ```
 SolveRedeTrans(malha[], arqRede, ...)
   │
-  │  while networkSimulationTime < networkFinalTime:
+  │  while lixo5R < TmaxR:
   │    │
   │    ├─ Hydrate checks (FA_Hidrato) on each branch
   │    │
@@ -579,7 +579,7 @@ SolveRedeTrans(malha[], arqRede, ...)
   │    ├─ AtualizaPig() per branch      ← advance PIG if active
   │    ├─ WriteSnapShot() at scheduled times (tempsnp[])
   │    │
-  │    └─ networkSimulationTime += dt
+  │    └─ lixo5R += dt
 ```
 
 **Time step**: the global dt is the **minimum** CFL-limited time step across all active branches, applied uniformly to ensure synchronised advancement. `atenuaDtMax()` and `restringeDTporValv()` further constrain the time step.
@@ -769,7 +769,7 @@ where $Q_{gas,i}$ sums over all injection points and drenos. Convergence: $|\tex
 ```
 TransAnel(narq, nfontes, indfonte, indtramo, posicfonte, indAnel, dreno, malha, arqRede)
   │
-  │  while networkSimulationTime < networkFinalTime:
+  │  while lixo5R < TmaxR:
   │    ├─ Hydrate evaluations
   │    ├─ Global CFL-limited dt (min across all branches)
   │    ├─ Update valve/BC for each branch
@@ -838,7 +838,7 @@ $$\frac{|p_P^{n+1} - p_P^n|}{|p_P^n|} + \frac{|p_S^{n+1} - p_S^n|}{|p_S^n|} < 10
 ```
 SolveRedeParalelaTrans(malha[], arqRede, nrede)
   │
-  │  while networkSimulationTime < networkFinalTime:
+  │  while lixo5R < TmaxR:
   │    ├─ Thermal coupling: conectaPrincipal() + fluxcalAcopRedeP
   │    ├─ Hydrate evaluation, CFL dt, valve updates for both branches
   │    │
@@ -880,7 +880,7 @@ RedeInj(malha[], arqRede, ...)
   ├─ chutePresRedeInj() → initial bottom-hole pressure guess
   │
   ├─ while restartRede == 1:
-  │    while norma > 0.001 × (*simulationContext).networkRelaxationFactor:
+  │    while norma > 0.001 × (*vg1dSP).relax:
   │      norma = cicloRedeInj(malha, arqRede, inativo, indativo)
   │
   └─ Print profiles

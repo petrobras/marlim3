@@ -77,7 +77,7 @@ main()
  │
  ├── IF tipoSimulacao == REDE
  │    ├── Rede arqRede(...) → read network JSON
- │    ├── Set fields on the global shared-state struct `SimulationContext` (defined in `SimulationContext.h`): network flags (`networkMode`, `networkTransientEnabled`, `gasLiftRingNetworkEnabled`, `parallelNetworkMode`), branch count (`branchCount`), fluid mode (`networkFluidMode`), final time (`networkFinalTime`)
+ │    ├── Set fields on the global shared-state struct `SimulationContext` (defined in `SimulationContext.h`): network flags (`chaverede`, `chaveredeT`, `chaveAnelGL`, `chaveRedeParalela`), branch count (`narq`), fluid mode (`fluidoRede`), final time (`TmaxR`)
  │    ├── Determine network sub-type:
  │    │    ├── Standard production network (not GL-loop, not parallel, not injection)
  │    │    │    ├── descarteTramo() → mark inactive branches
@@ -136,7 +136,7 @@ main()
  │    │    │    ├── inicializaTransientePoisson()
  │    │    │    └── Sub-cycling loop: transientePoissonDummy() until wall heat flux converges
  │    │    ├── Set RGOMax = 14000 (black-oil dead-oil safety bound)
- │    │    └── Time-stepping loop (while simulationTime < tfinal):
+ │    │    └── Time-stepping loop (while lixo5 < tfinal):
  │    │         ├── SolveTrans() → advance one time step
  │    │         ├── WriteSnapShot() at user-specified times (tempsnp[])
  │    │         └── WriteSnapShot() → final snapshot after loop exits
@@ -405,7 +405,7 @@ After convergence, writes:
 
 #### Transient
 
-The single-branch transient simulation is driven by the `SolveTrans()` loop inside `main()` (see [High-Level Execution Flow](#high-level-execution-flow)). `SolveTrans()` is a method on `SProd` ([`SisProd.cpp`](https://github.com/petrobras/marlim3/blob/main/src/core/SisProd.cpp)) rather than a free function in `Num4Main.cpp`. The transient loop in `main()` initialises cell-level properties, calls `determinaDT()`, and iterates `SolveTrans()` → `WriteSnapShot()` until `simulationTime ≥ tfinal`.
+The single-branch transient simulation is driven by the `SolveTrans()` loop inside `main()` (see [High-Level Execution Flow](#high-level-execution-flow)). `SolveTrans()` is a method on `SProd` ([`SisProd.cpp`](https://github.com/petrobras/marlim3/blob/main/src/core/SisProd.cpp)) rather than a free function in `Num4Main.cpp`. The transient loop in `main()` initialises cell-level properties, calls `determinaDT()`, and iterates `SolveTrans()` → `WriteSnapShot()` until `lixo5 ≥ tfinal`.
 
 ---
 
@@ -648,7 +648,7 @@ where `N = round(porc)` is the snapshot index (percentage or sequence number).
 
 3. **Gas-lift service cells** (if `lingas > 0`) — ~40 fields per gas cell including pressures, velocities, thermal data.
 
-4. **Footer** — simulation time `simulationTime`.
+4. **Footer** — simulation time `lixo5`.
 
 **HISEP mode** (`HISEP == 1`): writes a simplified CSV table (`t ; HL ; slipRatio ; Usg ; Usl ; FlowPattern ; cell`) for flow-pattern analysis.
 
