@@ -8252,6 +8252,31 @@ void registraSequenciaDescartada(int iSeq) {
                    to_string(iSeq));
 }
 
+// Mudanca Rigon: Busca de chute para um caso de solucao permanente a partir de um caso vizinho de indice k
+// da analise parametrica paralelizada:
+// true quando o caso da vizinhanca de indice k ja estar resolvido, o chute podera ser sua pressao de fundo,
+// ou sua vazao de gas ou liquido na entrada da tubulacao, dependendo da condicao de contorno e do tipo
+// de simulacao se dominada por gas ou liquido.
+static bool chuteDaSequenciaAP(int k, const int *indfalha, const double *presFundo, const double *QGFundo,
+                               const double *QLFundo, int conContEntrada, int tipoEntrada, double &valor) {
+    bool resolvida;
+#pragma omp critical(marlim_ap_chute)
+    {
+        resolvida = indfalha[k] == 1;
+        if (resolvida) {
+            if (conContEntrada == 0)
+                valor = presFundo[k];
+            else if (tipoEntrada == 1)
+                valor = QGFundo[k];
+            else if (tipoEntrada == 2)
+                valor = QLFundo[k];
+        }
+        if(isnan(valor))valor=-1;
+    }
+    return resolvida;
+}
+
+
 void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidacaoJson_t validacaoJson, SProd &sistem1) {
     // metodo em que e feita a sequencia de simulacoes de analise parametrica, observando que a analise parametrica e
     // feita apenas para tramos simples.
@@ -8453,6 +8478,7 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
                 sistem2.celula[0].acsr.injg.QGas = vazE;
             }
         }
+        sistem2.indAP=iSeq;
 		#pragma omp critical
 			cout<<"Resolvendo Sequencia "<<iSeq<<" da analise parametrica"<< endl;
 			double chuteSeq1=-1;
@@ -8463,8 +8489,11 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		if(fabs(falha)>(0.9e10) && chute!=-1){
 				falha=SolveTramoSolteiroAP(sistem2);
 		}
+		//mudanca Rigon
+		const int conContEntrada=sistem2.arq.ConContEntrada;
+		const int tipoEntrada=sistem2.celula[0].acsr.tipo;
 		if(iSeq>0 && fabs(falha)>(0.9e10)){
-			if(indfalha[iSeq-1]==1){
+			/*if(indfalha[iSeq-1]==1){
 	    		if(sistem2.arq.ConContEntrada==0)chuteSeq1=presFundo[iSeq-1];
 	    		else{
 	    			if(sistem2.celula[0].acsr.tipo==1)
@@ -8473,10 +8502,13 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 	    				chuteSeq1=QLFundo[iSeq-1];
 	    		}
 	    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1);
-			}
+			}*/
+			//mudanca Rigon
+			if(chuteDaSequenciaAP(iSeq-1, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq1))
+			falha=SolveTramoSolteiroAP(sistem2,chuteSeq1);
 		}
 		if(iSeq<analisePara.nVariaveis-1 && fabs(falha)>(0.9e10)){
-			if(indfalha[iSeq+1]==1){
+			/*if(indfalha[iSeq+1]==1){
 		    	if(sistem2.arq.ConContEntrada==0)chuteSeq2=presFundo[iSeq+1];
 		    	else{
 		    		if(sistem2.celula[0].acsr.tipo==1)
@@ -8485,10 +8517,14 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		    			chuteSeq2=QLFundo[iSeq+1];
 		    	}
 		    	if(chuteSeq2!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq2);
-			}
+			}*/
+			//mudanca Rigon
+			if(chuteDaSequenciaAP(iSeq+1, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq2) &&
+					chuteSeq2!=-1)
+				falha=SolveTramoSolteiroAP(sistem2,chuteSeq2);
 		}
 		if(fabs(falha)>(0.9e10) && iSeq>1){
-			if(indfalha[iSeq-2]==1){
+			/*if(indfalha[iSeq-2]==1){
 		    		if(sistem2.arq.ConContEntrada==0)chuteSeq1b=presFundo[iSeq-2];
 		    		else{
 		    			if(sistem2.celula[0].acsr.tipo==1)
@@ -8497,41 +8533,88 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		    				chuteSeq1b=QLFundo[iSeq-2];
 		    		}
 		    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1b);
-				}
+				}*/
+			//mudanca Rigon
+			if(chuteDaSequenciaAP(iSeq-2, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq1b))
+							falha=SolveTramoSolteiroAP(sistem2,chuteSeq1b);
 		}
 		if(fabs(falha)>(0.9e10)){
-			int testaI=0;
-			while((indfalha[testaI]!=1 || testaI!=iSeq-1 || testaI!=iSeq+1 || testaI!=iSeq-2) &&
-					testaI<analisePara.nVariaveis)testaI++;
-			if(indfalha[testaI]==1){
-		    	if(sistem2.arq.ConContEntrada==0)chuteSeq3=presFundo[testaI];
-		    	else{
-		    		if(sistem2.celula[0].acsr.tipo==1)
-		    			chuteSeq3=QGFundo[testaI];
-		    		else if(sistem2.celula[0].acsr.tipo==2)
-		    			chuteSeq3=QLFundo[testaI];
-		    	}
-		    	if(chuteSeq3!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
+			//mudanca Rigon
+			// como os casos vizinhas da analise parametrica ou nao foram ainda resolvidas, ou, se resolvidas, falaharam na convergencia
+			// parte-se para a busca de algum caso "nao vizinho" que ja tenha sido resolvido e teve sucesso na sua resolucao
+			/*for(int testaI=0;testaI<analisePara.nVariaveis;testaI++){
+				if(testaI==iSeq-1 || testaI==iSeq+1 || testaI==iSeq-2)
+					continue;
+				double chuteBusca=-1;
+				if(chuteDaSequenciaAP(testaI, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteBusca) &&
+				chuteBusca>0){
+						chuteSeq3=chuteBusca;
+						falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
+						break;
+				}
+			}*/
+			if(iSeq>=3){
+				int limMin=iSeq-8;
+				if(limMin<0)limMin=0;
+				for(int testaI=iSeq-3;testaI>=limMin;testaI--){
+					double chuteBusca=-1;
+					if(chuteDaSequenciaAP(testaI, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteBusca) &&
+					chuteBusca>0){
+							chuteSeq3=chuteBusca;
+							falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
+							if(fabs(falha)<(1.0e10))
+								break;
+					}
+				}
+			}
+			if((fabs(falha)>(0.9e10)) && iSeq<analisePara.nVariaveis-3 ){
+				int limMax=iSeq+8;
+				if(limMax>analisePara.nVariaveis)limMax=analisePara.nVariaveis;
+				for(int testaI=iSeq+2;testaI<limMax;testaI++){
+					double chuteBusca=-1;
+					if(chuteDaSequenciaAP(testaI, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteBusca) &&
+					chuteBusca>0){
+							chuteSeq3=chuteBusca;
+							falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
+							if(fabs(falha)<(1.0e10))
+								break;
+					}
+				}
 			}
 		}
 		if(fabs(falha)>1e9){
 			//caso ocorre uma falha nma busca da solucao para um caso da analise parametrica
-			#pragma omp critical
+			#pragma omp critical(marlim_cout)
+			{
 				cout<<"----------------------------- falha no caso "<<iSeq<<" -------------------------------"<<endl;
+			}
 			registraSequenciaDescartada(iSeq);
 		}
 
         if (fabs(falha) < 1e9){
+        	//mudanca Rigon
 			double presSeq=sistem2.celula[0].pres;
 			double tempSeq=sistem2.celula[0].temp;
-            indfalha[iSeq] = 1;
-            resolvido[iSeq]=1;
-            presFundo[iSeq]=presSeq;
-            QGFundo[iSeq]=sistem2.celula[0].QG*86400*sistem1.celula[0].flui.MasEspGas(presSeq, tempSeq)/(sistem2.celula[0].flui.Deng*1.229);
-            QLFundo[iSeq]=sistem2.celula[0].QL*86400*sistem1.celula[0].flui.MasEspLiq(presSeq, tempSeq)/(sistem2.celula[0].flui.MasEspLiq(1.0, 20));
+            //indfalha[iSeq] = 1;
+            //resolvido[iSeq]=1;
+			const double qgSeq=sistem2.celula[0].QG*86400*sistem1.celula[0].flui.MasEspGas(presSeq, tempSeq)/(sistem2.celula[0].flui.Deng*1.229);
+			const double qlSeq=sistem2.celula[0].QL*86400*sistem1.celula[0].flui.MasEspLiq(presSeq, tempSeq)/(sistem2.celula[0].flui.MasEspLiq(1.0, 20));
+			#pragma omp critical(marlim_ap_chute)
+			{
+				presFundo[iSeq]=presSeq;
+            //QGFundo[iSeq]=sistem2.celula[0].QG*86400*sistem1.celula[0].flui.MasEspGas(presSeq, tempSeq)/(sistem2.celula[0].flui.Deng*1.229);
+            //QLFundo[iSeq]=sistem2.celula[0].QL*86400*sistem1.celula[0].flui.MasEspLiq(presSeq, tempSeq)/(sistem2.celula[0].flui.MasEspLiq(1.0, 20));
+				QGFundo[iSeq]=qgSeq;
+                QLFundo[iSeq]=qlSeq;
+                resolvido[iSeq]=1;
+                indfalha[iSeq] = 1;
+          	}
         }
-        else
+        //mudanca Rigon
+        else{
+        	#pragma omp critical(marlim_ap_chute)
             indfalha[iSeq] = -1;
+        }
 
         varSaida tempSaida;
         tempSaida.presIni = sistem2.celula[0].pres;
@@ -9014,6 +9097,7 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
                 sistem1.celula[0].acsr.injg.QGas = vazE;
             }
         }
+        sistem1.indAP=iSeq;
         double chute = -1.;
         cout << "Resolvendo Sequencia " << iSeq << " da analise parametrica" << endl;
         (*sistem1.vg1dSP).sequenciaAP = iSeq;
@@ -11590,7 +11674,9 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
             massLiqC = 0.;
         } else if (malha[iS].celula[0].acsr.tipo == 2) {
             massGas = 0.;
-            double beta = malha[iS].celula[0].acsr.injg.QGas * malha[iS].celula[0].acsr.injl.bet;
+            //mudanca Rigon
+            //double beta = malha[iS].celula[0].acsr.injg.QGas * malha[iS].celula[0].acsr.injl.bet;
+            double beta = malha[iS].celula[0].acsr.injl.bet;
             double rhoP = 141.5 / (131.5 + malha[iS].celula[0].acsr.injl.FluidoPro.API);
             double rhoC = malha[iS].celula[0].acsr.injl.fluidocol.rholStd;
             massLiqP = (1. - beta) * malha[iS].celula[0].acsr.injl.QLiq * rhoP / 86400;
