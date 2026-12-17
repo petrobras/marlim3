@@ -7,7 +7,7 @@
 #include "dados1PoissonAxiSim.h"
 #include "solverPoissonAxiSim.h"
 
-solverPAxiSim::solverPAxiSim(varGlob1D *Vvg1dSP, string nomeArquivoEntrada, double* vresGlob,
+solverPAxiSim::solverPAxiSim(SimulationContext *Vvg1dSP, string nomeArquivoEntrada, double* vresGlob,
                  double* vTint,double* vdiamI
 				 , double* dxCel, int vncel, double* vgeoterm, double vtempProd) :
 				 //dados(nomeArquivoEntrada, vresGlob, vTint, vdiamI,dxCel, vncel,vgeoterm),

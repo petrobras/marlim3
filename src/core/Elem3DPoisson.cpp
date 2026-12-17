@@ -6,7 +6,7 @@
  */
 #include "Elem3DPoisson.h"
 
-elem3dPoisson::elem3dPoisson(varGlob1D *DGP3DV,
+elem3dPoisson::elem3dPoisson(SimulationContext *DGP3DV,
                              eleOBJ velementoUNV, double **xcoor, int **noEle, int *tipo, double *atributo, int nVert, int nele, int nno,
                              int i, double vtemp, double vfluxCal, double vcond, double vcp, double vrho, double vdt) : TL(1), local(1, nVert + 1) {
     DGP3D = DGP3DV;

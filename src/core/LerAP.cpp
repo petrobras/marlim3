@@ -12,7 +12,7 @@ using namespace rapidjson;
 
 int chrisao = 0;
 
-APara::APara(varGlob1D *Vvg1dSP, const string IMPFILE, int vncel, detcelp *vcelp, ProFlu *vflup, detBCS *vbcs, detMultiBCS *vmbcs,
+APara::APara(SimulationContext *Vvg1dSP, const string IMPFILE, int vncel, detcelp *vcelp, ProFlu *vflup, detBCS *vbcs, detMultiBCS *vmbcs,
 		detFONGAS *vfonteg) {
     entrada = IMPFILE;
     vg1dSP = Vvg1dSP;
@@ -139,7 +139,7 @@ APara &APara::operator=(const APara &vAP) {
             delete[] APCondEquiv;
         }
 
-        liberaSequencias();
+        releaseSweepVectors();
 
         entrada = vAP.entrada;
         vg1dSP = vAP.vg1dSP;
@@ -174,7 +174,7 @@ APara &APara::operator=(const APara &vAP) {
     return *this;
 }
 
-void APara::liberaSequencias() {
+void APara::releaseSweepVectors() {
     delete[] sequenciaAP;
     delete[] genericoAP;
     delete[] vecParSerie;
@@ -1840,6 +1840,7 @@ void APara::lerArq() {
         saidaVazLiq = 0;
     }
 }
+
 
 void APara::constroiVecParSerie() {
     int locdim = 0;

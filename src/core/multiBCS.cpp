@@ -6,6 +6,7 @@
  */
 
 #include "multiBCS.h"
+#include "UnitConversions.h"
 
 multiBomCentSub::multiBomCentSub(int vnBCS ,BomCentSub* BCStemp ,int* nestagParcFabtemp ,
 		int* nestagParctemp, double Vfreq, double VeficM,
@@ -221,7 +222,7 @@ void multiBomCentSub::marchaMultiBcs(double vazG, double vazL, double pres, doub
     	flui.razDegD(pres, temp);
     	double razDengL=flui.rDgL;
     	double razDengD=flui.rDgD;
-    	fluiG=ProFlu(flui.vg1dSP, 60, 10000000000000.0, razDengL*flui.Deng, 0., 1., 10., 10.,
+        fluiG=ProFlu(flui.vg1dSP, 60, 10000000000000.0, razDengL*flui.Deng, 0., 1., 10., 10.,
 				50., 50.,0, 0, 0,0, 0, 0,flui.yco2,
 				flui.corrC);
     	fluiL=flui;
@@ -259,7 +260,7 @@ void multiBomCentSub::marchaMultiBcs(double vazG, double vazL, double pres, doub
     		BCSinterno[iCurva].NovaVis(vismis, rhomis, xvaz);
     	    dpB = 0.3048 * BCSinterno[iCurva].Hvis * rhomis * 9.82;
 
-    	    pres+=dpB/98066.5;
+    	    pres+=dpB/units::kPascalPerKgfPerCm2;
 
     	    vpotB = BCSinterno[iCurva].Pvis * 745.7;
     	    potB+=vpotB;

@@ -6,7 +6,7 @@
 #include "MarlimComposicional.h"
 #include "Matriz.h"
 #include "Vetor.h"
-#include "variaveisGlobais1D.h"
+#include "SimulationContext.h"
 #include <algorithm>
 #include <complex>
 #include <fstream>
@@ -209,6 +209,7 @@ class ProFlu {
     double PHI100; // Emulsion-multiplier parameter for the Pal-Rhodes model
     int tabRSPB;   // Indicates whether the Black Oil model uses a solution gas-oil ratio table
     // instead of direct correlation evaluation; 1 -> use table
+    bool awaitingSaturationTable = false; // Livia with the PVTSim RS-Pb table still to be built: RS and PB use Vazquez-Beggs meanwhile
     int flashCompleto; // Selects the PVTSim table model: 1 -> PVTSim table
     // 2 -> compositional model
     int tabelaDinamica;
@@ -319,7 +320,7 @@ class ProFlu {
     // ASTM method
     double bASTM2; // Auxiliary values used to calculate dead-oil viscosity with the
     // ASTM method
-    varGlob1D *vg1dSP;
+    SimulationContext *vg1dSP;
 
     int modoParafina;
     double *oPressurePoints;
@@ -362,20 +363,20 @@ class ProFlu {
     double quadleg(const double x1, const double x2, int tipo, int fase, const double par, const int n) const; // Gaussian quadrature using Legendre polynomials; x1 -> lower limit; x2 -> upper limit
     // n -> number of quadrature points; tipo -> integrate over pressure (1) or temperature (2); fase -> gas (1) or liquid (2); par -> pressure when tipo=2, temperature when tipo=1
 
-    ProFlu(varGlob1D *Vvg1dSP = 0, double vapi = 1, double vrgo = 1, double vdeng = 1, double vbsw = 1,
+    ProFlu(SimulationContext *Vvg1dSP = 0, double vapi = 1, double vrgo = 1, double vdeng = 1, double vbsw = 1,
            double vdenag = 1, double vtempl = 10, double vlvisl = 1,
            double vtemph = 10, double vlvish = 1, int vtipoemul = 0, double vaemul = 0, double vbemul = 0,
            double vPHI100 = 0.765, double vbswCorte = 0, int vtab = 0, double vyco2 = 0, int vcorrC = 0,
            int vcorrSat = 0, int vcorrOM = 0, int vcorrOV = 0, int vcorrOS = 0,
            int vflash = 0, int id = 0, int vnpseudo = 0, double vpcf = 0, double vtcf = 0); // Default constructor
 
-    ProFlu(varGlob1D *Vvg1dSP, const double *const fluido, int vtipoemul,
+    ProFlu(SimulationContext *Vvg1dSP, const double *const fluido, int vtipoemul,
            double vaemul, double vbemul, double vPHI100, double vbswCorte,
            int vtab, double vyco2, int vcorrC, int vcorrSat, int vcorrOM, int vcorrOV, int vcorrOS,
            int vflash,
            int vid, int vnpseudo = 0);
 
-    ProFlu(varGlob1D *Vvg1dSP, const double *const fluido, const double *const astm, int vtipoemul, double vaemul, double vbemul, double vPHI100,
+    ProFlu(SimulationContext *Vvg1dSP, const double *const fluido, const double *const astm, int vtipoemul, double vaemul, double vbemul, double vPHI100,
            double vbswCorte, int vtab, double vyco2, int vcorrC, int vcorrSat,
            int vcorrOM, int vcorrOV, int vcorrOS, int vflash, int vid, int vnpseudo);
     ProFlu(const ProFlu &); // Copy constructor

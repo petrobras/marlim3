@@ -226,7 +226,7 @@ while (t < t_final):
     2. determinaDT(vExpli)        — compute Δt
     3. dtauxCFL = dt              — save CFL-limited Δt for diagnostics
 
-    4. aberturaVal0/Val1          — valve opening/closing schedule
+    4. captureValveAreaRatios    — snapshots before and after boundary updates
     5. BuscaPresInjDesc()         — descent control (if controDesc == 1)
 
     6. solveLinGas()              — advance gas-lift service line

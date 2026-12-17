@@ -294,6 +294,17 @@ option(MARLIM_BUILD_TESTS "Build the C++ unit tests" OFF)
 if(MARLIM_BUILD_TESTS)
     enable_testing()
 
+    add_executable(test_transient_temperature_update
+        ${CMAKE_SOURCE_DIR}/tools/tests/cpp/test_transient_temperature_update.cpp
+    )
+    target_include_directories(test_transient_temperature_update PRIVATE ${INCDIR})
+    add_test(NAME transient_temperature_update COMMAND test_transient_temperature_update)
+
+    add_executable(test_transient_kinetic_boundary
+        ${CMAKE_SOURCE_DIR}/tools/tests/cpp/test_transient_kinetic_boundary.cpp)
+    target_include_directories(test_transient_kinetic_boundary PRIVATE ${INCDIR})
+    add_test(NAME transient_kinetic_boundary COMMAND test_transient_kinetic_boundary)
+
     add_executable(test_inlet_boundary_initialization
         ${CMAKE_SOURCE_DIR}/tools/tests/cpp/test_inlet_boundary_initialization.cpp
     )
@@ -341,6 +352,12 @@ if(MARLIM_BUILD_TESTS)
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
     add_test(NAME friction_factor COMMAND test_friction_factor)
+    add_executable(test_upstream_numerics
+        ${CMAKE_SOURCE_DIR}/tools/tests/cpp/test_upstream_numerics.cpp
+        ${SRCDIR}/Bcsm2.cpp
+    )
+    target_include_directories(test_upstream_numerics PRIVATE ${INCDIR} ${LIBDIR})
+    add_test(NAME upstream_numerics COMMAND test_upstream_numerics)
 
     # Multi-stage ESP regressions on the public MultiESP demo. The engine's C++ sources, without the entry point,
     # go into a static library, so the linker takes only what the test uses. The Fortran sources are compiled here

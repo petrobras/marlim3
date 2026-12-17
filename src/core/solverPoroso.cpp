@@ -23,8 +23,8 @@ solverPoro::solverPoro() : dados(), termolivre(1), matglob(1, 1) {
     precn = 1;
 }
 
-solverPoro::solverPoro(varGlob1D *Vvg1dSP, string nomeArquivoEntrada) : dados(Vvg1dSP, nomeArquivoEntrada), termolivre(dados.nele), matglob(dados.nele, dados.noZero, dados.vecsra, dados.veclm, dados.vecfnz) {
-    vg1dSP = Vvg1dSP;
+solverPoro::solverPoro(SimulationContext *context, string nomeArquivoEntrada) : dados(context, nomeArquivoEntrada), termolivre(dados.nele), matglob(dados.nele, dados.noZero, dados.vecsra, dados.veclm, dados.vecfnz) {
+    vg1dSP = context;
     (*vg1dSP).tempo = 0.;
     malha = malha2dPoro(vg1dSP, dados.xcoor, dados.noEle, dados.tipo, dados.atributo, 3, dados.nele, dados.nno, dados.temp.perm, dados.temp.trans, dados.flup,
                         dados.kRelOA, dados.kRelOG, dados.pcOA, dados.pcGO);

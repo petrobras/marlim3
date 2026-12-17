@@ -77,7 +77,7 @@ main()
  │
  ├── IF tipoSimulacao == REDE
  │    ├── Rede arqRede(...) → read network JSON
- │    ├── Set fields on the global shared-state struct `varGlob1D` (defined in `variaveisGlobais1D.h`): network flags (`chaverede`, `chaveredeT`, `chaveAnelGL`, `chaveRedeParalela`), file count (`narq`), fluid type (`fluidoRede`), max temperature (`TmaxR`)
+ │    ├── Set fields on the global shared-state struct `SimulationContext` (defined in `SimulationContext.h`): network flags (`chaverede`, `chaveredeT`, `chaveAnelGL`, `chaveRedeParalela`), branch count (`narq`), fluid mode (`fluidoRede`), final time (`TmaxR`)
  │    ├── Determine network sub-type:
  │    │    ├── Standard production network (not GL-loop, not parallel, not injection)
  │    │    │    ├── descarteTramo() → mark inactive branches
@@ -764,7 +764,7 @@ The file includes headers organized into the following groups:
 | `Leitura.h` | Input file parsing, enums |
 | `LeituraVapor.h` | Vapor/steam input parsing |
 | `LerAP.h` | Parametric analysis reader |
-| `variaveisGlobais1D.h` | `varGlob1D` — shared simulation state |
+| `SimulationContext.h` | `SimulationContext` — shared simulation state |
 | `Log.h` | `Logger` — structured logging |
 
 ### Fluid Properties

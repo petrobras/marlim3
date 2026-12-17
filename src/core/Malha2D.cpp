@@ -8,7 +8,7 @@
 
 
 malha2dVF::malha2dVF(double** xcoor, int** noEle,int* tipo,double* atributo,int nVert, int neleV, int nno,double vdt, int vperm, int vtrans,
-		varGlob1D* Vvg1dSP,ProFluColVF vflucVF,int vacopD):
+		SimulationContext* Vvg1dSP,ProFluColVF vflucVF,int vacopD):
 	vecSolv(neleV){
 	nele=neleV;
 	vg1dSP=Vvg1dSP;

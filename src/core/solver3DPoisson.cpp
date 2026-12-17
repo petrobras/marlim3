@@ -6,7 +6,7 @@
  */
 #include "solver3DPoisson.h"
 
-solverP3D::solverP3D(string nomeArquivoEntrada, varGlob1D *DGP3DV, int nacopV, vector<DadosGeo> &dutoAux,
+solverP3D::solverP3D(string nomeArquivoEntrada, SimulationContext *DGP3DV, int nacopV, vector<DadosGeo> &dutoAux,
                      double hi, double he, double ti) : dados(nomeArquivoEntrada), termolivre(dados.nele), matglob(dados.nele, dados.noZero, dados.vecsra, dados.veclm, dados.vecfnz) {
     nacop = nacopV;
     itera = 0;

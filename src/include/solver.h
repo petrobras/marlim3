@@ -26,7 +26,7 @@
 #include "rapidjson/schema.h"
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
-#include "variaveisGlobais1D.h"
+#include "SimulationContext.h"
 #include <algorithm>
 #include <chrono>
 #include <ctime>
@@ -85,7 +85,7 @@ class solv2D {
     detInterFace interface;
     int unv;
     int nthrdLocal;
-    varGlob1D *vg1dSP;
+    SimulationContext *vg1dSP;
     int solverMat;
     int rankLU;
     int colore;
@@ -120,7 +120,7 @@ class solv2D {
         acopD=0;
         velPreParada=0.;
     };
-    solv2D(string vnomeArquivoEntrada, string vnomeArquivoLog, varGlob1D *Vvg1dSP = 0) {
+    solv2D(string vnomeArquivoEntrada, string vnomeArquivoLog, SimulationContext *Vvg1dSP = 0) {
         nomeArquivoEntrada = vnomeArquivoEntrada;
         nomeArquivoLog = vnomeArquivoLog;
         flucVF = ProFluColVF();

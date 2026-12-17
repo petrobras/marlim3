@@ -7,7 +7,7 @@
 #include "Malha2DPoissonAxiSim.h"
 
 
-malha2dAxiSim::malha2dAxiSim(varGlob1D* Vvg1dSP,double** xcoor, int** noEle,int* tipo,
+malha2dAxiSim::malha2dAxiSim(SimulationContext* Vvg1dSP,double** xcoor, int** noEle,int* tipo,
 		double* atributo,int nVert, int neleV, int nno, int vperm, int vtrans, int vacopD):
 	vecSolv(neleV){
 	nele=neleV;

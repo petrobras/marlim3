@@ -16,7 +16,7 @@
 #include "celRad-Simples.h"
 #include "estruturaTabDin.h"
 #include "estruturasPoroso.h"
-#include "variaveisGlobais1D.h"
+#include "SimulationContext.h"
 
 // Simulation output report stream
 extern ofstream arqRelatorioPerfis;
@@ -170,12 +170,12 @@ class PorosRadSimp {
     int ntabDin;
 
     double AguaLivreFrac;
-    varGlob1D *vg1dSP;
+    SimulationContext *vg1dSP;
 
     double raioFim;
 
     PorosRadSimp();
-    PorosRadSimp(string nomeArquivoEntrada, varGlob1D *Vvg1dSP = 0);
+    PorosRadSimp(string nomeArquivoEntrada, SimulationContext *Vvg1dSP = 0);
     PorosRadSimp(const PorosRadSimp &); // Copy constructor
     PorosRadSimp &operator=(const PorosRadSimp &);
     ~PorosRadSimp() {

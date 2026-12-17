@@ -32,6 +32,7 @@
 #include "PropFluColVF.h"
 #include "PropVapor.h"
 #include "SisProd.h"
+#include "SisProdConstants.h"
 #include "TrocaCalor.h"
 #include "Vetor.h"
 #include "acessorios.h"
@@ -57,12 +58,16 @@
 #include "solver3DPoisson.h"
 #include "solverPoisson.h"
 #include "solverPoroso.h"
-#include "variaveisGlobais1D.h"
+#include "SimulationContext.h"
 #include "versao.h"
+#include "RunInfo.h"
+#include "UnitConversions.h"
 #include <ctime>
 #include <fstream>
 #include <iostream>
 #include <math.h>
+#include <memory>
+#include <span>
 #include <omp.h>
 #include <signal.h>
 #include <sstream>
@@ -657,40 +662,40 @@ void WriteSnapShot(SProd &sis, double porc = 10, int tramo = -1) {
                 */
         rst << "variavel de Sistema de Escoamento= " << " -> ";
         rst << sis.presfim << " ; ";
-        rst << sis.pGSup << " ; ";
+        rst << sis.gasLift.pGSup << " ; ";
         rst << sis.masChkSup << " ; ";
         rst << sis.temperatura << " ; ";
-        rst << sis.ncelGas << " ; ";
-        rst << sis.presiniG << " ; ";
-        rst << sis.tempiniG << " ; ";
-        rst << sis.massfonte << " ; ";
-        rst << sis.mult << " ; ";
-        rst << sis.presMedMov << " ; ";
-        rst << sis.jMedMov << " ; ";
-        rst << sis.alfMedMov << " ; ";
-        rst << sis.tMedMov << " ; ";
-        rst << sis.aberto << " ; ";
-        rst << sis.tempoaberto << " ; ";
-        rst << sis.ktMedMov << " ; ";
-        rst << sis.pTotal << " ; ";
-        rst << sis.jTotal << " ; ";
-        rst << sis.alfTotal << " ; ";
-        rst << sis.presVet.size() << " ; ";
-        for (int i = 0; i < sis.presVet.size(); i++) {
-            rst << sis.presVet[i] << " ; ";
-            rst << sis.jVet[i] << " ; ";
-            rst << sis.alfVet[i] << " ; ";
-            rst << sis.tVet[i] << " ; ";
+        rst << sis.gasLift.ncelGas << " ; ";
+        rst << sis.gasLift.presiniG << " ; ";
+        rst << sis.gasLift.tempiniG << " ; ";
+        rst << sis.transient.massfonte << " ; ";
+        rst << sis.transient.mult << " ; ";
+        rst << sis.transient.presMedMov << " ; ";
+        rst << sis.transient.jMedMov << " ; ";
+        rst << sis.transient.alfMedMov << " ; ";
+        rst << sis.transient.tMedMov << " ; ";
+        rst << sis.transient.aberto << " ; ";
+        rst << sis.transient.tempoaberto << " ; ";
+        rst << sis.transient.ktMedMov << " ; ";
+        rst << sis.transient.pTotal << " ; ";
+        rst << sis.transient.jTotal << " ; ";
+        rst << sis.transient.alfTotal << " ; ";
+        rst << sis.transient.presVet.size() << " ; ";
+        for (int i = 0; i < sis.transient.presVet.size(); i++) {
+            rst << sis.transient.presVet[i] << " ; ";
+            rst << sis.transient.jVet[i] << " ; ";
+            rst << sis.transient.alfVet[i] << " ; ";
+            rst << sis.transient.tVet[i] << " ; ";
         }
-        rst << sis.celInter << " ; ";
-        rst << sis.dtInter << " ; ";
-        rst << sis.velInter << " ; ";
-        rst << sis.celInterIni << " ; ";
-        rst << sis.dtInterIni << " ; ";
-        rst << sis.velInterIni << " ; ";
-        rst << sis.fontemassPRBuf << " ; ";
-        rst << sis.fontemassCRBuf << " ; ";
-        rst << sis.fontemassGRBuf << " ; ";
+        rst << sis.gasLift.celInter << " ; ";
+        rst << sis.gasLift.dtInter << " ; ";
+        rst << sis.gasLift.velInter << " ; ";
+        rst << sis.gasLift.celInterIni << " ; ";
+        rst << sis.gasLift.dtInterIni << " ; ";
+        rst << sis.gasLift.velInterIni << " ; ";
+        rst << sis.transient.fontemassPRBuf << " ; ";
+        rst << sis.transient.fontemassCRBuf << " ; ";
+        rst << sis.transient.fontemassGRBuf << " ; ";
         rst << endl;
         rst << endl;
         rst << endl;
@@ -732,13 +737,13 @@ void WriteSnapShot(SProd &sis, double porc = 10, int tramo = -1) {
             rst << endl;
             rst << endl;
             rst << endl;
-            ncel = sis.ncelGas + 1;
+            ncel = sis.gasLift.ncelGas + 1;
             for (int i = 0; i < ncel; i++) {
                 rst << "Celula de servico= " << i << " -> ";
-                rst << sis.celulaG[i].tempL << " ; " << sis.celulaG[i].temp << " ; " << sis.celulaG[i].tempR << " ; " << sis.celulaG[i].presL << " ; " << sis.celulaG[i].pres << " ; " << sis.celulaG[i].presini << " ; " << sis.celulaG[i].presR << " ; " << sis.celulaG[i].VGasL << " ; " << sis.celulaG[i].VGasR << " ; " << sis.celulaG[i].VGasRR << " ; " << sis.celulaG[i].u1LL << " ; " << sis.celulaG[i].u1L << " ; " << sis.celulaG[i].u1R << " ; " << sis.celulaG[i].massfonteCH << " ; " << sis.celulaG[i].fluxcal << " ; " << sis.celulaG[i].labelchk << " ; " << sis.celulaG[i].fechamon << " ; " << sis.celulaG[i].rpchk << " ; " << sis.celulaG[i].fonteM2 << " ; " << sis.celulaG[i].salinidade << " ; " << sis.celulaG[i].razInter << " ; " << sis.celulaG[i].razInterIni << " ; " << sis.celulaG[i].tempLini << " ; " << sis.celulaG[i].tempini << " ; " << sis.celulaG[i].tempRini << " ; " << sis.celulaG[i].presLini << " ; " << sis.celulaG[i].presini << " ; " << sis.celulaG[i].presRini << " ; " << sis.celulaG[i].VGasLini << " ; " << sis.celulaG[i].VGasRini << " ; " << sis.celulaG[i].VGasRRini << " ; " << sis.celulaG[i].u1LLini << " ; " << sis.celulaG[i].u1Lini << " ; " << sis.celulaG[i].u1Rini << " ; " << sis.celulaG[i].massfonteCHini << " ; " << sis.celulaG[i].fonteM2ini << " ; " << sis.celulaG[i].fechamonini << " ; " << sis.celulaG[i].posicini << " ; " << sis.celulaG[i].rpchkini << " ; " << sis.celulaG[i].calor.Vint << " ; " << sis.celulaG[i].calor.Tint << " ; " << sis.celulaG[i].calor.Tint2 << " ; " << sis.celulaG[i].calor.kint << " ; " << sis.celulaG[i].calor.cpint << " ; " << sis.celulaG[i].calor.rhoint << " ; " << sis.celulaG[i].calor.viscint << " ; " << sis.celulaG[i].calor.Vconf << " ; " << sis.celulaG[i].calor.fluxIni << " ; " << sis.celulaG[i].calor.fluxFim << " ; " << sis.celulaG[i].calor.ccon << " ; " << sis.celulaG[i].calor.ncon << " ; " << sis.celulaG[i].calor.mcon << " ; " << sis.celulaG[i].calor.npet << " ; " << sis.celulaG[i].calor.betext << " ; " << sis.celulaG[i].calor.betint << " ; " << sis.celulaG[i].calor.reyi << " ; " << sis.celulaG[i].calor.reye << " ; " << sis.celulaG[i].calor.grashi << " ; " << sis.celulaG[i].calor.grashe << " ; " << sis.celulaG[i].calor.nusi << " ; " << sis.celulaG[i].calor.nuse << " ; " << sis.celulaG[i].calor.pri << " ; " << sis.celulaG[i].calor.pre << " ; " << sis.celulaG[i].calor.hi << " ; " << sis.celulaG[i].calor.he;
-                for (int j = 0; j < sis.celulaG[i].calor.geom.ncamadas; j++) {
-                    for (int k = 0; k <= sis.celulaG[i].calor.ncamada[j]; k++)
-                        rst << " ; " << sis.celulaG[i].calor.Tcamada[j][k];
+                rst << sis.gasLift.celulaG[i].tempL << " ; " << sis.gasLift.celulaG[i].temp << " ; " << sis.gasLift.celulaG[i].tempR << " ; " << sis.gasLift.celulaG[i].presL << " ; " << sis.gasLift.celulaG[i].pres << " ; " << sis.gasLift.celulaG[i].presini << " ; " << sis.gasLift.celulaG[i].presR << " ; " << sis.gasLift.celulaG[i].VGasL << " ; " << sis.gasLift.celulaG[i].VGasR << " ; " << sis.gasLift.celulaG[i].VGasRR << " ; " << sis.gasLift.celulaG[i].u1LL << " ; " << sis.gasLift.celulaG[i].u1L << " ; " << sis.gasLift.celulaG[i].u1R << " ; " << sis.gasLift.celulaG[i].massfonteCH << " ; " << sis.gasLift.celulaG[i].fluxcal << " ; " << sis.gasLift.celulaG[i].labelchk << " ; " << sis.gasLift.celulaG[i].fechamon << " ; " << sis.gasLift.celulaG[i].rpchk << " ; " << sis.gasLift.celulaG[i].fonteM2 << " ; " << sis.gasLift.celulaG[i].salinidade << " ; " << sis.gasLift.celulaG[i].razInter << " ; " << sis.gasLift.celulaG[i].razInterIni << " ; " << sis.gasLift.celulaG[i].tempLini << " ; " << sis.gasLift.celulaG[i].tempini << " ; " << sis.gasLift.celulaG[i].tempRini << " ; " << sis.gasLift.celulaG[i].presLini << " ; " << sis.gasLift.celulaG[i].presini << " ; " << sis.gasLift.celulaG[i].presRini << " ; " << sis.gasLift.celulaG[i].VGasLini << " ; " << sis.gasLift.celulaG[i].VGasRini << " ; " << sis.gasLift.celulaG[i].VGasRRini << " ; " << sis.gasLift.celulaG[i].u1LLini << " ; " << sis.gasLift.celulaG[i].u1Lini << " ; " << sis.gasLift.celulaG[i].u1Rini << " ; " << sis.gasLift.celulaG[i].massfonteCHini << " ; " << sis.gasLift.celulaG[i].fonteM2ini << " ; " << sis.gasLift.celulaG[i].fechamonini << " ; " << sis.gasLift.celulaG[i].posicini << " ; " << sis.gasLift.celulaG[i].rpchkini << " ; " << sis.gasLift.celulaG[i].calor.Vint << " ; " << sis.gasLift.celulaG[i].calor.Tint << " ; " << sis.gasLift.celulaG[i].calor.Tint2 << " ; " << sis.gasLift.celulaG[i].calor.kint << " ; " << sis.gasLift.celulaG[i].calor.cpint << " ; " << sis.gasLift.celulaG[i].calor.rhoint << " ; " << sis.gasLift.celulaG[i].calor.viscint << " ; " << sis.gasLift.celulaG[i].calor.Vconf << " ; " << sis.gasLift.celulaG[i].calor.fluxIni << " ; " << sis.gasLift.celulaG[i].calor.fluxFim << " ; " << sis.gasLift.celulaG[i].calor.ccon << " ; " << sis.gasLift.celulaG[i].calor.ncon << " ; " << sis.gasLift.celulaG[i].calor.mcon << " ; " << sis.gasLift.celulaG[i].calor.npet << " ; " << sis.gasLift.celulaG[i].calor.betext << " ; " << sis.gasLift.celulaG[i].calor.betint << " ; " << sis.gasLift.celulaG[i].calor.reyi << " ; " << sis.gasLift.celulaG[i].calor.reye << " ; " << sis.gasLift.celulaG[i].calor.grashi << " ; " << sis.gasLift.celulaG[i].calor.grashe << " ; " << sis.gasLift.celulaG[i].calor.nusi << " ; " << sis.gasLift.celulaG[i].calor.nuse << " ; " << sis.gasLift.celulaG[i].calor.pri << " ; " << sis.gasLift.celulaG[i].calor.pre << " ; " << sis.gasLift.celulaG[i].calor.hi << " ; " << sis.gasLift.celulaG[i].calor.he;
+                for (int j = 0; j < sis.gasLift.celulaG[i].calor.geom.ncamadas; j++) {
+                    for (int k = 0; k <= sis.gasLift.celulaG[i].calor.ncamada[j]; k++)
+                        rst << " ; " << sis.gasLift.celulaG[i].calor.Tcamada[j][k];
                 }
                 rst << endl;
             }
@@ -785,41 +790,41 @@ void ReadSnapShot(SProd &sis) {
         rst >> chave;
     rst >> sis.presfim;
     rst >> chave;
-    rst >> sis.pGSup;
+    rst >> sis.gasLift.pGSup;
     rst >> chave;
     rst >> sis.masChkSup;
     rst >> chave;
     rst >> sis.temperatura;
     rst >> chave;
-    rst >> sis.ncelGas;
+    rst >> sis.gasLift.ncelGas;
     rst >> chave;
-    rst >> sis.presiniG;
+    rst >> sis.gasLift.presiniG;
     rst >> chave;
-    rst >> sis.tempiniG;
+    rst >> sis.gasLift.tempiniG;
     rst >> chave;
-    rst >> sis.massfonte;
+    rst >> sis.transient.massfonte;
     rst >> chave;
-    rst >> sis.mult;
+    rst >> sis.transient.mult;
     rst >> chave;
-    rst >> sis.presMedMov;
+    rst >> sis.transient.presMedMov;
     rst >> chave;
-    rst >> sis.jMedMov;
+    rst >> sis.transient.jMedMov;
     rst >> chave;
-    rst >> sis.alfMedMov;
+    rst >> sis.transient.alfMedMov;
     rst >> chave;
-    rst >> sis.tMedMov;
+    rst >> sis.transient.tMedMov;
     rst >> chave;
-    rst >> sis.aberto;
+    rst >> sis.transient.aberto;
     rst >> chave;
-    rst >> sis.tempoaberto;
+    rst >> sis.transient.tempoaberto;
     rst >> chave;
-    rst >> sis.ktMedMov;
+    rst >> sis.transient.ktMedMov;
     rst >> chave;
-    rst >> sis.pTotal;
+    rst >> sis.transient.pTotal;
     rst >> chave;
-    rst >> sis.jTotal;
+    rst >> sis.transient.jTotal;
     rst >> chave;
-    rst >> sis.alfTotal;
+    rst >> sis.transient.alfTotal;
     rst >> chave;
     int nvet;
     rst >> nvet;
@@ -828,34 +833,34 @@ void ReadSnapShot(SProd &sis) {
         double temp;
         rst >> temp;
         rst >> chave;
-        sis.presVet.push_back(temp);
+        sis.transient.presVet.push_back(temp);
         rst >> temp;
         rst >> chave;
-        sis.jVet.push_back(temp);
+        sis.transient.jVet.push_back(temp);
         rst >> temp;
         rst >> chave;
-        sis.alfVet.push_back(temp);
+        sis.transient.alfVet.push_back(temp);
         rst >> temp;
         rst >> chave;
-        sis.tVet.push_back(temp);
+        sis.transient.tVet.push_back(temp);
     }
-    rst >> sis.celInter;
+    rst >> sis.gasLift.celInter;
     rst >> chave;
-    rst >> sis.dtInter;
+    rst >> sis.gasLift.dtInter;
     rst >> chave;
-    rst >> sis.velInter;
+    rst >> sis.gasLift.velInter;
     rst >> chave;
-    rst >> sis.celInterIni;
+    rst >> sis.gasLift.celInterIni;
     rst >> chave;
-    rst >> sis.dtInterIni;
+    rst >> sis.gasLift.dtInterIni;
     rst >> chave;
-    rst >> sis.velInterIni;
+    rst >> sis.gasLift.velInterIni;
     rst >> chave;
-    rst >> sis.fontemassPRBuf;
+    rst >> sis.transient.fontemassPRBuf;
     rst >> chave;
-    rst >> sis.fontemassCRBuf;
+    rst >> sis.transient.fontemassCRBuf;
     rst >> chave;
-    rst >> sis.fontemassGRBuf;
+    rst >> sis.transient.fontemassGRBuf;
     rst >> chave;
 
     int ncel = sis.ncel + 1;
@@ -1294,147 +1299,147 @@ void ReadSnapShot(SProd &sis) {
     }
 
     if (sis.arq.lingas > 0) {
-        ncel = sis.ncelGas + 1;
+        ncel = sis.gasLift.ncelGas + 1;
         for (int i = 0; i < ncel; i++) {
             rst >> chave;
             while (chave != "->")
                 rst >> chave;
-            rst >> sis.celulaG[i].tempL;
+            rst >> sis.gasLift.celulaG[i].tempL;
             rst >> chave;
-            rst >> sis.celulaG[i].temp;
+            rst >> sis.gasLift.celulaG[i].temp;
             rst >> chave;
-            rst >> sis.celulaG[i].tempR;
+            rst >> sis.gasLift.celulaG[i].tempR;
             rst >> chave;
-            rst >> sis.celulaG[i].presL;
+            rst >> sis.gasLift.celulaG[i].presL;
             rst >> chave;
-            rst >> sis.celulaG[i].pres;
+            rst >> sis.gasLift.celulaG[i].pres;
             rst >> chave;
-            rst >> sis.celulaG[i].presini;
+            rst >> sis.gasLift.celulaG[i].presini;
             rst >> chave;
-            rst >> sis.celulaG[i].presR;
+            rst >> sis.gasLift.celulaG[i].presR;
             rst >> chave;
-            rst >> sis.celulaG[i].VGasL;
+            rst >> sis.gasLift.celulaG[i].VGasL;
             rst >> chave;
-            rst >> sis.celulaG[i].VGasR;
+            rst >> sis.gasLift.celulaG[i].VGasR;
             rst >> chave;
-            rst >> sis.celulaG[i].VGasRR;
+            rst >> sis.gasLift.celulaG[i].VGasRR;
             rst >> chave;
-            rst >> sis.celulaG[i].u1LL;
+            rst >> sis.gasLift.celulaG[i].u1LL;
             rst >> chave;
-            rst >> sis.celulaG[i].u1L;
+            rst >> sis.gasLift.celulaG[i].u1L;
             rst >> chave;
-            rst >> sis.celulaG[i].u1R;
+            rst >> sis.gasLift.celulaG[i].u1R;
             rst >> chave;
-            rst >> sis.celulaG[i].massfonteCH;
+            rst >> sis.gasLift.celulaG[i].massfonteCH;
             rst >> chave;
-            rst >> sis.celulaG[i].fluxcal;
+            rst >> sis.gasLift.celulaG[i].fluxcal;
             rst >> chave;
-            rst >> sis.celulaG[i].labelchk;
+            rst >> sis.gasLift.celulaG[i].labelchk;
             rst >> chave;
-            rst >> sis.celulaG[i].fechamon;
+            rst >> sis.gasLift.celulaG[i].fechamon;
             rst >> chave;
-            rst >> sis.celulaG[i].rpchk;
+            rst >> sis.gasLift.celulaG[i].rpchk;
             rst >> chave;
-            rst >> sis.celulaG[i].fonteM2;
+            rst >> sis.gasLift.celulaG[i].fonteM2;
             rst >> chave;
-            rst >> sis.celulaG[i].salinidade;
+            rst >> sis.gasLift.celulaG[i].salinidade;
             rst >> chave;
-            rst >> sis.celulaG[i].razInter;
+            rst >> sis.gasLift.celulaG[i].razInter;
             rst >> chave;
-            rst >> sis.celulaG[i].razInterIni;
+            rst >> sis.gasLift.celulaG[i].razInterIni;
             rst >> chave;
-            sis.celulaG[i].celInter = &(sis.celInter);
-            rst >> sis.celulaG[i].tempLini;
+            sis.gasLift.celulaG[i].celInter = &(sis.gasLift.celInter);
+            rst >> sis.gasLift.celulaG[i].tempLini;
             rst >> chave;
-            rst >> sis.celulaG[i].tempini;
+            rst >> sis.gasLift.celulaG[i].tempini;
             rst >> chave;
-            rst >> sis.celulaG[i].tempRini;
+            rst >> sis.gasLift.celulaG[i].tempRini;
             rst >> chave;
-            rst >> sis.celulaG[i].presLini;
+            rst >> sis.gasLift.celulaG[i].presLini;
             rst >> chave;
-            rst >> sis.celulaG[i].presini;
+            rst >> sis.gasLift.celulaG[i].presini;
             rst >> chave;
-            rst >> sis.celulaG[i].presRini;
+            rst >> sis.gasLift.celulaG[i].presRini;
             rst >> chave;
-            rst >> sis.celulaG[i].VGasLini;
+            rst >> sis.gasLift.celulaG[i].VGasLini;
             rst >> chave;
-            rst >> sis.celulaG[i].VGasRini;
+            rst >> sis.gasLift.celulaG[i].VGasRini;
             rst >> chave;
-            rst >> sis.celulaG[i].VGasRRini;
+            rst >> sis.gasLift.celulaG[i].VGasRRini;
             rst >> chave;
-            rst >> sis.celulaG[i].u1LLini;
+            rst >> sis.gasLift.celulaG[i].u1LLini;
             rst >> chave;
-            rst >> sis.celulaG[i].u1Lini;
+            rst >> sis.gasLift.celulaG[i].u1Lini;
             rst >> chave;
-            rst >> sis.celulaG[i].u1Rini;
+            rst >> sis.gasLift.celulaG[i].u1Rini;
             rst >> chave;
-            rst >> sis.celulaG[i].massfonteCHini;
+            rst >> sis.gasLift.celulaG[i].massfonteCHini;
             rst >> chave;
-            rst >> sis.celulaG[i].fonteM2ini;
+            rst >> sis.gasLift.celulaG[i].fonteM2ini;
             rst >> chave;
-            rst >> sis.celulaG[i].fechamonini;
+            rst >> sis.gasLift.celulaG[i].fechamonini;
             rst >> chave;
-            sis.celulaG[i].celInterini = &(sis.celInterIni);
-            rst >> sis.celulaG[i].posicini;
+            sis.gasLift.celulaG[i].celInterini = &(sis.gasLift.celInterIni);
+            rst >> sis.gasLift.celulaG[i].posicini;
             rst >> chave;
-            rst >> sis.celulaG[i].rpchkini;
+            rst >> sis.gasLift.celulaG[i].rpchkini;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.Vint;
+            rst >> sis.gasLift.celulaG[i].calor.Vint;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.Tint;
+            rst >> sis.gasLift.celulaG[i].calor.Tint;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.Tint2;
+            rst >> sis.gasLift.celulaG[i].calor.Tint2;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.kint;
+            rst >> sis.gasLift.celulaG[i].calor.kint;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.cpint;
+            rst >> sis.gasLift.celulaG[i].calor.cpint;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.rhoint;
+            rst >> sis.gasLift.celulaG[i].calor.rhoint;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.viscint;
+            rst >> sis.gasLift.celulaG[i].calor.viscint;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.Vconf;
+            rst >> sis.gasLift.celulaG[i].calor.Vconf;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.fluxIni;
+            rst >> sis.gasLift.celulaG[i].calor.fluxIni;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.fluxFim;
+            rst >> sis.gasLift.celulaG[i].calor.fluxFim;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.ccon;
+            rst >> sis.gasLift.celulaG[i].calor.ccon;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.ncon;
+            rst >> sis.gasLift.celulaG[i].calor.ncon;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.mcon;
+            rst >> sis.gasLift.celulaG[i].calor.mcon;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.npet;
+            rst >> sis.gasLift.celulaG[i].calor.npet;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.betint;
+            rst >> sis.gasLift.celulaG[i].calor.betint;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.betext;
+            rst >> sis.gasLift.celulaG[i].calor.betext;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.reyi;
+            rst >> sis.gasLift.celulaG[i].calor.reyi;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.reye;
+            rst >> sis.gasLift.celulaG[i].calor.reye;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.grashi;
+            rst >> sis.gasLift.celulaG[i].calor.grashi;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.grashe;
+            rst >> sis.gasLift.celulaG[i].calor.grashe;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.nusi;
+            rst >> sis.gasLift.celulaG[i].calor.nusi;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.nuse;
+            rst >> sis.gasLift.celulaG[i].calor.nuse;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.pri;
+            rst >> sis.gasLift.celulaG[i].calor.pri;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.pre;
+            rst >> sis.gasLift.celulaG[i].calor.pre;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.hi;
+            rst >> sis.gasLift.celulaG[i].calor.hi;
             rst >> chave;
-            rst >> sis.celulaG[i].calor.he;
+            rst >> sis.gasLift.celulaG[i].calor.he;
             rst >> chave;
 
-            for (int j = 0; j < sis.celulaG[i].calor.geom.ncamadas; j++) {
-                for (int k = 0; k <= sis.celulaG[i].calor.ncamada[j]; k++) {
-                    rst >> sis.celulaG[i].calor.Tcamada[j][k];
+            for (int j = 0; j < sis.gasLift.celulaG[i].calor.geom.ncamadas; j++) {
+                for (int k = 0; k <= sis.gasLift.celulaG[i].calor.ncamada[j]; k++) {
+                    rst >> sis.gasLift.celulaG[i].calor.Tcamada[j][k];
                     rst >> chave;
                 }
             }
@@ -1495,7 +1500,7 @@ double FQleve(Cel *celula, int i) {
     return qostd * rsi + (celula[i].MC - celula[i].Mliqini) / (dgi * 1.225);
 }
 
-int verificaFonteDuplaReversa(SProd *malha, int aux) {
+int verificaFonteDuplaReversa(span<SProd> malha, int aux) {
     if (malha[aux].celula[0].acsr.tipo == 1) {
         if (malha[aux].celula[1].acsr.tipo == 1) {
             if (malha[aux].celula[1].acsr.injg.QGas * malha[aux].celula[0].acsr.injg.QGas < 0) {
@@ -1534,7 +1539,7 @@ int verificaFonteDuplaReversa(SProd *malha, int aux) {
         return 1;
 }
 
-int trocaFonteColetor(SProd *malha, int aux) {
+int trocaFonteColetor(span<SProd> malha, int aux) {
     if (malha[aux].celula[0].acsr.tipo == 1) {
         if (malha[aux].celula[1].acsr.tipo == 1) {
             if (malha[aux].celula[1].acsr.injg.QGas * malha[aux].celula[0].acsr.injg.QGas < 0) {
@@ -1585,7 +1590,7 @@ int trocaFonteColetor(SProd *malha, int aux) {
         return 1;
 }
 
-void retornaFonteColetor(SProd *malha, int aux) {
+void retornaFonteColetor(span<SProd> malha, int aux) {
     if (malha[aux].celula[0].acsr.tipo == 1) {
         InjGas reserva;
         reserva = malha[aux].celula[0].acsr.injg;
@@ -1604,7 +1609,7 @@ void retornaFonteColetor(SProd *malha, int aux) {
     }
 }
 
-void CicloRedeTrans(SProd *malha, Rede &arqRede,
+void CicloRedeTrans(span<SProd> malha, Rede &arqRede,
                     Vcr<int> &inativo, Vcr<double> &alfrev,
                     Vcr<double> &betrev, Vcr<double> &titrev) {
     int narq = arqRede.nsisprod;
@@ -1758,16 +1763,16 @@ void CicloRedeTrans(SProd *malha, Rede &arqRede,
 
                             } else {
 
-                                MasstempC[k] = malha[ind].fontemassCRBuf;
+                                MasstempC[k] = malha[ind].transient.fontemassCRBuf;
 
-                                MasstempP[k] = malha[ind].fontemassPRBuf;
+                                MasstempP[k] = malha[ind].transient.fontemassPRBuf;
 
-                                MasstempG[k] = malha[ind].fontemassGRBuf;
+                                MasstempG[k] = malha[ind].transient.fontemassGRBuf;
                             }
-                            double pres = malha[ind].pGSup;
+                            double pres = malha[ind].gasLift.pGSup;
                             malha[ind].calcTempFim();
-                            tempFim[k] = malha[ind].tempSup;
-                            temp[k] = malha[ind].tempSup;
+                            tempFim[k] = malha[ind].networkCoupling.tempSup;
+                            temp[k] = malha[ind].networkCoupling.tempSup;
 
                             if ((malha[ind].celula[fim].MliqiniR) > 0.) {
                                 double bo = malha[ind].celula[fim].flui.BOFunc(pres, temp[k]);
@@ -2169,8 +2174,8 @@ void CicloRedeTrans(SProd *malha, Rede &arqRede,
                                 ciclomalha++;
                                 for (int iaflu = 0; iaflu < arqRede.malha[aux].nafluente; iaflu++) {
                                     int indaflu = arqRede.malha[aux].afluente[iaflu];
-                                    malha[indaflu].titRev = alfmist;
-                                    malha[indaflu].betaRev = betmist;
+                                    malha[indaflu].networkCoupling.titRev = alfmist;
+                                    malha[indaflu].networkCoupling.betaRev = betmist;
 
                                     if ((*arqRede.vg1dSP).iterRedeT == 0)
                                         malha[indaflu].tGSup = tempmist;
@@ -2179,11 +2184,11 @@ void CicloRedeTrans(SProd *malha, Rede &arqRede,
                                     }
                                     if (arqRede.malha[indaflu].presimposta == 0) {
                                         if ((*arqRede.vg1dSP).iterRedeT == 0)
-                                            malha[indaflu].pGSup = malha[aux].celula[0].pres;
+                                            malha[indaflu].gasLift.pGSup = malha[aux].celula[0].pres;
                                         else
-                                            malha[indaflu].pGSup = malha[aux].celula[0].presBuf;
+                                            malha[indaflu].gasLift.pGSup = malha[aux].celula[0].presBuf;
                                         if (malha[indaflu].masChkSup == 0)
-                                            malha[indaflu].presfim = malha[indaflu].pGSup;
+                                            malha[indaflu].presfim = malha[indaflu].gasLift.pGSup;
                                     }
                                     malha[indaflu].celula[malha[indaflu].ncel].flui = malha[aux].celula[0].acsr.injm.FluidoPro;
                                 }
@@ -2220,7 +2225,7 @@ void CicloRedeTrans(SProd *malha, Rede &arqRede,
     }
 }
 
-int buscaNoColetorMrestre(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int iaflu) {
+int buscaNoColetorMrestre(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int iaflu) {
     int ncol = arqRede.malha[iaflu].ncoleta;
     int icol = arqRede.malha[iaflu].coleta[0];
 
@@ -2236,7 +2241,7 @@ int buscaNoColetorMrestre(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int ia
     return idmax;
 }
 
-void celAfluFinal(int naflu, int ncol, SProd *malha, Rede &arqRede, Vcr<int> &inativo) {
+void celAfluFinal(int naflu, int ncol, span<SProd> malha, Rede &arqRede, Vcr<int> &inativo) {
     int iaflu = malha[naflu].ncel;
     int icol = 0;
     int colet = arqRede.malha[naflu].ncoleta;
@@ -2264,7 +2269,7 @@ void celAfluFinal(int naflu, int ncol, SProd *malha, Rede &arqRede, Vcr<int> &in
         malha[naflu].celula[iaflu].temp = malha[ncol].celula[icol].acsr.injm.temp;
     }
 
-    malha[naflu].pGSup = malha[ncol].celula[icol].pres;
+    malha[naflu].gasLift.pGSup = malha[ncol].celula[icol].pres;
 
     malha[naflu].celula[iaflu].presauxR = malha[ncol].celula[icol].presauxR;
     malha[naflu].celula[iaflu].presR = malha[ncol].celula[icol].presR;
@@ -2272,12 +2277,12 @@ void celAfluFinal(int naflu, int ncol, SProd *malha, Rede &arqRede, Vcr<int> &in
     malha[naflu].celula[iaflu].MR = malha[naflu].celula[iaflu].MC;
 
     if (malha[naflu].masChkSup == 0 && malha[naflu].arq.chkv == 0) {
-        malha[naflu].celula[iaflu].alf = malha[naflu].titRev;
+        malha[naflu].celula[iaflu].alf = malha[naflu].networkCoupling.titRev;
         malha[naflu].celula[iaflu].alfR = malha[ncol].celula[icol].alfR;
     }
 
     if (malha[naflu].masChkSup == 0 && malha[naflu].arq.chkv == 0) {
-        malha[naflu].celula[iaflu].bet = malha[naflu].betaRev;
+        malha[naflu].celula[iaflu].bet = malha[naflu].networkCoupling.betaRev;
         malha[naflu].celula[iaflu].betR = malha[ncol].celula[icol].betR;
     }
 
@@ -2299,18 +2304,18 @@ void celAfluFinal(int naflu, int ncol, SProd *malha, Rede &arqRede, Vcr<int> &in
     malha[naflu].celula[iaflu].rcRi = malha[ncol].celula[icol].rcRi;
 
     if (malha[naflu].masChkSup == 0 && malha[naflu].arq.chkv == 0) {
-        malha[naflu].celula[iaflu].alfPigE = malha[naflu].titRev;
-        malha[naflu].celula[iaflu].alfPigER = malha[naflu].titRev;
-        malha[naflu].celula[iaflu].alfPigD = malha[naflu].titRev;
-        malha[naflu].celula[iaflu].betPigE = malha[naflu].betaRev;
-        malha[naflu].celula[iaflu].betPigD = malha[naflu].betaRev;
+        malha[naflu].celula[iaflu].alfPigE = malha[naflu].networkCoupling.titRev;
+        malha[naflu].celula[iaflu].alfPigER = malha[naflu].networkCoupling.titRev;
+        malha[naflu].celula[iaflu].alfPigD = malha[naflu].networkCoupling.titRev;
+        malha[naflu].celula[iaflu].betPigE = malha[naflu].networkCoupling.betaRev;
+        malha[naflu].celula[iaflu].betPigD = malha[naflu].networkCoupling.betaRev;
     }
 }
 
-void corrigeVazNo(SProd *malha, int ind) {
+void corrigeVazNo(span<SProd> malha, int ind) {
     int ncel = malha[ind].ncel;
 
-    if (((*malha[ind].vg1dSP).chaverede == 1 && malha[ind].noextremo != 1 && malha[ind].titRev >= 1. - (*malha[ind].vg1dSP).localtiny)) {
+    if (((*malha[ind].vg1dSP).chaverede == 1 && malha[ind].noextremo != 1 && malha[ind].networkCoupling.titRev >= 1. - (*malha[ind].vg1dSP).localtiny)) {
         if ((malha[ind].celula[ncel - 1].MliqiniR < 0)) {
             malha[ind].celula[ncel - 1].MR -= (malha[ind].celula[ncel - 1].MliqiniR);
             malha[ind].celula[ncel - 1].MliqiniR = 0;
@@ -2322,11 +2327,11 @@ void corrigeVazNo(SProd *malha, int ind) {
             malha[ind].celula[ncel].term1 = 0;
             malha[ind].celula[ncel].term2 = 0;
         }
-        if ((malha[ind].masChkSup == 0 || malha[ind].aberto == 1)) {
+        if ((malha[ind].masChkSup == 0 || malha[ind].transient.aberto == 1)) {
             malha[ind].celula[ncel - 1].QLR = 0;
             malha[ind].celula[ncel].QL = 0;
         }
-    } else if (((*malha[ind].vg1dSP).chaverede == 1 && malha[ind].noextremo != 1 && malha[ind].titRev <= (*malha[ind].vg1dSP).localtiny)) {
+    } else if (((*malha[ind].vg1dSP).chaverede == 1 && malha[ind].noextremo != 1 && malha[ind].networkCoupling.titRev <= (*malha[ind].vg1dSP).localtiny)) {
         if (malha[ind].celula[ncel - 1].MliqiniR < 0) {
             malha[ind].celula[ncel - 1].MR = malha[ind].celula[ncel - 1].MliqiniR;
             malha[ind].celula[ncel - 1].term1R = 1;
@@ -2338,22 +2343,22 @@ void corrigeVazNo(SProd *malha, int ind) {
     }
 }
 
-void corrigeVazNoBuf(SProd *malha, int ind) {
+void corrigeVazNoBuf(span<SProd> malha, int ind) {
     int ncel = malha[ind].ncel;
 
-    if ((malha[ind].noextremo != 1 && malha[ind].titRev >= 1. - (*malha[ind].vg1dSP).localtiny)) {
-        if ((malha[ind].fontemassPRBuf + malha[ind].fontemassCRBuf) < 0) {
-            malha[ind].fontemassPRBuf = 0;
-            malha[ind].fontemassCRBuf = 0;
+    if ((malha[ind].noextremo != 1 && malha[ind].networkCoupling.titRev >= 1. - (*malha[ind].vg1dSP).localtiny)) {
+        if ((malha[ind].transient.fontemassPRBuf + malha[ind].transient.fontemassCRBuf) < 0) {
+            malha[ind].transient.fontemassPRBuf = 0;
+            malha[ind].transient.fontemassCRBuf = 0;
 
             malha[ind].celula[ncel - 1].term1R = 0;
             malha[ind].celula[ncel - 1].term2R = 0;
             malha[ind].celula[ncel].term1 = 0;
             malha[ind].celula[ncel].term2 = 0;
         }
-    } else if ((malha[ind].noextremo != 1 && malha[ind].titRev <= (*malha[ind].vg1dSP).localtiny)) {
-        if (malha[ind].fontemassGRBuf < 0) {
-            malha[ind].fontemassGRBuf = 0;
+    } else if ((malha[ind].noextremo != 1 && malha[ind].networkCoupling.titRev <= (*malha[ind].vg1dSP).localtiny)) {
+        if (malha[ind].transient.fontemassGRBuf < 0) {
+            malha[ind].transient.fontemassGRBuf = 0;
             malha[ind].celula[ncel - 1].term1R = 1;
             malha[ind].celula[ncel - 1].term2R = 0;
             malha[ind].celula[ncel].term1 = 1;
@@ -2362,7 +2367,7 @@ void corrigeVazNoBuf(SProd *malha, int ind) {
     }
 }
 
-void SolveRedeTrans(SProd *malha, Rede &arqRede,
+void SolveRedeTrans(span<SProd> malha, Rede &arqRede,
                     Vcr<int> &inativo, int indativo, int nrede) {
     logger.setEtapa(ETAPA_TRANSIENTE);
     logger.setRelogio(&(*arqRede.vg1dSP).lixo5R); // instante simulado da rede
@@ -2373,15 +2378,12 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
     Vcr<double> alfRev(narq);
     Vcr<double> betRev(narq);
     Vcr<double> titRev(narq);
-    // Vcr<double> razMast0(narq);//caso so Master
-    // Vcr<double> razMast(narq);//caso so Master
-    // Vcr<double> razMastCrit(narq);//caso so Master
     Vcr<int> celpos(narq);
     Vcr<int> kontasnp(narq, 1);
 
     for (int i = 0; i < narq; i++) {
         malha[i].modoPerm = 0;
-        malha[i].arq.tfinal = malha[i].tfinal = (*arqRede.vg1dSP).TmaxR;
+        malha[i].arq.tfinal = malha[i].transient.tfinal = (*arqRede.vg1dSP).TmaxR;
         if (inativo[i] == 0) {
             malha[i].arq.master1.razareaativ = 0.4;
             if (arqRede.malha[i].nafluente > 0) {
@@ -2522,8 +2524,8 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
 
     for (int i = 0; i < narq; i++) {
         if (inativo[i] == 0) {
-            malha[i].titRev = malha[i].celula[malha[i].ncel].alf;
-            malha[i].betaRev = malha[i].celula[malha[i].ncel].bet;
+            malha[i].networkCoupling.titRev = malha[i].celula[malha[i].ncel].alf;
+            malha[i].networkCoupling.betaRev = malha[i].celula[malha[i].ncel].bet;
         }
     }
 
@@ -2592,7 +2594,7 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
 
             if ((*arqRede.vg1dSP).lixo5 < 1e-15) {
                 for (int j = 0; j < malha[i].arq.ntendp; j++) {
-                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], (*arqRede.vg1dSP).lixo5, i, malha[i].ntrend[j]);
+                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].trends.MatTrendP[j], (*arqRede.vg1dSP).lixo5, j, malha[i].trends.ntrend[j]);
                 }
                 malha[i].renovaTemp();
             }
@@ -2601,10 +2603,10 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
         dtteste = 1e6;
         for (int i = 0; i < narq; i++) {
             if (inativo[i] == 0) {
-                malha[i].modeloCompleto = malha[i].arq.correcaoMassaEspLiq;
+                malha[i].transient.modeloCompleto = malha[i].arq.correcaoMassaEspLiq;
                 malha[i].determinaDT();
-                malha[i].dtauxCFL = malha[i].dt;
-                malha[i].dtauxFinal = malha[i].dt;
+                malha[i].transient.dtauxCFL = malha[i].dt;
+                malha[i].transient.dtauxFinal = malha[i].dt;
                 if (malha[i].dt < dtteste)
                     dtteste = malha[i].dt;
             }
@@ -2622,37 +2624,34 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
         }
         for (int i = 0; i < narq; i++) {
             if (inativo[i] == 0) {
-                malha[i].reinicia = 0;
+                malha[i].transient.reinicia = 0;
                 celpos[i] = malha[i].arq.master1.posic;
-                // razMast0[i]=malha[i].celula[celpos[i]].acsr.chk.AreaGarg/malha[i].celula[celpos[i]].duto.area;//caso so Master
-                malha[i].aberturaVal0(); // caso varias valvulas
+                malha[i].captureValveAreaRatios(sisprod::ValveSnapshotPhase::BeforeBoundaryUpdate);
                 malha[i].solveLinGas();
                 int presinterna = malha[i].noextremo;
                 if (arqRede.malha[i].presimposta == 1)
                     presinterna = 1;
                 malha[i].arq.atualiza(malha[i].noinicial, presinterna, malha[i].derivaAnel,
                                       malha[i].chokeSup,
-                                      malha[i].chokeInj, malha[i].celula,
-                                      malha[i].celulaG, malha[i].pGSup, malha[i].temperatura,
-                                      malha[i].presiniG, malha[i].tempiniG,
+                                      malha[i].gasLift.chokeInj, malha[i].celula,
+                                      malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].temperatura,
+                                      malha[i].gasLift.presiniG, malha[i].gasLift.tempiniG,
                                       malha[i].presE, malha[i].tempE, malha[i].titE, malha[i].betaE, (*arqRede.vg1dSP).lixo5R);
                 malha[i].atualizaCC1();
-                // razMastCrit[i]=0.5;//caso so Master
                 for (int j = 0; j <= malha[i].arq.nvalv; j++)
-                    malha[i].vRazMastCrit[j] = 0.5; // caso varias valvulas
-                // razMast[i]=malha[i].celula[celpos[i]].acsr.chk.AreaGarg/malha[i].celula[celpos[i]].duto.area;//caso so Master
-                malha[i].aberturaVal1(); // caso varias valvulas
+                    malha[i].transient.masterValveCriticalRatios[j] = 0.5;
+                malha[i].captureValveAreaRatios(sisprod::ValveSnapshotPhase::AfterBoundaryUpdate);
                 if (arqRede.malha[i].ncoleta > 0 &&
                     (malha[i].chokeSup.AreaGarg / malha[i].celula[malha[i].ncel - 1].duto.area) < 0.6)
                     malha[i].arq.chkv = 1;
                 if ((*arqRede.vg1dSP).lixo5R >= 4000) {
                 }
                 for (int j = 0; j <= malha[i].arq.nvalv; j++)
-                    if (malha[i].vRazMast1[j] != malha[i].vRazMast0[j])
-                        malha[i].modeloCompleto = 0; // caso varias valvulas
-                if (malha[i].modeloCompleto == 1)
-                    malha[i].avaliaVariaDpDt(); // caso varias valvulas
-                if (malha[i].modeloCompleto == 0)
+                    if (malha[i].transient.valveAreaRatiosAfterUpdate[j] != malha[i].transient.valveAreaRatiosBeforeUpdate[j])
+                        malha[i].transient.modeloCompleto = 0;
+                if (malha[i].transient.modeloCompleto == 1)
+                    malha[i].avaliaVariaDpDt();
+                if (malha[i].transient.modeloCompleto == 0)
                     malha[i].arq.cicloAcopTerm = 0;
                 else
                     malha[i].arq.cicloAcopTerm = 1;
@@ -2661,7 +2660,7 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
         int modeloCompletoGlob = 1;
         for (int i = 0; i < narq; i++) {
             if (inativo[i] == 0) {
-                if (malha[i].modeloCompleto == 0)
+                if (malha[i].transient.modeloCompleto == 0)
                     modeloCompletoGlob = 0;
             }
         }
@@ -2670,16 +2669,16 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
         for (int i = 0; i < narq; i++) {
             if (inativo[i] == 0) {
 
-                malha[i].pGSupIni = malha[i].pGSup;
-                malha[i].tGSupIni = malha[i].tGSup;
-                malha[i].presEini = malha[i].presE;
-                malha[i].tempEini = malha[i].tempE;
-                malha[i].titEini = malha[i].titE;
-                malha[i].betaEini = malha[i].betaE;
-                malha[i].alfEini = malha[i].alfE;
-                malha[i].titRevini = malha[i].titRev;
-                malha[i].betaRevini = malha[i].betaRev;
-                malha[i].presfimini = malha[i].presfim;
+                malha[i].transient.pGSupIni = malha[i].gasLift.pGSup;
+                malha[i].networkCoupling.tGSupIni = malha[i].tGSup;
+                malha[i].networkCoupling.presEini = malha[i].presE;
+                malha[i].networkCoupling.tempEini = malha[i].tempE;
+                malha[i].networkCoupling.titEini = malha[i].titE;
+                malha[i].networkCoupling.betaEini = malha[i].betaE;
+                malha[i].networkCoupling.alfEini = malha[i].alfE;
+                malha[i].networkCoupling.titRevini = malha[i].networkCoupling.titRev;
+                malha[i].networkCoupling.betaRevini = malha[i].networkCoupling.betaRev;
+                malha[i].networkCoupling.presfimini = malha[i].presfim;
                 condcon[i] = malha[i].arq.ConContEntrada;
                 temperatura[i] = malha[i].temperatura;
                 injTempIni[i] = malha[i].celula[0].acsr.injm.temp;
@@ -2697,10 +2696,10 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                 rcR[i] = malha[i].celula[0].rcR;
                 rpRi[i] = malha[i].celula[0].rpRi;
                 rcRi[i] = malha[i].celula[0].rcRi;
-                malha[i].abertoini = malha[i].aberto;
-                malha[i].tempoabertoini = malha[i].tempoaberto;
-                malha[i].masChkSupini = malha[i].masChkSup;
-                malha[i].mudaModoChkini = malha[i].mudaModoChk;
+                malha[i].transient.abertoini = malha[i].transient.aberto;
+                malha[i].transient.tempoabertoini = malha[i].transient.tempoaberto;
+                malha[i].networkCoupling.masChkSupini = malha[i].masChkSup;
+                malha[i].networkCoupling.previousChokeModeChanged = malha[i].transient.chokeModeChanged;
             }
         }
 
@@ -2713,7 +2712,7 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
             for (int i = 0; i < narq; i++) {
                 if (inativo[i] == 0) {
 
-                    if (malha[i].modeloCompleto == 0) {
+                    if (malha[i].transient.modeloCompleto == 0) {
                         for (int j = 0; j <= malha[i].ncel; j++)
                             malha[i].celula[j].m2d = 0.;
                     } else {
@@ -2728,7 +2727,7 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                                 razDT = 1;
                             }
                             if ((fabs(malha[i].celula[j].dpdtIni) / malha[i].celula[j].pres < razDp) && fabs(malha[i].celula[j].dTdtIni) < razDT) {
-                                if (malha[i].TransMassModel == 0)
+                                if (malha[i].transient.TransMassModel == 0)
                                     malha[i].celula[j].m2d = 1.;
                                 else
                                     malha[i].celula[j].m2d = 0.;
@@ -2752,34 +2751,28 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                         if (malha[i].celula[j].acsr.tipo == 15) {
                             malha[i].celula[j].acsr.radialPoro.avancoSW(malha[i].dt);
                             if (malha[i].celula[j].acsr.radialPoro.reinicia == -1) {
-                                if (malha[i].reinicia > -1)
-                                    malha[i].reinicia = -1;
+                                if (malha[i].transient.reinicia > -1)
+                                    malha[i].transient.reinicia = -1;
                                 // celula[i].acsr.radialPoro.reavaliaDT(Ndt)
                             }
                         } else if (malha[i].celula[j].acsr.tipo == 16) {
                             malha[i].celula[j].acsr.poroso2D.avancoSW(malha[i].dt);
                             if (malha[i].celula[j].acsr.poroso2D.reinicia == -1) {
-                                if (malha[i].reinicia > -1)
-                                    malha[i].reinicia = -1;
+                                if (malha[i].transient.reinicia > -1)
+                                    malha[i].transient.reinicia = -1;
                                 // celula[i].acsr.radialPoro.reavaliaDT(Ndt)
                             }
                         }
                     }
-                    if (malha[i].arq.correcaoMassaEspLiq == 1) {
-                        for (int j = 0; j < malha[i].ncel; j++)
-                            malha[i].celula[j + 1].mudaDTL = malha[i].celula[j].mudaDT;
-                    }
 
                     if (kontaAcop == 0 && malha[i].arq.controleDTvalv == 1) {
-                        // caso so Master
-                        // caso so Master
-                        malha[i].restringeDTporValv(); // caso varias valvulas
+                        malha[i].restringeDTporValv();
                     }
                 }
             }
             for (int i = 0; i < narq; i++) {
                 if (inativo[i] == 0) {
-                    if (malha[i].reinicia == -1)
+                    if (malha[i].transient.reinicia == -1)
                         reiniGlob = -1;
                 }
             }
@@ -2811,10 +2804,10 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                 for (int i = 0; i < narq; i++) {
                     if (inativo[i] == 0) {
                         malha[i].dt = dtteste;
-                        malha[i].dtauxFinal = malha[i].dt;
+                        malha[i].transient.dtauxFinal = malha[i].dt;
                         malha[i].ReiniEvolFrac();
                         malha[i].EvoluiFrac(alfRev[i], betRev[i], kontaAcop);
-                        malha[i].reinicia = 0;
+                        malha[i].transient.reinicia = 0;
                         for (int j = 0; j <= malha[i].ncel; j++) {
                             if (malha[i].celula[j].acsr.tipo == 15) {
                                 malha[i].celula[j].acsr.radialPoro.avancoSWcorrec();
@@ -2852,7 +2845,7 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                 if (inativo[i] == 0) {
                     malha[i].AtualizaPig();
                     if (kontaAcop == 0)
-                        malha[i].dtCicMin = malha[i].dt;
+                        malha[i].transient.dtCicMin = malha[i].dt;
                     if (kontaAcop == 1 * modeloCompletoGlob)
                         malha[i].atenuaDtMax();
 
@@ -2873,18 +2866,17 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                     }
                     if (malha[i].celula[malha[i].ncel].alf < 0.05 && malha[i].masChkSup == 1)
                         malha[i].celula[malha[i].ncel].alf = 0.05;
-                    // malha[i].celula[celpos[i]].alf=0.05;//caso so Master
-                    // caso varias valvulas
+
                     for (int j = 0; j <= malha[i].arq.nvalv; j++) {
                         int celposAux;
                         if (j > 0)
                             celposAux = malha[i].arq.valv[j - 1].posicP;
                         else
                             celposAux = celpos[i];
-                        if (malha[i].celula[celposAux].alf < 0.05 && malha[i].vRazMast1[j] <= malha[i].arq.master1.razareaativ)
+                        if (malha[i].celula[celposAux].alf < 0.05 && malha[i].transient.valveAreaRatiosAfterUpdate[j] <= malha[i].arq.master1.razareaativ)
                             malha[i].celula[celposAux].alf = 0.05;
                     }
-                    // caso varias valvulas
+
                     malha[i].renovaterm(temaflu);
                 }
             }
@@ -2924,14 +2916,14 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                         malha[i].renovatermColIni();
                     malha[i].SolveAcopPV();
 
-                    if (kontaAcop < 1 * malha[i].modeloCompleto && malha[i].modeloCompleto == 1) {
+                    if (kontaAcop < 1 * malha[i].transient.modeloCompleto && malha[i].transient.modeloCompleto == 1) {
                         for (int j = 0; j <= malha[i].ncel; j++)
                             malha[i].celula[j].dpdt =
-                                1 * (malha[i].termolivreP[2 * j + 1] - malha[i].celula[j].pres) / malha[i].celula[j].dt;
+                                1 * (malha[i].transient.rightHandSide[2 * j + 1] - malha[i].celula[j].pres) / malha[i].celula[j].dt;
                     }
                     malha[i].renova();
                     if (malha[i].arq.cicloAcopTerm == 1) {
-                        if (kontaAcop < 1 * malha[i].modeloCompleto)
+                        if (kontaAcop < 1 * malha[i].transient.modeloCompleto)
                             for (int j = 0; j <= malha[i].ncel; j++)
                                 malha[i].celula[j].dpdt = malha[i].celula[j].d2pdt2;
                         malha[i].marchaEnergTrans(kontaAcop, ciclomax);
@@ -2971,7 +2963,7 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                             }
                         }
 
-                        if (malha[i].modeloCompleto == 0) {
+                        if (malha[i].transient.modeloCompleto == 0) {
                             for (int j = 0; j <= malha[i].ncel; j++) {
                                 malha[i].celula[j].FeiticoDoTempo3();
                                 if (malha[i].celula[j].acsr.tipo == 15) {
@@ -2985,16 +2977,16 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                         malha[i].celula[malha[i].ncel].fontemassCR = fonteC[i];
                         malha[i].celula[malha[i].ncel].fontemassLR = fonteP[i];
                         malha[i].celula[malha[i].ncel].fontemassGR = fonteG[i];
-                        malha[i].pGSup = malha[i].pGSupIni;
-                        malha[i].tGSup = malha[i].tGSupIni;
-                        malha[i].presfim = malha[i].presfimini;
-                        malha[i].tempE = malha[i].tempEini;
-                        malha[i].titE = malha[i].titEini;
-                        malha[i].betaE = malha[i].betaEini;
-                        malha[i].alfE = malha[i].alfEini;
-                        malha[i].presE = malha[i].presEini;
-                        malha[i].betaRev = malha[i].betaRevini;
-                        malha[i].titRev = malha[i].titRevini;
+                        malha[i].gasLift.pGSup = malha[i].transient.pGSupIni;
+                        malha[i].tGSup = malha[i].networkCoupling.tGSupIni;
+                        malha[i].presfim = malha[i].networkCoupling.presfimini;
+                        malha[i].tempE = malha[i].networkCoupling.tempEini;
+                        malha[i].titE = malha[i].networkCoupling.titEini;
+                        malha[i].betaE = malha[i].networkCoupling.betaEini;
+                        malha[i].alfE = malha[i].networkCoupling.alfEini;
+                        malha[i].presE = malha[i].networkCoupling.presEini;
+                        malha[i].networkCoupling.betaRev = malha[i].networkCoupling.betaRevini;
+                        malha[i].networkCoupling.titRev = malha[i].networkCoupling.titRevini;
                         malha[i].temperatura = temperatura[i];
                         malha[i].celula[malha[i].ncel].flui = fluiFim[i];
                         malha[i].celula[0].fluiL = fluiIni[i];
@@ -3003,10 +2995,10 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
                         malha[i].celula[0].rpRi = rpRi[i];
                         malha[i].celula[0].rcRi = rcRi[i];
                         malha[i].arq.ConContEntrada = condcon[i];
-                        malha[i].aberto = malha[i].abertoini;
-                        malha[i].tempoaberto = malha[i].tempoabertoini;
-                        malha[i].masChkSup = malha[i].masChkSupini;
-                        malha[i].mudaModoChk = malha[i].mudaModoChkini;
+                        malha[i].transient.aberto = malha[i].transient.abertoini;
+                        malha[i].transient.tempoaberto = malha[i].transient.tempoabertoini;
+                        malha[i].masChkSup = malha[i].networkCoupling.masChkSupini;
+                        malha[i].transient.chokeModeChanged = malha[i].networkCoupling.previousChokeModeChanged;
                         if (malha[i].celula[0].acsr.tipo == 10) {
                             malha[i].celula[0].acsr.injm.MassG = injMG[i];
                             malha[i].celula[0].acsr.injm.MassP = injMP[i];
@@ -3065,12 +3057,13 @@ void SolveRedeTrans(SProd *malha, Rede &arqRede,
         }
         for (int i = 0; i < narq; i++) {
             if (inativo[i] == 0) {
-                if (malha[i].modeloCompleto == 0) {
+                if (malha[i].transient.modeloCompleto == 0) {
                     malha[i].marchaEnergTrans(0, 0);
                 }
                 if (arqRede.malha[i].ncoleta > 0) {
                     int col = arqRede.malha[i].coleta[0];
-                    malha[i].SolveTrans(titRev[i], alfRev[i], betRev[i], nrede, malha[col].celula[0].flui);
+                    const ProFlu collectorFluid = malha[col].celula[0].flui;
+                    malha[i].SolveTrans(titRev[i], alfRev[i], betRev[i], nrede, &collectorFluid);
                 } else
                     malha[i].SolveTrans(titRev[i], alfRev[i], betRev[i], nrede);
                 for (int kontasnp = 0; kontasnp < malha[i].arq.nsnp; kontasnp++) {
@@ -3125,7 +3118,7 @@ void aviso2(int i, const string &arquivoTramo) {
     cout << endl;
 }
 
-void verificaTramoVazPres(int &ind, Rede &arqRede, SProd *malha) {
+void verificaTramoVazPres(int &ind, Rede &arqRede, span<SProd> malha) {
     int fimBusca = 0;
     while (fimBusca == 0) {
         if (arqRede.malha[ind].ncoleta > 0) {
@@ -3252,7 +3245,7 @@ void avaliaBloq(int i, Rede &arqRede,
     }
 }
 
-int chutePresRede(int indprod, SProd *malha, Rede &arqRede, double chutehol,
+int chutePresRede(int indprod, span<SProd> malha, Rede &arqRede, double chutehol,
                   Vcr<double> &razcolet, Vcr<double> &prescolet) {
     double vaz = (*arqRede.vg1dSP).somavaz * malha[indprod].celula[0].duto.area / (*arqRede.vg1dSP).somaarea;
     double vazG = (*arqRede.vg1dSP).somavazG * malha[indprod].celula[0].duto.area / (*arqRede.vg1dSP).somaarea;
@@ -3262,7 +3255,7 @@ int chutePresRede(int indprod, SProd *malha, Rede &arqRede, double chutehol,
         int aflu = arqRede.malha[indprod].afluente[i];
         if (arqRede.malha[aflu].perm == 1) {
             if (arqRede.malha[aflu].presimposta == 0) {
-                malha[aflu].pGSup = presno;
+                malha[aflu].gasLift.pGSup = presno;
                 razcolet[aflu] += 1.;
                 prescolet[aflu] += presno;
             }
@@ -3273,7 +3266,7 @@ int chutePresRede(int indprod, SProd *malha, Rede &arqRede, double chutehol,
     return contarecur;
 }
 
-void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo, int naflu, int i, int recb,
+void totalizaCicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indativo, int naflu, int i, int recb,
                            Vcr<double> nBloq, convergeNoPerm &noConv, int auxMaster, Vcr<int> coleta = Vcr<int>(), int ncoleta = 0) {
     Vcr<double> qostd(naflu + ncoleta);
     Vcr<double> rholliqIS(naflu + ncoleta);
@@ -3335,16 +3328,16 @@ void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int i
             kpos++;
             if (inativo[ind] == 0 && arqRede.malha[ind].perm == 1) {
                 double bo = malha[ind].celula[fim].flui.BOFunc(
-                    malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                    malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 double fw = malha[ind].celula[fim].flui.BSW * ba /
                             (bo + ba * malha[ind].celula[fim].flui.BSW - malha[ind].celula[fim].flui.BSW * bo);
-                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 titW[k] = (1 - fw) * rhoO / ((1 - fw) * rhoO + fw * rhoW);
-                double pres = malha[ind].pGSup;
+                double pres = malha[ind].gasLift.pGSup;
                 malha[ind].calcTempFim();
-                temp[k] = malha[ind].tempSup;
+                temp[k] = malha[ind].networkCoupling.tempSup;
                 Bet[k] = malha[ind].celula[fim].bet;
 
                 if (Bet[k] > (*arqRede.vg1dSP).localtiny && aplicaFluiCol == 0 && (*arqRede.vg1dSP).fluidoRede == 1) {
@@ -3411,10 +3404,10 @@ void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int i
         } else if (malha[ind].celula[fim + 1].MC < 0) {
             if (inativo[ind] == 0 && arqRede.malha[ind].perm == 1) {
                 double bo = malha[ind].celula[fim].flui.BOFunc(
-                    malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double pres = malha[ind].pGSup;
+                    malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double pres = malha[ind].gasLift.pGSup;
                 malha[ind].calcTempFim();
-                temp[k] = malha[ind].tempSup;
+                temp[k] = malha[ind].networkCoupling.tempSup;
                 Bet[k] = malha[ind].celula[fim].bet;
 
                 BSW[k] = malha[ind].celula[fim].flui.BSW;
@@ -3433,11 +3426,11 @@ void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int i
                 Qcomp[k] = Qliq[k] * Bet[k];
                 Mgas[k] = malha[ind].celula[fim + 1].MC - malha[ind].celula[fim + 1].Mliqini;
                 Denag[k] = malha[ind].celula[fim].flui.Denag;
-                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 double fw = malha[ind].celula[fim].flui.BSW * ba /
                             (bo + ba * malha[ind].celula[fim].flui.BSW - malha[ind].celula[fim].flui.BSW * bo);
-                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 titW[k] = (1 - fw) * rhoO / ((1 - fw) * rhoO + fw * rhoW);
                 vazMasLiqL[k] = titW[k] * (Mliq[k] - Mcomp[k]);
                 noConv.moleomistNeg += vazMasLiqL[k];
@@ -3469,16 +3462,16 @@ void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int i
             kpos++;
             int ini = 0;
             double bo = malha[ind].celula[ini].flui.BOFunc(
-                malha[indAflu].pGSup, malha[ind].celula[ini].temp);
-            double ba = malha[ind].celula[ini].flui.BAFunc(malha[indAflu].pGSup, malha[ind].celula[ini].temp);
+                malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
+            double ba = malha[ind].celula[ini].flui.BAFunc(malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
             double fw = malha[ind].celula[ini].flui.BSW * ba /
                         (bo + ba * malha[ind].celula[ini].flui.BSW - malha[ind].celula[ini].flui.BSW * bo);
-            double rhoO = malha[ind].celula[ini].flui.MasEspoleo(malha[indAflu].pGSup, malha[ind].celula[ini].temp);
-            double rhoW = malha[ind].celula[ini].flui.MasEspAgua(malha[indAflu].pGSup, malha[ind].celula[ini].temp);
+            double rhoO = malha[ind].celula[ini].flui.MasEspoleo(malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
+            double rhoW = malha[ind].celula[ini].flui.MasEspAgua(malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
             titW[k] = (1 - fw) * rhoO / ((1 - fw) * rhoO + fw * rhoW);
-            double pres = malha[indAflu].pGSup;
+            double pres = malha[indAflu].gasLift.pGSup;
             malha[ind].calcTempFim();
-            temp[k] = malha[ind].tempSup;
+            temp[k] = malha[ind].networkCoupling.tempSup;
             Bet[k] = malha[ind].celula[ini].bet;
 
             if (Bet[k] > (*arqRede.vg1dSP).localtiny && aplicaFluiCol == 0 && (*arqRede.vg1dSP).fluidoRede == 1) {
@@ -3599,7 +3592,7 @@ void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int i
         } else {
             for (int jgrup = 0; jgrup < noConv.flu.npseudo; jgrup++) {
                 noConv.flu.fracMol[jgrup] =
-                    malha[auxMaster].fluiRevRede.fracMol[jgrup];
+                    malha[auxMaster].steadySearch.fluiRevRede.fracMol[jgrup];
             }
             if (malha[i].arq.tabelaDinamica == 0)
                 noConv.flu.atualizaPropCompStandard();
@@ -3635,14 +3628,14 @@ void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int i
     } else {
         for (int jgrup = 0; jgrup < noConv.flu.npseudo; jgrup++) {
             noConv.flu.fracMol[jgrup] =
-                malha[i].fluiRevRede.fracMol[jgrup];
+                malha[i].steadySearch.fluiRevRede.fracMol[jgrup];
         }
         if (malha[i].arq.tabelaDinamica == 0)
             noConv.flu.atualizaPropCompStandard();
-        noConv.LVisL = malha[i].fluiRevRede.LVisL;
-        noConv.LVisH = malha[i].fluiRevRede.LVisH;
-        noConv.bswmist = malha[i].fluiRevRede.BSW;
-        noConv.denagmist = malha[i].fluiRevRede.Denag;
+        noConv.LVisL = malha[i].steadySearch.fluiRevRede.LVisL;
+        noConv.LVisH = malha[i].steadySearch.fluiRevRede.LVisH;
+        noConv.bswmist = malha[i].steadySearch.fluiRevRede.BSW;
+        noConv.denagmist = malha[i].steadySearch.fluiRevRede.Denag;
         noConv.betmist = 0.;
         int ind = arqRede.malha[i].afluente[0];
         int fim = malha[ind].ncel - 1;
@@ -3669,7 +3662,7 @@ void totalizaCicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int i
     }
 }
 
-double cicloRedeComp(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
+double cicloRedeComp(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indativo, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
     double norma = 0.;
     int nnos = 0;
     int narq = arqRede.nsisprod - 0 * indativo;
@@ -3727,36 +3720,36 @@ CapturaExcecao capturaOmp;
                             if (malha[i].arq.chokep.abertura[0] > 0.6) {
                                 if ((*arqRede.vg1dSP).iterRede == 0) { // mudancaChute
 
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].celulaG[0].tipoCC == 0)
-                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
-                                    if (malha[i].arq.lingas == 1 && malha[i].celulaG[0].tipoCC == 0) {
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].gasLift.celulaG[0].tipoCC == 0)
+                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].gasLift.celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
+                                    if (malha[i].arq.lingas == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
                                         double ciclo = 1.1e9;
                                         int konta = 0;
                                         double multVazGas;
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm();
-                                        double testaPres1 = malha[i].celulaG[0].pres;
+                                        double testaPres1 = malha[i].gasLift.celulaG[0].pres;
                                         malha[i].arq.gasinj.vazgas[0] *= 1.05;
                                         malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres);
-                                        double testaPres2 = malha[i].celulaG[0].pres;
+                                        double testaPres2 = malha[i].gasLift.celulaG[0].pres;
                                         if (testaPres1 < testaPres2) {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 1.05;
                                             else
                                                 multVazGas = 0.95;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         } else {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 0.95;
                                             else
                                                 multVazGas = 1.05;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         }
                                         while (ciclo > 0.9e9 && konta < 10) {
-                                            malha[i].celulaG[0].tipoCC = 1;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 1;
                                             if (konta > 0)
                                                 malha[i].buscaProdPfundoPerm();
-                                            malha[i].celulaG[0].tipoCC = 0;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 0;
                                             ciclo = malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres, konta);
                                             if (ciclo > 0.9e9) {
                                                 malha[i].arq.gasinj.vazgas[0] *= multVazGas;
@@ -3775,46 +3768,46 @@ CapturaExcecao capturaOmp;
                                     else
                                         valor = malha[i].buscaProdPfundoPerm();
                                 } else { // mudancaChute
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].celulaG[0].tipoCC == 0) {
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres);
-                                        malha[i].celulaG[0].tipoCC = 0;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 0;
                                     }
                                     valor = malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres);
                                     //}//mudancaChute
                                 }
                             } else {
                                 if ((*arqRede.vg1dSP).iterRede == 0) { // mudancaChute
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].celulaG[0].tipoCC == 0)
-                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
-                                    if (malha[i].arq.lingas == 1 && malha[i].celulaG[0].tipoCC == 0) {
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].gasLift.celulaG[0].tipoCC == 0)
+                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].gasLift.celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
+                                    if (malha[i].arq.lingas == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
                                         double ciclo = 1.1e9;
                                         int konta = 0;
                                         double multVazGas;
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm2();
-                                        double testaPres1 = malha[i].celulaG[0].pres;
+                                        double testaPres1 = malha[i].gasLift.celulaG[0].pres;
                                         malha[i].arq.gasinj.vazgas[0] *= 1.05;
                                         malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres);
-                                        double testaPres2 = malha[i].celulaG[0].pres;
+                                        double testaPres2 = malha[i].gasLift.celulaG[0].pres;
                                         if (testaPres1 < testaPres2) {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 1.05;
                                             else
                                                 multVazGas = 0.95;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         } else {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 0.95;
                                             else
                                                 multVazGas = 1.05;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         }
                                         while (ciclo > 0.9e9 && konta < 10) {
-                                            malha[i].celulaG[0].tipoCC = 1;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 1;
                                             if (konta > 0)
                                                 malha[i].buscaProdPfundoPerm2();
-                                            malha[i].celulaG[0].tipoCC = 0;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 0;
                                             ciclo = malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres, konta);
                                             if (ciclo > 0.9e9) {
                                                 malha[i].arq.gasinj.vazgas[0] *= multVazGas;
@@ -3833,10 +3826,10 @@ CapturaExcecao capturaOmp;
                                     else
                                         valor = malha[i].buscaProdPfundoPerm2();
                                 } else { // mudancaChute
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].celulaG[0].tipoCC == 0) {
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres);
-                                        malha[i].celulaG[0].tipoCC = 0;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 0;
                                     }
                                     valor = malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres);
                                     //}//mudancaChute
@@ -3862,9 +3855,9 @@ CapturaExcecao capturaOmp;
                 } else {
                     valor = 0;
                     int icol = arqRede.malha[i].coleta[0];
-                    malha[i].pGSup = malha[icol].celula[0].pres;
+                    malha[i].gasLift.pGSup = malha[icol].celula[0].pres;
                     malha[i].tGSup = malha[icol].celula[0].temp;
-                    malha[i].tempSup = malha[icol].celula[0].temp;
+                    malha[i].networkCoupling.tempSup = malha[icol].celula[0].temp;
                 }
                 if (valor < -1e9 || valor > 1e9) {
                     inativo[i] = 1;
@@ -4009,15 +4002,15 @@ capturaOmp.relanca();
                         for (int iaflu = 0; iaflu < naflu; iaflu++) {
                             int indaflu = arqRede.malha[auxMaster].afluente[iaflu];
                             int celProp = 1 - verificaFonteDuplaReversa(malha, auxMaster);
-                            malha[indaflu].fluiRevRede = malha[auxMaster].celula[celProp].flui;
-                            malha[indaflu].tempRev = malha[auxMaster].celula[0].temp;
+                            malha[indaflu].steadySearch.fluiRevRede = malha[auxMaster].celula[celProp].flui;
+                            malha[indaflu].steadySearch.tempRev = malha[auxMaster].celula[0].temp;
                             if ((*arqRede.vg1dSP).fluidoRede == 0)
                                 malha[indaflu].arq.razCompGasReves = malha[auxMaster].celula[celProp].acsr.injg.razCompGas;
                         }
                         for (int icol = 0; icol < nderiva - 1; icol++) {
                             int aux = ordCol[icol];
                             if (arqRede.malha[aux].ncoleta == 0)
-                                malha[aux].fluiRevRede = malha[aux].arq.flup[0];
+                                malha[aux].steadySearch.fluiRevRede = malha[aux].arq.flup[0];
                         }
 
                         int col2;
@@ -4286,7 +4279,7 @@ capturaOmp.relanca();
                                         else
                                             malha[indaflu].celula[malha[indaflu].ncel].flui = malha[aux].celula[0].acsr.injm.FluidoPro;
                                         if (arqRede.malha[indaflu].perm == 1) {
-                                            pini = malha[indaflu].pGSup;
+                                            pini = malha[indaflu].gasLift.pGSup;
                                             if (IndNorma[indaflu] == 0) {
                                                 IndNorma[indaflu] = 1;
                                                 if (arqRede.malha[indaflu].presimposta == 0) {
@@ -4295,11 +4288,11 @@ capturaOmp.relanca();
                                                 }
                                             }
                                             if (arqRede.malha[indaflu].presimposta == 0)
-                                                malha[indaflu].pGSup = ((*arqRede.vg1dSP).relax) * malha[aux].celula[0].pres + (1. - (*arqRede.vg1dSP).relax) * malha[indaflu].pGSup;
+                                                malha[indaflu].gasLift.pGSup = ((*arqRede.vg1dSP).relax) * malha[aux].celula[0].pres + (1. - (*arqRede.vg1dSP).relax) * malha[indaflu].gasLift.pGSup;
                                         } else {
-                                            malha[indaflu].pGSup = malha[aux].celula[0].pres;
+                                            malha[indaflu].gasLift.pGSup = malha[aux].celula[0].pres;
                                             malha[indaflu].tGSup = malha[aux].celula[0].temp;
-                                            malha[indaflu].tempSup = malha[aux].celula[0].temp;
+                                            malha[indaflu].networkCoupling.tempSup = malha[aux].celula[0].temp;
                                         }
                                     }
                                 }
@@ -4335,7 +4328,7 @@ capturaOmp.relanca();
                                 int aux = ordCol[icol];
                                 if ((*arqRede.vg1dSP).iterRede == 0) {
                                     int indAflu = arqRede.malha[aux].afluente[0];
-                                    malha[aux].celula[0].pres = malha[indAflu].pGSup;
+                                    malha[aux].celula[0].pres = malha[indAflu].gasLift.pGSup;
                                 }
                                 if (arqRede.malha[aux].perm == 1) {
                                     (*arqRede.vg1dSP).qualTramo = aux;
@@ -4352,7 +4345,7 @@ capturaOmp.relanca();
 
                                             malha[aux].celula[0].flui = malha[aux].celula[0].acsr.injl.FluidoPro;
                                             if ((*arqRede.vg1dSP).iterRede > 0 && malha[aux].celula[0].acsr.injl.QLiq < 0) {
-                                                malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].fluiRevRede;
+                                                malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                             }
 
                                         } else {
@@ -4367,7 +4360,7 @@ capturaOmp.relanca();
 
                                             malha[aux].celula[0].flui = malha[aux].celula[0].acsr.injg.FluidoPro;
                                             if ((*arqRede.vg1dSP).iterRede > 0 && malha[aux].celula[0].acsr.injg.QGas < 0) {
-                                                malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].fluiRevRede;
+                                                malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                             }
                                         }
                                     } else {
@@ -4492,7 +4485,7 @@ capturaOmp.relanca();
                                                 iaflu++;
                                                 indaflu = arqRede.malha[aux].afluente[iaflu];
                                             }
-                                            valor = malha[aux].buscaProdPfundoPerm3(malha[indaflu].pGSup);
+                                            valor = malha[aux].buscaProdPfundoPerm3(malha[indaflu].gasLift.pGSup);
                                         } else
                                             valor = 0.;
                                         if (valor < -1e9 || valor > 1e9) {
@@ -4801,7 +4794,7 @@ void atualizaCel(SProd &sistem1, int i) {
     sistem1.celula[i].flui.IRGO = sistem1.celula[i - 1].flui.IRGO;
 
     double tmed = (sistem1.celula[i].dx * sistem1.celula[i].temp + sistem1.celula[i].dxL * sistem1.celula[i].tempL) / (sistem1.celula[i].dx + sistem1.celula[i].dxL);
-    double pmed = sistem1.celula[i].presaux + sistem1.celula[i - 1].dpB / 98066.5;
+    double pmed = sistem1.celula[i].presaux + sistem1.celula[i - 1].dpB / units::kPascalPerKgfPerCm2;
 
     int veriI = i - 1;
     while ((sistem1.celula[veriI].flui.dCalculatedBeta > 1 - (0.0 + 1e-15) ||
@@ -4876,44 +4869,44 @@ void preparaTabDin(SProd &sistem1) {
             sistem1.celula[i].acsr.fontechk.fluidoPamb.atualizaPropCompStandard();
         }
     }
-    for (int i = 0; i < sistem1.ntabDin; i++) {
-        int i0 = sistem1.tabDin[i].celIni;
-        int i1 = sistem1.tabDin[i].celFim;
-        sistem1.tabDin[i].pmax = sistem1.celula[i0].pres;
-        sistem1.tabDin[i].pmin = sistem1.celula[i0].pres;
-        sistem1.tabDin[i].tmax = sistem1.celula[i0].temp;
-        sistem1.tabDin[i].tmin = sistem1.celula[i0].temp;
+    for (int i = 0; i < static_cast<int>(sistem1.tables.tabDin.size()); i++) {
+        int i0 = sistem1.tables.tabDin[i].celIni;
+        int i1 = sistem1.tables.tabDin[i].celFim;
+        sistem1.tables.tabDin[i].pmax = sistem1.celula[i0].pres;
+        sistem1.tables.tabDin[i].pmin = sistem1.celula[i0].pres;
+        sistem1.tables.tabDin[i].tmax = sistem1.celula[i0].temp;
+        sistem1.tables.tabDin[i].tmin = sistem1.celula[i0].temp;
         for (int j = i0 + 1; j <= i1; j++) {
-            if (sistem1.celula[j].pres < sistem1.tabDin[i].pmin)
-                sistem1.tabDin[i].pmin = sistem1.celula[j].pres;
-            else if (sistem1.celula[j].pres > sistem1.tabDin[i].pmax)
-                sistem1.tabDin[i].pmax = sistem1.celula[j].pres;
-            if (sistem1.celula[j].temp < sistem1.tabDin[i].tmin)
-                sistem1.tabDin[i].tmin = sistem1.celula[j].temp;
-            else if (sistem1.celula[j].temp > sistem1.tabDin[i].tmax)
-                sistem1.tabDin[i].tmax = sistem1.celula[j].temp;
+            if (sistem1.celula[j].pres < sistem1.tables.tabDin[i].pmin)
+                sistem1.tables.tabDin[i].pmin = sistem1.celula[j].pres;
+            else if (sistem1.celula[j].pres > sistem1.tables.tabDin[i].pmax)
+                sistem1.tables.tabDin[i].pmax = sistem1.celula[j].pres;
+            if (sistem1.celula[j].temp < sistem1.tables.tabDin[i].tmin)
+                sistem1.tables.tabDin[i].tmin = sistem1.celula[j].temp;
+            else if (sistem1.celula[j].temp > sistem1.tables.tabDin[i].tmax)
+                sistem1.tables.tabDin[i].tmax = sistem1.celula[j].temp;
         }
-        sistem1.tabDin[i].pmax *= 1.6;
-        sistem1.tabDin[i].pmin *= 0.6;
-        sistem1.tabDin[i].tmax = sistem1.tabDin[i].tmax + 20;
-        sistem1.tabDin[i].tmin = sistem1.tabDin[i].tmin - 20;
-        if (sistem1.tabDin[i].tmin < -30)
-            sistem1.tabDin[i].tmin = -30;
-        sistem1.tabDin[i].delP = 5.;
-        sistem1.tabDin[i].delT = 5.;
-        sistem1.tabDin[i].npontosT = floor((sistem1.tabDin[i].tmax - sistem1.tabDin[i].tmin) / (sistem1.tabDin[i].delT)) + 1;
-        if (sistem1.tabDin[i].npontosT <= 3)
-            sistem1.tabDin[i].npontosT = 4;
-        sistem1.tabDin[i].npontosP = floor((sistem1.tabDin[i].pmax - sistem1.tabDin[i].pmin) / (sistem1.tabDin[i].delP)) + 1;
-        if (sistem1.tabDin[i].npontosP <= 3)
-            sistem1.tabDin[i].npontosP = 4;
-        sistem1.tabDin[i].delP = (sistem1.tabDin[i].pmax - sistem1.tabDin[i].pmin) /
-                                 (sistem1.tabDin[i].npontosP - 1);
-        sistem1.tabDin[i].delT = (sistem1.tabDin[i].tmax - sistem1.tabDin[i].tmin) /
-                                 (sistem1.tabDin[i].npontosT - 1);
+        sistem1.tables.tabDin[i].pmax *= 1.6;
+        sistem1.tables.tabDin[i].pmin *= 0.6;
+        sistem1.tables.tabDin[i].tmax = sistem1.tables.tabDin[i].tmax + 20;
+        sistem1.tables.tabDin[i].tmin = sistem1.tables.tabDin[i].tmin - 20;
+        if (sistem1.tables.tabDin[i].tmin < -30)
+            sistem1.tables.tabDin[i].tmin = -30;
+        sistem1.tables.tabDin[i].delP = 5.;
+        sistem1.tables.tabDin[i].delT = 5.;
+        sistem1.tables.tabDin[i].npontosT = floor((sistem1.tables.tabDin[i].tmax - sistem1.tables.tabDin[i].tmin) / (sistem1.tables.tabDin[i].delT)) + 1;
+        if (sistem1.tables.tabDin[i].npontosT <= 3)
+            sistem1.tables.tabDin[i].npontosT = 4;
+        sistem1.tables.tabDin[i].npontosP = floor((sistem1.tables.tabDin[i].pmax - sistem1.tables.tabDin[i].pmin) / (sistem1.tables.tabDin[i].delP)) + 1;
+        if (sistem1.tables.tabDin[i].npontosP <= 3)
+            sistem1.tables.tabDin[i].npontosP = 4;
+        sistem1.tables.tabDin[i].delP = (sistem1.tables.tabDin[i].pmax - sistem1.tables.tabDin[i].pmin) /
+                                 (sistem1.tables.tabDin[i].npontosP - 1);
+        sistem1.tables.tabDin[i].delT = (sistem1.tables.tabDin[i].tmax - sistem1.tables.tabDin[i].tmin) /
+                                 (sistem1.tables.tabDin[i].npontosT - 1);
     }
-    int i0 = sistem1.tabDin[0].celIni;
-    int i1 = sistem1.tabDin[0].celFim;
+    int i0 = sistem1.tables.tabDin[0].celIni;
+    int i1 = sistem1.tables.tabDin[0].celFim;
     sistem1.celula[i0].flui.atualizaPropCompStandard();
     double pmed = sistem1.celula[i0].presaux;
     double tmed = sistem1.celula[i0].temp;
@@ -4924,13 +4917,13 @@ void preparaTabDin(SProd &sistem1) {
         atualizaCel(sistem1, i);
     }
 
-    for (int j = 1; j < sistem1.ntabDin; j++) {
-        int i0 = sistem1.tabDin[j].celIni;
-        int i1 = sistem1.tabDin[j].celFim;
+    for (int j = 1; j < static_cast<int>(sistem1.tables.tabDin.size()); j++) {
+        int i0 = sistem1.tables.tabDin[j].celIni;
+        int i1 = sistem1.tables.tabDin[j].celFim;
         atualizaComp(sistem1, i0);
         sistem1.celula[i0].flui.atualizaPropCompStandard();
         tmed = (sistem1.celula[i0].dx * sistem1.celula[i0].temp + sistem1.celula[i0].dxL * sistem1.celula[i0].tempL) / (sistem1.celula[i0].dx + sistem1.celula[i0].dxL);
-        pmed = sistem1.celula[i0].presaux + sistem1.celula[i0 - 1].dpB / 98066.5;
+        pmed = sistem1.celula[i0].presaux + sistem1.celula[i0 - 1].dpB / units::kPascalPerKgfPerCm2;
         sistem1.celula[i0].flui.atualizaPropComp(pmed, tmed, sistem1.celula[i0 - 1].flui.dCalculatedBeta,
                                                  sistem1.celula[i0 - 1].flui.oCalculatedLiqComposition,
                                                  sistem1.celula[i0 - 1].flui.oCalculatedVapComposition, sistem1.arq.pocinjec);
@@ -4940,185 +4933,185 @@ void preparaTabDin(SProd &sistem1) {
             atualizaCel(sistem1, i);
         }
     }
-    for (int i = 0; i < sistem1.ntabDin; i++) {
-        sistem1.tabDin[i].rholF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].rhogF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].DrholDpF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].DrhogDpF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].DrholDtF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].DrhogDtF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].valBO = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].tit = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].rs = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].cplF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].cpgF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].valZ = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].HlF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].HgF = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].valdZdT = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].valdZdP = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].viscO = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].viscG = new double *[sistem1.tabDin[i].npontosP + 1];
-        sistem1.tabDin[i].PBF = new double[sistem1.tabDin[i].npontosT];
-        sistem1.tabDin[i].TBF = new double[sistem1.tabDin[i].npontosT];
-        for (int k = 0; k < sistem1.tabDin[i].npontosP + 1; k++) {
-            sistem1.tabDin[i].rholF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].rhogF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].DrholDpF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].DrhogDpF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].DrholDtF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].DrhogDtF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].valBO[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].tit[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].rs[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].cplF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].cpgF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].valZ[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].HlF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].HgF[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].valdZdT[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].valdZdP[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].viscO[k] = new double[sistem1.tabDin[i].npontosT + 1];
-            sistem1.tabDin[i].viscG[k] = new double[sistem1.tabDin[i].npontosT + 1];
+    for (int i = 0; i < static_cast<int>(sistem1.tables.tabDin.size()); i++) {
+        sistem1.tables.tabDin[i].rholF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].rhogF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].DrholDpF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].DrhogDpF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].DrholDtF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].DrhogDtF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].valBO = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].tit = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].rs = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].cplF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].cpgF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].valZ = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].HlF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].HgF = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].valdZdT = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].valdZdP = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].viscO = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].viscG = new double *[sistem1.tables.tabDin[i].npontosP + 1];
+        sistem1.tables.tabDin[i].PBF = new double[sistem1.tables.tabDin[i].npontosT];
+        sistem1.tables.tabDin[i].TBF = new double[sistem1.tables.tabDin[i].npontosT];
+        for (int k = 0; k < sistem1.tables.tabDin[i].npontosP + 1; k++) {
+            sistem1.tables.tabDin[i].rholF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].rhogF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].DrholDpF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].DrhogDpF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].DrholDtF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].DrhogDtF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].valBO[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].tit[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].rs[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].cplF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].cpgF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].valZ[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].HlF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].HgF[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].valdZdT[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].valdZdP[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].viscO[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
+            sistem1.tables.tabDin[i].viscG[k] = new double[sistem1.tables.tabDin[i].npontosT + 1];
         }
-        for (int k = 0; k < sistem1.tabDin[i].npontosP + 1; k++) {
-            for (int j = 0; j < sistem1.tabDin[i].npontosT + 1; j++) {
-                sistem1.tabDin[i].rholF[k][j] = 0;
-                sistem1.tabDin[i].rhogF[k][j] = 0;
-                sistem1.tabDin[i].DrholDpF[k][j] = 0;
-                sistem1.tabDin[i].DrhogDpF[k][j] = 0;
-                sistem1.tabDin[i].DrholDtF[k][j] = 0;
-                sistem1.tabDin[i].DrhogDtF[k][j] = 0;
-                sistem1.tabDin[i].valBO[k][j] = 0;
-                sistem1.tabDin[i].tit[k][j] = 0;
-                sistem1.tabDin[i].rs[k][j] = 0;
-                sistem1.tabDin[i].cplF[k][j] = 0;
-                sistem1.tabDin[i].cpgF[k][j] = 0;
-                sistem1.tabDin[i].valZ[k][j] = 0;
-                sistem1.tabDin[i].HlF[k][j] = 0;
-                sistem1.tabDin[i].HgF[k][j] = 0;
-                sistem1.tabDin[i].valdZdT[k][j] = 0;
-                sistem1.tabDin[i].valdZdP[k][j] = 0;
-                sistem1.tabDin[i].viscO[k][j] = 0;
-                sistem1.tabDin[i].viscG[k][j] = 0;
+        for (int k = 0; k < sistem1.tables.tabDin[i].npontosP + 1; k++) {
+            for (int j = 0; j < sistem1.tables.tabDin[i].npontosT + 1; j++) {
+                sistem1.tables.tabDin[i].rholF[k][j] = 0;
+                sistem1.tables.tabDin[i].rhogF[k][j] = 0;
+                sistem1.tables.tabDin[i].DrholDpF[k][j] = 0;
+                sistem1.tables.tabDin[i].DrhogDpF[k][j] = 0;
+                sistem1.tables.tabDin[i].DrholDtF[k][j] = 0;
+                sistem1.tables.tabDin[i].DrhogDtF[k][j] = 0;
+                sistem1.tables.tabDin[i].valBO[k][j] = 0;
+                sistem1.tables.tabDin[i].tit[k][j] = 0;
+                sistem1.tables.tabDin[i].rs[k][j] = 0;
+                sistem1.tables.tabDin[i].cplF[k][j] = 0;
+                sistem1.tables.tabDin[i].cpgF[k][j] = 0;
+                sistem1.tables.tabDin[i].valZ[k][j] = 0;
+                sistem1.tables.tabDin[i].HlF[k][j] = 0;
+                sistem1.tables.tabDin[i].HgF[k][j] = 0;
+                sistem1.tables.tabDin[i].valdZdT[k][j] = 0;
+                sistem1.tables.tabDin[i].valdZdP[k][j] = 0;
+                sistem1.tables.tabDin[i].viscO[k][j] = 0;
+                sistem1.tables.tabDin[i].viscG[k][j] = 0;
             }
         }
-        for (int k = 0; k < sistem1.tabDin[i].npontosT; k++) {
-            sistem1.tabDin[i].PBF[k] = 0;
-            sistem1.tabDin[i].TBF[k] = 0;
+        for (int k = 0; k < sistem1.tables.tabDin[i].npontosT; k++) {
+            sistem1.tables.tabDin[i].PBF[k] = 0;
+            sistem1.tables.tabDin[i].TBF[k] = 0;
         }
-        sistem1.tabDin[i].TBF[0] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].rholF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].rhogF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].DrholDpF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].DrhogDpF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].DrholDtF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].DrhogDtF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].valBO[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].tit[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].rs[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].cplF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].cpgF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].valZ[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].HlF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].HgF[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].valdZdT[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].valdZdP[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].viscO[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].viscG[0][1] = sistem1.tabDin[i].tmin;
-        sistem1.tabDin[i].rholF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].rhogF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].DrholDpF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].DrhogDpF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].DrholDtF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].DrhogDtF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].valBO[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].tit[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].rs[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].cplF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].cpgF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].valZ[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].HlF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].HgF[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].valdZdT[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].valdZdP[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].viscO[1][0] = sistem1.tabDin[i].pmin;
-        sistem1.tabDin[i].viscG[1][0] = sistem1.tabDin[i].pmin;
-        for (int k = 1; k < sistem1.tabDin[i].npontosT; k++) {
-            sistem1.tabDin[i].TBF[k] = sistem1.tabDin[i].TBF[k - 1] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].rholF[0][k + 1] = sistem1.tabDin[i].rholF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].rhogF[0][k + 1] = sistem1.tabDin[i].rhogF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].DrholDpF[0][k + 1] = sistem1.tabDin[i].DrholDpF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].DrhogDpF[0][k + 1] = sistem1.tabDin[i].DrhogDpF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].DrholDtF[0][k + 1] = sistem1.tabDin[i].DrholDtF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].DrhogDtF[0][k + 1] = sistem1.tabDin[i].DrhogDtF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].valBO[0][k + 1] = sistem1.tabDin[i].valBO[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].tit[0][k + 1] = sistem1.tabDin[i].tit[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].rs[0][k + 1] = sistem1.tabDin[i].rs[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].cplF[0][k + 1] = sistem1.tabDin[i].cplF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].cpgF[0][k + 1] = sistem1.tabDin[i].cpgF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].valZ[0][k + 1] = sistem1.tabDin[i].valZ[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].HlF[0][k + 1] = sistem1.tabDin[i].HlF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].HgF[0][k + 1] = sistem1.tabDin[i].HgF[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].valdZdT[0][k + 1] = sistem1.tabDin[i].valdZdT[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].valdZdP[0][k + 1] = sistem1.tabDin[i].valdZdP[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].viscO[0][k + 1] = sistem1.tabDin[i].viscO[0][k] + sistem1.tabDin[i].delT;
-            sistem1.tabDin[i].viscG[0][k + 1] = sistem1.tabDin[i].viscG[0][k] + sistem1.tabDin[i].delT;
+        sistem1.tables.tabDin[i].TBF[0] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].rholF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].rhogF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].DrholDpF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].DrhogDpF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].DrholDtF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].DrhogDtF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].valBO[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].tit[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].rs[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].cplF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].cpgF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].valZ[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].HlF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].HgF[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].valdZdT[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].valdZdP[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].viscO[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].viscG[0][1] = sistem1.tables.tabDin[i].tmin;
+        sistem1.tables.tabDin[i].rholF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].rhogF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].DrholDpF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].DrhogDpF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].DrholDtF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].DrhogDtF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].valBO[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].tit[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].rs[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].cplF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].cpgF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].valZ[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].HlF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].HgF[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].valdZdT[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].valdZdP[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].viscO[1][0] = sistem1.tables.tabDin[i].pmin;
+        sistem1.tables.tabDin[i].viscG[1][0] = sistem1.tables.tabDin[i].pmin;
+        for (int k = 1; k < sistem1.tables.tabDin[i].npontosT; k++) {
+            sistem1.tables.tabDin[i].TBF[k] = sistem1.tables.tabDin[i].TBF[k - 1] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].rholF[0][k + 1] = sistem1.tables.tabDin[i].rholF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].rhogF[0][k + 1] = sistem1.tables.tabDin[i].rhogF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].DrholDpF[0][k + 1] = sistem1.tables.tabDin[i].DrholDpF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].DrhogDpF[0][k + 1] = sistem1.tables.tabDin[i].DrhogDpF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].DrholDtF[0][k + 1] = sistem1.tables.tabDin[i].DrholDtF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].DrhogDtF[0][k + 1] = sistem1.tables.tabDin[i].DrhogDtF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].valBO[0][k + 1] = sistem1.tables.tabDin[i].valBO[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].tit[0][k + 1] = sistem1.tables.tabDin[i].tit[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].rs[0][k + 1] = sistem1.tables.tabDin[i].rs[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].cplF[0][k + 1] = sistem1.tables.tabDin[i].cplF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].cpgF[0][k + 1] = sistem1.tables.tabDin[i].cpgF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].valZ[0][k + 1] = sistem1.tables.tabDin[i].valZ[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].HlF[0][k + 1] = sistem1.tables.tabDin[i].HlF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].HgF[0][k + 1] = sistem1.tables.tabDin[i].HgF[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].valdZdT[0][k + 1] = sistem1.tables.tabDin[i].valdZdT[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].valdZdP[0][k + 1] = sistem1.tables.tabDin[i].valdZdP[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].viscO[0][k + 1] = sistem1.tables.tabDin[i].viscO[0][k] + sistem1.tables.tabDin[i].delT;
+            sistem1.tables.tabDin[i].viscG[0][k + 1] = sistem1.tables.tabDin[i].viscG[0][k] + sistem1.tables.tabDin[i].delT;
         }
-        for (int k = 1; k < sistem1.tabDin[i].npontosP; k++) {
-            sistem1.tabDin[i].rholF[k + 1][0] = sistem1.tabDin[i].rholF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].rhogF[k + 1][0] = sistem1.tabDin[i].rhogF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].DrholDpF[k + 1][0] = sistem1.tabDin[i].DrholDpF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].DrhogDpF[k + 1][0] = sistem1.tabDin[i].DrhogDpF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].DrholDtF[k + 1][0] = sistem1.tabDin[i].DrholDtF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].DrhogDtF[k + 1][0] = sistem1.tabDin[i].DrhogDtF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].valBO[k + 1][0] = sistem1.tabDin[i].valBO[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].tit[k + 1][0] = sistem1.tabDin[i].tit[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].rs[k + 1][0] = sistem1.tabDin[i].rs[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].cplF[k + 1][0] = sistem1.tabDin[i].cplF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].cpgF[k + 1][0] = sistem1.tabDin[i].cpgF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].valZ[k + 1][0] = sistem1.tabDin[i].valZ[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].HlF[k + 1][0] = sistem1.tabDin[i].HlF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].HgF[k + 1][0] = sistem1.tabDin[i].HgF[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].valdZdT[k + 1][0] = sistem1.tabDin[i].valdZdT[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].valdZdP[k + 1][0] = sistem1.tabDin[i].valdZdP[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].viscO[k + 1][0] = sistem1.tabDin[i].viscO[k][0] + sistem1.tabDin[i].delP;
-            sistem1.tabDin[i].viscG[k + 1][0] = sistem1.tabDin[i].viscG[k][0] + sistem1.tabDin[i].delP;
+        for (int k = 1; k < sistem1.tables.tabDin[i].npontosP; k++) {
+            sistem1.tables.tabDin[i].rholF[k + 1][0] = sistem1.tables.tabDin[i].rholF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].rhogF[k + 1][0] = sistem1.tables.tabDin[i].rhogF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].DrholDpF[k + 1][0] = sistem1.tables.tabDin[i].DrholDpF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].DrhogDpF[k + 1][0] = sistem1.tables.tabDin[i].DrhogDpF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].DrholDtF[k + 1][0] = sistem1.tables.tabDin[i].DrholDtF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].DrhogDtF[k + 1][0] = sistem1.tables.tabDin[i].DrhogDtF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].valBO[k + 1][0] = sistem1.tables.tabDin[i].valBO[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].tit[k + 1][0] = sistem1.tables.tabDin[i].tit[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].rs[k + 1][0] = sistem1.tables.tabDin[i].rs[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].cplF[k + 1][0] = sistem1.tables.tabDin[i].cplF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].cpgF[k + 1][0] = sistem1.tables.tabDin[i].cpgF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].valZ[k + 1][0] = sistem1.tables.tabDin[i].valZ[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].HlF[k + 1][0] = sistem1.tables.tabDin[i].HlF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].HgF[k + 1][0] = sistem1.tables.tabDin[i].HgF[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].valdZdT[k + 1][0] = sistem1.tables.tabDin[i].valdZdT[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].valdZdP[k + 1][0] = sistem1.tables.tabDin[i].valdZdP[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].viscO[k + 1][0] = sistem1.tables.tabDin[i].viscO[k][0] + sistem1.tables.tabDin[i].delP;
+            sistem1.tables.tabDin[i].viscG[k + 1][0] = sistem1.tables.tabDin[i].viscG[k][0] + sistem1.tables.tabDin[i].delP;
         }
 {
 CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads((*sistem1.vg1dSP).ntrd)
-        for (int k = 1; k < sistem1.tabDin[i].npontosP + 1; k++) {
+        for (int k = 1; k < sistem1.tables.tabDin[i].npontosP + 1; k++) {
     try {
             ProFlu fluF;
-            for (int j = 1; j < sistem1.tabDin[i].npontosT + 1; j++) {
-                double pres = sistem1.tabDin[i].rholF[k][0];
-                double temp = sistem1.tabDin[i].rholF[0][j];
-                int indIni = sistem1.tabDin[i].celIni;
+            for (int j = 1; j < sistem1.tables.tabDin[i].npontosT + 1; j++) {
+                double pres = sistem1.tables.tabDin[i].rholF[k][0];
+                double temp = sistem1.tables.tabDin[i].rholF[0][j];
+                int indIni = sistem1.tables.tabDin[i].celIni;
                 fluF = sistem1.celula[indIni].flui;
                 if (j == 1)
                     fluF.atualizaPropComp(pres, temp, -1, NULL, NULL, sistem1.arq.pocinjec);
                 else
                     fluF.atualizaPropComp(pres, temp, fluF.dCalculatedBeta, fluF.oCalculatedLiqComposition,
                                           fluF.oCalculatedVapComposition, sistem1.arq.pocinjec);
-                sistem1.tabDin[i].rholF[k][j] = fluF.MasEspoleo(pres, temp);
-                sistem1.tabDin[i].rhogF[k][j] = fluF.MasEspGas(pres, temp);
-                sistem1.tabDin[i].DrhogDpF[k][j] = fluF.drhodp(pres, temp);
-                sistem1.tabDin[i].DrholDtF[k][j] = fluF.DrholDT(pres, temp);
-                sistem1.tabDin[i].DrhogDtF[k][j] = fluF.drhodt(pres, temp);
-                sistem1.tabDin[i].valBO[k][j] = fluF.BOFunc(pres, temp);
-                sistem1.tabDin[i].valZ[k][j] = fluF.Zdran(pres, temp);
-                sistem1.tabDin[i].valdZdT[k][j] = fluF.DZDT(pres, temp);
-                sistem1.tabDin[i].valdZdP[k][j] = fluF.DZDP(pres, temp);
-                sistem1.tabDin[i].tit[k][j] = fluF.FracMass(pres, temp);
-                sistem1.tabDin[i].rs[k][j] = fluF.RS(pres, temp);
-                sistem1.tabDin[i].cplF[k][j] = fluF.CalorLiq(pres, temp);
-                sistem1.tabDin[i].cpgF[k][j] = fluF.CalorGas(pres, temp);
-                sistem1.tabDin[i].HlF[k][j] = fluF.EntalpLiq(pres, temp);
-                sistem1.tabDin[i].HgF[k][j] = fluF.EntalpGas(pres, temp);
-                sistem1.tabDin[i].viscO[k][j] = fluF.ViscOleo(pres, temp);
-                if (k == sistem1.tabDin[i].npontosP)
-                    sistem1.tabDin[i].PBF[j - 1] = fluF.PB(pres, temp);
+                sistem1.tables.tabDin[i].rholF[k][j] = fluF.MasEspoleo(pres, temp);
+                sistem1.tables.tabDin[i].rhogF[k][j] = fluF.MasEspGas(pres, temp);
+                sistem1.tables.tabDin[i].DrhogDpF[k][j] = fluF.drhodp(pres, temp);
+                sistem1.tables.tabDin[i].DrholDtF[k][j] = fluF.DrholDT(pres, temp);
+                sistem1.tables.tabDin[i].DrhogDtF[k][j] = fluF.drhodt(pres, temp);
+                sistem1.tables.tabDin[i].valBO[k][j] = fluF.BOFunc(pres, temp);
+                sistem1.tables.tabDin[i].valZ[k][j] = fluF.Zdran(pres, temp);
+                sistem1.tables.tabDin[i].valdZdT[k][j] = fluF.DZDT(pres, temp);
+                sistem1.tables.tabDin[i].valdZdP[k][j] = fluF.DZDP(pres, temp);
+                sistem1.tables.tabDin[i].tit[k][j] = fluF.FracMass(pres, temp);
+                sistem1.tables.tabDin[i].rs[k][j] = fluF.RS(pres, temp);
+                sistem1.tables.tabDin[i].cplF[k][j] = fluF.CalorLiq(pres, temp);
+                sistem1.tables.tabDin[i].cpgF[k][j] = fluF.CalorGas(pres, temp);
+                sistem1.tables.tabDin[i].HlF[k][j] = fluF.EntalpLiq(pres, temp);
+                sistem1.tables.tabDin[i].HgF[k][j] = fluF.EntalpGas(pres, temp);
+                sistem1.tables.tabDin[i].viscO[k][j] = fluF.ViscOleo(pres, temp);
+                if (k == sistem1.tables.tabDin[i].npontosP)
+                    sistem1.tables.tabDin[i].PBF[j - 1] = fluF.PB(pres, temp);
             }
             } catch (...) {
         capturaOmp.guarda();
@@ -5128,38 +5121,38 @@ capturaOmp.relanca();
 }
     }
 
-    for (int i = 0; i < sistem1.ntabDin; i++) {
-        int i0 = sistem1.tabDin[i].celIni;
-        int i1 = sistem1.tabDin[i].celFim;
+    for (int i = 0; i < static_cast<int>(sistem1.tables.tabDin.size()); i++) {
+        int i0 = sistem1.tables.tabDin[i].celIni;
+        int i1 = sistem1.tables.tabDin[i].celFim;
         for (int j = i0; j <= i1; j++) {
-            sistem1.celula[j].flui.tabDin.TBF = sistem1.tabDin[i].TBF;
-            sistem1.celula[j].flui.tabDin.PBF = sistem1.tabDin[i].PBF;
-            sistem1.celula[j].flui.tabDin.rholF = sistem1.tabDin[i].rholF;
-            sistem1.celula[j].flui.tabDin.rhogF = sistem1.tabDin[i].rhogF;
-            sistem1.celula[j].flui.tabDin.DrholDpF = sistem1.tabDin[i].DrholDpF;
-            sistem1.celula[j].flui.tabDin.DrhogDpF = sistem1.tabDin[i].DrhogDpF;
-            sistem1.celula[j].flui.tabDin.DrholDtF = sistem1.tabDin[i].DrholDtF;
-            sistem1.celula[j].flui.tabDin.DrhogDtF = sistem1.tabDin[i].DrhogDtF;
-            sistem1.celula[j].flui.tabDin.valBO = sistem1.tabDin[i].valBO;
-            sistem1.celula[j].flui.tabDin.tit = sistem1.tabDin[i].tit;
-            sistem1.celula[j].flui.tabDin.rs = sistem1.tabDin[i].rs;
-            sistem1.celula[j].flui.tabDin.cplF = sistem1.tabDin[i].cplF;
-            sistem1.celula[j].flui.tabDin.cpgF = sistem1.tabDin[i].cpgF;
-            sistem1.celula[j].flui.tabDin.valZ = sistem1.tabDin[i].valZ;
-            sistem1.celula[j].flui.tabDin.HlF = sistem1.tabDin[i].HlF;
-            sistem1.celula[j].flui.tabDin.HgF = sistem1.tabDin[i].HgF;
-            sistem1.celula[j].flui.tabDin.valdZdT = sistem1.tabDin[i].valdZdT;
-            sistem1.celula[j].flui.tabDin.valdZdP = sistem1.tabDin[i].valdZdP;
-            sistem1.celula[j].flui.tabDin.viscO = sistem1.tabDin[i].viscO;
-            sistem1.celula[j].flui.tabDin.viscG = sistem1.tabDin[i].viscG;
-            sistem1.celula[j].flui.tabDin.delP = sistem1.tabDin[i].delP;
-            sistem1.celula[j].flui.tabDin.delT = sistem1.tabDin[i].delT;
-            sistem1.celula[j].flui.tabDin.npontosP = sistem1.tabDin[i].npontosP;
-            sistem1.celula[j].flui.tabDin.npontosT = sistem1.tabDin[i].npontosT;
-            sistem1.celula[j].flui.tabDin.pmax = sistem1.tabDin[i].pmax;
-            sistem1.celula[j].flui.tabDin.pmin = sistem1.tabDin[i].pmin;
-            sistem1.celula[j].flui.tabDin.tmax = sistem1.tabDin[i].tmax;
-            sistem1.celula[j].flui.tabDin.tmin = sistem1.tabDin[i].tmin;
+            sistem1.celula[j].flui.tabDin.TBF = sistem1.tables.tabDin[i].TBF;
+            sistem1.celula[j].flui.tabDin.PBF = sistem1.tables.tabDin[i].PBF;
+            sistem1.celula[j].flui.tabDin.rholF = sistem1.tables.tabDin[i].rholF;
+            sistem1.celula[j].flui.tabDin.rhogF = sistem1.tables.tabDin[i].rhogF;
+            sistem1.celula[j].flui.tabDin.DrholDpF = sistem1.tables.tabDin[i].DrholDpF;
+            sistem1.celula[j].flui.tabDin.DrhogDpF = sistem1.tables.tabDin[i].DrhogDpF;
+            sistem1.celula[j].flui.tabDin.DrholDtF = sistem1.tables.tabDin[i].DrholDtF;
+            sistem1.celula[j].flui.tabDin.DrhogDtF = sistem1.tables.tabDin[i].DrhogDtF;
+            sistem1.celula[j].flui.tabDin.valBO = sistem1.tables.tabDin[i].valBO;
+            sistem1.celula[j].flui.tabDin.tit = sistem1.tables.tabDin[i].tit;
+            sistem1.celula[j].flui.tabDin.rs = sistem1.tables.tabDin[i].rs;
+            sistem1.celula[j].flui.tabDin.cplF = sistem1.tables.tabDin[i].cplF;
+            sistem1.celula[j].flui.tabDin.cpgF = sistem1.tables.tabDin[i].cpgF;
+            sistem1.celula[j].flui.tabDin.valZ = sistem1.tables.tabDin[i].valZ;
+            sistem1.celula[j].flui.tabDin.HlF = sistem1.tables.tabDin[i].HlF;
+            sistem1.celula[j].flui.tabDin.HgF = sistem1.tables.tabDin[i].HgF;
+            sistem1.celula[j].flui.tabDin.valdZdT = sistem1.tables.tabDin[i].valdZdT;
+            sistem1.celula[j].flui.tabDin.valdZdP = sistem1.tables.tabDin[i].valdZdP;
+            sistem1.celula[j].flui.tabDin.viscO = sistem1.tables.tabDin[i].viscO;
+            sistem1.celula[j].flui.tabDin.viscG = sistem1.tables.tabDin[i].viscG;
+            sistem1.celula[j].flui.tabDin.delP = sistem1.tables.tabDin[i].delP;
+            sistem1.celula[j].flui.tabDin.delT = sistem1.tables.tabDin[i].delT;
+            sistem1.celula[j].flui.tabDin.npontosP = sistem1.tables.tabDin[i].npontosP;
+            sistem1.celula[j].flui.tabDin.npontosT = sistem1.tables.tabDin[i].npontosT;
+            sistem1.celula[j].flui.tabDin.pmax = sistem1.tables.tabDin[i].pmax;
+            sistem1.celula[j].flui.tabDin.pmin = sistem1.tables.tabDin[i].pmin;
+            sistem1.celula[j].flui.tabDin.tmax = sistem1.tables.tabDin[i].tmax;
+            sistem1.celula[j].flui.tabDin.tmin = sistem1.tables.tabDin[i].tmin;
         }
     }
 
@@ -5176,7 +5169,7 @@ capturaOmp.relanca();
     }
 }
 
-void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo, int naflu, int i, int recb,
+void totalizaCicloRedeCompCego(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indativo, int naflu, int i, int recb,
                                Vcr<double> nBloq, convergeNoPerm &noConv, int auxMaster, Vcr<int> coleta = Vcr<int>(), int ncoleta = 0) {
     Vcr<double> qostd(naflu + ncoleta);
     Vcr<double> rholliqIS(naflu + ncoleta);
@@ -5234,16 +5227,16 @@ void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, i
             kpos++;
             if (inativo[ind] == 0 && arqRede.malha[ind].perm == 1) {
                 double bo = malha[ind].celula[fim].flui.BOFunc(
-                    malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                    malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 double fw = malha[ind].celula[fim].flui.BSW * ba /
                             (bo + ba * malha[ind].celula[fim].flui.BSW - malha[ind].celula[fim].flui.BSW * bo);
-                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 titW[k] = (1 - fw) * rhoO / ((1 - fw) * rhoO + fw * rhoW);
-                double pres = malha[ind].pGSup;
+                double pres = malha[ind].gasLift.pGSup;
                 malha[ind].calcTempFim();
-                temp[k] = malha[ind].tempSup;
+                temp[k] = malha[ind].networkCoupling.tempSup;
                 Bet[k] = malha[ind].celula[fim].bet;
 
                 if (Bet[k] > (*arqRede.vg1dSP).localtiny && aplicaFluiCol == 0 && (*arqRede.vg1dSP).fluidoRede == 1) {
@@ -5307,10 +5300,10 @@ void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, i
         } else if (malha[ind].celula[fim + 1].MC < 0) {
             if (inativo[ind] == 0 && arqRede.malha[ind].perm == 1) {
                 double bo = malha[ind].celula[fim].flui.BOFunc(
-                    malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double pres = malha[ind].pGSup;
+                    malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double pres = malha[ind].gasLift.pGSup;
                 malha[ind].calcTempFim();
-                temp[k] = malha[ind].tempSup;
+                temp[k] = malha[ind].networkCoupling.tempSup;
                 Bet[k] = malha[ind].celula[fim].bet;
 
                 BSW[k] = malha[ind].celula[fim].flui.BSW;
@@ -5329,11 +5322,11 @@ void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, i
                 Qcomp[k] = Qliq[k] * Bet[k];
                 Mgas[k] = malha[ind].celula[fim + 1].MC - malha[ind].celula[fim + 1].Mliqini;
                 Denag[k] = malha[ind].celula[fim].flui.Denag;
-                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                double ba = malha[ind].celula[fim].flui.BAFunc(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 double fw = malha[ind].celula[fim].flui.BSW * ba /
                             (bo + ba * malha[ind].celula[fim].flui.BSW - malha[ind].celula[fim].flui.BSW * bo);
-                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].pGSup, malha[ind].celula[fim].temp);
-                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].pGSup, malha[ind].celula[fim].temp);
+                double rhoO = malha[ind].celula[fim].flui.MasEspoleo(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
+                double rhoW = malha[ind].celula[fim].flui.MasEspAgua(malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 titW[k] = (1 - fw) * rhoO / ((1 - fw) * rhoO + fw * rhoW);
                 vazMasLiqL[k] = titW[k] * (Mliq[k] - Mcomp[k]);
                 noConv.moleomistNeg += vazMasLiqL[k];
@@ -5360,16 +5353,16 @@ void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, i
             int ini = 0;
             int indAflu = arqRede.malha[i].afluente[0];
             double bo = malha[ind].celula[ini].flui.BOFunc(
-                malha[indAflu].pGSup, malha[ind].celula[ini].temp);
-            double ba = malha[ind].celula[ini].flui.BAFunc(malha[indAflu].pGSup, malha[ind].celula[ini].temp);
+                malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
+            double ba = malha[ind].celula[ini].flui.BAFunc(malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
             double fw = malha[ind].celula[ini].flui.BSW * ba /
                         (bo + ba * malha[ind].celula[ini].flui.BSW - malha[indAflu].celula[ini].flui.BSW * bo);
-            double rhoO = malha[ind].celula[ini].flui.MasEspoleo(malha[indAflu].pGSup, malha[ind].celula[ini].temp);
-            double rhoW = malha[ind].celula[ini].flui.MasEspAgua(malha[indAflu].pGSup, malha[ind].celula[ini].temp);
+            double rhoO = malha[ind].celula[ini].flui.MasEspoleo(malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
+            double rhoW = malha[ind].celula[ini].flui.MasEspAgua(malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
             titW[k] = (1 - fw) * rhoO / ((1 - fw) * rhoO + fw * rhoW);
-            double pres = malha[indAflu].pGSup;
+            double pres = malha[indAflu].gasLift.pGSup;
             malha[ind].calcTempFim();
-            temp[k] = malha[ind].tempSup;
+            temp[k] = malha[ind].networkCoupling.tempSup;
             Bet[k] = malha[ind].celula[ini].bet;
 
             if (Bet[k] > (*arqRede.vg1dSP).localtiny && aplicaFluiCol == 0 && (*arqRede.vg1dSP).fluidoRede == 1) {
@@ -5483,7 +5476,7 @@ void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, i
         } else {
             for (int jgrup = 0; jgrup < noConv.flu.npseudo; jgrup++) {
                 noConv.flu.fracMol[jgrup] =
-                    malha[i].fluiRevRede.fracMol[jgrup];
+                    malha[i].steadySearch.fluiRevRede.fracMol[jgrup];
             }
             noConv.flu.atualizaPropCompStandard();
         }
@@ -5494,13 +5487,13 @@ void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, i
     } else {
         for (int jgrup = 0; jgrup < noConv.flu.npseudo; jgrup++) {
             noConv.flu.fracMol[jgrup] =
-                malha[i].fluiRevRede.fracMol[jgrup];
+                malha[i].steadySearch.fluiRevRede.fracMol[jgrup];
         }
         noConv.flu.atualizaPropCompStandard();
-        noConv.LVisL = malha[i].fluiRevRede.LVisL;
-        noConv.LVisH = malha[i].fluiRevRede.LVisH;
-        noConv.bswmist = malha[i].fluiRevRede.BSW;
-        noConv.denagmist = malha[i].fluiRevRede.Denag;
+        noConv.LVisL = malha[i].steadySearch.fluiRevRede.LVisL;
+        noConv.LVisH = malha[i].steadySearch.fluiRevRede.LVisH;
+        noConv.bswmist = malha[i].steadySearch.fluiRevRede.BSW;
+        noConv.denagmist = malha[i].steadySearch.fluiRevRede.Denag;
         noConv.betmist = 0.;
         int ind = arqRede.malha[i].afluente[0];
         int fim = malha[ind].ncel - 1;
@@ -5514,7 +5507,7 @@ void totalizaCicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, i
     kpos = 0;
 }
 
-void cicloRedeCompCego(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo, vector<tramoPart> &bloq) {
+void cicloRedeCompCego(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indativo, vector<tramoPart> &bloq) {
     int narq = arqRede.nsisprod - 0 * indativo;
     (*arqRede.vg1dSP).relax = arqRede.relax;
     Vcr<int> Resolv(narq, 0);
@@ -5672,15 +5665,15 @@ capturaOmp.relanca();
 
                         for (int iaflu = 0; iaflu < naflu; iaflu++) {
                             int indaflu = arqRede.malha[auxMaster].afluente[iaflu];
-                            malha[indaflu].fluiRevRede = malha[auxMaster].celula[0].flui;
-                            malha[indaflu].tempRev = malha[auxMaster].celula[0].temp;
+                            malha[indaflu].steadySearch.fluiRevRede = malha[auxMaster].celula[0].flui;
+                            malha[indaflu].steadySearch.tempRev = malha[auxMaster].celula[0].temp;
                             if ((*arqRede.vg1dSP).fluidoRede == 0)
                                 malha[indaflu].arq.razCompGasReves = malha[auxMaster].celula[0].acsr.injg.razCompGas;
                         }
                         for (int icol = 0; icol < nderiva - 1; icol++) {
                             int aux = ordCol[icol];
                             if (arqRede.malha[aux].ncoleta == 0)
-                                malha[aux].fluiRevRede = malha[aux].arq.flup[0];
+                                malha[aux].steadySearch.fluiRevRede = malha[aux].arq.flup[0];
                         }
 
                         int col2;
@@ -5814,14 +5807,14 @@ capturaOmp.relanca();
                                         malha[aux].celula[0].acsr.injl.FluidoPro = noConv.flu;
                                         malha[aux].celula[0].flui = malha[aux].celula[0].acsr.injl.FluidoPro;
                                         if ((malha[aux].celula[0].acsr.injl.QLiq) < 0) {
-                                            malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].fluiRevRede;
+                                            malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                         }
 
                                     } else {
                                         malha[aux].celula[0].acsr.injg.FluidoPro = noConv.flu;
                                         malha[aux].celula[0].flui = malha[aux].celula[0].acsr.injg.FluidoPro;
                                         if ((malha[aux].celula[0].acsr.injg.QGas) < 0) {
-                                            malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].fluiRevRede;
+                                            malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                         }
                                     }
                                 } else {
@@ -5848,10 +5841,10 @@ capturaOmp.relanca();
                                             preparaTabDin(malha[aux]);
                                         else {
                                             for (int kontaCel = 0; kontaCel <= malha[aux].ncel; kontaCel++) {
-                                                malha[aux].celula[kontaCel].flui = malha[aux].fluiRevRede;
+                                                malha[aux].celula[kontaCel].flui = malha[aux].steadySearch.fluiRevRede;
                                             }
                                             preparaTabDin(malha[aux]);
-                                            malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].fluiRevRede;
+                                            malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                         }
                                         prepTab[aux] = 1;
                                     } else if (malha[aux].celula[0].acsr.tipo == 2 &&
@@ -5860,9 +5853,9 @@ capturaOmp.relanca();
                                             preparaTabDin(malha[aux]);
                                         else {
                                             for (int kontaCel = 0; kontaCel <= malha[aux].ncel; kontaCel++) {
-                                                malha[aux].celula[kontaCel].flui = malha[aux].fluiRevRede;
+                                                malha[aux].celula[kontaCel].flui = malha[aux].steadySearch.fluiRevRede;
                                             }
-                                            malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].fluiRevRede;
+                                            malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                             preparaTabDin(malha[aux]);
                                         }
                                         prepTab[aux] = 1;
@@ -5872,9 +5865,9 @@ capturaOmp.relanca();
                                             preparaTabDin(malha[aux]);
                                         else {
                                             for (int kontaCel = 0; kontaCel <= malha[aux].ncel; kontaCel++) {
-                                                malha[aux].celula[kontaCel].flui = malha[aux].fluiRevRede;
+                                                malha[aux].celula[kontaCel].flui = malha[aux].steadySearch.fluiRevRede;
                                             }
-                                            malha[aux].celula[0].acsr.injm.FluidoPro = malha[aux].fluiRevRede;
+                                            malha[aux].celula[0].acsr.injm.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                             preparaTabDin(malha[aux]);
                                         }
                                         prepTab[aux] = 1;
@@ -5952,7 +5945,7 @@ capturaOmp.relanca();
     }
 }
 
-void totalizaCicloRede(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo, int naflu, int i, int recb,
+void totalizaCicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indativo, int naflu, int i, int recb,
                        Vcr<double> nBloq, convergeNoPerm &noConv, int auxMaster, Vcr<int> coleta = Vcr<int>(), int ncoleta = 0) {
     Vcr<double> qostd(naflu + ncoleta);
     Vcr<double> RGO(naflu + ncoleta);
@@ -6018,11 +6011,11 @@ void totalizaCicloRede(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indat
             kpos++;
             if (inativo[ind] == 0 && arqRede.malha[ind].perm == 1) {
                 double bo = malha[ind].celula[fim].flui.BOFunc(
-                    malha[ind].pGSup, malha[ind].celula[fim].temp);
+                    malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 RGO[k] = malha[ind].celula[fim].flui.RGO;
-                double pres = malha[ind].pGSup;
+                double pres = malha[ind].gasLift.pGSup;
                 malha[ind].calcTempFim();
-                temp[k] = malha[ind].tempSup;
+                temp[k] = malha[ind].networkCoupling.tempSup;
                 Bet[k] = malha[ind].celula[fim].bet;
 
                 if (Bet[k] > (*arqRede.vg1dSP).localtiny && aplicaFluiCol == 0 && (*arqRede.vg1dSP).fluidoRede == 1) {
@@ -6095,11 +6088,11 @@ void totalizaCicloRede(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indat
         } else if (malha[ind].celula[fim + 1].MC < 0) {
             if (inativo[ind] == 0 && arqRede.malha[ind].perm == 1) {
                 double bo = malha[ind].celula[fim].flui.BOFunc(
-                    malha[ind].pGSup, malha[ind].celula[fim].temp);
+                    malha[ind].gasLift.pGSup, malha[ind].celula[fim].temp);
                 RGO[k] = malha[ind].celula[fim].flui.RGO;
-                double pres = malha[ind].pGSup;
+                double pres = malha[ind].gasLift.pGSup;
                 malha[ind].calcTempFim();
-                temp[k] = malha[ind].tempSup;
+                temp[k] = malha[ind].networkCoupling.tempSup;
                 Bet[k] = malha[ind].celula[fim].bet;
 
                 BSW[k] = malha[ind].celula[fim].flui.BSW;
@@ -6157,11 +6150,11 @@ void totalizaCicloRede(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indat
             kpos++;
             int ini = 0;
             double bo = malha[ind].celula[ini].flui.BOFunc(
-                malha[indAflu].pGSup, malha[ind].celula[ini].temp);
+                malha[indAflu].gasLift.pGSup, malha[ind].celula[ini].temp);
             RGO[k] = malha[ind].celula[ini].flui.RGO;
-            double pres = malha[indAflu].pGSup;
+            double pres = malha[indAflu].gasLift.pGSup;
             malha[ind].calcTempFim();
-            temp[k] = malha[ind].tempSup;
+            temp[k] = malha[ind].networkCoupling.tempSup;
             Bet[k] = malha[ind].celula[ini].bet;
 
             if (Bet[k] > (*arqRede.vg1dSP).localtiny && aplicaFluiCol == 0 && (*arqRede.vg1dSP).fluidoRede == 1) {
@@ -6273,14 +6266,14 @@ void totalizaCicloRede(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indat
         else
             noConv.TRmist = 0.;
     } else {
-        noConv.RGOmist = malha[i].fluiRevRede.RGO;
-        noConv.apimist = malha[i].fluiRevRede.API;
-        noConv.LVisL = malha[i].fluiRevRede.LVisL;
-        noConv.LVisH = malha[i].fluiRevRede.LVisH;
-        noConv.dengmist = malha[i].fluiRevRede.Deng;
-        noConv.yco2mist = malha[i].fluiRevRede.yco2;
-        noConv.bswmist = malha[i].fluiRevRede.BSW;
-        noConv.denagmist = malha[i].fluiRevRede.Denag;
+        noConv.RGOmist = malha[i].steadySearch.fluiRevRede.RGO;
+        noConv.apimist = malha[i].steadySearch.fluiRevRede.API;
+        noConv.LVisL = malha[i].steadySearch.fluiRevRede.LVisL;
+        noConv.LVisH = malha[i].steadySearch.fluiRevRede.LVisH;
+        noConv.dengmist = malha[i].steadySearch.fluiRevRede.Deng;
+        noConv.yco2mist = malha[i].steadySearch.fluiRevRede.yco2;
+        noConv.bswmist = malha[i].steadySearch.fluiRevRede.BSW;
+        noConv.denagmist = malha[i].steadySearch.fluiRevRede.Denag;
         noConv.betmist = 0.;
         int ind = arqRede.malha[i].afluente[0];
         int fim = malha[ind].ncel - 1;
@@ -6305,7 +6298,7 @@ void totalizaCicloRede(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indat
     noConv.flu.RenovaFluido();
 }
 
-double cicloRede(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
+double cicloRede(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indativo, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
     double norma = 0.;
     int nnos = 0;
     int narq = arqRede.nsisprod - 0 * indativo;
@@ -6363,36 +6356,36 @@ CapturaExcecao capturaOmp;
                             if (malha[i].arq.chokep.abertura[0] > 0.6) {
                                 if ((*arqRede.vg1dSP).iterRede == 0 && arqRede.chute == 0) { // mudancaChute
 
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].celulaG[0].tipoCC == 0)
-                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
-                                    if (malha[i].arq.lingas == 1 && malha[i].celulaG[0].tipoCC == 0) {
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].gasLift.celulaG[0].tipoCC == 0)
+                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].gasLift.celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
+                                    if (malha[i].arq.lingas == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
                                         double ciclo = 1.1e9;
                                         int konta = 0;
                                         double multVazGas;
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm();
-                                        double testaPres1 = malha[i].celulaG[0].pres;
+                                        double testaPres1 = malha[i].gasLift.celulaG[0].pres;
                                         malha[i].arq.gasinj.vazgas[0] *= 1.05;
                                         malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres);
-                                        double testaPres2 = malha[i].celulaG[0].pres;
+                                        double testaPres2 = malha[i].gasLift.celulaG[0].pres;
                                         if (testaPres1 < testaPres2) {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 1.05;
                                             else
                                                 multVazGas = 0.95;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         } else {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 0.95;
                                             else
                                                 multVazGas = 1.05;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         }
                                         while (ciclo > 0.9e9 && konta < 10) {
-                                            malha[i].celulaG[0].tipoCC = 1;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 1;
                                             if (konta > 0)
                                                 malha[i].buscaProdPfundoPerm();
-                                            malha[i].celulaG[0].tipoCC = 0;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 0;
                                             ciclo = malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres, konta);
                                             if (ciclo > 0.9e9) {
                                                 malha[i].arq.gasinj.vazgas[0] *= multVazGas;
@@ -6412,46 +6405,46 @@ CapturaExcecao capturaOmp;
                                         valor = malha[i].buscaProdPfundoPerm();
                                     }
                                 } else { // mudancaChute
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].celulaG[0].tipoCC == 0) {
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres);
-                                        malha[i].celulaG[0].tipoCC = 0;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 0;
                                     }
                                     valor = malha[i].buscaProdPfundoPerm(malha[i].celula[0].pres);
                                     //}//mudancaChute
                                 }
                             } else {
                                 if ((*arqRede.vg1dSP).iterRede == 0 && arqRede.chute == 0) { // mudancaChute
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].celulaG[0].tipoCC == 0)
-                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
-                                    if (malha[i].arq.lingas == 1 && malha[i].celulaG[0].tipoCC == 0) {
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 0 && malha[i].gasLift.celulaG[0].tipoCC == 0)
+                                        malha[i].arq.gasinj.vazgas[0] = 150000 * malha[i].gasLift.celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
+                                    if (malha[i].arq.lingas == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
                                         double ciclo = 1.1e9;
                                         int konta = 0;
                                         double multVazGas;
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm2();
-                                        double testaPres1 = malha[i].celulaG[0].pres;
+                                        double testaPres1 = malha[i].gasLift.celulaG[0].pres;
                                         malha[i].arq.gasinj.vazgas[0] *= 1.05;
                                         malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres);
-                                        double testaPres2 = malha[i].celulaG[0].pres;
+                                        double testaPres2 = malha[i].gasLift.celulaG[0].pres;
                                         if (testaPres1 < testaPres2) {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 1.05;
                                             else
                                                 multVazGas = 0.95;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         } else {
-                                            if (malha[i].celulaG[0].pres > testaPres1)
+                                            if (malha[i].gasLift.celulaG[0].pres > testaPres1)
                                                 multVazGas = 0.95;
                                             else
                                                 multVazGas = 1.05;
                                             malha[i].arq.gasinj.vazgas[0] /= 1.05;
                                         }
                                         while (ciclo > 0.9e9 && konta < 10) {
-                                            malha[i].celulaG[0].tipoCC = 1;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 1;
                                             if (konta > 0)
                                                 malha[i].buscaProdPfundoPerm2();
-                                            malha[i].celulaG[0].tipoCC = 0;
+                                            malha[i].gasLift.celulaG[0].tipoCC = 0;
                                             ciclo = malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres, konta);
                                             if (ciclo > 0.9e9) {
                                                 malha[i].arq.gasinj.vazgas[0] *= multVazGas;
@@ -6470,10 +6463,10 @@ CapturaExcecao capturaOmp;
                                     else
                                         valor = malha[i].buscaProdPfundoPerm2();
                                 } else { // mudancaChute
-                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].celulaG[0].tipoCC == 0) {
-                                        malha[i].celulaG[0].tipoCC = 1;
+                                    if (malha[i].arq.lingas == 1 && malha[i].arq.gasinj.chuteVaz == 1 && malha[i].gasLift.celulaG[0].tipoCC == 0) {
+                                        malha[i].gasLift.celulaG[0].tipoCC = 1;
                                         malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres);
-                                        malha[i].celulaG[0].tipoCC = 0;
+                                        malha[i].gasLift.celulaG[0].tipoCC = 0;
                                     }
                                     valor = malha[i].buscaProdPfundoPerm2(malha[i].celula[0].pres);
                                     //}//mudancaChute
@@ -6505,9 +6498,9 @@ CapturaExcecao capturaOmp;
                 } else {
                     valor = 0;
                     int icol = arqRede.malha[i].coleta[0];
-                    malha[i].pGSup = malha[icol].celula[0].pres;
+                    malha[i].gasLift.pGSup = malha[icol].celula[0].pres;
                     malha[i].tGSup = malha[icol].celula[0].temp;
-                    malha[i].tempSup = malha[icol].celula[0].temp;
+                    malha[i].networkCoupling.tempSup = malha[icol].celula[0].temp;
                 }
                 if (valor < -1e9 || valor > 1e9) {
                     inativo[i] = 1;
@@ -6679,15 +6672,15 @@ capturaOmp.relanca();
                         for (int iaflu = 0; iaflu < naflu; iaflu++) {
                             int celProp = 1 - verificaFonteDuplaReversa(malha, auxMaster);
                             int indaflu = arqRede.malha[auxMaster].afluente[iaflu];
-                            malha[indaflu].fluiRevRede = malha[auxMaster].celula[celProp].flui;
-                            malha[indaflu].tempRev = malha[auxMaster].celula[0].temp;
+                            malha[indaflu].steadySearch.fluiRevRede = malha[auxMaster].celula[celProp].flui;
+                            malha[indaflu].steadySearch.tempRev = malha[auxMaster].celula[0].temp;
                             if ((*arqRede.vg1dSP).fluidoRede == 0)
                                 malha[indaflu].arq.razCompGasReves = malha[auxMaster].celula[celProp].acsr.injg.razCompGas;
                         }
                         for (int icol = 0; icol < nderiva - 1; icol++) {
                             int aux = ordCol[icol];
                             if (arqRede.malha[aux].ncoleta == 0) {
-                                malha[aux].fluiRevRede = malha[aux].arq.flup[0];
+                                malha[aux].steadySearch.fluiRevRede = malha[aux].arq.flup[0];
                             }
                         }
 
@@ -7020,7 +7013,7 @@ capturaOmp.relanca();
                                         else
                                             malha[indaflu].celula[malha[indaflu].ncel].flui = malha[aux].celula[0].acsr.injm.FluidoPro;
                                         if (arqRede.malha[indaflu].perm == 1) {
-                                            pini = malha[indaflu].pGSup;
+                                            pini = malha[indaflu].gasLift.pGSup;
                                             if (IndNorma[indaflu] == 0) {
                                                 IndNorma[indaflu] = 1;
                                                 if (arqRede.malha[indaflu].presimposta == 0) {
@@ -7030,15 +7023,15 @@ capturaOmp.relanca();
                                             }
                                             if (arqRede.malha[indaflu].presimposta == 0) {
                                                 if ((*arqRede.vg1dSP).iterRede <= 1 && (*arqRede.vg1dSP).relax > 0.5)
-                                                    malha[indaflu].pGSup = (0.5) * malha[aux].celula[0].pres + (1. - 0.5) * malha[indaflu].pGSup;
+                                                    malha[indaflu].gasLift.pGSup = (0.5) * malha[aux].celula[0].pres + (1. - 0.5) * malha[indaflu].gasLift.pGSup;
                                                 else
-                                                    malha[indaflu].pGSup = ((*arqRede.vg1dSP).relax) * malha[aux].celula[0].pres +
-                                                                           (1. - (*arqRede.vg1dSP).relax) * malha[indaflu].pGSup;
+                                                    malha[indaflu].gasLift.pGSup = ((*arqRede.vg1dSP).relax) * malha[aux].celula[0].pres +
+                                                                           (1. - (*arqRede.vg1dSP).relax) * malha[indaflu].gasLift.pGSup;
                                             }
                                         } else {
-                                            malha[indaflu].pGSup = malha[aux].celula[0].pres;
+                                            malha[indaflu].gasLift.pGSup = malha[aux].celula[0].pres;
                                             malha[indaflu].tGSup = malha[aux].celula[0].temp;
-                                            malha[indaflu].tempSup = malha[aux].celula[0].temp;
+                                            malha[indaflu].networkCoupling.tempSup = malha[aux].celula[0].temp;
                                         }
                                     }
                                 }
@@ -7074,7 +7067,7 @@ capturaOmp.relanca();
                                 int aux = ordCol[icol];
                                 if ((*arqRede.vg1dSP).iterRede == 0) {
                                     int indAflu = arqRede.malha[aux].afluente[0];
-                                    malha[aux].celula[0].pres = malha[indAflu].pGSup;
+                                    malha[aux].celula[0].pres = malha[indAflu].gasLift.pGSup;
                                 }
                                 (*arqRede.vg1dSP).qualTramo = aux;
                                 if (malha[aux].arq.ConContEntrada != 2) {
@@ -7099,7 +7092,7 @@ capturaOmp.relanca();
                                                 malha[aux].celula[0].acsr.injl.FluidoPro.RenovaFluido();
                                                 malha[aux].celula[0].acsr.injl.fluidocol.TR = noConv.TRmist;
                                             } else {
-                                                malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].fluiRevRede;
+                                                malha[aux].celula[0].acsr.injl.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                                 malha[aux].celula[0].acsr.injl.FluidoPro.RenovaFluido();
                                             }
 
@@ -7123,7 +7116,7 @@ capturaOmp.relanca();
                                                 malha[aux].celula[0].acsr.injg.FluidoPro.RenovaFluido();
                                                 malha[aux].celula[0].acsr.injg.fluidocol.TR = noConv.TRmist;
                                             } else {
-                                                malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].fluiRevRede;
+                                                malha[aux].celula[0].acsr.injg.FluidoPro = malha[aux].steadySearch.fluiRevRede;
                                                 malha[aux].celula[0].acsr.injg.FluidoPro.RenovaFluido();
                                             }
 
@@ -7235,12 +7228,12 @@ capturaOmp.relanca();
                                         if ((*arqRede.vg1dSP).fluidoRede == 1) {
                                             if (arqRede.malha[aux].perm == 1 && (malha[aux].celula[0].acsr.injl.QLiq) > 0)
                                                 noConv.qlmistStd -= malha[aux].celula[0].acsr.injl.QLiq;
-                                            if (fabs(malha[aux].celula[0].acsr.injl.QLiq + 2121212121) < 1e-15)
+                                            if (fabs(malha[aux].celula[0].acsr.injl.QLiq - sisprod::kNoFlowSolutionMarker) < 1e-15)
                                                 cout << "Tramo de bifurcacao com problemas-aceitando mais vazao do que a soma das correntes-revisar condiçao de contorno no tramo  : " << aux << endl;
                                         } else if ((*arqRede.vg1dSP).fluidoRede == 0) {
                                             if (arqRede.malha[aux].perm == 1 && (malha[aux].celula[0].acsr.injg.QGas) > 0)
                                                 noConv.qgstdTot -= malha[aux].celula[0].acsr.injg.QGas / 86400;
-                                            if (fabs(malha[aux].celula[0].acsr.injg.QGas + 2121212121) < 1e-15)
+                                            if (fabs(malha[aux].celula[0].acsr.injg.QGas - sisprod::kNoFlowSolutionMarker) < 1e-15)
                                                 cout << "Tramo de bifurcacao com problemas-aceitando mais vazao do que a soma das correntes-revisar condiçao de contorno no tramo : " << aux << endl;
                                         } else if ((*arqRede.vg1dSP).fluidoRede == 2) {
                                             if (arqRede.malha[aux].perm == 1 &&
@@ -7258,7 +7251,7 @@ capturaOmp.relanca();
                                                 noConv.mliqmist -= ((1. - fracmasshidra) * massic + vazmassc);
                                                 noConv.mgasmist -= fracmasshidra * massic;
                                             }
-                                            if (fabs(malha[aux].celula[0].acsr.injl.QLiq + 2121212121) < 1e-15)
+                                            if (fabs(malha[aux].celula[0].acsr.injl.QLiq - sisprod::kNoFlowSolutionMarker) < 1e-15)
                                                 cout << "Tramo de bifurcacao com problemas-aceitando mais vazao do que a soma das correntes-revisar condiçao de contorno no tramo : " << aux << endl;
                                         }
                                     } else {
@@ -7269,7 +7262,7 @@ capturaOmp.relanca();
                                                 iaflu++;
                                                 indaflu = arqRede.malha[aux].afluente[iaflu];
                                             }
-                                            valor = malha[aux].buscaProdPfundoPerm3(malha[indaflu].pGSup);
+                                            valor = malha[aux].buscaProdPfundoPerm3(malha[indaflu].gasLift.pGSup);
                                         } else
                                             valor = 0.;
                                         if (arqRede.malha[aux].perm == 1) {
@@ -7315,7 +7308,7 @@ capturaOmp.relanca();
                                             }
                                             if (fabs(malha[aux].celula[0].acsr.injm.MassC +
                                                      malha[aux].celula[0].acsr.injm.MassP +
-                                                     malha[aux].celula[0].acsr.injm.MassG + 2121212121) < 1e-15)
+                                                     malha[aux].celula[0].acsr.injm.MassG - sisprod::kNoFlowSolutionMarker) < 1e-15)
                                                 cout << "Tramo de bifurcacao com problemas-aceitando mais vazao do que a soma das correntes-revisar condiçao de contorno no tramo : " << aux << endl;
                                         }
                                     }
@@ -7339,7 +7332,7 @@ capturaOmp.relanca();
     }
 }
 
-void alteraModoFluidoCompBlack(SProd *malha, int narq, Vcr<int> &calclat0, Vcr<int> &tipoFluido0) {
+void alteraModoFluidoCompBlack(span<SProd> malha, int narq, Vcr<int> &calclat0, Vcr<int> &tipoFluido0) {
     for (int j = 0; j < narq; j++) {
         malha[j].arq.flashCompleto = 0;
         calclat0[j] = malha[j].CalcLat;
@@ -7347,8 +7340,8 @@ void alteraModoFluidoCompBlack(SProd *malha, int narq, Vcr<int> &calclat0, Vcr<i
         tipoFluido0[j] = malha[j].arq.tipoFluido;
         (*malha[j].vg1dSP).blackOilTemp = 1;
         malha[j].arq.tipoFluido = 0;
-        malha[j].fluiRevRede.flashCompleto = 0;
-        malha[j].fluiRevRede.modoBlackTemp = 0;
+        malha[j].steadySearch.fluiRevRede.flashCompleto = 0;
+        malha[j].steadySearch.fluiRevRede.modoBlackTemp = 0;
         for (int i = 0; i <= malha[j].ncel; i++) {
             malha[j].celula[i].flui.flashCompleto = 0;
             malha[j].celula[i].flui.modoBlackTemp = 0;
@@ -7390,14 +7383,14 @@ void alteraModoFluidoCompBlack(SProd *malha, int narq, Vcr<int> &calclat0, Vcr<i
     }
 }
 
-void alteraModoFluidoBlackComp(SProd *malha, int narq, Vcr<int> calclat0, Vcr<int> tipoFluido0) {
+void alteraModoFluidoBlackComp(span<SProd> malha, int narq, Vcr<int> calclat0, Vcr<int> tipoFluido0) {
     for (int j = 0; j < narq; j++) {
         malha[j].arq.flashCompleto = 2;
         malha[j].CalcLat = calclat0[j];
         malha[j].arq.tipoFluido = tipoFluido0[j];
         (*malha[j].vg1dSP).blackOilTemp = 0;
-        malha[j].fluiRevRede.flashCompleto = 2;
-        malha[j].fluiRevRede.modoBlackTemp = 0;
+        malha[j].steadySearch.fluiRevRede.flashCompleto = 2;
+        malha[j].steadySearch.fluiRevRede.modoBlackTemp = 0;
         for (int i = 0; i <= malha[j].ncel; i++) {
             malha[j].celula[i].flui.flashCompleto = 2;
             malha[j].celula[i].flui.modoBlackTemp = 0;
@@ -7438,11 +7431,11 @@ void alteraModoFluidoBlackComp(SProd *malha, int narq, Vcr<int> calclat0, Vcr<in
         }
         malha[j].celula[0].flui.npseudo = malha[j].celula[1].flui.npseudo;
         malha[j].celula[malha[j].ncel].flui.npseudo = malha[j].celula[malha[j].ncel - 1].flui.npseudo;
-        malha[j].buscaIni = 0;
+        malha[j].steadySearch.initialEstimateSearch = 0;
     }
 }
 
-int convergeRede(SProd *malha, Rede &arqRede, int narq, Vcr<int> &inativo, int &indativo, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
+int convergeRede(span<SProd> malha, Rede &arqRede, int narq, Vcr<int> &inativo, int &indativo, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
     double norma = 1000.;
     double limConvergeLocal = arqRede.limConverge;
     int convergeaux = 0;
@@ -7521,44 +7514,44 @@ double permanenteSimples(SProd &sistem1, double inichute = -1.) {
                     // que respondera aa pressao na linha, aa pressao no atuador e a uma rigidez de mola, alem de considerar a massa do atuador,
                     // neste caso, definir quando a valvula estarar ativa seria uma funcao das condicoes de escoamento
                     if (sistem1.arq.lingas == 1 && sistem1.arq.gasinj.chuteVaz == 0 &&
-                        sistem1.celulaG[0].tipoCC == 0) // caso em que se tem uma linha de servico associada
+                        sistem1.gasLift.celulaG[0].tipoCC == 0) // caso em que se tem uma linha de servico associada
                         // e a condicao de contorno e pressao de injecao de gas
                         // neste caso, necessita-se de um chute inicial de vazao de injecao, a solucao de pressao de injecao e
                         // mais dificil de se obter no algoritmo utilizado no Marlim 3, por isto, sempre faz-se uma primeira rodada
                         // com uma estimativa inicial obtida de uma solucao com vazao de injecao
                         // caso este chute nao seja fornecido no json
                         // faz-se uma estimativa:
-                        sistem1.arq.gasinj.vazgas[0] = 150000 * sistem1.celulaG[0].duto.area / (*sistem1.vg1dSP).arearef;
+                        sistem1.arq.gasinj.vazgas[0] = 150000 * sistem1.gasLift.celulaG[0].duto.area / (*sistem1.vg1dSP).arearef;
                     // com esta estimativa, faz-se uma primeira solucao
                     // permanente com condicao de contorno vazao de injecao
-                    if (sistem1.arq.lingas == 1 && sistem1.celulaG[0].tipoCC == 0) {
+                    if (sistem1.arq.lingas == 1 && sistem1.gasLift.celulaG[0].tipoCC == 0) {
                         int konta = 0;
                         double multVazGas;
-                        sistem1.celulaG[0].tipoCC = 1;
+                        sistem1.gasLift.celulaG[0].tipoCC = 1;
                         sistem1.buscaProdPfundoPerm(inichute);
                         double pref = sistem1.celula[0].pres;
-                        double testaPres1 = sistem1.celulaG[0].pres;
+                        double testaPres1 = sistem1.gasLift.celulaG[0].pres;
                         sistem1.arq.gasinj.vazgas[0] *= 1.05;
                         if (inichute < 0)
                             sistem1.buscaProdPfundoPerm(sistem1.celula[0].pres);
                         else
                             sistem1.buscaProdPfundoPerm(inichute);
-                        double testaPres2 = sistem1.celulaG[0].pres;
+                        double testaPres2 = sistem1.gasLift.celulaG[0].pres;
                         if (testaPres1 < testaPres2) {
-                            if (sistem1.presiniG > testaPres1)
+                            if (sistem1.gasLift.presiniG > testaPres1)
                                 multVazGas = 1.05;
                             else
                                 multVazGas = 0.95;
                             sistem1.arq.gasinj.vazgas[0] /= 1.05;
                         } else {
-                            if (sistem1.presiniG > testaPres1)
+                            if (sistem1.gasLift.presiniG > testaPres1)
                                 multVazGas = 0.95;
                             else
                                 multVazGas = 1.05;
                             sistem1.arq.gasinj.vazgas[0] /= 1.05;
                         }
                         while (fabs(ciclo) > 0.9e9 && konta < 10) {
-                            sistem1.celulaG[0].tipoCC = 1; // mudando para condicao vazao de injecao na linha de servico,
+                            sistem1.gasLift.celulaG[0].tipoCC = 1; // mudando para condicao vazao de injecao na linha de servico,
                             // para se ter uma primeira estimativa da pressao de fundo
                             // solucao permanente com vazao de injecao
                             if (konta > 0) {
@@ -7566,7 +7559,7 @@ double permanenteSimples(SProd &sistem1, double inichute = -1.) {
                                 pref = sistem1.celula[0].pres;                        // utilizando a pressao de fundo obtida da
                                                                // estimativa com vazao de injecao de gas-lift
                             }
-                            sistem1.celulaG[0].tipoCC = 0; // voltando para a condicao pressao de injecao
+                            sistem1.gasLift.celulaG[0].tipoCC = 0; // voltando para a condicao pressao de injecao
                             // com o valor da pressao de fundo desta solucao, busca-se a solucao
                             // com condicao de contorno original, pressao de injecao
                             ciclo = sistem1.buscaProdPfundoPerm(pref, konta); // nova tentativa de convergencia,agora com um valor de chute inicial
@@ -7596,48 +7589,48 @@ double permanenteSimples(SProd &sistem1, double inichute = -1.) {
                     // ou tendo linha de servico, esta tem uma condicao de contorno=vazao de injecao
                 } else { // caso em que o choke esta restrito o suficiente para ser considerado ativo
                     if (sistem1.arq.lingas == 1 && sistem1.arq.gasinj.chuteVaz == 0 &&
-                        sistem1.celulaG[0].tipoCC == 0) // caso em que se tem uma linha de servico associada
+                        sistem1.gasLift.celulaG[0].tipoCC == 0) // caso em que se tem uma linha de servico associada
                         // e a condicao de contorno e pressao de injecao de gas
                         // neste caso, necessita-se de um chute inicial de vazao de injecao, a solucao de pressao de injecao e
                         // mais dificil de se obter no algoritmo utilizado no Marlim 3, por isto, sempre faz-se uma primeira rodada
                         // com uma estimativa inicial obtida de uma solucao com vazao de injecao
                         // caso este chute nao seja fornecido no json
                         // faz-se uma estimativa:
-                        sistem1.arq.gasinj.vazgas[0] = 150000 * sistem1.celulaG[0].duto.area / (*sistem1.vg1dSP).arearef;
+                        sistem1.arq.gasinj.vazgas[0] = 150000 * sistem1.gasLift.celulaG[0].duto.area / (*sistem1.vg1dSP).arearef;
                     // com esta estimativa, faz-se uma primeira solucao
                     // permanente com condicao de contorno vazao de injecao
-                    if (sistem1.arq.lingas == 1 && sistem1.celulaG[0].tipoCC == 0) {
+                    if (sistem1.arq.lingas == 1 && sistem1.gasLift.celulaG[0].tipoCC == 0) {
                         int konta = 0;
                         double multVazGas;
-                        sistem1.celulaG[0].tipoCC = 1;
+                        sistem1.gasLift.celulaG[0].tipoCC = 1;
                         sistem1.buscaProdPfundoPerm2(inichute);
-                        double testaPres1 = sistem1.celulaG[0].pres;
+                        double testaPres1 = sistem1.gasLift.celulaG[0].pres;
                         sistem1.arq.gasinj.vazgas[0] *= 1.05;
                         if (inichute < 0)
                             sistem1.buscaProdPfundoPerm2(sistem1.celula[0].pres);
                         else
                             sistem1.buscaProdPfundoPerm2(inichute);
-                        double testaPres2 = sistem1.celulaG[0].pres;
+                        double testaPres2 = sistem1.gasLift.celulaG[0].pres;
                         if (testaPres1 < testaPres2) {
-                            if (sistem1.presiniG > testaPres1)
+                            if (sistem1.gasLift.presiniG > testaPres1)
                                 multVazGas = 1.05;
                             else
                                 multVazGas = 0.95;
                             sistem1.arq.gasinj.vazgas[0] /= 1.05;
                         } else {
-                            if (sistem1.presiniG > testaPres1)
+                            if (sistem1.gasLift.presiniG > testaPres1)
                                 multVazGas = 0.95;
                             else
                                 multVazGas = 1.05;
                             sistem1.arq.gasinj.vazgas[0] /= 1.05;
                         }
                         while (fabs(ciclo) > 0.9e9 && konta < 10) {
-                            sistem1.celulaG[0].tipoCC = 1;
+                            sistem1.gasLift.celulaG[0].tipoCC = 1;
                             // solucao permanente com vazao de injecao
                             if (konta > 0) {
                                 ciclo = sistem1.buscaProdPfundoPerm2(inichute, konta); // solucao de estimativa com vazao de injecao
                             }
-                            sistem1.celulaG[0].tipoCC = 0; // voltando para a condicao pressao de injecao
+                            sistem1.gasLift.celulaG[0].tipoCC = 0; // voltando para a condicao pressao de injecao
                                                            // com o valor da pressao de fundo desta solucao, busca-se a solucao
                                                            // com condicao de contorno original, pressao de injecao
                             double pref = sistem1.celula[0].pres; // utilizando a pressao de fundo obtida da
@@ -7846,7 +7839,7 @@ double permanenteSimples(SProd &sistem1, double inichute = -1.) {
 
     } else { // solucao para o caso em que o sistema é de poco injetor
         sistem1.arq.imprimeProfile(sistem1.celula, sistem1.flut, 0, sistem1.indTramo);
-        sistem1.arq.resumoPermanente(sistem1.celula, sistem1.celulaG, sistem1.pGSup, sistem1.presiniG, sistem1.indTramo);
+        sistem1.arq.resumoPermanente(sistem1.celula, sistem1.gasLift.celulaG, sistem1.gasLift.pGSup, sistem1.gasLift.presiniG, sistem1.indTramo);
         if(sistem1.arq.nintermi>0)sistem1.arq.resumoIntermitencia(sistem1.celula, sistem1.indTramo);
         if(sistem1.arq.nCelUnit>0){
         	for(int iCelUni=0; iCelUni<sistem1.arq.nCelUnit; iCelUni++)
@@ -7972,7 +7965,7 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
                 } else if (sistem1.celula[i].acsr.tipo == 10)
                     sistem1.celula[i].acsr.injm.FluidoPro.flashCompleto = 2;
             }
-            sistem1.buscaIni = 0;
+            sistem1.steadySearch.initialEstimateSearch = 0;
             // existem duas maneiras de fazer a solucao composicional, uma completa, todas as propriedades sao calculadas a
             // cada ciclo de convergencia, e uma abordagem que exige que, a cada ciclo iterativo, um novo flash seja calculado, celula a celula
             // uma outra abordagem e mais aproximada, lancando mao da solucao black-oil, pode-se ter uma estimativa dos patamares de pressao
@@ -8058,7 +8051,7 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
             if (sistem1.arq.condpocinj.CC == 1 || sistem1.arq.condpocinj.CC == 2 || sistem1.arq.condpocinj.CC == 3)
                 chute = sistem1.celula[0].acsr.injg.QGas;
             else
-                chute = sistem1.pGSup;
+                chute = sistem1.gasLift.pGSup;
             // prepara tabela dinamica, caso tenha sido solicitada
             if (sistem1.arq.tabelaDinamica == 1)
                 preparaTabDin(sistem1);
@@ -8067,12 +8060,12 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
         }
     }
     if ((*sistem1.vg1dSP).chaverede == 0 && sistem1.arq.transiente == 1 && sistem1.arq.AP == 0)
-    sistem1.arq.resumoPermanente(sistem1.celula, sistem1.celulaG, sistem1.pGSup, sistem1.presiniG, sistem1.indTramo);
+        sistem1.arq.resumoPermanente(sistem1.celula, sistem1.gasLift.celulaG, sistem1.gasLift.pGSup, sistem1.gasLift.presiniG, sistem1.indTramo);
     // impressão de perfis apos a obtencao de solucao permanente
     if ((*sistem1.vg1dSP).chaverede == 0 && sistem1.arq.transiente == 0 && sistem1.arq.AP == 0) { // impŕessao de perfis e tendencias, quando a opcao transiente
         // nao esta ativa
         sistem1.arq.imprimeProfile(sistem1.celula, sistem1.flut, 0, sistem1.indTramo);
-        sistem1.arq.resumoPermanente(sistem1.celula, sistem1.celulaG, sistem1.pGSup, sistem1.presiniG, sistem1.indTramo);
+        sistem1.arq.resumoPermanente(sistem1.celula, sistem1.gasLift.celulaG, sistem1.gasLift.pGSup, sistem1.gasLift.presiniG, sistem1.indTramo);
         if(sistem1.arq.nintermi>0)sistem1.arq.resumoIntermitencia(sistem1.celula, sistem1.indTramo);
         if(sistem1.arq.nCelUnit>0){
         	for(int iCelUni=0; iCelUni<sistem1.arq.nCelUnit; iCelUni++)
@@ -8102,17 +8095,17 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
                 escreveIni.close();
             }
         }
-        sistem1.kimpT = 1;
+        sistem1.trends.trendOutputCount = 1;
         for (int i = 0; i < sistem1.arq.ntendp; i++) {
             sistem1.ImprimeTrendPCab(i);
-            sistem1.arq.imprimeTrend(sistem1.celula, sistem1.MatTrendP[i], 0, i, 0);
+            sistem1.arq.imprimeTrend(sistem1.celula, sistem1.trends.MatTrendP[i], 0, i, 0);
             sistem1.ImprimeTrendP(i);
         }
         if (sistem1.arq.lingas == 1) {
-            sistem1.arq.imprimeProfileG(sistem1.celulaG, sistem1.flutG, 0, sistem1.indTramo);
+            sistem1.arq.imprimeProfileG(sistem1.gasLift.celulaG, sistem1.flutG, 0, sistem1.indTramo);
             for (int i = 0; i < sistem1.arq.ntendg; i++) {
                 sistem1.ImprimeTrendGCab(i);
-                sistem1.arq.imprimeTrendG(sistem1.celulaG, sistem1.MatTrendG[i], 0, i, 0, 0);
+                sistem1.arq.imprimeTrendG(sistem1.gasLift.celulaG, sistem1.trends.MatTrendG[i], 0, i, 0, 0);
                 sistem1.ImprimeTrendG(i);
             }
         }
@@ -8272,12 +8265,12 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
     std::vector<std::pair<int, varSaida>> dadosAP;
 
     if (analisePara.vfp == 1 || analisePara.vfp == 3)
-        analisePara.cabecalhoAP(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+        analisePara.cabecalhoAP(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                 sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                 sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,sistem1.arq.multiBcs,
 								sistem1.arq.bvol, sistem1.arq.dpreq);
     else if (analisePara.vfp == 0 || analisePara.vfp == 2)
-        analisePara.cabecalhoAPImex(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+        analisePara.cabecalhoAPImex(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                     sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                     sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,sistem1.arq.multiBcs,
 									sistem1.arq.bvol, sistem1.arq.dpreq);
@@ -8291,7 +8284,7 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
     escreveAP << "Numero de combinacoes da Analise Parametrica "<< analisePara.nVariaveis<< endl;
     escreveAP.close();
     int indfalha[analisePara.nVariaveis];
-    sistem1.kimpT = 1;
+    sistem1.trends.trendOutputCount = 1;
     for (int i = 0; i < sistem1.arq.ntendp; i++) {
         sistem1.ImprimeTrendPCab(i);
     }
@@ -8303,18 +8296,10 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 
     Ler *vecArq;
     vecArq = new Ler[analisePara.nVariaveis];
-    int vecnoextremo[analisePara.nVariaveis];
-    int vecnoinicial[analisePara.nVariaveis];
-    int vecderivaAnel[analisePara.nVariaveis];
-    int vecbloq[analisePara.nVariaveis];
-    double vecbetaRev[analisePara.nVariaveis];
-    double vecbetaRevini[analisePara.nVariaveis];
-    double titRev[analisePara.nVariaveis];
-    double titRevini[analisePara.nVariaveis];
-    double vecdtCicMin[analisePara.nVariaveis];
-    varGlob1D *vg1dTramo;
-    vg1dTramo = new varGlob1D[analisePara.nVariaveis];
+    SimulationContext *vg1dTramo;
+    vg1dTramo = new SimulationContext[analisePara.nVariaveis];
     for (int iSeq = 0; iSeq < analisePara.nVariaveis; iSeq++)vg1dTramo[iSeq] = (*sistem1.vg1dSP);
+    const SProd::CarriedState carried = sistem1.carriedState();
     for (int iSeq = 0; iSeq < analisePara.nVariaveis; iSeq++) {
     	indfalha[iSeq]=0;
         vg1dTramo[iSeq].sequenciaAP = iSeq;
@@ -8322,15 +8307,6 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         nomeArquivoLogAP.erase(nomeArquivoLogAP.size() - 4);
         std::string sIseq = std::to_string(iSeq);
         nomeArquivoLogAP = nomeArquivoLogAP + "_AP_" + sIseq + ".log";
-        vecnoextremo[iSeq] = sistem1.noextremo;
-        vecnoinicial[iSeq] = sistem1.noinicial;
-        vecderivaAnel[iSeq] = sistem1.derivaAnel;
-        vecbloq[iSeq] = sistem1.bloq;
-        vecbetaRev[iSeq] = sistem1.betaRev;
-        vecbetaRevini[iSeq] = sistem1.betaRevini;
-        titRev[iSeq] = sistem1.titRev;
-        titRevini[iSeq] = sistem1.titRevini;
-        vecdtCicMin[iSeq] = sistem1.dtCicMin;
         vecArq[iSeq].copiaSemJson(sistem1.arq);
         vecArq[iSeq].vg1dSP = &vg1dTramo[iSeq];
     }
@@ -8375,31 +8351,29 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
 		double vazE;
 		int indChk;
 		double falha=0.;
-		SProd sistem2;
-		sistem2.copiaSemJson(vecArq[iSeq], vecnoextremo[iSeq],  vecnoinicial[iSeq], vecderivaAnel[iSeq], vecbloq[iSeq],
-				vecbetaRev[iSeq],vecbetaRevini[iSeq],titRev[iSeq], titRevini[iSeq], vecdtCicMin[iSeq]);
+		SProd sistem2(vecArq[iSeq], carried);
 
         // criar objeto de simulacao
         // construtor do objeto que representa o tramo
 
         if (analisePara.vfp == 1 || analisePara.vfp == 3){
-            analisePara.selecaoAPsemImpre(sistem2.ncelGas, sistem2.chokeSup, sistem2.celula, sistem2.celulaG,
+            analisePara.selecaoAPsemImpre(sistem2.gasLift.ncelGas, sistem2.chokeSup, sistem2.celula, sistem2.gasLift.celulaG,
                                           sistem2.arq.flup,
                                           sistem2.arq.IPRS, sistem2.arq.valv, sistem2.arq.fonteg,
                                           sistem2.arq.fontel, sistem2.arq.fontem, sistem2.arq.furo, sistem2.arq.bcs,
 										  sistem2.arq.multiBcs,sistem2.arq.bvol, sistem2.arq.dpreq,
-                                          sistem2.pGSup, sistem2.temperatura, sistem2.presiniG, sistem2.tempiniG, vazgasG,
+                                          sistem2.gasLift.pGSup, sistem2.temperatura, sistem2.gasLift.presiniG, sistem2.gasLift.tempiniG, vazgasG,
                                           presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem2.arq.correcao.dPdLHidro, sistem2.arq.correcao.dPdLFric,
                                           sistem2.arq.correcao.dTdL);
 
         }
         else if (analisePara.vfp == 0 || analisePara.vfp == 2){
-            analisePara.selecaoAPImexsemImpre(sistem2.ncelGas, sistem2.chokeSup, sistem2.celula, sistem2.celulaG,
+            analisePara.selecaoAPImexsemImpre(sistem2.gasLift.ncelGas, sistem2.chokeSup, sistem2.celula, sistem2.gasLift.celulaG,
                                               sistem2.arq.flup,
                                               sistem2.arq.IPRS, sistem2.arq.valv, sistem2.arq.fonteg,
                                               sistem2.arq.fontel, sistem2.arq.fontem, sistem2.arq.furo, sistem2.arq.bcs,
 											  sistem2.arq.multiBcs,sistem2.arq.bvol, sistem2.arq.dpreq,
-                                              sistem2.pGSup, sistem2.temperatura, sistem2.presiniG, sistem2.tempiniG, vazgasG,
+                                              sistem2.gasLift.pGSup, sistem2.temperatura, sistem2.gasLift.presiniG, sistem2.gasLift.tempiniG, vazgasG,
                                               presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem2.arq.correcao.dPdLHidro, sistem2.arq.correcao.dPdLFric,
                                               sistem2.arq.correcao.dTdL);
 
@@ -8409,7 +8383,7 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
             // caso tenha linha de gas e analise parametrica para vazao de injecao, a entrada no json e em stdM3,
             // mas no simulador, deve ser atualizada para a vazao massica
             if (sistem2.arq.gasinj.tipoCC == 1) {
-                sistem2.celulaG[0].massfonteCH = vazgasG * (sistem2.arq.flug.Deng * 1.225) / 86400;
+                sistem2.gasLift.celulaG[0].massfonteCH = vazgasG * (sistem2.arq.flug.Deng * 1.225) / 86400;
             }
         }
         if (analisePara.listaV.vchk == 1 && analisePara.APCHK.parserieAbre > 0) {
@@ -8536,15 +8510,15 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         varSaida tempSaida;
         tempSaida.presIni = sistem2.celula[0].pres;
         tempSaida.tempFim = sistem2.celula[sistem2.ncel].temp;
-        tempSaida.tempSaida = analisePara.tipoAP != 0 && indfalha[iSeq] > 0 ? sistem2.temperaturaSaida() : -1e10;
+        tempSaida.tempSaida = analisePara.tipoAP != 0 && indfalha[iSeq] > 0 ? sistem2.surfaceChokeOutletTemperature() : -1e10;
         tempSaida.falha = indfalha[iSeq];
 		#pragma omp critical
 			dadosAP.emplace_back(iSeq,tempSaida);
         // impressão dos perfis e tendencias da analise parametrica, caso sem construcao de tabela de pressao de fundo
         if(analisePara.tipoAP == 0 && analisePara.imprimePerfil==1){
         	sistem2.arq.imprimeProfile(sistem2.celula, sistem2.flut, 0, sistem2.indTramo);
-        	sistem2.arq.resumoPermanente(sistem2.celula, sistem2.celulaG, sistem2.pGSup,
-                                     sistem2.presiniG, sistem2.indTramo);
+        	sistem2.arq.resumoPermanente(sistem2.celula, sistem2.gasLift.celulaG, sistem2.gasLift.pGSup,
+                                     sistem2.gasLift.presiniG, sistem2.indTramo);
         	if(sistem2.arq.nintermi>0)sistem2.arq.resumoIntermitencia(sistem2.celula, sistem2.indTramo);
         	if(sistem2.arq.nCelUnit>0){
         		for(int iCelUni=0; iCelUni<sistem2.arq.nCelUnit; iCelUni++)
@@ -8556,15 +8530,15 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
                 	sistem2.celula[j].calor.poisson2D.imprimePermanente(sistem2.indTramo);
             	}
         	}
-        	sistem2.kimpT = 1;
+        	sistem2.trends.trendOutputCount = 1;
         	for (int i = 0; i < sistem2.arq.ntendp; i++) {
-            	sistem2.arq.imprimeTrend(sistem2.celula, sistem2.MatTrendP[i], 0, i, 0);
+            	sistem2.arq.imprimeTrend(sistem2.celula, sistem2.trends.MatTrendP[i], 0, i, 0);
             	sistem2.ImprimeTrendP(i);
         	}
         	if (sistem2.arq.lingas == 1) {
-            	sistem2.arq.imprimeProfileG(sistem2.celulaG, sistem2.flutG, 0, sistem2.indTramo);
+            	sistem2.arq.imprimeProfileG(sistem2.gasLift.celulaG, sistem2.flutG, 0, sistem2.indTramo);
             	for (int i = 0; i < sistem2.arq.ntendg; i++) {
-                	sistem2.arq.imprimeTrendG(sistem2.celulaG, sistem2.MatTrendG[i], 0, i, 0, 0);
+                	sistem2.arq.imprimeTrendG(sistem2.gasLift.celulaG, sistem2.trends.MatTrendG[i], 0, i, 0, 0);
                 	sistem2.ImprimeTrendG(i);
             	}
         	}
@@ -8599,19 +8573,19 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         int indChk;
         imprime = 1;
         if (analisePara.vfp == 1 || analisePara.vfp == 3) // analise parametrica para problemas padrao ou para a curva de fundo Eclipse
-            analisePara.selecaoAP(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.selecaoAP(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                   sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                   sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 								  sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                  sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                  sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                   presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
                                   sistem1.arq.correcao.dTdL, imprime);
         else if (analisePara.vfp == 0 || analisePara.vfp == 2) // analise parametrica para curva de pressao de fundo Imex
-            analisePara.selecaoAPImex(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.selecaoAPImex(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                       sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                       sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 									  sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                      sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                      sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                       presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
                                       sistem1.arq.correcao.dTdL, imprime);
         if (indfalha[iSeq] > 0)
@@ -8623,13 +8597,13 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         escreveVarInt << iSeq << " ; " << dadosAP[iSeq].second.falha << " ; " << dadosAP[iSeq].second.presIni << " ; " << dadosAP[iSeq].second.tempFim << " ; ";
         escreveVarInt.close();
         if (analisePara.vfp == 1 || analisePara.vfp == 3)
-            analisePara.imprimeVarInteresseAP(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG,
+            analisePara.imprimeVarInteresseAP(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG,
                                               sistem1.arq.flup,
                                               sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                               sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 											  sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq, iSeq);
         else if (analisePara.vfp == 0 || analisePara.vfp == 2)
-            analisePara.imprimeVarInteresseAPImex(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG,
+            analisePara.imprimeVarInteresseAPImex(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG,
                                                   sistem1.arq.flup,
                                                   sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                                   sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
@@ -8642,11 +8616,11 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
                 BHP = dadosAP[iSeq].second.presIni;
             else
                 BHP = -1e10;
-            analisePara.tabelaGenerica(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.tabelaGenerica(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                        sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                        sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 									   sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                       sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                       sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                        presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
                                        sistem1.arq.correcao.dTdL, BHP, dadosAP[iSeq].second.tempSaida);
         }
@@ -8707,7 +8681,7 @@ void leituraAPparaleloReserva(string nomeArquivoAP, string nomeArquivoLog, tipoV
     escreveAP << "relatório de falhas da Analise Parametrica para um Tramo " << endl;
     escreveAP.close();
 
-    sistem1.kimpT = 1;
+    sistem1.trends.trendOutputCount = 1;
     for (int i = 0; i < sistem1.arq.ntendp; i++) {
         sistem1.ImprimeTrendPCab(i);
     }
@@ -8724,10 +8698,10 @@ void leituraAPparaleloReserva(string nomeArquivoAP, string nomeArquivoLog, tipoV
                    "", "");
     }
     SProd sistem2[analisePara.nVariaveis];
-    varGlob1D vg1dTramo[analisePara.nVariaveis];
+    SimulationContext vg1dTramo[analisePara.nVariaveis];
     for (int iSeq = 0; iSeq < analisePara.nVariaveis; iSeq++) {
         string nomeArquivoLogAP = nomeArquivoLog;
-        sistem2[iSeq] = SProd(sistem1.arq.impfile, nomeArquivoLogAP, validacaoJson, sistem1.arq.tipoSimulacao, &vg1dTramo[iSeq]);
+        sistem2[iSeq].loadSection(SProd(sistem1.arq.impfile, nomeArquivoLogAP, validacaoJson, sistem1.arq.tipoSimulacao, &vg1dTramo[iSeq]));
     }
 {
 CapturaExcecao capturaOmp;
@@ -8748,12 +8722,12 @@ CapturaExcecao capturaOmp;
         // criar objeto de simulacao
         // construtor do objeto que representa o tramo
 
-        analisePara.selecaoAPsemImpre(sistem2[iSeq].ncelGas, sistem2[iSeq].chokeSup, sistem2[iSeq].celula, sistem2[iSeq].celulaG,
+        analisePara.selecaoAPsemImpre(sistem2[iSeq].gasLift.ncelGas, sistem2[iSeq].chokeSup, sistem2[iSeq].celula, sistem2[iSeq].gasLift.celulaG,
                                       sistem2[iSeq].arq.flup,
                                       sistem2[iSeq].arq.IPRS, sistem2[iSeq].arq.valv, sistem2[iSeq].arq.fonteg,
                                       sistem2[iSeq].arq.fontel, sistem2[iSeq].arq.fontem, sistem2[iSeq].arq.furo, sistem2[iSeq].arq.bcs,
 									  sistem2[iSeq].arq.multiBcs,sistem2[iSeq].arq.bvol, sistem2[iSeq].arq.dpreq,
-                                      sistem2[iSeq].pGSup, sistem2[iSeq].temperatura, sistem2[iSeq].presiniG, sistem2[iSeq].tempiniG, vazgasG,
+                                      sistem2[iSeq].gasLift.pGSup, sistem2[iSeq].temperatura, sistem2[iSeq].gasLift.presiniG, sistem2[iSeq].gasLift.tempiniG, vazgasG,
                                       presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem2[iSeq].arq.correcao.dPdLHidro, sistem2[iSeq].arq.correcao.dPdLFric,
                                       sistem2[iSeq].arq.correcao.dTdL);
         // variavei que precisam de um pos processamento para se encaixar na condicao de simulacao
@@ -8761,7 +8735,7 @@ CapturaExcecao capturaOmp;
             // caso tenha linha de gas e analise parametrica para vazao de injecao, a entrada no json e em stdM3,
             // mas no simulador, deve ser atualizada para a vazao massica
             if (sistem2[iSeq].arq.gasinj.tipoCC == 1) {
-                sistem2[iSeq].celulaG[0].massfonteCH = vazgasG * (sistem2[iSeq].arq.flug.Deng * 1.225) / 86400;
+                sistem2[iSeq].gasLift.celulaG[0].massfonteCH = vazgasG * (sistem2[iSeq].arq.flug.Deng * 1.225) / 86400;
             }
         }
         if (analisePara.listaV.vchk == 1 && analisePara.APCHK.parserieAbre > 0) {
@@ -8821,8 +8795,8 @@ CapturaExcecao capturaOmp;
 
         // impressão dos perfis e tendencias da analise parametrica, caso sem construcao de tabela de pressao de fundo
         sistem2[iSeq].arq.imprimeProfile(sistem2[iSeq].celula, sistem2[iSeq].flut, 0, sistem2[iSeq].indTramo);
-        sistem2[iSeq].arq.resumoPermanente(sistem2[iSeq].celula, sistem2[iSeq].celulaG, sistem2[iSeq].pGSup,
-                                           sistem2[iSeq].presiniG, sistem2[iSeq].indTramo);
+        sistem2[iSeq].arq.resumoPermanente(sistem2[iSeq].celula, sistem2[iSeq].gasLift.celulaG, sistem2[iSeq].gasLift.pGSup,
+                                           sistem2[iSeq].gasLift.presiniG, sistem2[iSeq].indTramo);
         if(sistem2[iSeq].arq.nintermi>0)sistem2[iSeq].arq.resumoIntermitencia(sistem2[iSeq].celula, sistem2[iSeq].indTramo);
         if(sistem2[iSeq].arq.nCelUnit>0){
         	for(int iCelUni=0; iCelUni<sistem2[iSeq].arq.nCelUnit; iCelUni++)
@@ -8834,15 +8808,15 @@ CapturaExcecao capturaOmp;
                 sistem2[iSeq].celula[j].calor.poisson2D.imprimePermanente(sistem2[iSeq].indTramo);
             }
         }
-        sistem2[iSeq].kimpT = 1;
+        sistem2[iSeq].trends.trendOutputCount = 1;
         for (int i = 0; i < sistem2[iSeq].arq.ntendp; i++) {
-            sistem2[iSeq].arq.imprimeTrend(sistem2[iSeq].celula, sistem2[iSeq].MatTrendP[i], 0, i, 0);
+            sistem2[iSeq].arq.imprimeTrend(sistem2[iSeq].celula, sistem2[iSeq].trends.MatTrendP[i], 0, i, 0);
             sistem2[iSeq].ImprimeTrendP(i);
         }
         if (sistem2[iSeq].arq.lingas == 1) {
-            sistem2[iSeq].arq.imprimeProfileG(sistem2[iSeq].celulaG, sistem2[iSeq].flutG, 0, sistem2[iSeq].indTramo);
+            sistem2[iSeq].arq.imprimeProfileG(sistem2[iSeq].gasLift.celulaG, sistem2[iSeq].flutG, 0, sistem2[iSeq].indTramo);
             for (int i = 0; i < sistem2[iSeq].arq.ntendg; i++) {
-                sistem2[iSeq].arq.imprimeTrendG(sistem2[iSeq].celulaG, sistem2[iSeq].MatTrendG[i], 0, i, 0, 0);
+                sistem2[iSeq].arq.imprimeTrendG(sistem2[iSeq].gasLift.celulaG, sistem2[iSeq].trends.MatTrendG[i], 0, i, 0, 0);
                 sistem2[iSeq].ImprimeTrendG(i);
             }
         }
@@ -8867,19 +8841,19 @@ capturaOmp.relanca();
         int indChk;
         imprime = 1;
         if (analisePara.vfp == 1) // analise parametrica para problemas padrao ou para a curva de fundo Eclipse
-            analisePara.selecaoAP(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.selecaoAP(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                   sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                   sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 								  sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                  sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                  sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                   presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
                                   sistem1.arq.correcao.dTdL, imprime);
         else if (analisePara.vfp == 0) // analise parametrica para curva de pressao de fundo Imex
-            analisePara.selecaoAPImex(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.selecaoAPImex(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                       sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                       sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 									  sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                      sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                      sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                       presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
                                       sistem1.arq.correcao.dTdL, imprime);
         if (indfalha[iSeq] > 0)
@@ -8950,19 +8924,19 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
         // algumas variaveis ja se encontram na condicao correta para se apolicar no sistema de simulacao,
         // outras precisam de um "pos procesaamento"
         if (analisePara.vfp == 1 || analisePara.vfp == 3) // analise parametrica para problemas padrao ou para a curva de fundo Eclipse
-            analisePara.selecaoAP(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.selecaoAP(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                   sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                   sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 								  sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                  sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                  sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                   presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
                                   sistem1.arq.correcao.dTdL, imprime);
         else if (analisePara.vfp == 0 || analisePara.vfp == 2) // analise parametrica para curva de pressao de fundo Imex
-            analisePara.selecaoAPImex(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.selecaoAPImex(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                       sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                       sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 									  sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                      sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                      sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                       presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
                                       sistem1.arq.correcao.dTdL, imprime);
         // variavei que precisam de um pos processamento para se encaixar na condicao de simulacao
@@ -8970,7 +8944,7 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
             // caso tenha linha de gas e analise parametrica para vazao de injecao, a entrada no json e em stdM3,
             // mas no simulador, deve ser atualizada para a vazao massica
             if (sistem1.arq.gasinj.tipoCC == 1) {
-                sistem1.celulaG[0].massfonteCH = vazgasG * (sistem1.arq.flug.Deng * 1.225) / 86400;
+                sistem1.gasLift.celulaG[0].massfonteCH = vazgasG * (sistem1.arq.flug.Deng * 1.225) / 86400;
             }
         }
         if (analisePara.listaV.vchk == 1 && analisePara.APCHK.parserieAbre > 0) {
@@ -9033,9 +9007,9 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
                 else if (sistem1.celula[0].acsr.tipo == 1)
                     chute = sistem1.celula[0].acsr.injg.QGas;
             }
-            if (sistem1.arq.lingas == 1 && sistem1.celulaG[0].tipoCC == 0) {
+            if (sistem1.arq.lingas == 1 && sistem1.gasLift.celulaG[0].tipoCC == 0) {
                 sistem1.arq.gasinj.chuteVaz = 1;
-                sistem1.arq.gasinj.vazgas[0] = sistem1.celulaG[0].VGasR * 86400. / (sistem1.celulaG[0].flui.MasEspGas(1., 15.6));
+                sistem1.arq.gasinj.vazgas[0] = sistem1.gasLift.celulaG[0].VGasR * 86400. / (sistem1.gasLift.celulaG[0].flui.MasEspGas(1., 15.6));
             }
             if (iSeq == 153 || iSeq == 60) {
             }
@@ -9069,7 +9043,7 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
         if (analisePara.tipoAP == 0 && analisePara.imprimePerfil==1) {
             // impressão dos perfis e tendencias da analise parametrica, caso sem construcao de tabela de pressao de fundo
             sistem1.arq.imprimeProfile(sistem1.celula, sistem1.flut, 0, sistem1.indTramo);
-            sistem1.arq.resumoPermanente(sistem1.celula, sistem1.celulaG, sistem1.pGSup, sistem1.presiniG, sistem1.indTramo);
+            sistem1.arq.resumoPermanente(sistem1.celula, sistem1.gasLift.celulaG, sistem1.gasLift.pGSup, sistem1.gasLift.presiniG, sistem1.indTramo);
             if(sistem1.arq.nintermi>0)sistem1.arq.resumoIntermitencia(sistem1.celula, sistem1.indTramo);
             if(sistem1.arq.nCelUnit>0){
             	for(int iCelUni=0; iCelUni<sistem1.arq.nCelUnit; iCelUni++)
@@ -9081,19 +9055,19 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
                     sistem1.celula[j].calor.poisson2D.imprimePermanente(sistem1.indTramo);
                 }
             }
-            sistem1.kimpT = 1;
+            sistem1.trends.trendOutputCount = 1;
             for (int i = 0; i < sistem1.arq.ntendp; i++) {
                 if (iSeq == 0)
                     sistem1.ImprimeTrendPCab(i);
-                sistem1.arq.imprimeTrend(sistem1.celula, sistem1.MatTrendP[i], 0, i, 0);
+                sistem1.arq.imprimeTrend(sistem1.celula, sistem1.trends.MatTrendP[i], 0, i, 0);
                 sistem1.ImprimeTrendP(i);
             }
             if (sistem1.arq.lingas == 1) {
-                sistem1.arq.imprimeProfileG(sistem1.celulaG, sistem1.flutG, 0, sistem1.indTramo);
+                sistem1.arq.imprimeProfileG(sistem1.gasLift.celulaG, sistem1.flutG, 0, sistem1.indTramo);
                 for (int i = 0; i < sistem1.arq.ntendg; i++) {
                     if (iSeq == 0)
                         sistem1.ImprimeTrendGCab(i);
-                    sistem1.arq.imprimeTrendG(sistem1.celulaG, sistem1.MatTrendG[i], 0, i, 0, 0);
+                    sistem1.arq.imprimeTrendG(sistem1.gasLift.celulaG, sistem1.trends.MatTrendG[i], 0, i, 0, 0);
                     sistem1.ImprimeTrendG(i);
                 }
             }
@@ -9104,13 +9078,13 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
                 BHP = sistem1.celula[0].pres;
             else
                 BHP = -1e10;
-            analisePara.tabelaGenerica(sistem1.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.celulaG, sistem1.arq.flup,
+            analisePara.tabelaGenerica(sistem1.gasLift.ncelGas, sistem1.chokeSup, sistem1.celula, sistem1.gasLift.celulaG, sistem1.arq.flup,
                                        sistem1.arq.IPRS, sistem1.arq.valv, sistem1.arq.fonteg,
                                        sistem1.arq.fontel, sistem1.arq.fontem, sistem1.arq.furo, sistem1.arq.bcs,
 									   sistem1.arq.multiBcs,sistem1.arq.bvol, sistem1.arq.dpreq,
-                                       sistem1.pGSup, sistem1.temperatura, sistem1.presiniG, sistem1.tempiniG, vazgasG,
+                                       sistem1.gasLift.pGSup, sistem1.temperatura, sistem1.gasLift.presiniG, sistem1.gasLift.tempiniG, vazgasG,
                                        presE, tempE, titE, betaE, vazE, iSeq, indChk, sistem1.arq.correcao.dPdLHidro, sistem1.arq.correcao.dPdLFric,
-                                       sistem1.arq.correcao.dTdL, BHP, fabs(falha) < 1e9 ? sistem1.temperaturaSaida() : -1e10);
+                                       sistem1.arq.correcao.dTdL, BHP, fabs(falha) < 1e9 ? sistem1.surfaceChokeOutletTemperature() : -1e10);
         }
         (*sistem1.vg1dSP).contaExit = 0;
     }
@@ -9182,7 +9156,7 @@ int testaBloqueio(Rede &arqRede, int i, vector<tramoPart> &bloq) {
     return fontePart;
 }
 
-void avaliaPerm(SProd *malha, Rede &arqRede, int narq, int &semPerm) {
+void avaliaPerm(span<SProd> malha, Rede &arqRede, int narq, int &semPerm) {
     Vcr<int> resolvPerm(narq, 0);
     int totPerm = 0;
     while (totPerm < narq) {
@@ -9252,9 +9226,8 @@ void avaliaPerm(SProd *malha, Rede &arqRede, int narq, int &semPerm) {
                                     malha[i].celula[1].acsr.tipo = 0;
                                     malha[i].celula[0].acsr.tipo = 1;
                                     if (malha[i].arq.flashCompleto == 2 && malha[i].arq.tabelaDinamica == 1) {
-                                        malha[i].tabDin[0].celFim = malha[i].tabDin[1].celFim;
-                                        malha[i].tabDin.erase(malha[i].tabDin.begin() + 1);
-                                        malha[i].ntabDin--;
+                                        malha[i].tables.tabDin[0].celFim = malha[i].tables.tabDin[1].celFim;
+                                        malha[i].tables.tabDin.erase(malha[i].tables.tabDin.begin() + 1);
                                     }
                                 }
                             } else if (malha[i].celula[0].acsr.tipo == 2 && fabs(malha[i].celula[0].acsr.injl.QLiq) > 1e-15) {
@@ -9268,9 +9241,8 @@ void avaliaPerm(SProd *malha, Rede &arqRede, int narq, int &semPerm) {
                                     malha[i].celula[1].acsr.tipo = 0;
                                     malha[i].celula[0].acsr.tipo = 2;
                                     if (malha[i].arq.flashCompleto == 2 && malha[i].arq.tabelaDinamica == 1) {
-                                        malha[i].tabDin[0].celFim = malha[i].tabDin[1].celFim;
-                                        malha[i].tabDin.erase(malha[i].tabDin.begin() + 1);
-                                        malha[i].ntabDin--;
+                                        malha[i].tables.tabDin[0].celFim = malha[i].tables.tabDin[1].celFim;
+                                        malha[i].tables.tabDin.erase(malha[i].tables.tabDin.begin() + 1);
                                     }
                                 }
                             } else if (malha[i].celula[0].acsr.tipo == 10 &&
@@ -9289,9 +9261,8 @@ void avaliaPerm(SProd *malha, Rede &arqRede, int narq, int &semPerm) {
                                     malha[i].celula[0].acsr.tipo = 10;
                                     malha[i].celula[1].acsr.tipo = 0;
                                     if (malha[i].arq.flashCompleto == 2 && malha[i].arq.tabelaDinamica == 1) {
-                                        malha[i].tabDin[0].celFim = malha[i].tabDin[1].celFim;
-                                        malha[i].tabDin.erase(malha[i].tabDin.begin() + 1);
-                                        malha[i].ntabDin--;
+                                        malha[i].tables.tabDin[0].celFim = malha[i].tables.tabDin[1].celFim;
+                                        malha[i].tables.tabDin.erase(malha[i].tables.tabDin.begin() + 1);
                                     }
                                 }
                             } else if (malha[i].celula[0].acsr.tipo == 3) {
@@ -9395,8 +9366,8 @@ void avaliaPerm(SProd *malha, Rede &arqRede, int narq, int &semPerm) {
     }
 }
 
-void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
-                     tipoSimulacao_t tipoSimulacaoMrt, int nrede, int &contapermRede, varGlob1D *vG1d) {
+void preparaRedeProd(span<SProd> malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
+                     tipoSimulacao_t tipoSimulacaoMrt, int nrede, int &contapermRede, SimulationContext *vG1d) {
     if (narq > 1) { // narq=numero de tramos ativos da rede
         (*arqRede.vg1dSP).simulaTransiente = arqRede.chaveredeT;
         for (int i = 0; i < narq; i++) { // laco em que se constroe os tramos da rede
@@ -9409,7 +9380,7 @@ void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLo
             // construtor do tramo temporario com as caracteristicas basicas do tramo i da rede
             logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
             SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
-                             tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, bloqR, 0, arqRede.malha[i].reverso, 0, 0, 0, arqRede.malha[i].perm);
+                             tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, bloqR, arqRede.malha[i].reverso, 0, 0, 0, arqRede.malha[i].perm);
 
             if (arqRede.malha[i].ncoleta > 0)
                 temporario.noextremo = 0; // caso o tramo não esteja no fim da rede, tomando como referencia o sentido
@@ -9423,7 +9394,7 @@ void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLo
             else
                 temporario.noinicial = 1; // caso o tramo esteja no inicio da rede, tomando como referencia o sentido
             // de escoamento assumido para a rede
-            malha[i] = temporario; // carregando o tramo temporario no tramo i da malha
+            malha[i].loadSection(temporario); // carregando o tramo temporario no tramo i da malha
             malha[i].indTramo = i;
             if (malha[i].arq.tabelaDinamica == 1) {
                 // caso a opcao de tabela dinamica esteja ligada, como, para o modelo composicional, sempre, primeiramente, se faz um
@@ -9685,14 +9656,14 @@ void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLo
             temporario.arq.tabelaDinamica = 0;
         }
         for (int i = 0; i < narq; i++) {
-            malha[i].chuteHol = arqRede.chutHol; // o chutehol serve como uma estimativa inicial do holdup na rede para o calculo inicial
+            malha[i].steadySearch.chuteHol = arqRede.chutHol; // o chutehol serve como uma estimativa inicial do holdup na rede para o calculo inicial
             // da variacao de pressao em cada tramo da rede devido aa hidrostatica
             if (arqRede.malha[i].ncoleta > 0) {
                 int icol = arqRede.malha[i].coleta[0];
-                malha[i].fluiRevRede = malha[icol].celula[0].flui; // computando o fluido do tramo coletor, caso no afluente
+                malha[i].steadySearch.fluiRevRede = malha[icol].celula[0].flui; // computando o fluido do tramo coletor, caso no afluente
                 // ocorra reversao do escoamento pre defindio, o fluido que escoarah no tramo afluente vira do fluido que se encontra no coletor
                 if (malha[i].arq.flashCompleto == 2)
-                    malha[i].fluiRevRede.atualizaPropCompStandard();
+                    malha[i].steadySearch.fluiRevRede.atualizaPropCompStandard();
             }
         }
     } else {
@@ -9703,7 +9674,7 @@ void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLo
                          tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD);
         temporario.noextremo = 1;
         temporario.noinicial = 1;
-        malha[i] = temporario;
+        malha[i].loadSection(temporario);
         malha[i].indTramo = i;
 
         if (malha[i].arq.tabelaDinamica == 1) {
@@ -9742,9 +9713,9 @@ void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLo
     }
 }
 
-void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
+void solveRedeProd(span<SProd> malha, Rede &arqRede, int narq,
                    Vcr<int> &inativo, int indativo, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
-                   tipoSimulacao_t tipoSimulacaoMrt, int nrede, int &contapermRede, varGlob1D *vG1d, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
+                   tipoSimulacao_t tipoSimulacaoMrt, int nrede, int &contapermRede, SimulationContext *vG1d, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
     int convergido = 0;
     if (narq > 1) {
         for (int i = 0; i < narq; i++)
@@ -9809,7 +9780,7 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
                                 }
                             }
                             if (testaAflu == 1 && arqRede.malha[i].presimposta == 0)
-                                malha[i].pGSup = prescolet[i] / razcolet[i];
+                                malha[i].gasLift.pGSup = prescolet[i] / razcolet[i];
                         }
                     } else {
                         Vcr<int> testeJus(narq);
@@ -9825,7 +9796,7 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
                                 for (int j = 0; j < nafl; j++) {
                                     int ind = arqRede.malha[col].afluente[j];
                                     if (arqRede.malha[ind].presimposta == 0 && testeJus[ind] == 0) {
-                                        malha[ind].pGSup = arqRede.malha[i].presJus;
+                                        malha[ind].gasLift.pGSup = arqRede.malha[i].presJus;
                                         testeJus[ind] = 1;
                                     }
                                 }
@@ -9907,7 +9878,7 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
                 for (int i = 0; i < narq; i++) {
                     if (inativo[i] == 0 && arqRede.malha[i].perm == 1) {
                         malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo, nrede);
-                        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo, nrede);
+                        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo, nrede);
                         if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo,nrede);
                         if(malha[i].arq.nCelUnit>0){
                         	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
@@ -9920,7 +9891,7 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
                             }
                         }
                         if (malha[i].arq.lingas == 1)
-                            malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
+                            malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
                         // enterramento
                         for (int j = 0; j <= malha[i].ncel; j++) {
                             if (malha[i].celula[j].calor.difus2D == 1) {
@@ -9934,23 +9905,23 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
             for (int i = 0; i < narq; i++) {
                 if (inativo[i] == 0 && arqRede.malha[i].perm == 1) {
                     malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo, nrede);
-                    malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo, nrede);
+                    malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo, nrede);
                     if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo,nrede);
                     if(malha[i].arq.nCelUnit>0){
                     	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
                     		malha[i].arq.relatorioCelulaUnitaria(malha[i].celula,malha[i].arq.celUnit[iCelUni].posicP, malha[i].indTramo,nrede);
                     }
-                    malha[i].kimpT++;
+                    malha[i].trends.trendOutputCount++;
                     for (int j = 0; j < malha[i].arq.ntendp; j++) {
                         malha[i].ImprimeTrendPCab(j, nrede);
-                        malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], 0, j, 0);
+                        malha[i].arq.imprimeTrend(malha[i].celula, malha[i].trends.MatTrendP[j], 0, j, 0);
                         malha[i].ImprimeTrendP(j, nrede);
                     }
                     if (malha[i].arq.lingas == 1) {
-                        malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo);
+                        malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo);
                         for (int j = 0; j < malha[i].arq.ntendg; j++) {
                             malha[i].ImprimeTrendGCab(j, nrede);
-                            malha[i].arq.imprimeTrendG(malha[i].celulaG, malha[i].MatTrendG[j], 0, j, 0, 0);
+                            malha[i].arq.imprimeTrendG(malha[i].gasLift.celulaG, malha[i].trends.MatTrendG[j], 0, j, 0, 0);
                             malha[i].ImprimeTrendG(j, nrede);
                         }
                     }
@@ -10059,23 +10030,23 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
         int i = 0;
         SolveTramoSolteiro(malha[0], malha[0].arq.chutePerm);
         malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo, nrede);
-        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo, nrede);
+        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo, nrede);
         if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo,nrede);
         if(malha[i].arq.nCelUnit>0){
         	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
         		malha[i].arq.relatorioCelulaUnitaria(malha[i].celula,malha[i].arq.celUnit[iCelUni].posicP, malha[i].indTramo,nrede);
         }
-        malha[i].kimpT++;
+        malha[i].trends.trendOutputCount++;
         for (int j = 0; j < malha[i].arq.ntendp; j++) {
             malha[i].ImprimeTrendPCab(j, nrede);
-            malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], 0, j, 0);
+            malha[i].arq.imprimeTrend(malha[i].celula, malha[i].trends.MatTrendP[j], 0, j, 0);
             malha[i].ImprimeTrendP(j, nrede);
         }
         if (malha[i].arq.lingas == 1) {
-            malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo);
+            malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo);
             for (int j = 0; j < malha[i].arq.ntendg; j++) {
                 malha[i].ImprimeTrendGCab(j, nrede);
-                malha[i].arq.imprimeTrendG(malha[i].celulaG, malha[i].MatTrendG[j], 0, j, 0, 0);
+                malha[i].arq.imprimeTrendG(malha[i].gasLift.celulaG, malha[i].trends.MatTrendG[j], 0, j, 0, 0);
                 malha[i].ImprimeTrendG(j, nrede);
             }
         }
@@ -10086,7 +10057,7 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
             }
         }
         if (malha[i].arq.lingas == 1)
-            malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
+            malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
     }
 
     ostringstream relatSucesso;
@@ -10152,9 +10123,9 @@ void solveRedeProd(SProd *malha, Rede &arqRede, int narq,
     }
 }
 
-void RedeProd(SProd *malha, Rede &arqRede, int narq,
+void RedeProd(span<SProd> malha, Rede &arqRede, int narq,
               Vcr<int> &inativo, int indativo, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
-              tipoSimulacao_t tipoSimulacaoMrt, int nrede, int contapermRede, varGlob1D *vG1d, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
+              tipoSimulacao_t tipoSimulacaoMrt, int nrede, int contapermRede, SimulationContext *vG1d, vector<noRede> &normaEvol, vector<tramoPart> &bloq) {
     // neste metodo e feita a construcao de um objeto rede e a sua resolucao permanente
     if (narq > 1) { // narq=numero de tramos ativos da rede
         (*arqRede.vg1dSP).simulaTransiente = arqRede.chaveredeT;
@@ -10167,7 +10138,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
             // construtor do tramo temporario com as caracteristicas basicas do tramo i da rede
             logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
             SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
-                             tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, bloqR, 0, arqRede.malha[i].reverso, 0, 0, 0, arqRede.malha[i].perm);
+                             tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, bloqR, arqRede.malha[i].reverso, 0, 0, 0, arqRede.malha[i].perm);
 
             if (arqRede.malha[i].ncoleta > 0)
                 temporario.noextremo = 0; // caso o tramo não esteja no fim da rede, tomando como referencia o sentido
@@ -10181,7 +10152,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
             else
                 temporario.noinicial = 1; // caso o tramo esteja no inicio da rede, tomando como referencia o sentido
             // de escoamento assumido para a rede
-            malha[i] = temporario; // carregando o tramo temporario no tramo i da malha
+            malha[i].loadSection(temporario); // carregando o tramo temporario no tramo i da malha
             malha[i].indTramo = i;
             if (malha[i].arq.tabelaDinamica == 1) {
                 // caso a opcao de tabela dinamica esteja ligada, como, para o modelo composicional, sempre, primeiramente, se faz um
@@ -10429,14 +10400,14 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
             temporario.arq.tabelaDinamica = 0;
         }
         for (int i = 0; i < narq; i++) {
-            malha[i].chuteHol = arqRede.chutHol; // o chutehol serve como uma estimativa inicial do holdup na rede para o calculo inicial
+            malha[i].steadySearch.chuteHol = arqRede.chutHol; // o chutehol serve como uma estimativa inicial do holdup na rede para o calculo inicial
             // da variacao de pressao em cada tramo da rede devido aa hidrostatica
             if (arqRede.malha[i].ncoleta > 0) {
                 int icol = arqRede.malha[i].coleta[0];
-                malha[i].fluiRevRede = malha[icol].celula[0].flui; // computando o fluido do tramo coletor, caso no afluente
+                malha[i].steadySearch.fluiRevRede = malha[icol].celula[0].flui; // computando o fluido do tramo coletor, caso no afluente
                 // ocorra reversao do escoamento pre defindio, o fluido que escoarah no tramo afluente vira do fluido que se encontra no coletor
                 if (malha[i].arq.flashCompleto == 2)
-                    malha[i].fluiRevRede.atualizaPropCompStandard();
+                    malha[i].steadySearch.fluiRevRede.atualizaPropCompStandard();
             }
         }
         int semPerm = 0;
@@ -10493,7 +10464,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
                                 }
                             }
                             if (testaAflu == 1 && arqRede.malha[i].presimposta == 0)
-                                malha[i].pGSup = prescolet[i] / razcolet[i];
+                                malha[i].gasLift.pGSup = prescolet[i] / razcolet[i];
                         }
                     } else {
                         Vcr<int> testeJus(narq);
@@ -10509,7 +10480,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
                                 for (int j = 0; j < nafl; j++) {
                                     int ind = arqRede.malha[col].afluente[j];
                                     if (arqRede.malha[ind].presimposta == 0 && testeJus[ind] == 0) {
-                                        malha[ind].pGSup = arqRede.malha[i].presJus;
+                                        malha[ind].gasLift.pGSup = arqRede.malha[i].presJus;
                                         testeJus[ind] = 1;
                                     }
                                 }
@@ -10586,7 +10557,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
                 for (int i = 0; i < narq; i++) {
                     if (inativo[i] == 0 && arqRede.malha[i].perm == 1) {
                         malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo, nrede);
-                        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo, nrede);
+                        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo, nrede);
                         if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo,nrede);
                         if(malha[i].arq.nCelUnit>0){
                         	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
@@ -10599,7 +10570,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
                             }
                         }
                         if (malha[i].arq.lingas == 1)
-                            malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
+                            malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
                         // enterramento
                         for (int j = 0; j <= malha[i].ncel; j++) {
                             if (malha[i].celula[j].calor.difus2D == 1) {
@@ -10613,7 +10584,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
             for (int i = 0; i < narq; i++) {
                 if (inativo[i] == 0 && arqRede.malha[i].perm == 1) {
                     malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo, nrede);
-                    malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo, nrede);
+                    malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo, nrede);
                     if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo,nrede);
                     if(malha[i].arq.nCelUnit>0){
                     	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
@@ -10697,7 +10668,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
                          tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD);
         temporario.noextremo = 1;
         temporario.noinicial = 1;
-        malha[i] = temporario;
+        malha[i].loadSection(temporario);
         malha[i].indTramo = i;
 
         if (malha[i].arq.tabelaDinamica == 1) {
@@ -10735,7 +10706,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
         }
         SolveTramoSolteiro(malha[0], malha[0].arq.chutePerm);
         malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo, nrede);
-        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo, nrede);
+        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo, nrede);
         if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo,nrede);
         if(malha[i].arq.nCelUnit>0){
         	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
@@ -10748,7 +10719,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
             }
         }
         if (malha[i].arq.lingas == 1)
-            malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
+            malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
     }
 
     ostringstream relatSucesso;
@@ -10790,7 +10761,7 @@ void RedeProd(SProd *malha, Rede &arqRede, int narq,
 }
 
 void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfonte, int indAnel,
-               vector<fonteposic> dreno, SProd *malha, Rede &arqRede) {
+               vector<fonteposic> dreno, span<SProd> malha, Rede &arqRede) {
     logger.setEtapa(ETAPA_TRANSIENTE);
     logger.setRelogio(&(*arqRede.vg1dSP).lixo5R); // instante simulado da rede
 
@@ -10817,7 +10788,7 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
 
     for (int i = 0; i < narq; i++) {
         malha[i].modoPerm = 0;
-        malha[i].arq.tfinal = malha[i].tfinal = (*arqRede.vg1dSP).TmaxR;
+        malha[i].arq.tfinal = malha[i].transient.tfinal = (*arqRede.vg1dSP).TmaxR;
     }
     double dtteste;
     (*arqRede.vg1dSP).lixo5R = 0.;
@@ -10825,8 +10796,8 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
         dtteste = 1e6;
         for (int i = 0; i < narq; i++) {
             malha[i].determinaDT();
-            malha[i].dtauxCFL = malha[i].dt;
-            malha[i].dtauxFinal = malha[i].dt;
+            malha[i].transient.dtauxCFL = malha[i].dt;
+            malha[i].transient.dtauxFinal = malha[i].dt;
             if (malha[i].dt < dtteste)
                 dtteste = malha[i].dt;
         }
@@ -10848,37 +10819,37 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
         }
 
         for (int i = 0; i < narq; i++) {
-            malha[i].reinicia = 0;
+            malha[i].transient.reinicia = 0;
             celpos[i] = malha[i].arq.master1.posic;
             razMast0[i] = malha[i].celula[celpos[i]].acsr.chk.AreaGarg / malha[i].celula[celpos[i]].duto.area;
             malha[i].solveLinGas();
 
             malha[i].arq.atualiza(malha[i].noinicial, malha[i].noextremo, malha[i].derivaAnel,
                                   malha[i].chokeSup,
-                                  malha[i].chokeInj, malha[i].celula,
-                                  malha[i].celulaG, malha[i].pGSup, malha[i].temperatura,
-                                  malha[i].presiniG, malha[i].tempiniG,
+                                  malha[i].gasLift.chokeInj, malha[i].celula,
+                                  malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].temperatura,
+                                  malha[i].gasLift.presiniG, malha[i].gasLift.tempiniG,
                                   malha[i].presE, malha[i].tempE, malha[i].titE, malha[i].betaE, (*arqRede.vg1dSP).lixo5R);
             razMast[i] = malha[i].celula[celpos[i]].acsr.chk.AreaGarg / malha[i].celula[celpos[i]].duto.area;
-            malha[i].modeloCompleto = malha[i].arq.correcaoMassaEspLiq;
+            malha[i].transient.modeloCompleto = malha[i].arq.correcaoMassaEspLiq;
             if (razMast[i] != razMast0[i])
-                malha[i].modeloCompleto = 0;
-            if (malha[i].modeloCompleto == 1)
-                malha[i].avaliaVariaDpDt(razMast[i], razMast0[i]);
+                malha[i].transient.modeloCompleto = 0;
+            if (malha[i].transient.modeloCompleto == 1)
+                malha[i].avaliaVariaDpDt();
         }
         for (int i = 0; i < dreno.size(); i++) {
             int ifposic = posicfonte[i];
             malha[indAnel].celula[ifposic].acsr.injg.QGas = 0.;
             for (int j = 0; j < dreno[i].nmani; j++) {
                 int itramo = dreno[i].mani[j];
-                malha[indAnel].celula[ifposic].acsr.injg.QGas -= malha[itramo].celulaG[0].VGasR * 86400 /
-                                                                 malha[itramo].celulaG[0].flui.MasEspGas(1.0, 15.6);
+                malha[indAnel].celula[ifposic].acsr.injg.QGas -= malha[itramo].gasLift.celulaG[0].VGasR * 86400 /
+                                                                 malha[itramo].gasLift.celulaG[0].flui.MasEspGas(1.0, 15.6);
             }
         }
 
         int modeloCompletoGlob = 0;
         for (int i = 0; i < narq; i++) {
-            if (malha[i].modeloCompleto == 1)
+            if (malha[i].transient.modeloCompleto == 1)
                 modeloCompletoGlob = 1;
         }
 
@@ -10886,12 +10857,12 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
             int reiniGlob = 0;
             for (int i = 0; i < narq; i++) {
                 if (i != indAnel) {
-                    if (malha[i].modeloCompleto == 0) {
+                    if (malha[i].transient.modeloCompleto == 0) {
                         for (int j = 0; j <= malha[i].ncel; j++)
                             malha[i].celula[j].m2d = 0.;
                     } else {
                         for (int j = 0; j <= malha[i].ncel; j++) {
-                            if (malha[i].TransMassModel == 0)
+                            if (malha[i].transient.TransMassModel == 0)
                                 malha[i].celula[j].m2d = 1.;
                             else
                                 malha[i].celula[j].m2d = 0.;
@@ -10901,7 +10872,7 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
                 }
             }
             for (int i = 0; i < narq; i++)
-                if (malha[i].reinicia == -1)
+                if (malha[i].transient.reinicia == -1)
                     reiniGlob = -1;
             if (reiniGlob < 0) {
                 for (int i = 0; i < narq; i++) {
@@ -10909,7 +10880,7 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
                         malha[i].ReiniEvolFrac0();
                     if (malha[i].dt < dtteste) {
                         dtteste = malha[i].dt;
-                        malha[i].dtauxFinal = malha[i].dt;
+                        malha[i].transient.dtauxFinal = malha[i].dt;
                     }
                 }
                 for (int i = 0; i < narq; i++) {
@@ -10918,7 +10889,7 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
                         malha[i].ReiniEvolFrac();
                         malha[i].EvoluiFrac(1., 1., kontaAcop);
                     }
-                    malha[i].reinicia = 0;
+                    malha[i].transient.reinicia = 0;
                 }
             }
             if ((*arqRede.vg1dSP).lixo5R <= 1e-15)
@@ -10940,12 +10911,12 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
                     malha[i].renova();
                 else {
                     for (int j = 0; j <= malha[i].ncel; j++)
-                        malha[i].celula[j].dpdt = (malha[i].termolivreP[2 * j + 1] -
+                        malha[i].celula[j].dpdt = (malha[i].transient.rightHandSide[2 * j + 1] -
                                                    malha[i].celula[j].pres) /
                                                   malha[i].celula[j].dt;
                 }
                 if (kontaAcop != 1 * modeloCompletoGlob) {
-                    malha[i].indpigPini = malha[i].indpigP;
+                    malha[i].transient.indpigPini = malha[i].transient.indpigP;
                     for (int j = 0; j <= malha[i].ncel; j++)
                         malha[i].celula[j].FeiticoDoTempo2();
                 }
@@ -10970,8 +10941,8 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
             int ifposic = posicfonte[i];
             for (int j = 0; j < dreno[i].nmani; j++) {
                 int itramo = dreno[i].mani[j];
-                malha[itramo].presiniG = malha[indAnel].celula[ifposic].pres;
-                malha[itramo].tempiniG = malha[indAnel].celula[ifposic].temp;
+                malha[itramo].gasLift.presiniG = malha[indAnel].celula[ifposic].pres;
+                malha[itramo].gasLift.tempiniG = malha[indAnel].celula[ifposic].temp;
             }
         }
 
@@ -10983,7 +10954,7 @@ void TransAnel(int narq, int nfontes, int *indfonte, int *indtramo, int *posicfo
         WriteSnapShot(malha[i], malha[i].arq.nsnp, i);
 }
 
-void calcPeriAnelGL(SProd *malha, int narq, int nfontes, int *indfonte, int *indtramo, int *posicfonte, int indAnel,
+void calcPeriAnelGL(span<SProd> malha, int narq, int nfontes, int *indfonte, int *indtramo, int *posicfonte, int indAnel,
                     int iter, vector<fonteposic> dreno) {
 
     for (int i = malha[indAnel].arq.ninjgas; i < malha[indAnel].arq.ninjgas + dreno.size(); i++) {
@@ -10992,21 +10963,21 @@ void calcPeriAnelGL(SProd *malha, int narq, int nfontes, int *indfonte, int *ind
             int itramo = dreno[i - malha[indAnel].arq.ninjgas].mani[j];
             int ndirve = dreno[i - malha[indAnel].arq.ninjgas].nmani;
             malha[itramo].arq.gasinj.vazgas[0] = -malha[indAnel].celula[ifposic].acsr.injg.QGas / ndirve;
-            malha[itramo].chokeInj.tempEstag = malha[itramo].tempiniG =
+            malha[itramo].gasLift.chokeInj.tempEstag = malha[itramo].gasLift.tempiniG =
                 malha[itramo].arq.gasinj.temperatura[0] = malha[indAnel].celula[ifposic].temp;
-            malha[itramo].celulaG[0].tipoCC = 1;
+            malha[itramo].gasLift.celulaG[0].tipoCC = 1;
             if (malha[itramo].arq.chokep.abertura[0] > 0.6) {
                 if (iter == 0)
                     malha[itramo].buscaProdPfundoPerm();
-                malha[itramo].celulaG[0].tipoCC = 0;
-                malha[itramo].chokeInj.presEstag = malha[itramo].presiniG = malha[itramo].arq.gasinj.presinj[0] =
+                malha[itramo].gasLift.celulaG[0].tipoCC = 0;
+                malha[itramo].gasLift.chokeInj.presEstag = malha[itramo].gasLift.presiniG = malha[itramo].arq.gasinj.presinj[0] =
                     malha[indAnel].celula[ifposic].pres;
                 malha[itramo].buscaProdPfundoPerm(malha[itramo].celula[0].pres);
             } else {
                 if (iter == 0)
                     malha[itramo].buscaProdPfundoPerm2();
-                malha[itramo].celulaG[0].tipoCC = 0;
-                malha[itramo].chokeInj.presEstag = malha[itramo].presiniG = malha[itramo].arq.gasinj.presinj[0] = malha[indAnel].celula[ifposic].pres;
+                malha[itramo].gasLift.celulaG[0].tipoCC = 0;
+                malha[itramo].gasLift.chokeInj.presEstag = malha[itramo].gasLift.presiniG = malha[itramo].arq.gasinj.presinj[0] = malha[indAnel].celula[ifposic].pres;
                 malha[itramo].buscaProdPfundoPerm2(malha[itramo].celula[0].pres);
             }
         }
@@ -11016,13 +10987,13 @@ void calcPeriAnelGL(SProd *malha, int narq, int nfontes, int *indfonte, int *ind
         malha[indAnel].celula[ifposic].acsr.injg.QGas = 0.;
         for (int j = 0; j < dreno[i - malha[indAnel].arq.ninjgas].nmani; j++) {
             int itramo = dreno[i - malha[indAnel].arq.ninjgas].mani[j];
-            malha[indAnel].celula[ifposic].acsr.injg.QGas -= malha[itramo].celulaG[0].VGasR * 86400 /
-                                                             malha[itramo].celulaG[0].flui.MasEspGas(1.0, 15.6);
+            malha[indAnel].celula[ifposic].acsr.injg.QGas -= malha[itramo].gasLift.celulaG[0].VGasR * 86400 /
+                                                             malha[itramo].gasLift.celulaG[0].flui.MasEspGas(1.0, 15.6);
         }
     }
 }
 
-double calcErroGL(SProd *malha, int narq, int nfontes, int *posicfonte, int indAnel,
+double calcErroGL(span<SProd> malha, int narq, int nfontes, int *posicfonte, int indAnel,
                   vector<fonteposic> dreno) {
     double erro = 0;
     for (int i = 0; i < malha[indAnel].arq.ninjgas + dreno.size(); i++) {
@@ -11041,7 +11012,7 @@ double calcErroGL(SProd *malha, int narq, int nfontes, int *posicfonte, int indA
     return erro / divisor;
 }
 
-double objetCC0(SProd *malha, int narq, int nfontes, int *indfonte, int *indtramo, int *posicfonte, int indAnel,
+double objetCC0(span<SProd> malha, int narq, int nfontes, int *indfonte, int *indtramo, int *posicfonte, int indAnel,
                 double pchute, int iter, vector<fonteposic> dreno) {
     malha[indAnel].marchaProdPerm1(pchute);
     calcPeriAnelGL(malha, narq, nfontes, indfonte, indtramo, posicfonte, indAnel, iter, dreno);
@@ -11051,7 +11022,7 @@ double objetCC0(SProd *malha, int narq, int nfontes, int *indfonte, int *indtram
 double SIGN(double a, double b) {
     return (b >= 0 ? 1.0 : -1.0) * fabs(a);
 }
-double zriddr(SProd *malha, double x1, double x2,
+double zriddr(span<SProd> malha, double x1, double x2,
               int narq, int nfontes, int *indfonte, int *indtramo, int *posicfonte, int indAnel,
               vector<fonteposic> dreno) {
     double xacc = 1e-6;
@@ -11102,9 +11073,9 @@ double zriddr(SProd *malha, double x1, double x2,
     }
 }
 
-void conectaPrincipal(SProd *malha, int iP, int iS, int itera = 1) {
-    for (int i = malha[iP].PrimSecIniRedeP; i >= malha[iP].PrimSecFimRedeP; i--) {
-        int j = malha[iP].PrimSecIniRedeP + malha[iP].SecPrimIniRedeP - i;
+void conectaPrincipal(span<SProd> malha, int iP, int iS, int itera = 1) {
+    for (int i = malha[iP].networkCoupling.PrimSecIniRedeP; i >= malha[iP].networkCoupling.PrimSecFimRedeP; i--) {
+        int j = malha[iP].networkCoupling.PrimSecIniRedeP + malha[iP].networkCoupling.SecPrimIniRedeP - i;
         if (itera == 1)
             malha[iP].celula[i].calor.Textern2 = malha[iS].celula[j].calor.Tcamada[0][0];
         else
@@ -11155,7 +11126,7 @@ void conectaPrincipal(SProd *malha, int iP, int iS, int itera = 1) {
     }
 }
 
-double chutePresRedeParalelaSec(SProd *malha, int iP, int iS, double pchute, int indPartida) {
+double chutePresRedeParalelaSec(span<SProd> malha, int iP, int iS, double pchute, int indPartida) {
     double betaChute = 0.;
     double taux;
     if (malha[iS].celula[0].acsr.tipo == 2)
@@ -11179,7 +11150,7 @@ double chutePresRedeParalelaSec(SProd *malha, int iP, int iS, double pchute, int
         double rhomix = (1. - alfa) * rhol + alfa * rhog;
         double dxmed = 0.5 * (malha[iS].celula[i].dx + malha[iS].celula[i - 1].dx);
         // avanco da pressao por meio da hidrostatica e da perda por friccao estimada
-        pchute += (rhomix * 9.81 * sin(malha[iS].celula[i].duto.teta) * dxmed) / 98066.5;
+        pchute += (rhomix * 9.81 * sin(malha[iS].celula[i].duto.teta) * dxmed) / units::kPascalPerKgfPerCm2;
         if (malha[iS].arq.usaTabela == 1 && (malha[iS].arq.tabent.pmax - pchute) < (*malha[iS].vg1dSP).localtiny)
             pchute = 0.9 * malha[iS].arq.tabent.pmax;
     }
@@ -11188,7 +11159,7 @@ double chutePresRedeParalelaSec(SProd *malha, int iP, int iS, double pchute, int
     return pchute;
 }
 
-void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
+void SolveRedeParalelaTrans(span<SProd> malha, Rede &arqRede, int nrede) {
     logger.setEtapa(ETAPA_TRANSIENTE);
     logger.setRelogio(&(*arqRede.vg1dSP).lixo5R); // instante simulado da rede
     int narq = arqRede.nsisprod;
@@ -11205,7 +11176,7 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
 
     for (int i = 0; i < narq; i++) {
         malha[i].modoPerm = 0;
-        malha[i].arq.tfinal = malha[i].tfinal = (*arqRede.vg1dSP).TmaxR;
+        malha[i].arq.tfinal = malha[i].transient.tfinal = (*arqRede.vg1dSP).TmaxR;
     }
 
     double dtteste;
@@ -11216,12 +11187,12 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
             }
         }
 
-        if (malha[iP].verificaAcopRedeP == 1 && malha[iS].verificaAcopRedeS == 1) {
+        if (malha[iP].networkCoupling.primaryThermalCoupling == 1 && malha[iS].networkCoupling.secondaryThermalCoupling == 1) {
             conectaPrincipal(malha, iP, iS);
-            int nacopP = malha[iP].PrimSecIniRedeP - malha[iP].PrimSecFimRedeP;
+            int nacopP = malha[iP].networkCoupling.PrimSecIniRedeP - malha[iP].networkCoupling.PrimSecFimRedeP;
             for (int iacop = 0; iacop <= nacopP; iacop++) {
-                malha[iS].celula[malha[iS].SecPrimIniRedeP + iacop].fluxcalAcopRedeP =
-                    malha[iP].celula[malha[iP].PrimSecIniRedeP - iacop].fluxcalmed;
+                malha[iS].celula[malha[iS].networkCoupling.SecPrimIniRedeP + iacop].fluxcalAcopRedeP =
+                    malha[iP].celula[malha[iP].networkCoupling.PrimSecIniRedeP - iacop].fluxcalmed;
             }
         }
 
@@ -11242,7 +11213,7 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
 
             if ((*arqRede.vg1dSP).lixo5 < 1e-15) {
                 for (int j = 0; j < malha[i].arq.ntendp; j++) {
-                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], (*arqRede.vg1dSP).lixo5, i, malha[i].ntrend[j]);
+                    malha[i].arq.imprimeTrend(malha[i].celula, malha[i].trends.MatTrendP[j], (*arqRede.vg1dSP).lixo5, j, malha[i].trends.ntrend[j]);
                 }
                 malha[i].renovaTemp();
             }
@@ -11250,10 +11221,10 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
 
         dtteste = 1e6;
         for (int i = 0; i < narq; i++) {
-            malha[i].modeloCompleto = malha[i].arq.correcaoMassaEspLiq;
+            malha[i].transient.modeloCompleto = malha[i].arq.correcaoMassaEspLiq;
             malha[i].determinaDT();
-            malha[i].dtauxCFL = malha[i].dt;
-            malha[i].dtauxFinal = malha[i].dt;
+            malha[i].transient.dtauxCFL = malha[i].dt;
+            malha[i].transient.dtauxFinal = malha[i].dt;
             if (malha[i].dt < dtteste)
                 dtteste = malha[i].dt;
         }
@@ -11266,44 +11237,43 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
             }
         }
         for (int i = 0; i < narq; i++) {
-            malha[i].reinicia = 0;
+            malha[i].transient.reinicia = 0;
             celpos[i] = malha[i].arq.master1.posic;
-            // razMast0[i]=malha[i].celula[celpos[i]].acsr.chk.AreaGarg/malha[i].celula[celpos[i]].duto.area;//caso so Master
-            malha[i].aberturaVal0(); // caso varias valvulas
+            malha[i].captureValveAreaRatios(sisprod::ValveSnapshotPhase::BeforeBoundaryUpdate);
             malha[i].solveLinGas();
             int presinterna = 1;
             malha[i].arq.atualiza(malha[i].noinicial, presinterna, malha[i].derivaAnel,
                                   malha[i].chokeSup,
-                                  malha[i].chokeInj, malha[i].celula,
-                                  malha[i].celulaG, malha[i].pGSup, malha[i].temperatura,
-                                  malha[i].presiniG, malha[i].tempiniG,
+                                  malha[i].gasLift.chokeInj, malha[i].celula,
+                                  malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].temperatura,
+                                  malha[i].gasLift.presiniG, malha[i].gasLift.tempiniG,
                                   malha[i].presE, malha[i].tempE, malha[i].titE, malha[i].betaE, (*arqRede.vg1dSP).lixo5R);
             malha[i].atualizaCC1();
             for (int j = 0; j <= malha[i].arq.nvalv; j++)
-                malha[i].vRazMastCrit[j] = 0.5; // caso varias valvulas
-            malha[i].aberturaVal1();            // caso varias valvulas
+                malha[i].transient.masterValveCriticalRatios[j] = 0.5;
+            malha[i].captureValveAreaRatios(sisprod::ValveSnapshotPhase::AfterBoundaryUpdate);
             for (int j = 0; j <= malha[i].arq.nvalv; j++)
-                if (malha[i].vRazMast1[j] != malha[i].vRazMast0[j])
-                    malha[i].modeloCompleto = 0; // caso varias valvulas
-            if (malha[i].modeloCompleto == 1)
-                malha[i].avaliaVariaDpDt(); // caso varias valvulas
-            if (malha[i].modeloCompleto == 0)
+                if (malha[i].transient.valveAreaRatiosAfterUpdate[j] != malha[i].transient.valveAreaRatiosBeforeUpdate[j])
+                    malha[i].transient.modeloCompleto = 0;
+            if (malha[i].transient.modeloCompleto == 1)
+                malha[i].avaliaVariaDpDt();
+            if (malha[i].transient.modeloCompleto == 0)
                 malha[i].arq.cicloAcopTerm = 0;
             else
                 malha[i].arq.cicloAcopTerm = 1;
         }
         int modeloCompletoGlob = 1;
         for (int i = 0; i < narq; i++) {
-            if (malha[i].modeloCompleto == 0)
+            if (malha[i].transient.modeloCompleto == 0)
                 modeloCompletoGlob = 0;
         }
         int ciclomax = modeloCompletoGlob;
 
         for (int i = 0; i < narq; i++) {
-            malha[i].abertoini = malha[i].aberto;
-            malha[i].tempoabertoini = malha[i].tempoaberto;
-            malha[i].masChkSupini = malha[i].masChkSup;
-            malha[i].mudaModoChkini = malha[i].mudaModoChk;
+            malha[i].transient.abertoini = malha[i].transient.aberto;
+            malha[i].transient.tempoabertoini = malha[i].transient.tempoaberto;
+            malha[i].networkCoupling.masChkSupini = malha[i].masChkSup;
+            malha[i].networkCoupling.previousChokeModeChanged = malha[i].transient.chokeModeChanged;
         }
 
         for (int kontaAcop = 0; kontaAcop <= 1 * modeloCompletoGlob; kontaAcop++) {
@@ -11311,7 +11281,7 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
 
             for (int i = 0; i < narq; i++) {
 
-                if (malha[i].modeloCompleto == 0) {
+                if (malha[i].transient.modeloCompleto == 0) {
                     for (int j = 0; j <= malha[i].ncel; j++)
                         malha[i].celula[j].m2d = 0.;
                 } else {
@@ -11325,7 +11295,7 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
                             razDT = 1;
                         }
                         if ((fabs(malha[i].celula[j].dpdtIni) / malha[i].celula[j].pres < razDp) && fabs(malha[i].celula[j].dTdtIni) < razDT) {
-                            if (malha[i].TransMassModel == 0)
+                            if (malha[i].transient.TransMassModel == 0)
                                 malha[i].celula[j].m2d = 1.;
                             else
                                 malha[i].celula[j].m2d = 0.;
@@ -11349,29 +11319,25 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
                     if (malha[i].celula[j].acsr.tipo == 15) {
                         malha[i].celula[j].acsr.radialPoro.avancoSW(malha[i].dt);
                         if (malha[i].celula[j].acsr.radialPoro.reinicia == -1) {
-                            if (malha[i].reinicia > -1)
-                                malha[i].reinicia = -1;
+                            if (malha[i].transient.reinicia > -1)
+                                malha[i].transient.reinicia = -1;
                         }
                     } else if (malha[i].celula[j].acsr.tipo == 16) {
                         malha[i].celula[j].acsr.poroso2D.avancoSW(malha[i].dt);
                         if (malha[i].celula[j].acsr.poroso2D.reinicia == -1) {
-                            if (malha[i].reinicia > -1)
-                                malha[i].reinicia = -1;
+                            if (malha[i].transient.reinicia > -1)
+                                malha[i].transient.reinicia = -1;
                         }
                     }
                 }
-                if (malha[i].arq.correcaoMassaEspLiq == 1) {
-                    for (int j = 0; j < malha[i].ncel; j++)
-                        malha[i].celula[j + 1].mudaDTL = malha[i].celula[j].mudaDT;
-                }
 
                 if (kontaAcop == 0 && malha[i].arq.controleDTvalv == 1) {
-                    if (malha[i].reinicia > -1)
-                        malha[i].restringeDTporValv(); // caso varias valvulas
+                    if (malha[i].transient.reinicia > -1)
+                        malha[i].restringeDTporValv();
                 }
             }
             for (int i = 0; i < narq; i++) {
-                if (malha[i].reinicia == -1)
+                if (malha[i].transient.reinicia == -1)
                     reiniGlob = -1;
             }
             if (reiniGlob < 0) {
@@ -11399,10 +11365,10 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
                 }
                 for (int i = 0; i < narq; i++) {
                     malha[i].dt = dtteste;
-                    malha[i].dtauxFinal = malha[i].dt;
+                    malha[i].transient.dtauxFinal = malha[i].dt;
                     malha[i].ReiniEvolFrac();
                     malha[i].EvoluiFrac(1., 0., kontaAcop);
-                    malha[i].reinicia = 0;
+                    malha[i].transient.reinicia = 0;
                     for (int j = 0; j <= malha[i].ncel; j++) {
                         if (malha[i].celula[j].acsr.tipo == 15) {
                             malha[i].celula[j].acsr.radialPoro.avancoSWcorrec();
@@ -11419,7 +11385,7 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
                 malha[i].AtualizaPig();
 
                 if (kontaAcop == 0)
-                    malha[i].dtCicMin = malha[i].dt;
+                    malha[i].transient.dtCicMin = malha[i].dt;
 
                 if (kontaAcop == 1 * modeloCompletoGlob)
                     malha[i].atenuaDtMax();
@@ -11434,21 +11400,21 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
                 malha[i].renovaterm(0);
                 if (malha[i].celula[malha[i].ncel].alf < 0.05 && malha[i].masChkSup == 1)
                     malha[i].celula[malha[i].ncel].alf = 0.05;
-                // caso varias valvulas
+
                 for (int j = 0; j <= malha[i].arq.nvalv; j++) {
                     int celposAux;
                     if (j > 0)
                         celposAux = malha[i].arq.valv[j - 1].posicP;
                     else
                         celposAux = celpos[i];
-                    if (malha[i].celula[celposAux].alf < 0.05 && malha[i].vRazMast1[j] <= malha[i].arq.master1.razareaativ)
+                    if (malha[i].celula[celposAux].alf < 0.05 && malha[i].transient.valveAreaRatiosAfterUpdate[j] <= malha[i].arq.master1.razareaativ)
                         malha[i].celula[celposAux].alf = 0.05;
                 }
                 malha[i].SolveAcopPV();
 
                 if (kontaAcop < 1 * modeloCompletoGlob) {
                     for (int j = 0; j <= malha[i].ncel; j++) {
-                        malha[i].celula[j].dpdt = 1 * (malha[i].termolivreP[2 * j + 1] - malha[i].celula[j].pres) / malha[i].celula[j].dt;
+                        malha[i].celula[j].dpdt = 1 * (malha[i].transient.rightHandSide[2 * j + 1] - malha[i].celula[j].pres) / malha[i].celula[j].dt;
                         malha[i].celula[j].dpdtIni = malha[i].celula[j].dpdt;
                     }
                 }
@@ -11475,8 +11441,8 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
                     malha[i].celula[malha[i].ncel].fontemassLR = fonteP[i];
                     malha[i].celula[malha[i].ncel].fontemassGR = fonteG[i];
 
-                    malha[i].aberto = malha[i].abertoini;
-                    malha[i].tempoaberto = malha[i].tempoabertoini;
+                    malha[i].transient.aberto = malha[i].transient.abertoini;
+                    malha[i].transient.tempoaberto = malha[i].transient.tempoabertoini;
                 }
             }
         }
@@ -11543,9 +11509,9 @@ void SolveRedeParalelaTrans(SProd *malha, Rede &arqRede, int nrede) {
     }
 }
 
-void RedeParalela(SProd *malha, Rede &arqRede, int narq,
+void RedeParalela(span<SProd> malha, Rede &arqRede, int narq,
                   Vcr<int> &inativo, int indativo, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
-                  int transiente, tipoSimulacao_t tipoSimulacaoMrt, varGlob1D *vG1d) {
+                  int transiente, tipoSimulacao_t tipoSimulacaoMrt, SimulationContext *vG1d) {
 
     int nfontes = arqRede.nfonteR;
     int iS = arqRede.tramoSecundario;
@@ -11554,8 +11520,8 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
     for (int i = 0; i < narq; i++) {
         logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
         SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
-                         tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, 0, 0, 0, 0, arqRede.malha[i].perm);
-        malha[i] = temporario;
+                         tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, 0, 0, 0, arqRede.malha[i].perm);
+        malha[i].loadSection(temporario);
         malha[i].indTramo = i;
     }
     for (int i = 0; i < nfontes; i++) {
@@ -11576,10 +11542,10 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
         (malha[iS].celula[0].acsr.tipo != 1 && malha[iS].celula[0].acsr.tipo != 2 && malha[iS].celula[0].acsr.tipo != 10))
         NumError("Tramo secundario da Rede paralela deve ter condicao de contorno de pressao, ou fonte de líquido, gás ou massa no início do tramo");
 
-    malha[iP].redeParalelaP = 1;
-    malha[iS].redeParalelaS = 1;
-    malha[iP].redeParalelaCCsecundario = malha[iS].arq.ConContEntrada;
-    malha[iS].redeParalelaCCsecundario = malha[iS].arq.ConContEntrada;
+    malha[iP].networkCoupling.redeParalelaP = 1;
+    malha[iS].networkCoupling.redeParalelaS = 1;
+    malha[iP].networkCoupling.redeParalelaCCsecundario = malha[iS].arq.ConContEntrada;
+    malha[iS].networkCoupling.redeParalelaCCsecundario = malha[iS].arq.ConContEntrada;
     double massGas = 0.;
     double massLiqP = 0.;
     double massLiqC = 0.;
@@ -11604,34 +11570,34 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
         massLiqP /= nfontes;
         massLiqC /= nfontes;
         for (int i = 0; i < nfontes; i++) {
-            malha[iP].indFonteRedeParalelaIni.emplace_back(arqRede.conexFR[i].noP);
-            malha[iP].fonteMgRedeParalelaIni.emplace_back(massGas);
-            malha[iP].fonteMpRedeParalelaIni.emplace_back(massLiqP);
-            malha[iP].fonteMcRedeParalelaIni.emplace_back(massLiqC);
+            malha[iP].networkCoupling.indFonteRedeParalelaIni.emplace_back(arqRede.conexFR[i].noP);
+            malha[iP].networkCoupling.fonteMgRedeParalelaIni.emplace_back(massGas);
+            malha[iP].networkCoupling.parallelSourceProductionLiquid.emplace_back(massLiqP);
+            malha[iP].networkCoupling.parallelSourceComplementaryLiquid.emplace_back(massLiqC);
         }
     }
 
-    malha[iP].verificaAcopRedeP = 0;
-    malha[iP].verificaAcopRedeS = 0;
-    malha[iS].verificaAcopRedeP = 0;
-    malha[iS].verificaAcopRedeS = 0;
+    malha[iP].networkCoupling.primaryThermalCoupling = 0;
+    malha[iP].networkCoupling.secondaryThermalCoupling = 0;
+    malha[iS].networkCoupling.primaryThermalCoupling = 0;
+    malha[iS].networkCoupling.secondaryThermalCoupling = 0;
 
-    malha[iP].PrimSecIniRedeP = malha[iP].arq.acopPriRedeParalelaini();
-    malha[iP].PrimSecFimRedeP = malha[iP].arq.acopPriRedeParalelafim();
-    malha[iS].PrimSecIniRedeP = malha[iP].PrimSecIniRedeP;
-    malha[iS].PrimSecFimRedeP = malha[iP].PrimSecFimRedeP;
-    malha[iS].SecPrimIniRedeP = malha[iS].arq.acopSecRedeParalelaini();
-    malha[iS].SecPrimFimRedeP = malha[iS].arq.acopSecRedeParalelafim();
-    malha[iP].SecPrimIniRedeP = malha[iS].SecPrimIniRedeP;
-    malha[iP].SecPrimFimRedeP = malha[iS].SecPrimFimRedeP;
-    if (malha[iP].PrimSecIniRedeP >= 0 && malha[iP].PrimSecFimRedeP >= 0 && malha[iS].PrimSecIniRedeP >= 0 && malha[iS].PrimSecFimRedeP >= 0) {
-        malha[iP].verificaAcopRedeP = 1;
-        malha[iS].verificaAcopRedeS = 1;
+    malha[iP].networkCoupling.PrimSecIniRedeP = malha[iP].arq.acopPriRedeParalelaini();
+    malha[iP].networkCoupling.PrimSecFimRedeP = malha[iP].arq.acopPriRedeParalelafim();
+    malha[iS].networkCoupling.PrimSecIniRedeP = malha[iP].networkCoupling.PrimSecIniRedeP;
+    malha[iS].networkCoupling.PrimSecFimRedeP = malha[iP].networkCoupling.PrimSecFimRedeP;
+    malha[iS].networkCoupling.SecPrimIniRedeP = malha[iS].arq.acopSecRedeParalelaini();
+    malha[iS].networkCoupling.SecPrimFimRedeP = malha[iS].arq.acopSecRedeParalelafim();
+    malha[iP].networkCoupling.SecPrimIniRedeP = malha[iS].networkCoupling.SecPrimIniRedeP;
+    malha[iP].networkCoupling.SecPrimFimRedeP = malha[iS].networkCoupling.SecPrimFimRedeP;
+    if (malha[iP].networkCoupling.PrimSecIniRedeP >= 0 && malha[iP].networkCoupling.PrimSecFimRedeP >= 0 && malha[iS].networkCoupling.PrimSecIniRedeP >= 0 && malha[iS].networkCoupling.PrimSecFimRedeP >= 0) {
+        malha[iP].networkCoupling.primaryThermalCoupling = 1;
+        malha[iS].networkCoupling.secondaryThermalCoupling = 1;
     }
-    if (malha[iP].verificaAcopRedeP == 1 && malha[iS].verificaAcopRedeS == 1) {
+    if (malha[iP].networkCoupling.primaryThermalCoupling == 1 && malha[iS].networkCoupling.secondaryThermalCoupling == 1) {
         conectaPrincipal(malha, iP, iS, 0);
-        int nacopP = malha[iP].PrimSecIniRedeP - malha[iP].PrimSecFimRedeP;
-        int nacopS = malha[iS].SecPrimFimRedeP - malha[iS].SecPrimIniRedeP;
+        int nacopP = malha[iP].networkCoupling.PrimSecIniRedeP - malha[iP].networkCoupling.PrimSecFimRedeP;
+        int nacopS = malha[iS].networkCoupling.SecPrimFimRedeP - malha[iS].networkCoupling.SecPrimIniRedeP;
         if (nacopP != nacopS)
             NumError("Acoplamento termico entre tramo primario e secundario com numero de celulas diferente");
     }
@@ -11680,11 +11646,11 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
                 malha[iP].celula[celP].acsr.fontechk.titamb = malha[iS].celula[celS].acsr.fontechk.titT;
             }
         }
-        if (malha[iP].verificaAcopRedeP == 1 && malha[iS].verificaAcopRedeS == 1) {
-            int nacopP = malha[iP].PrimSecIniRedeP - malha[iP].PrimSecFimRedeP;
+        if (malha[iP].networkCoupling.primaryThermalCoupling == 1 && malha[iS].networkCoupling.secondaryThermalCoupling == 1) {
+            int nacopP = malha[iP].networkCoupling.PrimSecIniRedeP - malha[iP].networkCoupling.PrimSecFimRedeP;
             for (int iacop = 0; iacop <= nacopP; iacop++) {
-                malha[iP].celula[malha[iP].PrimSecIniRedeP - iacop].resAcopRedeP =
-                    malha[iS].celula[malha[iS].SecPrimIniRedeP + iacop].calor.resGlob;
+                malha[iP].celula[malha[iP].networkCoupling.PrimSecIniRedeP - iacop].resAcopRedeP =
+                    malha[iS].celula[malha[iS].networkCoupling.SecPrimIniRedeP + iacop].calor.resGlob;
             }
         }
         resulmed = (0.5 * resulP0 + 0.5 * resulP);
@@ -11693,11 +11659,11 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
             resulP = SolveTramoSolteiro(malha[iP], resulmed);
         else
             resulP = SolveTramoSolteiro(malha[iP]);
-        if (malha[iP].verificaAcopRedeP == 1 && malha[iS].verificaAcopRedeS == 1) {
-            int nacopP = malha[iP].PrimSecIniRedeP - malha[iP].PrimSecFimRedeP;
+        if (malha[iP].networkCoupling.primaryThermalCoupling == 1 && malha[iS].networkCoupling.secondaryThermalCoupling == 1) {
+            int nacopP = malha[iP].networkCoupling.PrimSecIniRedeP - malha[iP].networkCoupling.PrimSecFimRedeP;
             for (int iacop = 0; iacop <= nacopP; iacop++) {
-                malha[iS].celula[malha[iS].SecPrimIniRedeP + iacop].fluxcalAcopRedeP =
-                    malha[iP].celula[malha[iP].PrimSecIniRedeP - iacop].fluxcalmed;
+                malha[iS].celula[malha[iS].networkCoupling.SecPrimIniRedeP + iacop].fluxcalAcopRedeP =
+                    malha[iP].celula[malha[iP].networkCoupling.PrimSecIniRedeP - iacop].fluxcalmed;
             }
         }
         for (int i = 0; i < nfontes; i++) {
@@ -11749,23 +11715,23 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
     int nrede = 0;
     for (int i = 0; i < 2; i++) {
         malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo, nrede);
-        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo, nrede);
+        malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo, nrede);
         if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo,nrede);
         if(malha[i].arq.nCelUnit>0){
         	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
         		malha[i].arq.relatorioCelulaUnitaria(malha[i].celula,malha[i].arq.celUnit[iCelUni].posicP, malha[i].indTramo,nrede);
         }
-        malha[i].kimpT++;
+        malha[i].trends.trendOutputCount++;
         for (int j = 0; j < malha[i].arq.ntendp; j++) {
             malha[i].ImprimeTrendPCab(j, nrede);
-            malha[i].arq.imprimeTrend(malha[i].celula, malha[i].MatTrendP[j], 0, j, 0);
+            malha[i].arq.imprimeTrend(malha[i].celula, malha[i].trends.MatTrendP[j], 0, j, 0);
             malha[i].ImprimeTrendP(j, nrede);
         }
         if (malha[i].arq.lingas == 1) {
-            malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo);
+            malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo);
             for (int j = 0; j < malha[i].arq.ntendg; j++) {
                 malha[i].ImprimeTrendGCab(j, nrede);
-                malha[i].arq.imprimeTrendG(malha[i].celulaG, malha[i].MatTrendG[j], 0, j, 0, 0);
+                malha[i].arq.imprimeTrendG(malha[i].gasLift.celulaG, malha[i].trends.MatTrendG[j], 0, j, 0, 0);
                 malha[i].ImprimeTrendG(j, nrede);
             }
         }
@@ -11776,7 +11742,7 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
             }
         }
         if (malha[i].arq.lingas == 1)
-            malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
+            malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo, nrede);
     }
 
     if (arqRede.chaveredeT == 1) {
@@ -11894,9 +11860,9 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
     }
 }
 
-void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
+void RedeAnelGL(span<SProd> malha, Rede &arqRede, int narq,
                 Vcr<int> &inativo, int indativo, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
-                int transiente, tipoSimulacao_t tipoSimulacaoMrt, varGlob1D *vG1d) {
+                int transiente, tipoSimulacao_t tipoSimulacaoMrt, SimulationContext *vG1d) {
     int nfontes = narq - 1;
     vector<fonteposic> dreno;
     double *compfonte;
@@ -11914,7 +11880,7 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
         if (arqRede.malha[i].tipoanel == 0) {
             logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
             SProd temporario(pathArqEntrada + arqRede.impfiles[i], nomeArquivoLog,
-                             tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, 0, 0, 0, 0, arqRede.malha[i].perm);
+                             tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, 0, 0, 0, arqRede.malha[i].perm);
             compfonte[konta] = arqRede.malha[i].compfonte;
             indfonte[konta] = i;
             indtramo[i] = konta;
@@ -11922,7 +11888,7 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
             temporario.noextremo = 1;
             temporario.noinicial = 1;
             temporario.derivaAnel = 1;
-            malha[i] = temporario;
+            malha[i].loadSection(temporario);
             malha[i].indTramo = i;
             if (dreno.size() == 0) {
                 fonteposic temp;
@@ -11960,14 +11926,14 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
         compdreno[i] = dreno[i].posicmani;
     logger.setTramo(arqRede.impfiles[indAnel], (*arqRede.vg1dSP).qualRede);
     SProd temporario(pathArqEntrada + arqRede.impfiles[indAnel], nomeArquivoLog,
-                     tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, 0, compdreno, posicdreno, dreno.size(), arqRede.malha[indAnel].perm);
+                     tipoValidacaoMrt, tipoSimulacaoMrt, vG1d, tD, 0, 0, compdreno, posicdreno, dreno.size(), arqRede.malha[indAnel].perm);
     for (int i = 0; i < dreno.size(); i++)
         for (int j = 0; j < dreno[i].nmani; j++)
             posicfonte[dreno[i].mani[j]] = posicdreno[i];
     temporario.noextremo = 1;
     temporario.noinicial = 1;
     temporario.derivaAnel = 0;
-    malha[indAnel] = temporario;
+    malha[indAnel].loadSection(temporario);
     for (int i = 0; i < dreno.size(); i++) {
         int iposp = posicdreno[i];
         InjGas injgasMRT(0, 0, malha[indAnel].arq.flug);
@@ -11988,12 +11954,12 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
     for (int i = 0; i < narq; i++) {
         malha[i].modoPerm = 1;
         if (arqRede.malha[i].tipoanel == 0) {
-            int ncelg = malha[i].ncelGas;
+            int ncelg = malha[i].gasLift.ncelGas;
             for (int j = 0; j <= ncelg; j++) {
-                malha[i].celulaG[j].flui.Deng = malha[indAnel].celula[0].flui.Deng;
-                malha[i].celulaG[j].flui.yco2 = malha[indAnel].celula[0].flui.yco2;
-                malha[i].celulaG[j].flui.corrC = malha[indAnel].celula[0].flui.corrC;
-                malha[i].celulaG[j].flui.RenovaFluido();
+                malha[i].gasLift.celulaG[j].flui.Deng = malha[indAnel].celula[0].flui.Deng;
+                malha[i].gasLift.celulaG[j].flui.yco2 = malha[indAnel].celula[0].flui.yco2;
+                malha[i].gasLift.celulaG[j].flui.corrC = malha[indAnel].celula[0].flui.corrC;
+                malha[i].gasLift.celulaG[j].flui.RenovaFluido();
             }
         }
     }
@@ -12003,7 +11969,7 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
     for (int i = 0; i < narq; i++) {
         if (i != indAnel) {
             if (malha[i].arq.gasinj.chuteVaz == 0 && malha[indAnel].arq.ConContEntrada == 1) {
-                malha[i].arq.gasinj.vazgas[0] = 150000. * malha[i].celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
+                malha[i].arq.gasinj.vazgas[0] = 150000. * malha[i].gasLift.celulaG[0].duto.area / (*arqRede.vg1dSP).arearef;
                 int ifposic = posicfonte[indtramo[i]];
                 malha[indAnel].celula[ifposic].acsr.injg.QGas -= malha[i].arq.gasinj.vazgas[0];
             } else if (malha[i].arq.gasinj.chuteVaz == 1) {
@@ -12026,7 +11992,7 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
         for (int i = 1; i <= malha[indAnel].ncel; i++) {
             double rhog = malha[indAnel].celula[i].flui.MasEspGas(pres, temp);
             double tet = malha[indAnel].celula[i].duto.teta;
-            pres = malha[indAnel].celula[i].pres = pres - rhog * 9.81 * malha[indAnel].celula[i].dx * sin(tet) / 98066.5;
+            pres = malha[indAnel].celula[i].pres = pres - rhog * 9.81 * malha[indAnel].celula[i].dx * sin(tet) / units::kPascalPerKgfPerCm2;
             temp = malha[indAnel].celula[i].temp = malha[indAnel].celula[i].calor.Textern1;
         }
     } else {
@@ -12056,20 +12022,20 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
             malha[indAnel].celula[0].acsr.injg.FluidoPro.RGO = 1e6 + (*arqRede.vg1dSP).localtiny; // verificar
         int itramo = dreno[pocodist].mani[0];
         malha[itramo].arq.gasinj.vazgas[0] = -sumid / dreno[pocodist].nmani;
-        malha[itramo].celulaG[0].tipoCC = 1;
+        malha[itramo].gasLift.celulaG[0].tipoCC = 1;
         if (malha[itramo].arq.chokep.abertura[0] > 0.6)
             malha[itramo].buscaProdPfundoPerm();
         else
             malha[itramo].buscaProdPfundoPerm2();
 
         int ncel = malha[indAnel].ncel;
-        malha[indAnel].celula[ncel].pres = malha[itramo].celulaG[0].pres;
+        malha[indAnel].celula[ncel].pres = malha[itramo].gasLift.celulaG[0].pres;
         double pres = malha[indAnel].celula[ncel].pres;
         double temp = malha[indAnel].celula[ncel].temp = malha[indAnel].celula[ncel].calor.Textern1;
         for (int i = ncel - 1; i >= 0; i--) {
             double rhog = malha[indAnel].celula[i + 1].flui.MasEspGas(pres, temp);
             double tet = malha[indAnel].celula[i + 1].duto.teta;
-            pres = malha[indAnel].celula[i].pres = pres + rhog * 9.81 * malha[indAnel].celula[i + 1].dx * sin(tet) / 98066.5;
+            pres = malha[indAnel].celula[i].pres = pres + rhog * 9.81 * malha[indAnel].celula[i + 1].dx * sin(tet) / units::kPascalPerKgfPerCm2;
             temp = malha[indAnel].celula[i].temp = malha[indAnel].celula[i].calor.Textern1;
         }
     }
@@ -12130,7 +12096,7 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
     for (int i = 0; i < narq; i++)
         if (inativo[i] == 0) {
             malha[i].arq.imprimeProfile(malha[i].celula, malha[i].flut, 0, malha[i].indTramo);
-            malha[i].arq.resumoPermanente(malha[i].celula, malha[i].celulaG, malha[i].pGSup, malha[i].presiniG, malha[i].indTramo);
+            malha[i].arq.resumoPermanente(malha[i].celula, malha[i].gasLift.celulaG, malha[i].gasLift.pGSup, malha[i].gasLift.presiniG, malha[i].indTramo);
             if(malha[i].arq.nintermi>0)malha[i].arq.resumoIntermitencia(malha[i].celula, malha[i].indTramo);
             if(malha[i].arq.nCelUnit>0){
             	for(int iCelUni=0; iCelUni<malha[i].arq.nCelUnit; iCelUni++)
@@ -12143,7 +12109,7 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
                 }
             }
             if (malha[i].arq.lingas == 1)
-                malha[i].arq.imprimeProfileG(malha[i].celulaG, malha[i].flutG, 0, malha[i].indTramo);
+                malha[i].arq.imprimeProfileG(malha[i].gasLift.celulaG, malha[i].flutG, 0, malha[i].indTramo);
         }
 
     for (int i = 0; i <= malha[indAnel].ncel; i++) {
@@ -12259,7 +12225,7 @@ void RedeAnelGL(SProd *malha, Rede &arqRede, int narq,
     delete[] compdreno;
 }
 
-int chutePresRedeInj(int indprod, SProd *malha, Rede &arqRede, double chutehol,
+int chutePresRedeInj(int indprod, span<SProd> malha, Rede &arqRede, double chutehol,
                      Vcr<double> &razcolet, Vcr<double> &prescolet) {
     double vaz = (*arqRede.vg1dSP).somavaz * malha[indprod].celula[0].duto.area / (*arqRede.vg1dSP).somaarea;
     double presno = malha[indprod].hidroreversoInj(chutehol, vaz);
@@ -12275,7 +12241,7 @@ int chutePresRedeInj(int indprod, SProd *malha, Rede &arqRede, double chutehol,
     return contarecur;
 }
 
-double cicloRedeInj(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo) {
+double cicloRedeInj(span<SProd> malha, Rede &arqRede, Vcr<int> &inativo, int indativo) {
     double norma = 0.;
     int nnos = 0;
     int narq = arqRede.nsisprod - 0 * indativo;
@@ -12452,8 +12418,8 @@ double cicloRedeInj(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo
                             int indaflu = arqRede.malha[aux].afluente[0];
                             for (int icol2 = 0; icol2 < nderiva - 1; icol2++) {
                                 malha[ordCol[icol2]].celula[0].pres = malha[indaflu].arq.condpocinj.presfundo;
-                                malha[ordCol[icol2]].pGSup = malha[indaflu].arq.condpocinj.presfundo;
-                                malha[ordCol[icol2]].arq.condpocinj.presinj = malha[ordCol[icol2]].pGSup;
+                                malha[ordCol[icol2]].gasLift.pGSup = malha[indaflu].arq.condpocinj.presfundo;
+                                malha[ordCol[icol2]].arq.condpocinj.presinj = malha[ordCol[icol2]].gasLift.pGSup;
                             }
                         } else {
                             double chutemass = 0.;
@@ -12511,8 +12477,8 @@ double cicloRedeInj(SProd *malha, Rede &arqRede, Vcr<int> &inativo, int indativo
     return sqrt(norma) / nnos;
 }
 
-void RedeInj(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
-             tipoSimulacao_t tipoSimulacaoMrt, varGlob1D *vG1d) {
+void RedeInj(span<SProd> malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
+             tipoSimulacao_t tipoSimulacaoMrt, SimulationContext *vG1d) {
     int testaFlashComp = 0;
     for (int i = 0; i < narq; i++) {
         logger.setTramo(arqRede.impfiles[i], (*arqRede.vg1dSP).qualRede);
@@ -12531,7 +12497,7 @@ void RedeInj(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoV
             temporario.noinicial = 1; // caso o tramo esteja no inicio da rede, tomando como referencia o sentido
         // de escoamento assumido para a rede
 
-        malha[i] = temporario;
+        malha[i].loadSection(temporario);
         malha[i].indTramo = i;
         if (malha[i].celula[0].acsr.tipo == 2)
             (*arqRede.vg1dSP).somavaz += malha[i].celula[0].acsr.injl.QLiq / 86400.;
@@ -12567,7 +12533,7 @@ void RedeInj(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoV
                     int ncol = arqRede.malha[i].ncoleta;
                     for (int j = 0; j < ncol; j++) {
                         int qcol = arqRede.malha[i].coleta[j];
-                        malha[qcol].pGSup = malha[i].arq.condpocinj.presfundo;
+                        malha[qcol].gasLift.pGSup = malha[i].arq.condpocinj.presfundo;
                         malha[qcol].arq.condpocinj.presinj = malha[i].arq.condpocinj.presfundo;
                     }
                 }
@@ -12607,8 +12573,6 @@ void RedeInj(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoV
                 }
             }
         }
-    //if (arqRede.nsisprod > 0)
-        //delete[] malha;
 }
 
 /*
@@ -12981,7 +12945,7 @@ int main(int argc, char **argv) {
         // caso simulacao de sistema de rede
         if (tipoSimulacao == tipoSimulacao_t::rede) { // simulacao do tipo rede
             logRede = 1;
-            varGlob1D vg1dRedeSimples = varGlob1D();
+            SimulationContext vg1dRedeSimples = SimulationContext();
             vg1dRedeSimples.chaverede = 1;
             nomeRedePrincipal = nomeArquivoEntrada;
             Rede arqRede(nomeArquivoEntrada, nomeArquivoLog, validacaoJson, tipoSimulacao, &vg1dRedeSimples); // leitura
@@ -13021,50 +12985,48 @@ int main(int argc, char **argv) {
                     escreveRelatorioSucesso << "# RedeInterna      ;" << "# Tramo      ;" << "Permanente     ;" << "Ativo       " << endl;
                     escreveRelatorioSucesso.close();
                     if (arqRede.apenasPreProc == 0) {     // sucesso no pre processamento
-                        SProd **malha;                    // ponteiro para armazenamentodas redes internas que compoe a rede original
-                        malha = new SProd *[redeLeitura]; // alocamento de memoria para o vetor de redes internas
-                        Rede *arqRedeTemp;
-                        arqRedeTemp = new Rede[redeLeitura];
-                        varGlob1D *vg1dRede;
-                        vg1dRede = new varGlob1D[redeLeitura];
-                        int *contapermRede;
-                        contapermRede = new int[redeLeitura];
-                        varGlob1D vg1dTemp = varGlob1D();
+                        // The internal networks: their inputs and globals, then the branches of each one, declared
+                        // last so that the branches, which point into the others, are released first.
+                        auto arqRedeTemp = make_unique<Rede[]>(redeLeitura);
+                        auto networkContexts = make_unique<SimulationContext[]>(redeLeitura);
+                        auto contapermRede = make_unique<int[]>(redeLeitura);
+                        vector<unique_ptr<SProd[]>> malha(redeLeitura);
+                        SimulationContext vg1dTemp = SimulationContext();
                         for (int i = 0; i < redeLeitura; i++)
-                            vg1dRede[i] = vg1dTemp;
+                            networkContexts[i] = vg1dTemp;
                         vg1dRedeSimples.ntrdGlob = 1;
                         if (redeLeitura > 1) {
                             vg1dRedeSimples.ntrdGlob = arqRede.nthrRede;
                             arqRede.nthrRede = 1;
                         }
                         for (int i = 0; i < redeLeitura; i++) {
-                            vg1dRede[i].chaverede = 1;
-                            vg1dRede[i].chaveredeT = arqRede.chaveredeT; // indica se vai haver simulacao de rede transiente
-                            vg1dRede[i].chaveAnelGL = arqRede.anelGL;    // indica se a rede e do tipo anel de gas-lift
-                            vg1dRede[i].fluidoRede = arqRede.fluidoRede; // para o caso de rede, indicacao se a rede vai ser de com um fluido dominado por gas ou liquido
-                            vg1dRede[i].ntrd = arqRede.nthrRede;
-                            vg1dRede[i].ntrdGlob = vg1dRedeSimples.ntrdGlob;
-                            if (vg1dRede[i].chaveredeT > 0)
-                                vg1dRede[i].TmaxR = arqRede.TmaxR; // tempo maximo de simulacao transiente para rede
+                            networkContexts[i].chaverede = 1;
+                            networkContexts[i].chaveredeT = arqRede.chaveredeT; // indica se vai haver simulacao de rede transiente
+                            networkContexts[i].chaveAnelGL = arqRede.anelGL;    // indica se a rede e do tipo anel de gas-lift
+                            networkContexts[i].fluidoRede = arqRede.fluidoRede; // para o caso de rede, indicacao se a rede vai ser de com um fluido dominado por gas ou liquido
+                            networkContexts[i].ntrd = arqRede.nthrRede;
+                            networkContexts[i].ntrdGlob = vg1dRedeSimples.ntrdGlob;
+                            if (networkContexts[i].chaveredeT > 0)
+                                networkContexts[i].TmaxR = arqRede.TmaxR; // tempo maximo de simulacao transiente para rede
                             else
-                                vg1dRede[i].TmaxR = 1;
-                            vg1dRede[i].qualRede = i;
+                                networkContexts[i].TmaxR = 1;
+                            networkContexts[i].qualRede = i;
 
                             ostringstream entrada;
                             entrada << pathPrefixoArqSaida << "RedeInterna-" << i << ".json";
                             string tmp = entrada.str();
                             // leitura do arquivo json da rede interna i
-                            Rede arqRedeTemp2(tmp, nomeArquivoLog, validacaoJson, tipoSimulacao, &vg1dRede[i]); // leitura
+                            Rede arqRedeTemp2(tmp, nomeArquivoLog, validacaoJson, tipoSimulacao, &networkContexts[i]); // leitura
                             arqRedeTemp[i] = arqRedeTemp2;
-                            vg1dRede[i].narq = arqRedeTemp[i].nsisprod; // numero de tramos da rede interna i
-                            vg1dRede[i].narq = arqRedeTemp[i].nsisprod;
-                            vg1dRede[i].fluidoRede = arqRedeTemp[i].fluidoRede;
+                            networkContexts[i].narq = arqRedeTemp[i].nsisprod; // numero de tramos da rede interna i
+                            networkContexts[i].narq = arqRedeTemp[i].nsisprod;
+                            networkContexts[i].fluidoRede = arqRedeTemp[i].fluidoRede;
                         }
                         for (int i = 0; i < redeLeitura; i++) {
                             contapermRede[i] = 0;
-                            malha[i] = new SProd[vg1dRede[i].narq];
-                            preparaRedeProd(malha[i], arqRedeTemp[i], vg1dRede[i].narq, nomeArquivoLog, validacaoJson,
-                                            tipoSimulacao_t::transiente, i, contapermRede[i], &vg1dRede[i]);
+                            malha[i] = make_unique<SProd[]>(networkContexts[i].narq);
+                            preparaRedeProd(span<SProd>(malha[i].get(), networkContexts[i].narq), arqRedeTemp[i], networkContexts[i].narq, nomeArquivoLog, validacaoJson,
+                                            tipoSimulacao_t::transiente, i, contapermRede[i], &networkContexts[i]);
                         }
                         logger.setTramo("", -1); // a montagem deixou o ultimo tramo no contexto global
 {
@@ -13072,37 +13034,37 @@ CapturaExcecao capturaOmp;
 #pragma omp parallel for num_threads(vg1dRedeSimples.ntrdGlob)
                         for (int i = 0; i < redeLeitura; i++) {
     try {
-                            Vcr<int> inativo(vg1dRede[i].narq, 0); // indica se algum tramo falhou na sua busca pela solução transiente
+                            Vcr<int> inativo(networkContexts[i].narq, 0); // indica se algum tramo falhou na sua busca pela solução transiente
                             int indativo = 0;                      // indica o numero de tramso que foram inativados na solucao permanente por
                             // falha de convergencia
                             cout << "!!!!!! Resolvendo REDE INTERNA " << i << "!!!!!!" << "\n";
                             vector<noRede> normaEvol;
                             vector<tramoPart> bloq;
                             logger.setEtapa(ETAPA_PERMANENTE); // vale so para esta thread se em paralelo
-                            solveRedeProd(malha[i], arqRedeTemp[i], vg1dRede[i].narq, inativo, indativo, nomeArquivoLog, validacaoJson,
-                                          tipoSimulacao_t::transiente, i, contapermRede[i], &vg1dRede[i], normaEvol, bloq); // construcao dos objetos tramos de uma rede
+                            solveRedeProd(span<SProd>(malha[i].get(), networkContexts[i].narq), arqRedeTemp[i], networkContexts[i].narq, inativo, indativo, nomeArquivoLog, validacaoJson,
+                                          tipoSimulacao_t::transiente, i, contapermRede[i], &networkContexts[i], normaEvol, bloq); // construcao dos objetos tramos de uma rede
                             // neste metodo e criado o vetor de tramos da rede, avaliado se algum tramo encontra-se em uma condicao sem vazao,
                             // neste caso o tramo e retirado da rede interna, e e feita a resolucao permenente da rede interna, apos esta resolucao
                             // os perfis permanentes sao gravados.
                             // de producao e busca de sua solucao permanente
                             saidaClassica = malha[i][0].arq.saidaClassica;
                             // solucao transiente de uma rede de producao classica, sem anel.
-                            if (vg1dRede[i].chaveredeT == 1 && arqRede.injec == 0 && (*arqRede.vg1dSP).chaveAnelGL == 0) {
-                                vg1dRede[i].RGOMax = 14000.;
-                                vg1dRede[i].modoTransiente = 1;
-                                SolveRedeTrans(malha[i], arqRedeTemp[i], inativo, indativo, i); // metodo em que se faz a resolucao transiente da rede interna
-                                vg1dRede[i].modoTransiente = 0;
+                            if (networkContexts[i].chaveredeT == 1 && arqRede.injec == 0 && (*arqRede.vg1dSP).chaveAnelGL == 0) {
+                                networkContexts[i].RGOMax = 14000.;
+                                networkContexts[i].modoTransiente = 1;
+                                SolveRedeTrans(span<SProd>(malha[i].get(), networkContexts[i].narq), arqRedeTemp[i], inativo, indativo, i); // metodo em que se faz a resolucao transiente da rede interna
+                                networkContexts[i].modoTransiente = 0;
                             }
-                            vg1dRede[i].restartRede = 1;
+                            networkContexts[i].restartRede = 1;
                             // reiniciando os parametros globais de solucao de rede para a resolucao da proxima rede interna
-                            vg1dRede[i].restartRede = 1;
-                            vg1dRede[i].somaarea = 0;
-                            vg1dRede[i].somavaz = 0;
-                            vg1dRede[i].somavazG = 0;
-                            vg1dRede[i].relax = 0.5;
-                            vg1dRede[i].iterRedeT = 0;
-                            vg1dRede[i].erroRede = 1000;
-                            vg1dRede[i].arearef = 0.25 * M_PI * (7 * 7 - 5 * 5) * 2.54 * 2.54 / 10000;
+                            networkContexts[i].restartRede = 1;
+                            networkContexts[i].somaarea = 0;
+                            networkContexts[i].somavaz = 0;
+                            networkContexts[i].somavazG = 0;
+                            networkContexts[i].relax = 0.5;
+                            networkContexts[i].iterRedeT = 0;
+                            networkContexts[i].erroRede = 1000;
+                            networkContexts[i].arearef = 0.25 * M_PI * (7 * 7 - 5 * 5) * 2.54 * 2.54 / 10000;
 
                             normaEvol.clear();
                             bloq.clear();
@@ -13127,13 +13089,6 @@ capturaOmp.relanca();
                                 cout << "*******************************************************************************" << endl;
                             } else
                                 cout << "                                  FIM                                  " << endl;
-                            // deletando as redes internas
-                            for (int kRede = 0; kRede < redeLeitura; kRede++)
-                                delete[] malha[kRede];
-                            delete[] malha; // deletando os objetos tramos
-                            delete[] vg1dRede;
-                            delete[] arqRedeTemp;
-                            delete[] contapermRede;
                         }
 
                         ostringstream relatSucesso;
@@ -13172,10 +13127,9 @@ capturaOmp.relanca();
 
                 } else { // caso rede de injecao, resolucao permanente da rede de injecao
                     // OBS: sistemas de injecao so tem solucao permanente
-                    SProd *malha;
                     vg1dRedeSimples.narq = narq;
-                    malha = new SProd[narq];                                                                                       // vetor com os objetos tramos
-                    RedeInj(malha, arqRede, narq, nomeArquivoLog, validacaoJson, tipoSimulacao_t::poco_injetor, &vg1dRedeSimples); // construcao
+                    auto malha = make_unique<SProd[]>(narq); // the branches, released at the end of this block
+                    RedeInj(span<SProd>(malha.get(), narq), arqRede, narq, nomeArquivoLog, validacaoJson, tipoSimulacao_t::poco_injetor, &vg1dRedeSimples); // construcao
                     // dos objetos tramos de uma rede de injecao e busca de sua solucao permanente
                     logger.setEtapa(ETAPA_POS);
                     logger.setTramo("", -1);
@@ -13187,20 +13141,17 @@ capturaOmp.relanca();
                         cout << "*******************************************************************************" << endl;
                     } else
                         cout << "                                  FIM                                  " << endl;
-                    if (arqRede.nsisprod > 0)
-                        delete[] malha; // deletando os objetos tramos
                 }
             } else {
                 if ((*arqRede.vg1dSP).chaveAnelGL == 1) {
                     // solucao de rede de anel de Gas Lift
                     // SProd* malha;//alteracao7
-                    SProd *malha;
                     vg1dRedeSimples.narq = narq;
-                    malha = new SProd[narq];   // vetor com os objetos tramos
+                    auto malha = make_unique<SProd[]>(narq); // the branches, released at the end of this block
                     Vcr<int> inativo(narq, 0); // indica se algum tramo falhou na sua busca pela soluçao transiente
                     int indativo = 0;          // indica o numero de tramso que foram inativados na solucao permanente por
                     // falha de convergencia
-                    RedeAnelGL(malha, arqRede, narq, inativo, indativo, nomeArquivoLog,
+                    RedeAnelGL(span<SProd>(malha.get(), narq), arqRede, narq, inativo, indativo, nomeArquivoLog,
                                validacaoJson, arqRede.chaveredeT, tipoSimulacao_t::transiente, &vg1dRedeSimples); // cosntrucao dos objetos tramos
                     // de uma rede de anel de GL, dentro deste metodo e feita a solucao permanente e
                     // eventualmente a solucao transiente tambem
@@ -13217,17 +13168,14 @@ capturaOmp.relanca();
                         cout << "*******************************************************************************" << endl;
                     } else
                         cout << "                                  FIM                                  " << endl;
-                    if (arqRede.nsisprod > 0)
-                        delete[] malha; // deletando os objetos tramos
                 } else {
-                    SProd *malha;
                     vg1dRedeSimples.narq = narq;
-                    malha = new SProd[narq];   // vetor com os objetos tramos
+                    auto malha = make_unique<SProd[]>(narq); // the branches, released at the end of this block
                     Vcr<int> inativo(narq, 0); // indica se algum tramo falhou na sua busca pela soluçao transiente
                     int indativo = 0;          // indica o numero de tramso que foram inativados na solucao permanente por
                     // falha de convergencia
 
-                    RedeParalela(malha, arqRede, narq,
+                    RedeParalela(span<SProd>(malha.get(), narq), arqRede, narq,
                                  inativo, indativo, nomeArquivoLog, validacaoJson, arqRede.chaveredeT,
                                  tipoSimulacao_t::transiente, &vg1dRedeSimples);
 
@@ -13243,14 +13191,12 @@ capturaOmp.relanca();
                         cout << "*******************************************************************************" << endl;
                     } else
                         cout << "                                  FIM                                  " << endl;
-                    if (arqRede.nsisprod > 0)
-                        delete[] malha; // deletando os objetos tramos
                 }
             }
             // solucao transiente de uma rede de producao classica, sem anel.
 
         } else if (tipoSimulacao != tipoSimulacao_t::convecNatural) { // solucao de tramos solitarios, sem rede
-            varGlob1D vg1dTramo = varGlob1D();
+            SimulationContext vg1dTramo = SimulationContext();
             // criar objeto de simulacao
             // construtor do objeto que representa o tramo
             SProd sistem1(nomeArquivoEntrada, nomeArquivoLog, validacaoJson, tipoSimulacao, &vg1dTramo);
@@ -13279,11 +13225,11 @@ capturaOmp.relanca();
     			arquivoAPtemp<<pathArqEntrada<<sistem1.arq.arquivoAP;
     			string arquivoAP = arquivoAPtemp.str();
     			if(sistem1.arq.paralelAP==0)
-    				leituraAP(arquivoAP, sistem1);//solucao de analise parametrica para tramo simples
+                    leituraAP(arquivoAP, sistem1);//solucao de analise parametrica para tramo simples
     			else
-    				leituraAPparalelo(arquivoAP, nomeArquivoLog, validacaoJson, sistem1);//solucao de analise parametrica para tramo simples
-			logger.setSequenciaAP(-1);
-			logger.sairVarredura();
+                    leituraAPparalelo(arquivoAP, nomeArquivoLog, validacaoJson, sistem1);//solucao de analise parametrica para tramo simples
+                    logger.setSequenciaAP(-1);
+                    logger.sairVarredura();
                 }
 
             } else if (sistem1.arq.perm == 2) { // quando a condicao de contorno nao e o resultado de um regime permanente mas a "foto" em algum momento de
@@ -13294,7 +13240,7 @@ capturaOmp.relanca();
             if (sistem1.arq.transiente == 1) { // opcao transiente ativa, inicio do processo transiente
                 logger.setEtapa(ETAPA_TRANSIENTE);
                 logger.setRelogio(&(*sistem1.vg1dSP).lixo5); // instante simulado do tramo
-                logger.setTempoFinal(sistem1.tfinal);
+                logger.setTempoFinal(sistem1.transient.tfinal);
                 // preparacao de algumas variaveis para a partida na simulacao transiente:
                 if (sistem1.arq.ConContEntrada == 1) {
                     if (sistem1.celula[0].acsr.tipo == 2) {
@@ -13383,18 +13329,18 @@ capturaOmp.relanca();
                     double hiv = sistem1.celula[icel].calor.hi;
                     double hev = sistem1.celula[icel].calor.he; // sistem1.celula[icel].calor.he;
                     double tiv = sistem1.celula[icel].temp;
-                    sistem1.poisson3D = solverP3D(sistem1.arq.modoDifus3DJson, sistem1.vg1dSP,
+                    sistem1.coupling3D.poisson3D = solverP3D(sistem1.arq.modoDifus3DJson, sistem1.vg1dSP,
                                                   sistem1.arq.nacop, sistem1.arq.geoAcop, hiv, hev, tiv);
-                    if (sistem1.arq.nacop != sistem1.poisson3D.dados.CC.nAcop)
+                    if (sistem1.arq.nacop != sistem1.coupling3D.poisson3D.dados.CC.nAcop)
                         NumError(
                             "O numero de acoplamentos indicados no json principal é diferente do numero de acoplamentos indicados no parse do solver 3D");
                     else {
                         for (int iacop0 = 0; iacop0 < sistem1.arq.nacop; iacop0++) {
                             int inexistente = 1;
                             for (int iacop1 = 0; iacop1 < sistem1.arq.nacop; iacop1++) {
-                                if (sistem1.arq.celAcop[iacop0].rotulo == sistem1.poisson3D.dados.CC.rotuloAcop[iacop1]) {
+                                if (sistem1.arq.celAcop[iacop0].rotulo == sistem1.coupling3D.poisson3D.dados.CC.rotuloAcop[iacop1]) {
                                     inexistente = 0;
-                                    sistem1.acertaIndAcop.push_back(iacop1);
+                                    sistem1.coupling3D.acertaIndAcop.push_back(iacop1);
                                     break;
                                 }
                             }
@@ -13405,53 +13351,53 @@ capturaOmp.relanca();
 
                     for (int iacop = 0; iacop < sistem1.arq.nacop; iacop++) {
                         int icelAcop = sistem1.arq.celAcop[iacop].indCel;
-                        int iacop1 = sistem1.acertaIndAcop[iacop];
-                        sistem1.poisson3D.dados.tInt[iacop1] = sistem1.celula[icelAcop].temp;
+                        int iacop1 = sistem1.coupling3D.acertaIndAcop[iacop];
+                        sistem1.coupling3D.poisson3D.dados.tInt[iacop1] = sistem1.celula[icelAcop].temp;
                         double hiCel = sistem1.celula[icelAcop].calor.hInt();
-                        sistem1.poisson3D.dados.hI[iacop1] = hiCel;
+                        sistem1.coupling3D.poisson3D.dados.hI[iacop1] = hiCel;
                     }
-                    double tamb[sistem1.poisson3D.dados.CC.nRic];
-                    for (int idir = 0; idir < sistem1.poisson3D.dados.CC.nRic; idir++) {
-                        tamb[idir] = sistem1.poisson3D.dados.CC.ccRic[idir].valAmb[0];
-                        sistem1.poisson3D.dados.CC.ccRic[idir].valAmb[0] = sistem1.celula[icel].temp;
+                    double tamb[sistem1.coupling3D.poisson3D.dados.CC.nRic];
+                    for (int idir = 0; idir < sistem1.coupling3D.poisson3D.dados.CC.nRic; idir++) {
+                        tamb[idir] = sistem1.coupling3D.poisson3D.dados.CC.ccRic[idir].valAmb[0];
+                        sistem1.coupling3D.poisson3D.dados.CC.ccRic[idir].valAmb[0] = sistem1.celula[icel].temp;
                     }
-                    sistem1.poisson3D.inicializaTransientePoisson();
+                    sistem1.coupling3D.poisson3D.inicializaTransientePoisson();
                     int kontaperm = 0;
                     double deltFic = 1.;
                     double qparede0 = 1e15;
                     double erroParede = 1e101;
                     (*sistem1.vg1dSP).tempo = 0.;
-                    deltFic = sistem1.poisson3D.defineDeltPoisson();
+                    deltFic = sistem1.coupling3D.poisson3D.defineDeltPoisson();
                     while (erroParede > 1e-1) {
-                        sistem1.poisson3D.transientePoissonDummy(deltFic, kontaperm);
+                        sistem1.coupling3D.poisson3D.transientePoissonDummy(deltFic, kontaperm);
                         deltFic *= 2.0;
                         if (deltFic > 100.)
                             deltFic = 100.;
                         kontaperm++;
-                        erroParede = fabs(sistem1.poisson3D.dados.qTotal[0] - qparede0);
-                        cout << "erroParede= " << (sistem1.poisson3D.dados.qTotal[0] - qparede0);
+                        erroParede = fabs(sistem1.coupling3D.poisson3D.dados.qTotal[0] - qparede0);
+                        cout << "erroParede= " << (sistem1.coupling3D.poisson3D.dados.qTotal[0] - qparede0);
                         cout << endl;
-                        qparede0 = sistem1.poisson3D.dados.qTotal[0];
+                        qparede0 = sistem1.coupling3D.poisson3D.dados.qTotal[0];
                     }
                     kontaperm = 0;
                     while ((*sistem1.vg1dSP).tempo < 2000.) {
-                        deltFic = sistem1.poisson3D.defineDeltPoisson();
+                        deltFic = sistem1.coupling3D.poisson3D.defineDeltPoisson();
                         if ((*sistem1.vg1dSP).tempo > 100. && (*sistem1.vg1dSP).tempo < 1000.) {
-                            for (int iric = 0; iric < sistem1.poisson3D.dados.CC.nRic; iric++) {
-                                sistem1.poisson3D.dados.CC.ccRic[iric].valAmb[0] =
+                            for (int iric = 0; iric < sistem1.coupling3D.poisson3D.dados.CC.nRic; iric++) {
+                                sistem1.coupling3D.poisson3D.dados.CC.ccRic[iric].valAmb[0] =
                                     sistem1.celula[icel].temp + (tamb[iric] - sistem1.celula[icel].temp) *
                                                                     ((*sistem1.vg1dSP).tempo - 100.) / 900.;
                             }
                         }
-                        sistem1.poisson3D.transientePoissonDummy(deltFic, kontaperm);
+                        sistem1.coupling3D.poisson3D.transientePoissonDummy(deltFic, kontaperm);
                         (*sistem1.vg1dSP).tempo += deltFic;
                         kontaperm++;
                         cout << "tempo= " << (*sistem1.vg1dSP).tempo;
                         cout << endl;
                     }
-                    sistem1.poisson3D.malha.imprime(0);
+                    sistem1.coupling3D.poisson3D.malha.imprime(0);
                 }
-                while ((*sistem1.vg1dSP).lixo5 < sistem1.tfinal) {
+                while ((*sistem1.vg1dSP).lixo5 < sistem1.transient.tfinal) {
                     vg1dTramo.RGOMax = 14000.;
                     (*sistem1.vg1dSP).RGOMax = 14000.; // RGO maximo admitido para um eventual modelo black oil, isto e necessario pois como o modelo
                     // foi originalmente baseado em um sistema black-oil, teria problemas nas equacoes de transferencia de massa caso
@@ -13478,7 +13424,7 @@ capturaOmp.relanca();
             nowGlobFim = time(0);
             ltmGlobFim = localtime(&nowGlobFim);
         } else {
-            varGlob1D vg1dConvec2D = varGlob1D();
+            SimulationContext vg1dConvec2D = SimulationContext();
             // solucao de caso 2D de conveccao natural em espaco confinado
             // construtor do solver de volumes finitos para uma malha e condicao de contorno especificada em um json
             solv2D resolucao(nomeArquivoEntrada, nomeArquivoLog, &vg1dConvec2D);

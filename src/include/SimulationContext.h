@@ -1,28 +1,32 @@
-/*
- * variaveisGlobais1D.h
- *
- *  Created on: Oct 10, 2024
- *      Author: Eduardo
- */
-
-#ifndef VARIAVEISGLOBAIS1D_H_
-#define VARIAVEISGLOBAIS1D_H_
+#ifndef SIMULATIONCONTEXT_H_
+#define SIMULATIONCONTEXT_H_
 #define _USE_MATH_DEFINES // Enables access to the M_PI constant
 
 #include <math.h>
 #include "Log.h"
 
-struct varGlob1D {
+/// Shared numerical settings and runtime state used by a simulation and its coupled solvers.
+struct SimulationContext {
+    /// Finite-volume startup mode used by face-pressure initialization.
     int partidaVF;
+    /// Relaxation factor for finite-volume velocity and mass-flow updates.
     double relaxVF;
+    /// Relaxation factor used in the additional velocity-correction step.
     double relaxVFExpli;
+    /// Relaxation factor applied to pressure corrections.
     double relaxVFPcor;
     double gravVF;
+    /// Vertical Y parameter.
     double vertY;
+    /// Pressure-correction iteration index.
     int iterPresCor;
+    /// Time used by the finite-volume, porous and conduction solvers.
     double tempo;
+    /// High-resolution convection scheme selector.
     int nvfHR;
+    /// Holdup-advection scheme selector: 0 for upwind, 1 for CICSAM.
     int nvfHRHol;
+    /// Selects deferred rather than implicit high-resolution corrections.
     int atrasaHR;
     int nxMH;
     int nyMH;
@@ -33,14 +37,20 @@ struct varGlob1D {
     double xmax;
     double ymin;
     double ymax;
+    /// Index of the cell with the largest centroid Y coordinate.
     int eleYmaxWall;
+    /// Factor on the reference-density contribution to body forces.
     double mulFC;
+    /// Weight of mesh-distortion corrections in face interpolation.
     double corrigeDistor;
+    /// Residual aggregation selector: 0 for maximum, 1 for mean.
     int tipoRes;
     double cflG;
     int temInterface;
+    /// Finite-volume restart request flag.
     int reiniciaVF;
     int aplicaVOF;
+    /// Selects the body-force correction used in pressure interpolation.
     int correcForcCorp;
     int iliq;
     int igas;
@@ -48,52 +58,82 @@ struct varGlob1D {
     double centroY;
     int nmaterialVF;
     int acop;
-    double angAcop;
-    double tParede;
+    /// Angular parameter for model coupling.
+    double couplingAngle;
+    /// Wall-temperature parameter.
+    double wallTemperature;
     double tAmb;
     double vAmb;
     int amb;
+    /// Production simulation time; synchronized with lixo5R in network runs.
     double lixo5;
     int contador;
+    /// Small-value tolerance used by numerical and phase-boundary checks.
     double localtiny;
+    /// Void-fraction threshold used by condensation and mass-transfer controls.
     double CritCond;
+    /// Superficial-velocity threshold for restarting fraction evolution.
     double CritDTMin;
+    /// Number of property root solves that exhausted their iteration limit.
     int contaExit;
+    /// Simulation time advanced by the network time-stepping loop.
     double lixo5R;
     double TmaxR;
     double RGOMax;
+    /// Selects an isolated system or network execution.
     int chaverede;
+    /// Network fluid-mode selector from the input configuration.
     int fluidoRede;
+    /// Gas-lift ring-network mode flag.
     int chaveAnelGL;
+    /// Parallel-branch network configuration flag.
     int chaveRedeParalela;
     int iterRede;
+    /// Network restart request flag.
     int restartRede;
     double dtrede;
     double somaarea;
+    /// Estimated total standard liquid flow used for initial branch-flow distribution.
     double somavaz;
+    /// Estimated total standard gas flow used for initial branch-flow distribution.
     double somavazG;
     double relax;
+    /// Enables transient network simulation.
     int chaveredeT;
     int iterRedeT;
     int qualRede;
     int qualTramo;
     int verificaTramo;
+    /// Selects the network gas-liquid balance formulation.
     int tipoFluidoRedeGlob;
+    /// Relative change of the network norm since its preceding evaluation.
     double erroRede;
+    /// Network norm retained from its preceding evaluation.
     double norma0;
+    /// Reference area used to scale network flow rates.
     double arearef;
+    /// General thread-count parameter.
     int numthreads;
+    /// Thread count used within the simulation solvers.
     int ntrd;
+    /// Thread count used across internal networks.
     int ntrdGlob;
+    /// Thread count used by the three-dimensional Poisson solver.
     int ntrd3DP;
+    /// Property-evaluation mode; disabled while generating fluid minitables.
     int modoTransiente;
+    /// Indicates that the configured simulation is transient.
     int simulaTransiente;
+    /// Index of the active parametric-analysis case.
     int sequenciaAP;
+    /// Number of branches represented by the context.
     int narq;
+    /// Drift-flux model selector.
     int tipoModeloDrift;
+    /// Selects the temporary Black-Oil formulation used by compositional network initialization.
     int blackOilTemp;
-    //Logger logger;
-    varGlob1D() {
+    /// Initializes the numerical controls and simulation state.
+    SimulationContext() {
         partidaVF = 0;
         relaxVF = 0.7;
         relaxVFExpli = 0.9;
@@ -129,8 +169,8 @@ struct varGlob1D {
         centroY = 0;
         nmaterialVF = 0;
         acop = 0;
-        angAcop = 0;
-        tParede = 0;
+        couplingAngle = 0;
+        wallTemperature = 0;
         tAmb = 0;
         vAmb = 0;
         amb = 0;
@@ -174,9 +214,9 @@ struct varGlob1D {
         narq = 1;
         tipoModeloDrift = 1;
         blackOilTemp = 0;
-        //logger=Logger("")
     }
-    varGlob1D &operator=(varGlob1D &vtemp) {
+    /// Assigns shared settings and runtime state from other.
+    SimulationContext &operator=(SimulationContext &vtemp) {
         if (this != &vtemp) {
             partidaVF = vtemp.partidaVF;
             relaxVF = vtemp.relaxVF;
@@ -213,8 +253,8 @@ struct varGlob1D {
             centroY = vtemp.centroY;
             nmaterialVF = vtemp.nmaterialVF;
             acop = vtemp.acop;
-            angAcop = vtemp.angAcop;
-            tParede = vtemp.tParede;
+            couplingAngle = vtemp.couplingAngle;
+            wallTemperature = vtemp.wallTemperature;
             tAmb = vtemp.tAmb;
             vAmb = vtemp.vAmb;
             amb = vtemp.amb;
@@ -262,4 +302,4 @@ struct varGlob1D {
     }
 };
 
-#endif /* VARIAVEISGLOBAIS1D_H_ */
+#endif /* SIMULATIONCONTEXT_H_ */

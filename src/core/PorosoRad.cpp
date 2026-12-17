@@ -20,7 +20,7 @@ PorosRad::PorosRad(){
 		iniciaVariaveis();
 }
 
-PorosRad::PorosRad(const DadosGeoPoro vgeom,varGlob1D* Vvg1dSP,const int vpermanente, const int* const vncamada,
+PorosRad::PorosRad(const DadosGeoPoro vgeom,SimulationContext* Vvg1dSP,const int vpermanente, const int* const vncamada,
 		                                const double* const vdrcamada,double** const vPcamada,const double vPint,
 		                                const double vpresRes,const double vtRes, const double vdt,
 		                                const double pres, const double vzD0, const double vzD1, const double vdh,

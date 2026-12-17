@@ -9,7 +9,7 @@
 #include "caixaValvula.h"
 
 caixaValv::caixaValv(int vpos,double vlCaixa, int vnMon,int vnJus, int vnfonte, double vtempF, int vformac, int vlito,
-		DadosGeo vsecaoTrans,TransCal vtransfer, varGlob1D *Vvg1dSP){
+		DadosGeo vsecaoTrans,TransCal vtransfer, SimulationContext *Vvg1dSP){
 
 	posic=vpos;
 	lCaixa=vlCaixa;

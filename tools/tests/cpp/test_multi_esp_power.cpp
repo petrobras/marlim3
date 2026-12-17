@@ -12,9 +12,9 @@
 // Exit status: 0 expected behaviour, 1 otherwise, 2 usage or setup error (also when the engine ends the process).
 #include "Leitura.h"
 #include "Log.h"
+#include "SimulationContext.h"
 #include "SisProd.h"
 #include "estruturas.h"
-#include "variaveisGlobais1D.h"
 
 #include "rapidjson/document.h"
 #include "rapidjson/prettywriter.h"
@@ -95,7 +95,7 @@ constexpr double kVoidFraction = 0.510551;
 constexpr double kComplementaryFraction = 0.;
 constexpr int kMarches = 3;
 
-varGlob1D lineGlobals;
+SimulationContext lineGlobals;
 
 bool unexpectedExitArmed = false;
 

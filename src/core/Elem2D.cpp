@@ -7,7 +7,7 @@
 #include "Elem2D.h"
 
 
-elem2d::elem2d(varGlob1D* Vvg1dSP,double** xcoor, int** noEle,int* tipo,double* atributo,int nVert, int nele, int nno, int i
+elem2d::elem2d(SimulationContext* Vvg1dSP,double** xcoor, int** noEle,int* tipo,double* atributo,int nVert, int nele, int nno, int i
 		,double vdt, int vperm, int vtrans,ProFluColVF vflucVF,int vacopd,
 		double vpres,double vu,double vv,double vt,double vfluxCal,double vcond,
 		double vcp,double vrho,double vvisc,double vbeta) :
@@ -86,7 +86,7 @@ elem2d::elem2d(varGlob1D* Vvg1dSP,double** xcoor, int** noEle,int* tipo,double* 
     	cel2D.nele=nele;
     	dtCFL=new double [cel2D.nvert];
     	CFL=new double [cel2D.nvert];
-    	for(int j=0; j<cel2D.nvert;j++)CFL[j]=(*vg1dSP).cflG;
+        for(int j=0; j<cel2D.nvert;j++)CFL[j]=(*vg1dSP).cflG;
     	confinado=new int [cel2D.nvert];
     	presF=new double [cel2D.nvert];
     	presFcor=new double [cel2D.nvert];
