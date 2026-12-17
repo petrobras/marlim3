@@ -1,3 +1,4 @@
+#define _USE_MATH_DEFINES // Enables M_PI, which estrat.h uses, on MinGW.
 #include "DriftFluxClosure.h"
 
 // <math.h> is load-bearing: the Colebrook loop below calls abs() on double
