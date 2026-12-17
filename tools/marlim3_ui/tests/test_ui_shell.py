@@ -19,7 +19,7 @@ pytest.importorskip("pytestqt")
 pytest.importorskip("pyqtgraph")
 shiboken6 = pytest.importorskip("shiboken6")
 
-from PySide6.QtCore import QEvent, QSettings, QStandardPaths, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QSettings, QStandardPaths, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QCheckBox, QMessageBox  # noqa: E402
 
 from marlim3_ui.app import preferences as pref  # noqa: E402
@@ -313,6 +313,109 @@ def test_session_restores_open_tabs(window, models, prefs, qtbot):
     assert again.restore_session() == 0
 
 
+def test_session_restore_names_each_model_for_the_splash_screen(window, models, prefs):
+    for p in models[:2]:
+        window.open_path(p)
+    window.save_session()
+    for t in window.documents.all_tabs():
+        window.close_tab(t)
+    again = MainWindow(prefs)
+    steps = []
+    assert again.restore_session(step=lambda n, total, name: steps.append((n, total, name))) == 2
+    assert steps == [(1, 2, models[0].name), (2, 2, models[1].name)]
+
+
+def test_results_page_is_built_when_first_used(window):
+    from marlim3_ui.ui.results_page import ResultsPage
+
+    assert window._results is None  # most of the start-up time: not built until needed
+    assert window.current_page() == "simulation"
+    window.show_page("results")
+    assert isinstance(window._results, ResultsPage) and window.pages.currentWidget() is window.results
+    assert window.current_page() == "results"
+    window.show_page("simulation")
+    assert window.results is window._results  # once
+
+
+def test_model_tab_views_are_built_when_first_shown(window, models):
+    from marlim3_ui.ui.document_parts import VIEWS
+    from marlim3_ui.ui.document_tab import LAZY_VIEWS
+    from marlim3_ui.ui.edit.output_view import OutputView
+
+    tab = window.open_path(models[0])
+    assert not any(name in tab.__dict__ for name in LAZY_VIEWS)  # Tramo and Tabela only, until needed
+    mode = window.prefs.get(pref.THEME)
+    window.set_theme("dark")  # what is not built yet is built in the theme of the moment
+    window.set_language("en")
+    assert "text_tree" not in tab.__dict__
+    window.set_language("pt-BR")
+    window.set_theme(mode)
+    tab.show_view("output")
+    assert isinstance(tab.output, OutputView) and tab.views.currentWidget() is tab.output
+    assert tab.output_split is tab.output.split and tab.memory.splitters["output"] is tab.output.split
+    assert "transients" not in tab.__dict__
+    assert tab.views.count() == len(VIEWS)
+    output = tab.output
+    tab.show_view("overview")
+    tab.show_view("output")
+    assert tab.output is output  # once
+    assert tab.fluids_split is not None and "fluids" in tab.__dict__  # a part builds its view
+    assert tab.views.indexOf(tab.fluids) == VIEWS.index("fluids")
+
+
+def test_lazy_view_takes_its_remembered_sizes(window, models, prefs):
+    tab = window.open_path(models[0])
+    tab.prefs.set(pref.PANE_SIZES.of("ducts"), [700, 300])
+    tab.show_view("ducts")
+    QApplication.processEvents()
+    a, b = tab.ducts.split.sizes()
+    assert a > b  # [700, 300] scaled to the space, not the default
+
+
+def test_slow_updates_show_the_slug_flow_cursor_and_a_notice(window, monkeypatch):
+    from marlim3_ui.core.i18n import tr
+    from marlim3_ui.ui import busy
+    from marlim3_ui.ui.components.toast import Toast
+
+    frames = busy.ani_frames(busy.cursor_path(busy.CURSOR_FILE).read_bytes())
+    assert len(frames) == 16
+    image, hot_x, hot_y = busy.cur_image(frames[0], 32)
+    assert (image.width(), hot_x, hot_y) == (32, 16, 16)
+    assert busy.cur_image(frames[0], 40)[0].width() == 48 and busy.cur_image(frames[0], 99)[0].width() == 64
+    cursor = busy.still_cursor()
+    assert cursor.shape() == Qt.CursorShape.BitmapCursor and cursor.hotSpot() == QPoint(16, 16)
+    assert busy.ani_frames(b"RIFF....WAVE") == []
+    seen = []
+    real = busy.busy
+
+    def spy(*a, **k):
+        seen.append((QApplication.overrideCursor() is None, a[1:] if len(a) > 1 else ()))
+        return real(*a, **k)
+
+    with real(window, "Aplicando…"):
+        assert QApplication.overrideCursor() is not None
+        toast = Toast.for_window(window)
+        assert toast.isVisible() and toast.text() == "Aplicando…"
+    assert QApplication.overrideCursor() is None and not toast.isVisible()
+    from marlim3_ui.ui.shell import command_targets
+
+    monkeypatch.setattr(command_targets, "busy", spy)
+    window.set_font_size(11)
+    assert seen == [(True, (tr("notice.applyingLook"),))]
+    window.set_font_size(0)
+
+
+def test_splash_screen_says_what_the_about_box_says():
+    from marlim3_ui.ui.splash import Splash, about_html, about_parts
+
+    dev, versions, text = about_parts()
+    assert versions in about_html() and text in about_html()
+    splash = Splash()
+    splash.step("Abrindo x.mr3 (1 de 2)…")
+    assert splash.message() == "Abrindo x.mr3 (1 de 2)…" and not splash.pixmap().isNull()
+    splash.close()
+
+
 # ---------------------------------------------------------------- single instance
 
 
@@ -358,7 +461,7 @@ def test_document_layout_explorer_views_inspector(window, models):
     tab = window.open_path(models[0])
     assert tab.current_view() == "overview"
     assert tab.panel_visible("explorer") and tab.panel_visible("inspector")
-    assert list(tab.view_buttons) == ["overview", "steady", "table", "summary", "text", "sections", "fluids",
+    assert list(tab.view_buttons) == ["overview", "steady", "ducts", "table", "summary", "text", "sections", "fluids",
                                       "output", "transients"]
     for name in tab.view_buttons:
         tab.show_view(name)
@@ -1949,3 +2052,35 @@ def test_every_control_class_in_use_has_a_style_rule(window, models, qtbot):
             missing[classes[0]] = missing.get(classes[0], 0) + 1
     window.preferences.hide()
     assert not missing, f"no stylesheet rule for: {missing}"
+
+
+def test_fitting_columns_measures_a_sample_of_the_rows(window, qtbot):
+    from PySide6.QtCore import QAbstractTableModel, QModelIndex
+    from PySide6.QtWidgets import QTableView
+
+    from marlim3_ui.ui.table_tools import SAMPLE_ROWS, TableTools
+
+    class Rows(QAbstractTableModel):
+        rows_read: set[int] = set()
+
+        def rowCount(self, parent=QModelIndex()):  # noqa: N802 - Qt API
+            return 0 if parent.isValid() else 5000
+
+        def columnCount(self, parent=QModelIndex()):  # noqa: N802 - Qt API
+            return 0 if parent.isValid() else 3
+
+        def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+            if role == Qt.ItemDataRole.DisplayRole:
+                self.rows_read.add(index.row())
+                return f"value {index.row()}"
+            return None
+
+    view = QTableView()
+    qtbot.addWidget(view)
+    model = Rows()
+    view.setModel(model)
+    view.resize(600, 300)
+    view.show()
+    tools = TableTools(view, "sample-test")
+    tools.apply()
+    assert model.rows_read and len(model.rows_read) <= SAMPLE_ROWS + 40  # not all 5000 (Qt's default: 1000)

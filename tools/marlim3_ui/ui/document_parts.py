@@ -21,13 +21,14 @@ from ..core.i18n import tr
 from .overview.responsive import NARROW
 from .widgets import PaneSplitter, PanesButton, icon_button
 
-VIEWS = ("overview", "steady", "table", "summary", "text", "sections", "fluids", "output", "transients")
-VIEW_KEYS = {"overview": "app.tab.overview", "steady": "edit.tab.steady", "table": "edit.tab.table",
+VIEWS = ("overview", "steady", "ducts", "table", "summary", "text", "sections", "fluids", "output", "transients")
+VIEW_KEYS = {"overview": "app.tab.overview", "steady": "edit.tab.steady", "ducts": "edit.tab.ducts",
+             "table": "edit.tab.table",
              "summary": "edit.tab.summary", "text": "edit.tab.text", "sections": "edit.tab.sections",
              "fluids": "edit.tab.fluids", "output": "edit.tab.output", "transients": "edit.tab.transients"}
 PANEL_KEYS = {"explorer": ("work_top", "tree"), "inspector": ("work", "help")}  # toggle name -> splitter, pane
 DEFAULT_SIZES = {"top": [36, 900], "overview": [620, 820], "xy": [520, 320], "work": [560, 260], "work_top": [300, 480],
-                 "steady": [620, 820], "text": [280, 900], "output": [600, 700], "transients": [300, 900],
+                 "steady": [620, 820], "ducts": [860, 560], "text": [280, 900], "output": [600, 700], "transients": [300, 900],
                  "fluids_main": [420, 260], "fluids_split": [900, 380]}
 # Panes the ▥ button offers per view: (splitter attribute, pane key); the timeline is above every view
 TIMELINE = ("top", "timeline")
@@ -35,6 +36,7 @@ VIEW_PANES = {
     "overview": (TIMELINE, ("xy_split", "xy"), ("xy_split", "ambient"), ("work_top", "tree"), ("work_top", "table"),
                  ("work", "help")),
     "steady": (TIMELINE, ("xy_split", "xy"), ("xy_split", "ambient")),
+    "ducts": (TIMELINE, ("xy_split", "xy"), ("xy_split", "ambient")),
     "table": (TIMELINE, ("work_top", "tree"), ("work_top", "table"), ("work", "help")),
     "summary": (TIMELINE,),
     "text": (TIMELINE, ("text_split", "tree")),
@@ -51,7 +53,7 @@ def reveal_in_folder(path: Path) -> None:
 
 
 class ViewBar(QWidget):
-    """Tramo · Permanente · Tabela · Resumo · Texto · Seções, ▥ and ⋯; shown in the window's tab strip."""
+    """Tramo · Permanente · Dutos · Tabela · Resumo · Texto · Seções…, ▥ and ⋯; shown in the window's tab strip."""
 
     def __init__(self, tab):
         super().__init__(tab, objectName="viewBar")
@@ -169,18 +171,32 @@ class LayoutMemory(QObject):
 
     def __init__(self, tab, splitters: dict):
         super().__init__(tab)
-        self.tab, self.prefs, self.splitters = tab, tab.prefs, splitters
+        self.tab, self.prefs = tab, tab.prefs
+        self.splitters: dict = {}
         self.pending: dict = {}
         self.restoring = True
         for name, sp in splitters.items():
-            sp.splitterMoved.connect(self.save)
-            if isinstance(sp, PaneSplitter):
-                sp.collapsedChanged.connect(lambda key, on, name=name: self.collapsed(key, on, name))
+            self._watch(name, sp)
 
-    def restore(self) -> None:
+    def _watch(self, name: str, sp) -> None:
+        self.splitters[name] = sp
+        sp.splitterMoved.connect(self.save)
+        if isinstance(sp, PaneSplitter):
+            sp.collapsedChanged.connect(lambda key, on, name=name: self.collapsed(key, on, name))
+
+    def add(self, name: str, sp) -> None:
+        """A splitter of a view built after the tab (its first showing): its remembered state at once."""
+        self._watch(name, sp)
+        self.restore([name])
+        if self.tab.isVisible():
+            self.apply_sizes()
+
+    def restore(self, names=None) -> None:
         p = self.prefs
-        self.pending = {}
-        for name, sp in self.splitters.items():
+        if names is None:
+            self.pending = {}
+        for name in names if names is not None else list(self.splitters):
+            sp = self.splitters[name]
             sizes = p.get(pref.PANE_SIZES.of(name)) if p is not None else None
             collapsed = list(p.get(pref.PANE_COLLAPSED.of(name)) if p is not None else [])
             if isinstance(sp, PaneSplitter):
@@ -189,13 +205,11 @@ class LayoutMemory(QObject):
                         visible = p.get(pref.PANEL_VISIBLE.of(panel_name)) if p is not None else True
                         collapsed = [k for k in collapsed if k != key] + ([] if visible else [key])
             self.pending[name] = (sizes or DEFAULT_SIZES[name], collapsed)
-        self.restoring = True
-        for name, (_sizes, collapsed) in self.pending.items():
-            sp = self.splitters[name]
+            self.restoring = True
             if isinstance(sp, PaneSplitter):
                 for key in sp.panes:
                     sp.set_collapsed(key, key in collapsed)
-        self.restoring = False
+            self.restoring = False
 
     def apply_sizes(self) -> None:
         """The sizes put aside by ``restore``: called when the tab is shown."""

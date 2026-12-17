@@ -44,7 +44,7 @@ class TabHost(Window):
             (tab.docs.changed, self._tab_state_changed),
             (tab.panelToggled, self._panel_toggled),
             (tab.viewChanged, self._update_status_bar),
-            (tab.text.edit.cursorPositionChanged, self.status_items.refresh_cursor),
+            (tab.textCursorMoved, self.status_items.refresh_cursor),
         ]
         for sig, slot in conns:
             sig.connect(slot)

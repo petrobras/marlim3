@@ -253,6 +253,10 @@ def test_table_units_in_headers_and_problems_on_cells(window, model):
     assert m.problems("/dutosProducao/0/angulo")
     assert m.data(m.index(0, col), Qt.DecorationRole) is not None
     assert i18n.tr("table.problem") in m.data(m.index(0, col), Qt.ToolTipRole)
+    font = m.data(m.index(0, col), Qt.FontRole)  # bold red, as defaults are italic; the model still runs
+    assert font is not None and font.bold()
+    assert m.data(m.index(0, col), Qt.ForegroundRole).name() == theme.tokens().status("error").lower()
+    assert m.data(m.index(1, col), Qt.FontRole) is None or not m.data(m.index(1, col), Qt.FontRole).bold()
 
 
 def test_single_object_tables_show_the_unit_beside_each_key(window, model):

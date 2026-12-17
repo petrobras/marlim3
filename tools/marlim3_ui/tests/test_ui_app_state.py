@@ -16,6 +16,7 @@ LAYERS = ("ui", "app")
 CACHES = {  # module-level dicts that only memoise pure results
     "ui/tree_icons.py:_cache",
     "ui/overview/xy_view.py:_RENDERERS",
+    "ui/busy.py:_cache",  # the slug-flow cursor, read once
 }
 MUTATORS = {"append", "extend", "insert", "remove", "pop", "popitem", "clear", "update", "setdefault",
             "add", "discard", "sort", "reverse"}

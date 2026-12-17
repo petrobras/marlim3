@@ -37,6 +37,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMessageBox, QSplitter, 
 
 from .live import Retranslatable, Themed
 from ..app.preferences import Preferences
+from ..core import jsonpointer as jp
 from ..core.i18n import tr
 from .controller import DocumentController
 from .document_parts import (  # noqa: F401 - VIEW_KEYS, DEFAULT_SIZES and reveal_in_folder are imported from here
@@ -44,6 +45,7 @@ from .document_parts import (  # noqa: F401 - VIEW_KEYS, DEFAULT_SIZES and revea
     reveal_in_folder,
 )
 from .edit.text_view import TextView
+from .edit.ducts_view import DuctsView, line_of
 from .edit.fluids_view import FluidsView
 from .edit.timeline import TimelineBar, with_timeline
 from .edit.output_view import OutputView
@@ -58,7 +60,7 @@ from .run_controller import RunController
 from .tree_actions import build_menu
 from .components.segmented import SegmentedControl
 from .overview.responsive import TramoLayout
-from .widgets import Banner, BannerSlot, PaneSplitter
+from .widgets import Banner, BannerSlot, LazyRefresh, PaneSplitter
 
 DEFAULT_VIEW = "overview"
 WORKBENCH_VIEWS = ("overview", "table")  # views that show Árvore, Edição and Ajuda Contextual
@@ -110,13 +112,16 @@ class _Slot(QWidget):
 
 
 def place_xy(tab, name: str) -> None:
-    """Tramo's XY and Ambiente go with the view: beside the form in Permanente, else in Tramo."""
+    """Tramo's XY and Ambiente go with the view: beside the form in Permanente, beside the table in Dutos,
+    else in Tramo."""
     split = tab.overview.split
-    if name == "steady" and tab.xy.parent() is split:
-        tab.overview_sizes = split.sizes()
-        tab.steady.slot_layout.addWidget(tab.xy)
+    host = getattr(tab, name) if name in ("steady", "ducts") else None
+    if host is not None and tab.xy.parent() is not host.slot:
+        if tab.xy.parent() is split:
+            tab.overview_sizes = split.sizes()
+        host.slot_layout.addWidget(tab.xy)
         tab.xy.show()
-    elif name != "steady" and tab.xy.parent() is not split:
+    elif host is None and tab.xy.parent() is not split:
         split.insertWidget(0, tab.xy)
         if len(tab.overview_sizes) == split.count() and sum(tab.overview_sizes) > 0:
             split.setSizes(tab.overview_sizes)
@@ -130,13 +135,108 @@ def _tree(tab) -> TreePanel:
     return tree
 
 
+def open_xy_item(tab, pointer: str) -> None:
+    """A double click in the XY: a duct opens in Dutos (its row current); equipment is edited beside the
+    plot in Tramo, and in Tabela from the other views."""
+    duct = tab.docs.model_pointer(pointer)
+    if line_of(duct) is not None and len(jp.split(duct)) == 2:  # the duct itself, not equipment on it
+        tab.show_view("ducts")
+        tab.ducts.show_duct(duct)
+    elif tab.current_view() == "overview":
+        tab.focus_edit(pointer)
+    else:
+        tab.open_table(pointer)
+
+
+LAZY_VIEWS = ("steady", "ducts", "summary", "text", "sections", "fluids", "output", "transients")
+_VIEW_OF_PART = {"text_tree": "text", "text_split": "text", "fluids_main": "fluids", "fluids_split": "fluids",
+                 "output_split": "output", "transients_split": "transients"}
+
+
+class _LazyPart:
+    """A view of the tab (or a part of one) that is built on first use: ``tab.output`` builds Saída."""
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self.name = name
+
+    def __get__(self, tab, owner=None):  # noqa: ANN001 - a DocumentTab
+        if tab is None:
+            return self
+        if self.name not in tab.__dict__:
+            build_view(tab, _VIEW_OF_PART.get(self.name, self.name))
+        return tab.__dict__[self.name]
+
+
+def built_part(tab, name: str):  # noqa: ANN001, ANN201 - a DocumentTab; the part or None
+    """``tab``'s view or part ``name`` if it was built (``None`` otherwise, without building it)."""
+    return tab.__dict__.get(name)
+
+
+def _build_parts(tab, name: str) -> tuple[dict, dict]:  # noqa: ANN001 - a DocumentTab
+    """The attributes of view ``name`` and its splitters (remembered sizes)."""
+    docs, open_table = tab.docs, tab.open_table
+    if name == "steady":
+        steady = SteadyView(docs)  # Tramo's XY moves into it while it is shown
+        return {"steady": steady}, {"steady": steady.split}
+    if name == "ducts":
+        ducts = DuctsView(docs, open_table)  # Tramo's XY moves into it while it is shown
+        return {"ducts": ducts}, {"ducts": ducts.split}
+    if name == "output":
+        output = OutputView(docs)  # Saída: profiles and trends
+        return {"output": output, "output_split": output.split}, {"output": output.split}
+    if name == "transients":
+        transients = TransientsView(docs, open_table)  # Transientes: inputs over time
+        return {"transients": transients, "transients_split": transients.split}, {"transients": transients.split}
+    if name == "fluids":
+        fluids = FluidsView(docs, open_table)
+        return ({"fluids": fluids, "fluids_main": fluids.main, "fluids_split": fluids.split},
+                {"fluids_main": fluids.main, "fluids_split": fluids.split})
+    if name == "summary":
+        return {"summary": SummaryView(docs, open_table)}, {}
+    if name == "sections":
+        return {"sections": SectionsView(docs, open_table)}, {}
+    text = TextView(docs)  # Texto: an Árvore of its own beside the text, for navigation
+    text.reveal_in_tree = lambda ptr: docs.select(ptr, reveal=True)
+    text.edit.cursorPositionChanged.connect(tab.textCursorMoved)
+    tree = _tree(tab)
+    split = PaneSplitter(Qt.Orientation.Horizontal)
+    tree.revealing.connect(lambda: split.set_collapsed("tree", False))
+    split.add_pane("tree", tree, 0)
+    split.addWidget(text)
+    split.setStretchFactor(1, 1)
+    return {"text": text, "text_tree": tree, "text_split": split}, {"text": split}
+
+
+def build_view(tab, name: str) -> None:  # noqa: ANN001 - a DocumentTab
+    """Build view ``name`` of ``tab`` if it is one built on first use and not built yet: its placeholder in
+    the view stack gives way to it, and its splitters take their remembered sizes."""
+    if name not in LAZY_VIEWS or name in tab.__dict__:
+        return
+    parts, splitters = _build_parts(tab, name)
+    tab.__dict__.update(parts)
+    index = VIEWS.index(name)
+    placeholder = tab.views.widget(index)
+    tab.views.insertWidget(index, tab.view(name))
+    tab.views.removeWidget(placeholder)
+    placeholder.deleteLater()
+    for key, sp in splitters.items():
+        tab.memory.add(key, sp)
+    view = parts[name]
+    if isinstance(view, LazyRefresh):  # built after the model was read: filled when shown
+        view.request_refresh()
+
+
 def _file_gone(doc) -> bool:  # noqa: ANN001 - a Document or None
     """The file was deleted (or moved) outside the interface: the tab holds the only copy."""
     return bool(doc and doc.path and not doc.path.exists())
 
 
 class DocumentTab(Retranslatable, Themed, QWidget):
+    # the views other than Tramo and Tabela (and their parts), built when first shown or used
+    steady, ducts, summary, sections, fluids, fluids_main, fluids_split = (_LazyPart() for _ in range(7))
+    text, text_tree, text_split, output, output_split, transients, transients_split = (_LazyPart() for _ in range(7))
     titleChanged = Signal()  # name, unsaved marker or path changed
+    textCursorMoved = Signal()  # in Texto, once it is built
     remember = Signal(object)  # Path to add to the recent files
     panelToggled = Signal(str, bool)  # "explorer" | "inspector", visible
     viewChanged = Signal(str)  # the view now shown
@@ -188,33 +288,15 @@ class DocumentTab(Retranslatable, Themed, QWidget):
         # Views
         self.overview = OverviewView(self.docs, self.runs, self)
         self.xy = self.overview.full
-        # double click: edit beside the plot (in Permanente, which has no Edição: in Tabela)
-        self.overview.xy.open_table = lambda p: (self.focus_edit(p) if self.current_view() == "overview"
-                                                 else self.open_table(p))
+        # double click: a duct opens in Dutos; equipment is edited beside the plot (elsewhere: in Tabela)
+        self.overview.xy.open_table = lambda p: open_xy_item(self, p)
         self.overview.xy.menu_open_table = self.open_table
         self.overview.xy.menu_goto_text = self.goto_text
         self.table_view = _Slot()
-        self.steady = SteadyView(self.docs)  # Tramo's XY moves into it while it is shown
         self.overview_sizes: list[int] = []
-        self.output = OutputView(self.docs)  # Saída: profiles and trends
-        self.transients = TransientsView(self.docs, self.open_table)  # Transientes: inputs over time
-        self.output_split, self.transients_split = self.output.split, self.transients.split
-        self.summary = SummaryView(self.docs, self.open_table)
-        self.text = TextView(self.docs)
-        self.sections = SectionsView(self.docs, self.open_table)
-        self.fluids = FluidsView(self.docs, self.open_table)
-        self.fluids_main, self.fluids_split = self.fluids.main, self.fluids.split
-        self.text.reveal_in_tree = lambda ptr: self.docs.select(ptr, reveal=True)
-        # Texto: an Árvore of its own beside the text, for navigation
-        self.text_tree = _tree(self)
-        self.text_tree.revealing.connect(lambda: self.text_split.set_collapsed("tree", False))
-        self.text_split = PaneSplitter(Qt.Orientation.Horizontal)
-        self.text_split.add_pane("tree", self.text_tree, 0)
-        self.text_split.addWidget(self.text)
-        self.text_split.setStretchFactor(1, 1)
         self.views = QStackedWidget()
-        for name in VIEWS:
-            self.views.addWidget(self.view(name))
+        for name in VIEWS:  # the other views are built the first time they are shown or used
+            self.views.addWidget(_Slot() if name in LAZY_VIEWS else self.view(name))
         self.overview.slot.layout().addWidget(self.workbench)
 
         rl.addWidget(self.views, 1)
@@ -227,10 +309,7 @@ class DocumentTab(Retranslatable, Themed, QWidget):
 
         self.xy_split = self.xy.split
         self.memory = LayoutMemory(self, {"top": self.top, "overview": self.overview.split, "xy": self.xy.split,
-                                          "work": self.work, "work_top": self.work_top, "text": self.text_split,
-                                          "steady": self.steady.split, "output": self.output_split,
-                                          "transients": self.transients_split,
-                                          "fluids_main": self.fluids_main, "fluids_split": self.fluids_split})
+                                          "work": self.work, "work_top": self.work_top})
         self.memory.restore()
         self.overview.retranslate()
         self.tramo = TramoLayout(self)
@@ -265,7 +344,7 @@ class DocumentTab(Retranslatable, Themed, QWidget):
     # ---- views and panels
 
     def view(self, name: str) -> QWidget:
-        return {"table": self.table_view, "text": self.text_split}.get(name) or getattr(self, name)
+        return getattr(self, {"table": "table_view", "text": "text_split"}.get(name, name))
 
     def show_view(self, name: str) -> None:
         self.show_view_index(VIEWS.index(name))
@@ -273,6 +352,7 @@ class DocumentTab(Retranslatable, Themed, QWidget):
     def show_view_index(self, index: int) -> None:
         self.docs.flush()  # drafts of the view being left are consolidated first
         name = VIEWS[index]
+        build_view(self, name)
         if name in WORKBENCH_VIEWS:
             slot = self.overview.slot if name == "overview" else self.table_view
             if self.workbench.parent() is not slot:
@@ -384,16 +464,20 @@ class DocumentTab(Retranslatable, Themed, QWidget):
 
     # ---- theme and language
 
-    def apply_theme(self) -> None:
+    def apply_theme(self) -> None:  # a view built later is built in the current theme
         self.tree.view.viewport().update()  # domain icons follow the theme
-        self.text_tree.view.viewport().update()
+        if built_part(self, "text_tree") is not None:
+            self.text_tree.view.viewport().update()
         self.table.refresh(keep_page=True)
-        self.sections.refresh()  # icons and drawing follow the theme
+        if built_part(self, "sections") is not None:
+            self.sections.refresh()  # icons and drawing follow the theme
 
     def retranslate(self) -> None:
         self.view_bar.set_texts()
         self.table.set_title(tr("table.title"))
-        for sp in (self.top, self.work, self.work_top, self.text_split, self.xy.split, self.fluids_main,
-                   self.fluids_split):
-            sp.refresh_labels()
-        self.summary.refresh()
+        for sp in (self.top, self.work, self.work_top, self.xy.split, *(built_part(self, n) for n in (
+                "text_split", "fluids_main", "fluids_split"))):
+            if sp is not None:
+                sp.refresh_labels()
+        if built_part(self, "summary") is not None:
+            self.summary.refresh()

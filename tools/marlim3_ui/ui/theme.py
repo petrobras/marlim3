@@ -487,6 +487,7 @@ QToolButton#segment[position="first"] {{ border-top-left-radius: 6px; border-bot
 QToolButton#segment[position="last"] {{ border-top-right-radius: 6px; border-bottom-right-radius: 6px;
     border-left: none; }}
 QToolButton#segment[position="middle"] {{ border-left: none; }}
+QToolButton#segment[position="only"] {{ border-radius: 6px; }}
 QToolButton#segment:hover {{ color: {t.text}; }}
 QToolButton#segment:focus, QToolButton#panelToggle:focus {{ border-color: {t.accent}; }}
 QToolButton#activity:focus {{ border-left: 2px solid {t.accent}; }}

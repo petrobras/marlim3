@@ -38,7 +38,7 @@ from ..core.i18n import tr
 from .theme import tokens
 
 MIN_COLUMN = 56      # fit to width never makes a column narrower than this; the table scrolls instead
-SAMPLE_ROWS = 200  # rows measured to fit a column to its content
+SAMPLE_ROWS = 60  # rows measured to fit a column to its content (each costs every column a measure)
 MAX_SHARE = 420      # a very long column (descriptions, paths) counts at most this much when sharing
 
 
@@ -281,10 +281,12 @@ class ColumnWidths:
     def content(self, c: int) -> int:
         key = (c, self.view.font().pointSizeF())
         if key not in self.cache:
-            # Qt reads up to 1000 rows per column by default: sample fewer, and only when the data changed.
-            header = self.view.verticalHeader() if hasattr(self.view, "verticalHeader") else self.header
-            if header.resizeContentsPrecision() != SAMPLE_ROWS:
-                header.setResizeContentsPrecision(SAMPLE_ROWS)
+            # Qt reads up to 1000 rows per column by default: sample fewer, and only when the data changed. A
+            # column's rows are counted by the horizontal header's precision (QTableView and QTreeView alike).
+            headers = (self.header, self.view.verticalHeader()) if hasattr(self.view, "verticalHeader") else (self.header,)
+            for header in headers:
+                if header.resizeContentsPrecision() != SAMPLE_ROWS:
+                    header.setResizeContentsPrecision(SAMPLE_ROWS)
             self.cache[key] = max(self.title_floor(c), min(MAX_SHARE, self.view.sizeHintForColumn(c)))
         return self.cache[key]
 

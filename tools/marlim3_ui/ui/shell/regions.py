@@ -23,7 +23,7 @@ def regions(window: Any) -> list[QWidget]:
     page = window.pages.currentWidget()
     tab = window.current_tab() if page is window.models else None
     if tab is not None:
-        out += [tab.tree, tab.text_tree, tab.views, tab.inspector]
+        out += [tab.tree, tab.__dict__.get("text_tree"), tab.views, tab.inspector]  # Texto's tree once built
     else:
         out.append(page)
     out += [window.bottom, window.statusBar()]

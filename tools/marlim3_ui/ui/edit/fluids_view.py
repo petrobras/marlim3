@@ -29,6 +29,8 @@ from ...core import unit_system as us
 from ...core.i18n import tr
 from ...core.presentation import format_cell
 from .. import icons
+from ..controller import schema_problems
+from ..theme import tokens
 from ..table_tools import TableTools
 from ..widgets import (LazyRefresh, PaneSplitter, Panel, context_menu, engine_unit, icon_button, shown_value,
                        typed_value)
@@ -284,11 +286,16 @@ class OptionsForm(QWidget):
             tip = (h.description if h is not None and h.description else tr("help.noDescription"))
             if not present:
                 tip += "\n\n" + tr("fluids.defaultUsed")
+            problems = schema_problems(self.controller).get(self.controller.doc_pointer(self.pointer(key)), [])
+            for message in problems[:3]:
+                tip += "\n\n" + tr("table.problem") + " " + message
             label.setToolTip(tip)
             label.setEnabled(True)
             font = label.font()
             font.setItalic(not present)
+            font.setBold(bool(problems))  # a value the schema rejects, in bold red (the model still runs)
             label.setFont(font)
+            label.setStyleSheet(f"color: {tokens().status('error')}" if problems else "")
             self._show(key, current, present, value)
             self.fields[key].setToolTip(tip)
         self._filling = False

@@ -86,8 +86,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from .app import preferences as pref
     from .app.context import AppContext, install
+    from .core.i18n import tr
     from .ui import live, theme
-    from .ui.main_window import MainWindow, windows
 
     from PySide6.QtCore import QSettings
 
@@ -109,10 +109,17 @@ def main(argv: list[str] | None = None) -> int:
     identity.migrate(QSettings(), [config_dir(), data_dir()])  # once, from the name of earlier versions
     ctx = install(AppContext())  # the composition root, on the GUI thread before any background work
     prefs = ctx.prefs  # migrated to the current version when the services start
+    live.set_language(args.lang or prefs.get(pref.LANGUAGE))  # Qt's standard buttons too
+    from .ui.splash import Splash
+
+    splash = Splash()  # before the heavy imports and the window: the start is seen at once (a smoke test too)
+    splash.show()
     theme_name = args.theme or prefs.get(pref.THEME)  # follows the system by default
     theme.apply(app, theme_name, prefs.get(pref.FONT_SIZE), prefs.get(pref.DENSITY), prefs.get(pref.HIGH_CONTRAST))
-    live.set_language(args.lang or prefs.get(pref.LANGUAGE))  # Qt's standard buttons too
     ctx.services.ensure_local_engine()  # first start: the engine in <UI folder>/engine
+    splash.step(tr("splash.window"))
+    from .ui.main_window import MainWindow, windows
+
     window = MainWindow(prefs)
     window.setAttribute(Qt.WA_DeleteOnClose)  # closing it while other windows stay open frees it
     window.show()
@@ -123,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
 
         QTimer.singleShot(1500, app.quit)
     else:
-        window.restore_session()
+        window.restore_session(step=lambda n, total, name: splash.step(tr(
+            "splash.opening", name=name, n=n, total=total)))
+    splash.finish(window)
     autosave = None
     if not args.smoke_test:
         from .core.drafts import Drafts

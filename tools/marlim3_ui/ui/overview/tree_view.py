@@ -220,6 +220,8 @@ class TreePanel(Retranslatable, Panel):
         controller.changed.connect(self._on_doc_changed)
         controller.pathChanged.connect(self._on_path_changed)
         controller.selectionChanged.connect(self._on_selection)
+        if controller.has_document:  # made after the model was read (Texto's tree, built when first shown)
+            self._on_doc_changed()
 
     def retranslate(self) -> None:
         self.set_title(tr("tree.title"))

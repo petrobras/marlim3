@@ -64,7 +64,8 @@ change it: **Transient / Steady state** (`configuracaoInicial.transiente`; Trans
 (`modeloFluidoTabelaFlash`, `modeloFluidoComposicional`); the path of the selection; the engine menu;
 **Run ▾** (add to batch, TPL/PPL, open results, engine) and Stop; the status of the current model (with
 its log, results and folder a click away); search and the command palette; and a folder icon that opens
-the model's folder (where TPL/PPL output is written, beside the `.mr3`).
+the model's folder (where TPL/PPL output is written, beside the `.mr3`): the same command as
+*Model › Show in folder* (*Mostrar na pasta*).
 
 The **status bar** shows state only: the problem count, what is running (a click opens **Activity**, with
 progress and a stop button per task), the cursor position in Text and the engine. Notices appear as
@@ -80,6 +81,19 @@ Other behaviour:
   moves it to a new window with its undo history.
 - Only one instance runs per user: launching again (or opening a `.mr3` from the file manager) opens the
   files in the running window (`--new-instance` opts out). The last session's tabs reopen at start.
+- A **splash screen** shows what *Help › About* says (versions and description) from the first moment,
+  before the heavy modules load, and then names each model of the last session as it reopens
+  (*Opening X (2 of 5)…*). Start-up builds only what the first screen needs: **Results** is built the first
+  time it is shown (its charts were most of the window's start-up time), and tables measure a sample of
+  60 rows to fit their columns (Qt measured up to 1000 per column, set on the wrong header before).
+  A model tab builds *Tramo* and *Tabela* when it opens and each other view (*Regime permanente*, *Dutos*,
+  *Resumo*, *Texto*, *Seções*, *Fluidos*, *Saída*, *Transientes*) the first time it is shown, which
+  halves both the time to open a model and the time to change the theme with models open.
+- Changing the theme, high contrast, font size or density restyles every widget at once, which Qt
+  cannot interrupt (a few seconds with several models open). Meanwhile a notice says *Applying the new
+  look…* and the pointer is the slug-flow cursor (`resources/cursors/slugflow.ani`): on Windows the system
+  animates it even while the window does not answer; elsewhere it shows its first frame still. Changing the
+  language and building *Results* use the same cursor.
 - Keys written as `null` by other tools (`"CondicaoContPocInjec": null,`) are removed when a file is
   opened, line and comma included; a notice lists them and Ctrl+Z restores them. A byte-order mark is
   removed the same way: the engine refuses a model that starts with one.
@@ -95,7 +109,7 @@ Other behaviour:
 ## Models
 
 Each model opens in its own tab on **Flowline** (*Tramo*). The views sit in the tab strip: **Flowline**,
-**Steady state** (*Permanente*), **Table** (*Tabela*), **Summary** (*Resumo*), **Text** (*Texto*),
+**Steady state** (*Permanente*), **Ducts** (*Dutos*), **Table** (*Tabela*), **Summary** (*Resumo*), **Text** (*Texto*),
 **Cross-sections** (*Seções transversais*), **Fluids** (*Fluidos*), **Output** (*Saída*) and
 **Transients** (*Transientes*), then ▥ and ⋯ (sort by the schema,
 open in an external editor, show in folder, copy path).
@@ -121,14 +135,23 @@ reached; afterwards it reads *Last run completed in …* with the run's duration
 - **Flowline**: on the left the **XY** chart (projections, colouring, cell boundaries, PNG/SVG export) over
   the **Environmental conditions and walls** chart; on the right the **Tree** (*Árvore*) and **Editing**
   (*Edição*) side by side, with the **Contextual help** (*Ajuda Contextual*) below. A click on an XY symbol
-  selects it in Tree and Editing; a double click opens it in Editing. Below 1200 px the two columns become
-  tabs.
+  selects it in Tree and Editing; a double click opens equipment in Editing and a duct in **Ducts**, at its
+  row. Below 1200 px the two columns become tabs.
 - The XY toolbar's **trend points** toggle (two small chart cards, production blue and solid, service
   amber and dashed) draws each active `tendP` / `tendS` point on its line, at the cell the engine
   records; hovering shows its label, measured length, dt and variables, a click selects it.
-- **Editing** shows units beside names, a warning icon on values the schema rejects, the label of the item
-  an id refers to (`3 · Cement`), and **values equal to the schema default in italic** (the tooltip says
-  so). Right-click › *Restore default value* writes the default.
+- **Editing** shows units beside names, the label of the item an id refers to (`3 · Cement`), **values
+  equal to the schema default in italic** (the tooltip says so) and **values the schema rejects in bold
+  red**, with a warning icon and the schema's message in the tooltip (the fluid options of Fluids mark their
+  labels the same way). Nothing stops a run: the engine is still the judge. Right-click › *Restore default
+  value* writes the default.
+- **Ducts**: `dutosProducao` (or, with the *Service line* switch, `dutosServico`) in Editing's table,
+  beside the Flowline XY and ambient charts, which follow every edit. A read-only **Length** column follows
+  the coordinates (`xCoor`/`yCoor`) or the angle: the length the XY draws, from the coordinates in XY mode
+  or the sum of the discretization's cells. **Expand nested objects** shows `condicoesIniciais` as one column
+  per member (`tempExterna`, `velExterna`…) and `discretizacao` as one column per field (`nCelulas`,
+  `comprimento`), each cell the list of its groups' values (typing it needs one value per group). A double
+  click on another nested object opens it in Table. Rules in `ui/edit/ducts_view.py`.
 - **Steady state**: the Flowline XY and ambient charts beside four sections. **Settings**: service line,
   XY mode and line origins, annulus–tubing coupling steps (`acopColAnulPermForte`), production time.
   **Fluids**: the fluid model, PVT file, fluid type and the production fluids (API, GOR, gas density,

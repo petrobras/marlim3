@@ -179,8 +179,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("model.openResults", "menu.openResults", "results", ("Ctrl+Shift+E",), "open_current_results",
             when=lambda s: s.has_results),
     Command("model.openExternal", "doc.openExternal", "external", (), "open_current_external", when=_has_path),
-    Command("model.reveal", "doc.reveal", "reveal", (), "reveal_current", when=_has_path),
-    Command("model.openFolder", "bar.openModelFolder", "folder", (), "open_model_folder", when=_has_path),
+    Command("model.reveal", "doc.reveal", "folder", (), "reveal_current", when=_has_path),
     # ---- simulation
     Command("simulation.engine", "menu.engine", "engine", (), "configure_engine"),
     Command("simulation.stopAll", "menu.stopAll", "stop-all", ("Ctrl+Shift+F5",), "stop_all"),
@@ -235,7 +234,7 @@ MENUS: tuple[Any, ...] = (
         "view.restoreSession", "view.fullScreen", SEPARATOR, "view.nextRegion", "view.previousRegion")),
     ("menu.model", None, (
         "model.run", "model.stop", "model.addToBatch", "model.tplppl", "model.openResults", SEPARATOR,
-        "model.openExternal", "model.reveal", "model.openFolder")),
+        "model.openExternal", "model.reveal")),
     ("menu.simulation", None, ("page.simulation", "simulation.engine", SEPARATOR, "simulation.stopAll")),
     ("menu.help", None, ("help.openLogs", "help.copyDiagnostics", SEPARATOR, "help.checkUpdates", "help.about")),
 )
@@ -255,7 +254,7 @@ TAB_MENU: tuple[Any, ...] = (
 #: on the tab that was right-clicked and have none; their window twins carry the shortcuts.
 WITHOUT_SHORTCUT: frozenset[str] = frozenset({
     "view.theme.system", "view.theme.dark", "view.theme.light", "view.highContrast", "view.language.pt-BR", "view.language.en",
-    "view.restoreSession", "model.tplppl", "model.openExternal", "model.reveal", "model.openFolder", "simulation.engine",
+    "view.restoreSession", "model.tplppl", "model.openExternal", "model.reveal", "simulation.engine",
     "help.openLogs", "help.copyDiagnostics", "help.checkUpdates", "help.about",
 })
 

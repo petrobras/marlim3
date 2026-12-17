@@ -79,6 +79,11 @@ def app_icon_path() -> Path:
     return RESOURCES / "app-icon.png"
 
 
+def cursor_path(file_name: str) -> Path | None:
+    p = RESOURCES / "cursors" / file_name
+    return p if p.is_file() else None
+
+
 def marlim3_tools_dir() -> Path | None:
     """The ``marlim3`` tools package folder holding the TPL/PPL converter."""
     candidates = [engine_tree_dir()]

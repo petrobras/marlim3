@@ -639,14 +639,14 @@ def test_tplppl_goes_beside_the_model(tmp_path):
 
 
 def test_command_bar_opens_the_models_folder(window, model, monkeypatch):
-    from marlim3_ui.ui.shell import command_targets
+    from marlim3_ui.ui import document_parts
 
-    action = window.commands.action("model.openFolder")
+    action = window.commands.action("model.reveal")  # Mostrar na pasta: also the command bar's folder icon
     assert not action.isEnabled()  # no model open
     window.open_path(model)
     QApplication.processEvents()
     assert action.isEnabled() and window.command_bar.widgetForAction(action) is not None
     opened = []
-    monkeypatch.setattr(command_targets.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
+    monkeypatch.setattr(document_parts.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
     action.trigger()
     assert [Path(p) for p in opened] == [model.parent]

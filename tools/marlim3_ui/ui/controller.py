@@ -103,6 +103,16 @@ def schema_issues(ctl: DocumentController) -> list:
     return _cached(ctl, "issues", lambda doc: schema.validate(ctl.value) if schema is not None else []) or []
 
 
+def schema_problems(ctl: DocumentController) -> dict[str, list[str]]:
+    """The schema's messages per document pointer (what the tables mark in bold red), once per parse."""
+    def by_pointer(_doc: Document) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for issue in schema_issues(ctl):
+            out.setdefault(issue.pointer, []).append(issue.message)
+        return out
+    return _cached(ctl, "problems", by_pointer) or {}
+
+
 class FileWatch(QObject):
     """Watches the document's file: reloads a clean document changed elsewhere, asks when it is dirty."""
 

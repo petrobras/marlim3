@@ -11,8 +11,10 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
+from PySide6.QtCore import QEventLoop
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from ...app import preferences as pref
@@ -64,15 +66,22 @@ class WindowRules(Window):
             paths = self.workspace.session_paths()
         self.prefs.set(pref.SESSION_FILES, paths)
 
-    def restore_session(self) -> int:
-        """Reopen the tabs of the previous session. Returns how many opened."""
+    def restore_session(self, step: Callable[[int, int, str], None] | None = None) -> int:
+        """Reopen the tabs of the previous session. Returns how many opened.
+
+        ``step(n, total, name)`` is told before each model opens (the splash screen names it); the window
+        is repainted between models, without taking input meanwhile."""
         if not self.restore_enabled():
             return 0
-        paths = self.prefs.get(pref.SESSION_FILES)
+        paths = [p for p in self.prefs.get(pref.SESSION_FILES) if Path(p).is_file()]
         opened = 0
-        for p in paths:
-            if Path(p).is_file() and self.open_path(p, focus=False) is not None:
+        for n, p in enumerate(paths, 1):
+            if step is not None:
+                step(n, len(paths), Path(p).name)
+            if self.open_path(p, focus=False) is not None:
                 opened += 1
+            if step is not None:
+                QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         if opened:
             self.documents.setCurrentIndex(self.documents.count() - 1)
             self.show_page("models")

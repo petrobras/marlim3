@@ -39,6 +39,7 @@ class Layout:
     columns: list[str] = field(default_factory=list)
     rows: list[Node | tuple[str, Node]] = field(default_factory=list)  # object: (key, node)
     total: int = 0
+    paths: list[tuple[str, ...]] = field(default_factory=list)  # objects: each column's keys inside a row
 
 
 def build_layout(node: Node | None, pointer: str) -> Layout:
@@ -107,11 +108,13 @@ class TableModel(QAbstractTableModel):
         self.controller = controller
         self.layout = Layout()
         self.page = 0
-        self._problems: dict[str, list[str]] = {}
-        self._problems_of: tuple | None = None  # (document, revision) the problems were found for
         self._defaults: dict[str, bool] = {}  # pointer -> the value equals the schema default (per layout)
 
     # ---- layout
+
+    def build(self, node: Node | None, pointer: str) -> Layout:
+        """The layout of ``node`` (at ``pointer``) in this table."""
+        return build_layout(node, pointer)
 
     def set_layout(self, layout: Layout, keep_page: bool) -> None:
         self.beginResetModel()
@@ -145,12 +148,20 @@ class TableModel(QAbstractTableModel):
             key, _node = self._row(row)
             return jp.child(lay.base, key)
         if lay.mode == "objects":
-            return jp.child(jp.child(lay.base, self.absolute_row(row)), lay.columns[col])
+            ptr = jp.child(lay.base, self.absolute_row(row))
+            for key in self.column_path(col):
+                ptr = jp.child(ptr, key)
+            return ptr
         if lay.mode == "scalars":
             return jp.child(lay.base, self.absolute_row(row))
         if lay.mode == "scalar":
             return lay.base
         return None
+
+    def column_path(self, col: int) -> tuple[str, ...]:
+        """The keys, inside a row of a list of objects, of column ``col`` (one key, or a nested path)."""
+        paths = self.layout.paths
+        return paths[col] if col < len(paths) else (self.layout.columns[col],)
 
     def unit_of(self, pointer: str | None) -> tuple[str | None, str]:
         """The engine's unit of the value at ``pointer`` (its schema) and its key (which flow it is)."""
@@ -167,24 +178,21 @@ class TableModel(QAbstractTableModel):
         return us.engine_text(text, unit, hint, previous=node.to_python() if node is not None else None)
 
     def problems(self, pointer: str | None) -> list[str]:
-        """What the schema says is wrong with the value at ``pointer``, found once per document revision."""
+        """What the schema says is wrong with the value at ``pointer`` (found once per document parse)."""
         docs = self.controller
-        doc = docs.doc
-        if pointer is None or doc is None or not doc.visual_ok or docs.schema is None:
+        if pointer is None or docs.doc is None or not docs.doc.visual_ok or docs.schema is None:
             return []
-        if self._problems_of != (id(doc), doc.revision):
-            self._problems_of = (id(doc), doc.revision)
-            self._problems = {}
-            for issue in controller_mod.schema_issues(docs):
-                self._problems.setdefault(issue.pointer, []).append(issue.message)
-        return self._problems.get(pointer, [])
+        return controller_mod.schema_problems(docs).get(pointer, [])
 
     def node_at(self, row: int, col: int) -> Node | None:
         lay = self.layout
         if lay.mode == "object":
             return self._row(row)[1] if col == 1 else None
         if lay.mode == "objects":
-            return self._row(row).child(lay.columns[col])
+            node: Node | None = self._row(row)
+            for key in self.column_path(col):
+                node = node.child(key) if node is not None else None
+            return node
         if lay.mode in ("scalars", "scalar"):
             return self._row(row)
         return None
@@ -195,8 +203,13 @@ class TableModel(QAbstractTableModel):
             return False
         node = self.node_at(row, col)
         if node is None:
-            # A missing key in a list of objects can be filled (inserted).
-            return lay.mode == "objects"
+            # A missing key in a list of objects can be filled (inserted), inside an object the row has.
+            if lay.mode != "objects":
+                return False
+            parent: Node | None = self._row(row)
+            for key in self.column_path(col)[:-1]:
+                parent = parent.child(key) if parent is not None else None
+            return parent is not None and parent.kind == "object"
         if node.kind == "object":
             return False
         if node.kind == "array" and any(i.kind == "object" for i in node.items):
@@ -216,7 +229,7 @@ class TableModel(QAbstractTableModel):
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if role != Qt.DisplayRole:
             if role == Qt.ToolTipRole and orientation == Qt.Horizontal and self.layout.mode == "objects":
-                ptr = jp.child(jp.child(self.layout.base, 0), self.layout.columns[section])
+                ptr = jp.join([*jp.split(self.layout.base), 0, *self.column_path(section)])
                 return help_tooltip(self.controller.help_for(ptr), ptr)
             return None
         if orientation == Qt.Horizontal:
@@ -224,7 +237,7 @@ class TableModel(QAbstractTableModel):
                 return None
             key = self.layout.columns[section]
             if self.layout.mode == "objects":  # the unit in the header, so the cells hold only numbers
-                unit = self.unit_of(jp.child(jp.child(self.layout.base, 0), key))[0]
+                unit = self.unit_of(jp.join([*jp.split(self.layout.base), 0, *self.column_path(section)]))[0]
                 if unit:
                     return f"{key} ({us.current().shown(unit, key)})"
             return key
@@ -277,12 +290,13 @@ class TableModel(QAbstractTableModel):
                 short = message if len(message) <= MAX_PROBLEM_CHARS else message[:MAX_PROBLEM_CHARS - 1] + "…"
                 tip += f"<br><br><b>{html.escape(tr('table.problem'))}</b> {html.escape(short)}"
             return tip
-        if role == Qt.ItemDataRole.FontRole and self.is_default(r, c):
-            from PySide6.QtGui import QFont
+        if role == Qt.ItemDataRole.FontRole:
+            return self.cell_font(r, c)
+        if role == Qt.ItemDataRole.ForegroundRole and self.is_invalid(r, c):
+            from PySide6.QtGui import QColor
 
-            font = QFont()
-            font.setItalic(True)  # the value the engine would use anyway (the schema default)
-            return font
+            from ..theme import tokens
+            return QColor(tokens().status("error"))  # the schema does not accept it (the model still runs)
         if role == Qt.ItemDataRole.ForegroundRole:
             ref = self.reference_at(r, c) if not (self.layout.mode == "object" and c == 0) else None
             if ref is not None and ref.target is None:
@@ -296,6 +310,24 @@ class TableModel(QAbstractTableModel):
             from ..theme import tokens
             return QColor(tokens().muted)
         return None
+
+    def is_invalid(self, row: int, col: int) -> bool:
+        """The schema does not accept the cell's value: shown in bold red (the model can still be run)."""
+        if self.layout.mode == "object" and col == 0:
+            return False
+        return bool(self.problems(self.pointer_at(row, col)))
+
+    def cell_font(self, row: int, col: int):
+        """Italic: the schema default (the value the engine would use anyway); bold: a value it rejects."""
+        default, invalid = self.is_default(row, col), self.is_invalid(row, col)
+        if not (default or invalid):
+            return None
+        from PySide6.QtGui import QFont
+
+        font = QFont()
+        font.setItalic(default)
+        font.setBold(invalid)
+        return font
 
     def is_default(self, row: int, col: int) -> bool:
         """The cell holds a scalar equal to its schema default."""
@@ -336,13 +368,18 @@ class TableModel(QAbstractTableModel):
             return False
         ptr = self.pointer_at(index.row(), index.column())
         try:
-            text = self.engine_text(ptr, str(value))
+            cells = self.cell_edits(index.row(), index.column(), str(value))
         except us.UnitError as e:
             self.controller.error.emit(tr("units.err.typed", unit=str(e), expected=self.unit_of(ptr)[0] or "—"))
             return False
+        except ValueError as e:  # a cell that writes several values was given the wrong number of them
+            self.controller.error.emit(str(e))
+            return False
+        if len(cells) != 1:
+            return self.controller.edit_block(cells)
         before = self.node_at(index.row(), index.column())
         old = before.to_python() if before is not None else None
-        done = self.controller.edit_text(ptr, text)
+        done = self.controller.edit_text(*cells[0])
         node = self.controller.doc.node(ptr) if done and self.controller.doc is not None else None
         new = node.to_python() if node is not None else None
         if isinstance(old, list) and isinstance(new, list) and len(old) != len(new):
@@ -350,6 +387,14 @@ class TableModel(QAbstractTableModel):
             self.controller.notice.emit(tr("table.countChanged", key=jp.display(ptr or ""), before=len(old),
                                            after=len(new)))
         return done
+
+    def cell_edits(self, row: int, col: int, text: str) -> list[tuple[str, str]]:
+        """The (document pointer, engine text) writes for ``text`` typed (or pasted) in a cell: one, for a
+        plain cell. ``us.UnitError``: a typed unit of another quantity; ``ValueError``: text it cannot take."""
+        ptr = self.pointer_at(row, col)
+        if ptr is None:
+            raise ValueError(tr("table.keyNotEditable"))
+        return [(ptr, self.engine_text(ptr, text))]
 
 
 def same_value(value, default) -> bool:
@@ -444,10 +489,14 @@ class _Table(QTableView):
 
 
 class TablePanel(Retranslatable, UnitAware, Panel):
+    """Edição: the table of the selected node (``base_pointer``), with its path, rows and clipboard."""
+
+    model_class: type[TableModel] = TableModel
+
     def __init__(self, controller, parent: QWidget | None = None, compact_help: bool = True):
         super().__init__(tr("table.title"), parent)
         self.controller = controller
-        self.model = TableModel(controller, self)
+        self.model = self.model_class(controller, self)
         self.delegate = _Delegate(self)
         self.goto_text = None  # callable(pointer), set by the document tab
         self.show_help = None  # callable(): bring Ajuda Contextual into view
@@ -529,7 +578,7 @@ class TablePanel(Retranslatable, UnitAware, Panel):
 
         controller.register_flusher(self.delegate.flush)
         controller.changed.connect(self._schedule_refresh)
-        controller.selectionChanged.connect(lambda _p, _r: self.refresh(keep_page=False))
+        controller.selectionChanged.connect(self.selection_changed)
         controller.helpChanged.connect(self._show_help)
         self.refresh()
 
@@ -549,6 +598,13 @@ class TablePanel(Retranslatable, UnitAware, Panel):
     def apply_units(self) -> None:
         self.refresh(keep_page=True)  # the cells and headers in the units now shown
 
+    def base_pointer(self) -> str:
+        """The node the table shows: the selection."""
+        return self.controller.selection
+
+    def selection_changed(self, _pointer: str, _reveal: bool) -> None:
+        self.refresh(keep_page=False)
+
     # ---- refresh
 
     def _schedule_refresh(self) -> None:
@@ -566,10 +622,11 @@ class TablePanel(Retranslatable, UnitAware, Panel):
     def refresh(self, keep_page: bool = False) -> None:
         c = self.controller
         doc = c.doc
-        node = doc.node(c.selection) if doc and doc.visual_ok else None
+        base = self.base_pointer()
+        node = doc.node(base) if doc and doc.visual_ok else None
         current = self.view.currentIndex()
         pos = (current.row(), current.column()) if current.isValid() else None
-        self.model.set_layout(build_layout(node, c.selection), keep_page)
+        self.model.set_layout(self.model.build(node, base), keep_page)
         if keep_page and pos and pos[0] < self.model.rowCount() and pos[1] < self.model.columnCount():
             self.view.setCurrentIndex(self.model.index(*pos))
         if self.model.layout.mode == "object":
@@ -581,15 +638,15 @@ class TablePanel(Retranslatable, UnitAware, Panel):
         elif not doc.visual_ok:
             self.path_label.setText(tr("table.invalidDoc"))
         else:
-            self.path_label.setText(jp.display(c.selection))
+            self.path_label.setText(jp.display(base))
         valid = bool(doc and doc.visual_ok)
         self.path_label.setVisible(not valid)
         self.crumb.setVisible(valid)
         if valid:
-            self.crumb.set_parts(["/", *jp.split(c.selection)])
-        self.up_btn.setEnabled(bool(doc and doc.visual_ok and c.selection))
+            self.crumb.set_parts(["/", *jp.split(base)])
+        self.up_btn.setEnabled(bool(doc and doc.visual_ok and base))
         is_array = lay.mode in ("objects", "scalars") or (node is not None and node.kind == "array")
-        self.add_btn.setEnabled(bool(is_array and c.editor and c.editor.can_add_row(c.selection)))
+        self.add_btn.setEnabled(bool(is_array and c.editor and c.editor.can_add_row(base)))
         self.remove_btn.setEnabled(bool(is_array and lay.total > 0))
         self.add_btn.setVisible(is_array)
         self.remove_btn.setVisible(is_array)
@@ -657,13 +714,13 @@ class TablePanel(Retranslatable, UnitAware, Panel):
         return self.model.absolute_row(idx.row())
 
     def add_row(self) -> None:
-        self.controller.add_row(self.controller.selection)
+        self.controller.add_row(self.base_pointer())
 
     def remove_row(self) -> None:
         index = self._selected_array_index()
         if index is None:
             return  # never guess: only the selected row is removed
-        self.controller.remove_row(self.controller.selection, index)
+        self.controller.remove_row(self.base_pointer(), index)
 
     @staticmethod
     def _menu_action(menu: QMenu, text: str, slot) -> None:
@@ -771,10 +828,13 @@ class TablePanel(Retranslatable, UnitAware, Panel):
                     return
                 ptr = self.model.pointer_at(r, c)
                 try:
-                    cells.append((ptr, self.model.engine_text(ptr, value)))  # pasted in the units shown
+                    cells += self.model.cell_edits(r, c, value)  # pasted in the units shown
                 except us.UnitError as e:
                     self.controller.error.emit(tr("units.err.typed", unit=str(e),
                                                   expected=self.model.unit_of(ptr)[0] or "—"))
+                    return
+                except ValueError as e:
+                    self.controller.error.emit(str(e))
                     return
         if len(cells) > 1:
             answer = QMessageBox.question(self, tr("table.paste"), tr("table.pasteConfirm", rows=nrows, cols=ncols))
