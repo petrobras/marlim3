@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 120 120"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="secoesTransversais.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:document-units="px"
+     inkscape:zoom="15.125"
+     inkscape:cx="59.966942"
+     inkscape:cy="60"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="2293"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs1">
+    <clipPath
+       id="clip0">
+      <rect
+         x="521"
+         y="58"
+         width="94"
+         height="24"
+         id="rect1" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       transform="translate(-896,-9.5)"
+       id="g2">
+      <path
+         d="M 919,69.5 C 919,48.7893 935.565,32 956,32 c 20.435,0 37,16.7893 37,37.5 0,20.7107 -16.565,37.5 -37,37.5 -20.435,0 -37,-16.7893 -37,-37.5 z"
+         stroke="#323334"
+         stroke-width="16"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         stroke-miterlimit="10"
+         fill="none"
+         fill-rule="evenodd"
+         id="path1" />
+      <path
+         d="m 937,69.5 c 0,-10.7696 8.507,-19.5 19,-19.5 10.493,0 19,8.7304 19,19.5 0,10.7695 -8.507,19.5 -19,19.5 -10.493,0 -19,-8.7305 -19,-19.5 z"
+         stroke="#323334"
+         stroke-width="4"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         stroke-miterlimit="10"
+         fill="none"
+         fill-rule="evenodd"
+         id="path2" />
+    </g>
+  </g>
+</svg>

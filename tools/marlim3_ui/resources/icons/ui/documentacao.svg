@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 120 120"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="documentacao.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:document-units="px"
+     inkscape:zoom="15.125"
+     inkscape:cx="59.966942"
+     inkscape:cy="60"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="2293"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g1-1" />
+  <defs
+     id="defs1">
+    <clipPath
+       id="clip0">
+      <rect
+         x="521"
+         y="58"
+         width="94"
+         height="24"
+         id="rect1" />
+    </clipPath>
+    <clipPath
+       id="clip0-6">
+      <rect
+         x="781"
+         y="288"
+         width="94"
+         height="82"
+         id="rect1-8" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       transform="translate(-757,-150)"
+       id="g2">
+      <g
+         transform="translate(-7.8016529,-246.03306)"
+         id="g1">
+        <g
+           transform="translate(-1.6983471,-0.46694)"
+           id="g1-1">
+          <path
+             d="m 788,456.5 c 0,-21.263 17.237,-38.5 38.5,-38.5 21.263,0 38.5,17.237 38.5,38.5 0,21.263 -17.237,38.5 -38.5,38.5 -21.263,0 -38.5,-17.237 -38.5,-38.5 z"
+             fill="#323334"
+             fill-rule="evenodd"
+             id="path1" />
+          <text
+             fill="#ffffff"
+             font-family="'Arial Rounded MT Bold', 'Arial Rounded MT Bold_MSFontService', sans-serif"
+             font-weight="700"
+             font-size="72px"
+             id="text1"
+             x="805.75781"
+             y="482.30469">?</text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
