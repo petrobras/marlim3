@@ -254,6 +254,7 @@ void multiBomCentSub::marchaMultiBcs(double vazG, double vazL, double pres, doub
 	double novoTit;
 
     for(int iCurva=0; iCurva<nBCS; iCurva++){
+    	BCSinterno[iCurva].freqnova=freqnova;
     	for(int iEstag=0; iEstag<nestagParc[iCurva]; iEstag++){
 
     		BCSinterno[iCurva].NovaVis(vismis, rhomis, xvaz);
@@ -312,6 +313,8 @@ void multiBomCentSub::marchaMultiBcs(double vazG, double vazL, double pres, doub
             }
     	    alfa = novoTit*(rhoOA*(1.-beta)+rhoc*beta)/(rhog*(1.-novoTit)+
     	    		novoTit*(rhoOA*(1.-beta)+rhoc*beta));
+    	    if( alfa<1e-15)alfa=0.;
+    	    if(alfa>1-1e-15)alfa=1.;
 
 
     		rhol=(1 - beta) *rhoOA + beta * rhoc;
@@ -322,6 +325,7 @@ void multiBomCentSub::marchaMultiBcs(double vazG, double vazL, double pres, doub
                     + beta * fluicol.VisFlu(pres, temp));
     		vazL=qo+qw+qc;
     		vazG=(vazLIni*rholIni+vazGIni*rhogIni-vazL*rhol)/rhog;
+    		if(vazG<1e-15)vazG=0.;
     		xvaz = (86400 / 0.1589876)*(vazG+vazL);
     	}
     }

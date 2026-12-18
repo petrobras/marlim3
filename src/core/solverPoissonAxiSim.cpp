@@ -557,6 +557,10 @@ void solverPAxiSim::permanentePoisson() {
     int indsra;
     int diverge = 0;
     double norma0 = norma;
+
+    int nbaseK=40;
+    if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+
     while (norma > 1e-5 && diverge == 0) {
         for (int i = 0; i < malha.nele; i++) {
             for (int j = 0; j < malha.mlh2d[i].cel2D.dim; j++) {
@@ -585,9 +589,9 @@ void solverPAxiSim::permanentePoisson() {
 		int iter=malha.nele;
 		int retorna;
 		if (dados->solverMat == 0)
-			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,40);
+			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
 		else if (dados->solverMat == 1)
-			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,40);
+			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
 		else
 			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
         norma = 0.;
@@ -809,6 +813,9 @@ void solverPAxiSim::transientePoissonDummy(double vdelt) {
 
     norma = 1e5;
 
+    int nbaseK=40;
+    if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+
     for (int i = 0; i < malha.nele; i++)
         malha.mlh2d[i].dt = delt;
     for (int i = 0; i < malha.nele; i++) {
@@ -874,9 +881,9 @@ capturaOmp.relanca();
 		int iter=malha.nele;
 		int retorna;
 		if (dados->solverMat == 0)
-			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,40);
+			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
 		else if (dados->solverMat == 1)
-			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,40);
+			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
 		else
 			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
         norma = 0.;
@@ -964,6 +971,10 @@ void solverPAxiSim::transientePoisson(double vdelt) {
     int itera;
     int indsra;
     norma = 1e5;
+
+    int nbaseK=40;
+    if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+
     for (int i = 0; i < malha.nele; i++)
         malha.mlh2d[i].dt = delt;
     for (int i = 0; i < malha.nele; i++) {
@@ -1029,9 +1040,9 @@ capturaOmp.relanca();
 		int iter=malha.nele;
 		int retorna;
 		if (dados->solverMat == 0)
-			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,40);
+			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
 		else if (dados->solverMat == 1)
-			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,40);
+			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
 		else
 			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
         norma = 0.;

@@ -175,6 +175,9 @@ SProd::SProd(string nomeArquivoEntrada, string nomeArquivoLog, tipoValidacaoJson
 
     titVerifica=1;
 
+    kontaMarcha=0;
+    indAP=0;
+
     montasistema(compfonte, posicfonte, nfontes);
 }
 SProd::SProd() : arq(), flut(1, 1 + 2 + 1 + 1 + 1), flutG(1, 1 + 2 + 1 + 1 + 1 + 1), matglobP(2 * 1, 3, 2), termolivreP(2 * 1), matglobG(
@@ -415,6 +418,9 @@ SProd::SProd() : arq(), flut(1, 1 + 2 + 1 + 1 + 1), flutG(1, 1 + 2 + 1 + 1 + 1 +
     pocoAxiSim=solverPAxiSim();
 
     titVerifica=1;
+
+    kontaMarcha=0;
+    indAP=0;
 }
 
 SProd &SProd::operator=(const SProd &sp) {
@@ -717,6 +723,9 @@ SProd &SProd::operator=(const SProd &sp) {
 
     titVerifica=1;
 
+    kontaMarcha=0;
+    indAP=0;
+
     montasistema();
 
     return *this;
@@ -1004,6 +1013,9 @@ void SProd::copiaSemJson(Ler &sp, int vnoextremo, int vnoinicial, int vderivaAne
     redeParalelaS = -1;
 
     titVerifica=1;
+
+    kontaMarcha=0;
+    indAP=0;
 
     montasistema();
 }
@@ -15571,6 +15583,9 @@ double SProd::marchaProdPerm1(double pchute) {
     int corrigechute = 1;
     double alfini = 0.;
     double betini = 0.;
+    if(isnan(pchute)){
+    	return 1.1e10;
+    }
 
     // estimativa da fracao de vazio na primeira celula do sistema
     if (celula[0].acsr.tipo == 0) { // sem nenhuma fonte
@@ -16028,6 +16043,10 @@ double SProd::marchaProdPerm1Rev(double pchute) {
     double betini = 0.;
     trocaTermicaLenta = 0.1;
 
+    if(isnan(pchute)){
+    	return 1.1e10;
+    }
+
     // estimativa da fracao de vazio na primeira celula do sistema
     if (celula[0].acsr.tipo == 0) { // sem nenhuma fonte
         celula[0].temp = arq.celp[0].textern;
@@ -16441,6 +16460,10 @@ double SProd::marchaProdPerm2(double pchute) {
 
     double alfini = 0.;
     double betini = 0.;
+
+    if(isnan(pchute)){
+    	return 1.1e10;
+    }
 
     // estimativa da fracao de vazio na primeira celula do sistema
     if (celula[0].acsr.tipo == 0) { // sem nenhuma fonte
@@ -16942,9 +16965,15 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
     double f1 = 0.;
     double perdafric = 0.;
     double betaChute = 0.;
+    kontaMarcha=0;
+    if(isnan(chute)){
+    	return 1.1e10;
+    }
 
+	double rP0=900.;
+	double rG0=1.299;
+	double tit0=0.;
     if (chute < 0) {
-
         if (celula[0].acsr.tipo == 2 && fabs(celula[0].acsr.injl.QLiq) > 0.) {
             betaChute = celula[0].acsr.injl.bet;
             // este espaco faz uma estimativa de quanto deve ser a perda de carga media
@@ -16964,6 +16993,12 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             double rC = celula[0].acsr.injl.fluidocol.MasEspFlu(pchute, taux);
             double rP = celula[0].acsr.injl.FluidoPro.MasEspLiq(pchute, taux);
             double rG = celula[0].acsr.injl.FluidoPro.MasEspGas(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rP))rP0=rP;
+            	else rP=rP0;
+            	if(!isnan(rG))rG0=rG;
+            	else rG=rG0;
+            }
             rmis = (1 - bet) * rP + bet * rC;
             double rlcA = celula[0].acsr.injl.fluidocol.MasEspFlu(1.001, 15.);
             // estimativa grosseira da vazao massica do liquido complementar
@@ -16979,6 +17014,10 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             massic = 1 * multiplicador * celula[0].acsr.injl.QLiq * (1. - celula[0].acsr.injl.bet) / 86400;
             // titulo do gas em relacao a misturaoleo+agua+gas
             double fracmasshidra = celula[0].acsr.injl.FluidoPro.FracMassHidra(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(fracmasshidra))tit0=fracmasshidra;
+            	else fracmasshidra=tit0;
+            }
             double massicP = (1. - fracmasshidra) * massic; // vazao massica de liquido produzido
             double massicG = fracmasshidra * massic;        // vazao massaica de gas
             /// estimativa grosseira da velocidade da mistura
@@ -17014,12 +17053,22 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                 taux = arq.tmin;
             double rhol = celula[i].flui.MasEspLiq(pchute, taux);
             double rhog = celula[i].flui.MasEspGas(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             // se o sistema nao for um anel principal de GL
             // para a estimativa de pressao, se utilizara so a hidrostatica de liquido, o que dara um
             // chute inicial de pressao muito alta
             double alfa = 0.;
             if (betaChute < 0.5) {
                 double tit = celula[i].flui.FracMassHidra(pchute, taux);
+                if(arq.flashCompleto==2){
+                	if(!isnan(tit))tit0=tit;
+                	else tit=tit0;
+                }
                 alfa = tit * rhol / (rhog - tit * rhog + tit * rhol);
             }
             if (derivaAnel == 0)
@@ -17067,6 +17116,11 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
     // neste caso, é a pressao a montante do choke-a pressao da ultima celula, calculada pela
     // marcha
     val = marchaProdPerm1(pchute);
+    if(indAP==201){
+    	int para;
+		para=0;
+    }
+    kontaMarcha++;
     buscaIni = 1;
     // a marcha pode dar problemas, ou a pressao em algum ponto deu acima da pressao estática de
     // de alguma IPR no meio do caminho, retorna 1e10,
@@ -17081,9 +17135,19 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             taux = arq.celp[i].textern;
             double rhol = 1000 + 0 * celula[i].flui.MasEspLiq(pchuteAux, taux);
             double rhog = celula[i].flui.MasEspGas(pchuteAux, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             double alfa = 0.;
             if (betaChute < 0.5) {
                 double tit = celula[i].flui.FracMassHidra(pchute, taux);
+                if(arq.flashCompleto==2){
+                	if(!isnan(tit))tit0=tit;
+                	else tit=tit0;
+                }
                 alfa = tit * rhol / (rhog - tit * rhog + tit * rhol);
                 alfa *= 0.5;
             }
@@ -17115,10 +17179,20 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             taux = arq.celp[i].textern;
             double rhol = celula[i].flui.MasEspLiq(pchuteAux, taux);
             double rhog = celula[i].flui.MasEspGas(pchuteAux, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             // neste caso, utiliza-se uma fracao de vazio alta para a hidrostática
             double alfa = 0.8;
             if (betaChute < 0.5) {
                 double tit = celula[i].flui.FracMassHidra(pchute, taux);
+                if(arq.flashCompleto==2){
+                	if(!isnan(tit))tit0=tit;
+                	else tit=tit0;
+                }
                 alfa = tit * rhol / (rhog - tit * rhog + tit * rhol);
                 if (alfa > 0.9999)
                     alfa = 0.9999;
@@ -17152,9 +17226,10 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
     int kontaiter = 0; // contador para o laco em que se tentara uma nova estimativa
     // em que ao menos os valores 1e10 ou 1e-10 nao seja retornados
     double pchuteAux0 = pchuteAux;
-    if ((val < -0.9e10 || val > 0.9e10) && kontaiter < 50) {
+    if ((val < -0.9e10 || val > 0.9e10) && kontaiter <= 50) {
         double valtemp;
         valtemp = marchaProdPerm1(pchuteAux); // marcha com pchuteAux
+        kontaMarcha++;
         ////////////////////////////////////////////////////////////////////////////////////////////////
         ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
         if(fabs(valtemp)<1e-15)return pchuteAux;
@@ -17169,9 +17244,10 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             else
                 return 1.1e10;
         }
-        while (valtemp > 0.9e10 && val > 0.9e10) { // estimativa de pressao de fundo ainda alta
+        while (valtemp > 0.9e10 && val > 0.9e10 && kontaiter <= 50) { // estimativa de pressao de fundo ainda alta
             pchuteAux *= 0.99;                     // reduzindo a estimativa
             valtemp = marchaProdPerm1(pchuteAux);
+            kontaMarcha++;
             ////////////////////////////////////////////////////////////////////////////////////////////////
             ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
             if(fabs(valtemp)<1e-15)return pchuteAux;
@@ -17211,6 +17287,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             if (arq.usaTabela == 1 && (arq.tabent.pmax - pchuteAux) < (*vg1dSP).localtiny)
                 pchuteAux = 0.9 * arq.tabent.pmax;
             valtemp = marchaProdPerm1(pchuteAux); // nova tentativa
+            kontaMarcha++;
             ////////////////////////////////////////////////////////////////////////////////////////////////
             ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
             if(fabs(valtemp)<1e-15)return pchuteAux;
@@ -17232,6 +17309,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     // maximo de 10 iteracoes
                     pchuteAux *= 1.001;
                     valtemp = marchaProdPerm1(pchuteAux);
+                    kontaMarcha++;
                     ////////////////////////////////////////////////////////////////////////////////////////////////
                     ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
                     if(fabs(valtemp)<1e-15)return pchuteAux;
@@ -17337,6 +17415,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
             pchuteAux = pchute;
         }
         val = marchaProdPerm1(pchute);
+        kontaMarcha++;
         ////////////////////////////////////////////////////////////////////////////////////////////////
         ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
         if(fabs(val)<1e-15)return pchute;
@@ -17408,6 +17487,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                 //(pressao abaixo de 0.5 no meio da marcha), neste caso, chutelim se torna este valor de
                 // pchute2, pois, com isto, ja se sabe que nao se pode ir abaixo de chutelim
                 val = marchaProdPerm1(pchute2);
+                kontaMarcha++;
                 ////////////////////////////////////////////////////////////////////////////////////////////////
                 ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
                 if(fabs(val)<1e-15)return pchute2;
@@ -17472,6 +17552,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     pchute2 = 0.5 * (pchute2 + pchuteAux); // valor intermediario entre a menor pressao
                     // que leva a val<0 e a pressao baixa demais
                     val = marchaProdPerm1(pchute2);
+                    kontaMarcha++;
                     ////////////////////////////////////////////////////////////////////////////////////////////////
                     ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
                     if(fabs(val)<1e-15)return pchute2;
@@ -17490,13 +17571,16 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                         chuteNeg = pchute2;
                     }
                     kontaiter++;
-                    if (kontaiter > 50 * 0.1 / arq.buscaFC) {
+                    if (kontaiter > 50 * 0.1 / arq.buscaFC ||
+                    		(kontaiter > 10 * 0.1 / arq.buscaFC && fabs(pchute2 - pchuteAux)/pchuteAux<1e-3)) {
                         if ((*vg1dSP).chaverede == 0) {
-                            if (arq.transiente == 0 && chute < 0 && arq.AP == 0)
+
+                            if (arq.transiente == 0 && chute < 0 && arq.AP == 0){
                                 if (kontaTenta < 0)
                                     logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION,
                                                "Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes",
-                                               "", "");
+                                          "", "");
+
                                 else {
                                     cout << "#################PERMANENTE FALHOU EM SUA CONVERGENCIA##############################" << endl;
                                     if ((*vg1dSP).iterRede > 0)
@@ -17504,6 +17588,8 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                                     else
                                         return 1.1e10;
                                 }
+                            }
+                            if(arq.AP != 0)return 1.1e10;
                         } else {
                             if ((*vg1dSP).iterRede > 0)
                                 return -1.1e10;
@@ -17545,6 +17631,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     limpres = 1;
                 }
                 val = marchaProdPerm1(pchute2);
+                kontaMarcha++;
                 ////////////////////////////////////////////////////////////////////////////////////////////////
                 ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
                 if(fabs(val)<1e-15)return pchute2;
@@ -17633,6 +17720,7 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     pchute2 = 0.5 * (pchute2 + pchuteAux); // valor intermediario entre a maior pressao
                     // que leva a val>0 e a pressao alta demais
                     val = marchaProdPerm1(pchute2);
+                    kontaMarcha++;
                     ////////////////////////////////////////////////////////////////////////////////////////////////
                     ///retorna valor da busca antes de iniciar o calculo de raiz, caso o chute já seja o valor correto
                     if(fabs(val)<1e-15)return pchute2;
@@ -17650,7 +17738,8 @@ double SProd::buscaProdPfundoPerm(double chute, int kontaTenta) {
                     if (val > 0 && val < 0.9e10)
                         chutePos = pchute2;
                     kontaiter++;
-                    if (kontaiter > 50 * 0.1 / arq.buscaFC) {
+                    if (kontaiter > 50 * 0.1 / arq.buscaFC ||
+                    		(kontaiter > 10 * 0.1 / arq.buscaFC && fabs(pchute2 - pchuteAux)/pchuteAux<1e-3)) {
                         if ((*vg1dSP).chaverede == 0) {
                             if (arq.transiente == 0 && chute < 0 && arq.AP == 0) {
                                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
@@ -17708,6 +17797,10 @@ double SProd::buscaProdPfundoPermRev(double chute) {
     double perdafric = 0.;
     double betaChute = 0.;
 
+	double rP0=900.;
+	double rG0=1.299;
+	double tit0=0.;
+
     if (chute < 0) {
 
         if (celula[0].acsr.tipo == 2 && fabs(celula[0].acsr.injl.QLiq) > 0.) {
@@ -17729,6 +17822,12 @@ double SProd::buscaProdPfundoPermRev(double chute) {
             double rC = celula[0].acsr.injl.fluidocol.MasEspFlu(pchute, taux);
             double rP = celula[0].acsr.injl.FluidoPro.MasEspLiq(pchute, taux);
             double rG = celula[0].acsr.injl.FluidoPro.MasEspGas(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rP))rP0=rP;
+            	else rP=rP0;
+            	if(!isnan(rG))rG0=rG;
+            	else rG=rG0;
+            }
             rmis = (1 - bet) * rP + bet * rC;
             double rlpA = celula[0].acsr.injl.FluidoPro.MasEspLiq(1., 15.);
             double rlcA = celula[0].acsr.injl.fluidocol.MasEspFlu(1.001, 15.);
@@ -17745,6 +17844,10 @@ double SProd::buscaProdPfundoPermRev(double chute) {
             massic = 1 * multiplicador * celula[0].acsr.injl.QLiq * (1. - celula[0].acsr.injl.bet) / 86400;
             // titulo do gas em relacao a misturaoleo+agua+gas
             double fracmasshidra = celula[0].acsr.injl.FluidoPro.FracMassHidra(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(fracmasshidra))tit0=fracmasshidra;
+            	else fracmasshidra=tit0;
+            }
             double massicP = (1. - fracmasshidra) * massic; // vazao massica de liquido produzido
             double massicG = fracmasshidra * massic;        // vazao massaica de gas
             /// estimativa grosseira da velocidade da mistura
@@ -17780,12 +17883,22 @@ double SProd::buscaProdPfundoPermRev(double chute) {
                 taux = arq.tmin;
             double rhol = celula[i].flui.MasEspLiq(pchute, taux);
             double rhog = celula[i].flui.MasEspGas(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             // se o sistema nao for um anel principal de GL
             // para a estimativa de pressao, se utilizara so a hidrostatica de liquido, o que dara um
             // chute inicial de pressao muito alta
             double alfa = 0.;
             if (betaChute < 0.5) {
                 double tit = celula[i].flui.FracMassHidra(pchute, taux);
+                if(arq.flashCompleto==2){
+                	if(!isnan(tit))tit0=tit;
+                	else tit=tit0;
+                }
                 alfa = tit * rhol / (rhog - tit * rhog + tit * rhol);
             }
             if (derivaAnel == 0)
@@ -17843,6 +17956,12 @@ double SProd::buscaProdPfundoPermRev(double chute) {
             taux = arq.celp[i].textern;
             double rhol = 1000 + 0 * celula[i].flui.MasEspLiq(pchuteAux, taux);
             double rhog = celula[i].flui.MasEspGas(pchuteAux, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             double alfa = 0.;
             if (derivaAnel == 0)
                 alfa = 1.;
@@ -17871,6 +17990,12 @@ double SProd::buscaProdPfundoPermRev(double chute) {
             taux = arq.celp[i].textern;
             double rhol = celula[i].flui.MasEspLiq(pchuteAux, taux);
             double rhog = celula[i].flui.MasEspGas(pchuteAux, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             // neste caso, utiliza-se uma fração de vazio alta para a hidrostática
             double alfa = 0.8;
             if (derivaAnel == 0)
@@ -18218,6 +18343,10 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
     double perdafric = 0.;
     double betaChute = 0.;
 
+	double rP0=900.;
+	double rG0=1.299;
+	double tit0=0.;
+
     if (chute < 0) {
         if (celula[0].acsr.tipo == 2 && fabs(celula[0].acsr.injl.QLiq) > 0.) {
             // este espaco faz uma estimativa de quanto deve ser a perda de carga media
@@ -18239,6 +18368,12 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
             double rC = celula[0].acsr.injl.fluidocol.MasEspFlu(pchute, taux);
             double rP = celula[0].acsr.injl.FluidoPro.MasEspLiq(pchute, taux);
             double rG = celula[0].acsr.injl.FluidoPro.MasEspGas(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rP))rP0=rP;
+            	else rP=rP0;
+            	if(!isnan(rG))rG0=rG;
+            	else rG=rG0;
+            }
             rmis = (1 - bet) * rP + bet * rC;
             double rlpA = celula[0].acsr.injl.FluidoPro.MasEspLiq(1., 15.);
             double rlcA = celula[0].acsr.injl.fluidocol.MasEspFlu(1.001, 15.);
@@ -18258,6 +18393,10 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                 massic = 1 * multiplicador * celula[0].acsr.injl.QLiq * (1. - celula[0].acsr.injl.bet) / 86400;
             // titulo do gas em relacao a misturaoleo+agua+gas
             double fracmasshidra = celula[0].acsr.injl.FluidoPro.FracMassHidra(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(fracmasshidra))tit0=fracmasshidra;
+            	else fracmasshidra=tit0;
+            }
             double massicP = (1. - fracmasshidra) * massic; // vazao massica de liquido produzido
             double massicG = fracmasshidra * massic;        // vazao massaica de gas
             /// estimativa grosseira da velocidade da mistura
@@ -18291,12 +18430,22 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                 taux = arq.tmin;
             double rhol = celula[i].flui.MasEspLiq(pchute, taux);
             double rhog = celula[i].flui.MasEspGas(pchute, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             // se o sistema nao for um anel principal de GL
             // para a estimativa de pressao, se utilizara so a hidrostatica de liquido, o que dara um
             // chute inicial de pressao muito alta
             double alfa = 0.;
             if (betaChute < 0.5) {
                 double tit = celula[i].flui.FracMassHidra(pchute, taux);
+                if(arq.flashCompleto==2){
+                	if(!isnan(tit))tit0=tit;
+                	else tit=tit0;
+                }
                 alfa = tit * rhol / (rhog - tit * rhog + tit * rhol);
             }
             if (derivaAnel == 0)
@@ -18354,6 +18503,12 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
             taux = arq.celp[i].textern;
             double rhol = 1000 + 0 * celula[i].flui.MasEspLiq(pchuteAux, taux);
             double rhog = celula[i].flui.MasEspGas(pchuteAux, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             double alfa = 0.;
             if (derivaAnel == 0)
                 alfa = 1.;
@@ -18380,6 +18535,12 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
             taux = arq.celp[i].textern;
             double rhol = celula[i].flui.MasEspLiq(pchuteAux, taux);
             double rhog = celula[i].flui.MasEspGas(pchuteAux, taux);
+            if(arq.flashCompleto==2){
+            	if(!isnan(rhol))rP0=rhol;
+            	else rhol=rP0;
+            	if(!isnan(rhog))rG0=rhog;
+            	else rhog=rG0;
+            }
             // neste caso, utiliza-se uma fração de vazio alta para a hidrostática
             double alfa = 0.8;
             if (derivaAnel == 0)
@@ -18529,7 +18690,8 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
         }
         kontaiter++;
     }
-    if (kontaiter > 50) {
+    if (kontaiter > 50  ||
+    		(kontaiter > 10  && fabs(pchute2 - pchuteAux)/pchuteAux<1e-3)) {
         if ((*vg1dSP).chaverede == 0) {
             if (arq.transiente == 0 && chute < 0 && arq.AP == 0)
                 NumError("Busca de valores iniciais para calculo de zero de funcao em buscaProdPfundoPerm atingiu maximo de iteracoes");
@@ -18651,7 +18813,8 @@ double SProd::buscaProdPfundoPerm2(double chute, int kontaTenta) {
                     if (val < 0 && val > -0.9e10)
                         chuteNeg = pchute2;
                     kontaiter++;
-                    if (kontaiter > 50) {
+                    if (kontaiter > 50  ||
+                    		(kontaiter > 10  && fabs(pchute2 - pchuteAux)/pchuteAux<1e-3)) {
                         if ((*vg1dSP).chaverede == 0) {
                             if (arq.transiente == 0 && chute < 0 && arq.AP == 0)
                                 NumError(
@@ -19150,6 +19313,10 @@ double SProd::marchaProdPresPres1(double mchute) {
     double alfini = 0.;
     double betini = 0.;
 
+    if(isnan(mchute)){
+    	return 1.1e10;
+    }
+
     if (celula[0].acsr.tipo == 1) {
         celula[0].temp = celula[0].acsr.injg.temp;
         if (arq.flashCompleto == 2) {
@@ -19325,6 +19492,10 @@ double SProd::marchaProdPresPres1Rev(double mchute) {
     double alfini = 0.;
     double betini = 0.;
     trocaTermicaLenta = 0.05;
+
+    if(isnan(mchute)){
+    	return 1.1e10;
+    }
 
     if (celula[0].acsr.tipo == 1) {
         celula[0].temp = celula[0].acsr.injg.temp;
@@ -19881,6 +20052,10 @@ double SProd::marchaProdPresPres2(double mchute) {
     double alfini = 0.;
     double betini = 0.;
 
+    if(isnan(mchute)){
+    	return 1.1e10;
+    }
+
     if (celula[0].acsr.tipo == 1) {
         celula[0].temp = celula[0].acsr.injg.temp;
         if (arq.flashCompleto == 2) {
@@ -20270,6 +20445,10 @@ double SProd::marchaProdPresPres3(double mchute) {
 
     double alfini = 0.;
     double betini = 0.;
+
+    if(isnan(mchute)){
+    	return 1.1e10;
+    }
 
     if (celula[0].acsr.tipo == 1) {
         celula[0].temp = celula[0].acsr.injg.temp;
@@ -25709,7 +25888,9 @@ void SProd::atualizaPeriPmonProd(int i) {
         celula[i - 1].acsr.multibcs.fluicol = celula[i - 1].fluicol;
         celula[i - 1].acsr.multibcs.marchaMultiBcs(celula[i - 1].QG, celula[i - 1].QL, celula[i].presaux, tmed, alf0, bet0);
         celula[i - 1].acsr.dpB = celula[i - 1].acsr.multibcs.dpB * 98066.52;
-        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potBT;
+        ////////////////////////////////////////////////////////////////////////////////////////////////
+        ///seguindo issue do Rigon
+        celula[i - 1].acsr.potB = celula[i - 1].acsr.multibcs.potB;
         celula[i - 1].acsr.potBT = celula[i - 1].acsr.multibcs.potBT;
         celula[i - 1].acsr.potTermo = celula[i - 1].acsr.multibcs.potTermo;
         celula[i - 1].acsr.potTermo += celula[i - 1].acsr.potBT * (1. - celula[i - 1].acsr.multibcs.eficM / 100.) * celula[i - 1].acsr.multibcs.fracTermMotorEfic;

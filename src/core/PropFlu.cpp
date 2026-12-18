@@ -4835,7 +4835,7 @@ double ProFlu::JTL(double pres,double temp) const{
 	double corrjtw=1;
 	if(Modeljtl==2)corrjtw=0;
 	if(flashCompleto!=1 || modelaAgua==1)jtw=(-1/(1000.*Denag)+corrjtw*(temp+273.15)*(3*1e-4)/(1000.*Denag));
-	else if(jtw>0.){
+	else if(BSW>0.){
 		double drhowdt=interpolaVarProd(pres, temp, DrhowDtF);
 		jtw=-1/(1000.*Denag)+(temp+273.15)*drhowdt/(1000.*Denag*1000*Denag);
 	}
