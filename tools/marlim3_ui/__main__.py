@@ -67,6 +67,9 @@ def open_request(window, models: list[str], batch: list[str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from . import diagnostics
+
+    clock = diagnostics.StartupClock()  # first: the log says how long each phase of the start took
     parser = argparse.ArgumentParser(prog="marlim3_ui", description="Marlim 3 desktop interface")
     parser.add_argument("models", nargs="*", metavar="model", help=".mr3 / .json models to open (one tab each)")
     parser.add_argument("--theme", choices=("system", "dark", "light"), help="override the saved theme")
@@ -76,12 +79,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="do not hand the files over to a running Marlim 3 (the two windows then share the "
                              "run history without coordination: do not run the same model in both)")
     parser.add_argument("--smoke-test", action="store_true",
-                        help="start, show the window, quit after a moment (exit code 0): checks a build")
+                        help="start, show the window, print the start-up times and quit after a moment (exit "
+                             "code 0): checks a build")
     args = parser.parse_args(argv)
     if args.smoke_test:  # no hand-over to a running app, no association offer, no restored session
         os.environ["MARLIM3_UI_NO_SINGLE_INSTANCE"] = os.environ["MARLIM3_UI_NO_ASSOCIATION"] = "1"
 
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import QApplication
 
     from .app import preferences as pref
@@ -96,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
 
     app = QApplication(sys.argv[:1])
     identity.apply(app)
+    clock.mark("qt")
 
     server = None
     if not (args.new_instance or os.environ.get("MARLIM3_UI_NO_SINGLE_INSTANCE")):
@@ -110,29 +115,35 @@ def main(argv: list[str] | None = None) -> int:
     ctx = install(AppContext())  # the composition root, on the GUI thread before any background work
     prefs = ctx.prefs  # migrated to the current version when the services start
     live.set_language(args.lang or prefs.get(pref.LANGUAGE))  # Qt's standard buttons too
+    clock.mark("services")
     from .ui.splash import Splash
 
     splash = Splash()  # before the heavy imports and the window: the start is seen at once (a smoke test too)
     splash.show()
+    splash.step(tr("splash.starting"))  # painted now
+    clock.mark("splash")
     theme_name = args.theme or prefs.get(pref.THEME)  # follows the system by default
     theme.apply(app, theme_name, prefs.get(pref.FONT_SIZE), prefs.get(pref.DENSITY), prefs.get(pref.HIGH_CONTRAST))
     ctx.services.ensure_local_engine()  # first start: the engine in <UI folder>/engine
+    clock.mark("theme")
     splash.step(tr("splash.window"))
     from .ui.main_window import MainWindow, windows
 
+    clock.mark("imports")  # the charts, numpy, the model tabs
     window = MainWindow(prefs)
     window.setAttribute(Qt.WA_DeleteOnClose)  # closing it while other windows stay open frees it
     window.show()
+    clock.mark("window")
     if prefs.get(pref.UPDATE_CHECK) and not args.smoke_test:
         _check_for_updates(ctx)
     if args.smoke_test:
-        from PySide6.QtCore import QTimer
-
         QTimer.singleShot(1500, app.quit)
     else:
-        window.restore_session(step=lambda n, total, name: splash.step(tr(
-            "splash.opening", name=name, n=n, total=total)))
+        restored = window.restore_session(step=lambda name: splash.step(tr("splash.opening", name=name)))
+        if restored:  # the model shown; the other tabs open theirs when first shown
+            clock.mark("model" if restored == 1 else f"model ({restored} tabs)")
     splash.finish(window)
+    QTimer.singleShot(0, lambda: _started(clock, args.smoke_test))  # when the event loop starts: the window is up
     autosave = None
     if not args.smoke_test:
         from .core.drafts import Drafts
@@ -143,11 +154,11 @@ def main(argv: list[str] | None = None) -> int:
         _offer_backup_removal(window, ctx.services.jobs)
         autosave = autosave_mod.Autosave(ctx.workspace, drafts, app)
     open_request(window, args.models, args.add_to_batch or [])
+    if args.models:  # before the event loop runs: part of the start
+        clock.mark(f"{len(args.models)} files" if len(args.models) > 1 else "1 file")
     if server is not None:
         server.on_request = lambda models, batch: open_request(_active_window(window), models, batch)
     if not os.environ.get("MARLIM3_UI_NO_ASSOCIATION"):
-        from PySide6.QtCore import QTimer
-
         from .ui import association
 
         QTimer.singleShot(800, lambda: association.offer_once(_active_window(window), prefs) if windows() else None)
@@ -160,10 +171,18 @@ def main(argv: list[str] | None = None) -> int:
         server.close()
     ctx.tasks.shutdown()
     logging.getLogger(LOGGER).info("exiting with code %s", code)
-    from . import diagnostics
-
     diagnostics.uninstall_hooks()
     return code
+
+
+def _started(clock, smoke_test: bool) -> None:
+    """The window is up and the event loop runs: the start-up times go to the log, and for a smoke test to the
+    console too (a build check prints them)."""
+    clock.mark("ready")
+    line = clock.summary()
+    logging.getLogger(LOGGER).info("%s", line)
+    if smoke_test:
+        print(line, flush=True)  # nothing happens when a windowed build has no console
 
 
 def _offer_backup_removal(window, jobs) -> None:

@@ -45,22 +45,30 @@ class FileTargets(_Window):
             if focus:
                 w.focus_tab(tab)
             return tab
-        tab = DocumentTab(self.prefs)
+        tab = self.load(p)
+        if tab is None:
+            return None
+        self._remember(tab.path)
+        self.add_tab(tab, focus=focus)
+        tab.messages.check_unreconciled()
+        return tab
+
+    def load(self, path: Path) -> DocumentTab | None:
+        """A tab with the model at ``path`` open, not in the window yet; ``None`` if it does not open (the
+        banner says why)."""
+        tab = DocumentTab(self.prefs, self.documents.tab_parent)  # built where it goes: added without moving
         errors: list[str] = []
 
         def collect(message: str) -> None:
             errors.append(message)
 
         tab.docs.error.connect(collect)
-        if not tab.open(p):
-            self.banner.show_message("error", "\n".join(errors) or str(p))
+        if not tab.open(path):
+            self.banner.show_message("error", "\n".join(errors) or str(path))
             tab.shutdown()
             tab.deleteLater()
             return None
         tab.docs.error.disconnect(collect)
-        self._remember(tab.path)
-        self.add_tab(tab, focus=focus)
-        tab.messages.check_unreconciled()
         return tab
 
     def new_window(self, path: str | Path | None = None) -> QMainWindow:

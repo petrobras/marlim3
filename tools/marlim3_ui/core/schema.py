@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -16,12 +17,19 @@ from . import jsonpointer as jp
 from .jsondoc import Issue
 from .presentation import format_cell
 
-try:  # jsonschema is a declared dependency, but help must work without it
-    from jsonschema import Draft7Validator
-except ImportError:  # pragma: no cover - exercised only in broken installs
-    Draft7Validator = None  # type: ignore[assignment, misc, unused-ignore]
-
 _MISSING = object()
+
+
+def _draft7() -> Any:
+    """``jsonschema``'s draft-07 validator class, imported when a model is first validated rather than at the
+    start, before the splash screen (with what it imports, a twentieth of a second, most of a second on a
+    first start on Windows). ``None`` without the package: a declared dependency, but help must work without it."""
+    try:
+        from jsonschema import Draft7Validator
+    except ImportError:  # pragma: no cover - exercised only in broken installs
+        return None
+    return Draft7Validator
+
 
 # Keys whose schema unit is not the unit the engine reads: the gas-lift valve's calibration is read in
 # kgf/cm2 (gauge, shown as any pressure) and in °C (SisProd.cpp), while the schema says psi and degF.
@@ -59,7 +67,6 @@ class SchemaIndex:
     def __init__(self, schema: dict[str, Any], source: Path | None = None):
         self.schema = schema
         self.source = source
-        self._validator = Draft7Validator(schema) if Draft7Validator else None
         self._sub_validators: dict[int, Any] = {}
 
     @classmethod
@@ -120,6 +127,12 @@ class SchemaIndex:
 
     # ---- validation
 
+    @cached_property
+    def _validator(self) -> Any:
+        """The whole-document validator, built when first used."""
+        validator = _draft7()
+        return validator(self.schema) if validator is not None else None
+
     @property
     def can_validate(self) -> bool:
         return self._validator is not None
@@ -151,14 +164,13 @@ class SchemaIndex:
 
     def validate_at(self, pointer: str, value: Any) -> list[str]:
         """Messages for ``value`` against the subschema at ``pointer`` (empty when unknown)."""
-        if not Draft7Validator:
-            return []
-        sub = self.subschema(pointer)
+        draft7 = _draft7()
+        sub = self.subschema(pointer) if draft7 is not None else None
         if sub is None:
             return []
         validator = self._sub_validators.get(id(sub))
         if validator is None:
-            validator = Draft7Validator(sub)
+            validator = draft7(sub)
             self._sub_validators[id(sub)] = validator
         return sorted(
             f"{jp.display(jp.join(list(jp.split(pointer)) + list(e.absolute_path)))}: {e.message}"

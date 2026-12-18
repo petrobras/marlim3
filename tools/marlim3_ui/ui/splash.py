@@ -3,13 +3,17 @@
 It is shown before the heavy modules are imported (charts, the model tabs), so it appears at once even on a
 slow disk; ``step`` names what is being done (opening the models of the last session), and ``finish`` hides it
 once the window and the first model are on screen. It paints itself: the theme is not applied yet.
+
+Qt's splash screen (6.12) waits up to a second when it is shown, for its window to appear; Qt makes the window
+appear only after that wait, so the wait always ran its full second. ``Splash`` skips it: ``show()`` returns at
+once and the first ``step`` paints the screen.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QEvent, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPixmap
-from PySide6.QtWidgets import QSplashScreen
+from PySide6.QtWidgets import QSplashScreen, QWidget
 
 from ..core.i18n import tr
 from .design.tokens import LIGHT_TOKENS
@@ -77,11 +81,18 @@ class Splash(QSplashScreen):
     def __init__(self) -> None:
         super().__init__(_pixmap(), Qt.WindowType.WindowStaysOnTopHint)
         self.setObjectName("splash")
-        self.step(tr("splash.starting"))
+        self.showMessage(tr("splash.starting"))
 
     def step(self, text: str) -> None:
         self.showMessage(text)
         QGuiApplication.processEvents()  # painted now: the next step blocks the event loop
+
+    def event(self, e: QEvent) -> bool:
+        if e.type() == QEvent.Type.Show:
+            # Not QSplashScreen's: it waits up to 1 s here for the window to be mapped, which Qt does only after
+            # this event, so the wait always ran out and every start took a second longer.
+            return QWidget.event(self, e)
+        return super().event(e)
 
     def drawContents(self, painter: QPainter) -> None:  # noqa: N802 - Qt API
         painter.setPen(QColor(T.muted))

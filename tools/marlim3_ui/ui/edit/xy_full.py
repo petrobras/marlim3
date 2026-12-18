@@ -162,10 +162,10 @@ class FullXYView(Retranslatable, Themed, QWidget):
         self.xy.body_layout.insertWidget(0, bar)
         self.bar = bar
         self.ambient = AmbientChart(controller)
-        self.split = PaneSplitter(Qt.Orientation.Vertical)
+        self.split = PaneSplitter(Qt.Orientation.Vertical, self)  # in place before the panes (see DocumentTab)
+        lay.addWidget(self.split, 1)
         self.split.add_pane("xy", self.xy, 3)
         self.split.add_pane("ambient", self.ambient, 2)
-        lay.addWidget(self.split, 1)
         for w in (self.prod_cb, self.serv_cb, self.mirror_cb, self.cells_cb, self.equal_cb, self.trends_btn):
             w.toggled.connect(self._changed)  # check boxes and the ⋯ menu's checkable actions alike
         for w in (self.projection, self.color):

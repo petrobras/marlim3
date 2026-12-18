@@ -490,10 +490,13 @@ class APPage(Retranslatable, QWidget):
         lay.addWidget(self.split, 1)
         self._filling = False
         docs.changed.connect(WhenShown(self, self.refresh))  # hidden: on the next show (switching stays fast)
-        docs.activeChanged.connect(WhenShown(self, self._model_changed))
+        model_later = WhenShown(self, self._model_changed)
+        docs.activeChanged.connect(model_later)
         self._fill_list()
         self.retranslate()
         self.list.setCurrentRow(0)
+        if docs.has_document:  # built after the model opened (when Parametrização/VFP is first shown): its AP file on show
+            model_later()
 
     # ---- the model
 

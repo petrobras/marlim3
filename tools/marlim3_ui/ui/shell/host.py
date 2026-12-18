@@ -1,7 +1,7 @@
 """The ``MainWindow`` its mixins see, for the type checker: at run time ``Window`` is ``object``.
 
 The mixins (``CommandTargets`` and its parts,
-``TabHost``, ``WindowRules``) use the window's widgets and services; declaring them
+``TabHost``, ``WindowRules``, ``PageHost``) use the window's widgets and services; declaring them
 here lets mypy check the mixins without importing ``MainWindow`` (which imports them).
 """
 
@@ -23,9 +23,7 @@ if TYPE_CHECKING:
         documents: Any
         runs: Any
         banner: Any
-        preferences: Any
         simulation: Any
-        results: Any
         recent_files: Any
         current_tab: Any
         add_tab: Any
@@ -54,5 +52,16 @@ if TYPE_CHECKING:
         focus_tab: Any
         show_results: Any
         open_path: Any
+        load: Any
+        # built when first used (PageHost)
+        built_page: Any
+        activity: Any
+        case_strip: Any
+
+        @property
+        def results(self) -> Any: ...
+
+        @property
+        def preferences(self) -> Any: ...
 else:
     Window = object

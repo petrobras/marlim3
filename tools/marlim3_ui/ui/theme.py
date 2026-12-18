@@ -26,6 +26,10 @@ is only for decorative lines and ``disabled`` only for disabled items.
 A styled combo box or spin box loses the arrows Qt draws, so ``apply()``
 writes themed chevrons (SVG) to the user's cache folder and the stylesheet
 points at them.
+
+``apply()`` replaces the application stylesheet by clearing it first: Qt's own
+replacement restyles each widget once per ancestor, which made a theme, font
+or density change take seconds with models open.
 """
 
 from __future__ import annotations
@@ -591,6 +595,11 @@ def apply(app: QApplication, name: str = SYSTEM, font_size=None, density=None,
         st.app_style = AppStyle()
         app.setStyle(st.app_style)  # the application owns it from here on
     app.setPalette(_palette(st.current))
+    if app.styleSheet():
+        # Cleared first. Qt replaces an application stylesheet by restyling every widget and then each one's
+        # children again, so a widget is restyled once per ancestor: a theme change took seconds with models
+        # open. Clearing it and setting the new one are one pass each, and the result is the same.
+        app.setStyleSheet("")
     app.setStyleSheet(_stylesheet(st.current, _arrows(st.current)))
     refresh_tabular_figures()
     return st.current

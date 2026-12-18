@@ -11,10 +11,10 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QEventLoop
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from ...app import preferences as pref
@@ -66,26 +66,36 @@ class WindowRules(Window):
             paths = self.workspace.session_paths()
         self.prefs.set(pref.SESSION_FILES, paths)
 
-    def restore_session(self, step: Callable[[int, int, str], None] | None = None) -> int:
-        """Reopen the tabs of the previous session. Returns how many opened.
+    def restore_session(self, step: Callable[[str], None] | None = None) -> int:
+        """Reopen the tabs of the previous session. Returns how many.
 
-        ``step(n, total, name)`` is told before each model opens (the splash screen names it); the window
-        is repainted between models, without taking input meanwhile."""
+        Only the model shown, the last one, opens now: the others are tabs that open theirs the first time
+        they are shown or used (``PendingTab``), so the start does not wait for models nobody looked at
+        (a fifth of a second or more each). ``step(name)`` is told before the model opens (the splash screen
+        names it); the log has the time it took."""
         if not self.restore_enabled():
             return 0
-        paths = [p for p in self.prefs.get(pref.SESSION_FILES) if Path(p).is_file()]
-        opened = 0
-        for n, p in enumerate(paths, 1):
+        paths = [Path(p) for p in self.prefs.get(pref.SESSION_FILES) if Path(p).is_file()]
+        shown = None
+        while paths and shown is None:  # the last model, or the one before if it no longer opens
+            path = paths.pop()
             if step is not None:
-                step(n, len(paths), Path(p).name)
-            if self.open_path(p, focus=False) is not None:
-                opened += 1
-            if step is not None:
-                QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
-        if opened:
-            self.documents.setCurrentIndex(self.documents.count() - 1)
-            self.show_page("models")
-        return opened
+                step(path.name)
+            started = time.perf_counter()
+            shown = self.open_path(path, focus=False)
+            if shown is not None:
+                log.info("session: %s opened in %.2f s", path.name, time.perf_counter() - started)
+        if shown is None:
+            return 0
+        index = self.documents.indexOf(shown)
+        if index < 0:  # it was open in another window already: the others go after this window's tabs
+            index = self.documents.count()
+        for n, path in enumerate(paths):  # before it, in their order
+            self.documents.add_pending(path, index + n)
+        self.documents.setCurrentWidget(shown)
+        self.show_page("models")
+        self._update_actions()
+        return len(paths) + 1
 
     def quit_all(self) -> None:
         self.save_session()
@@ -100,8 +110,7 @@ class WindowRules(Window):
         ``True`` when closing may go on."""
         if not self._confirm_unsaved_tabs():
             return False
-        generator = getattr(self, "generator", None)
-        ap_page = getattr(generator, "ap", None)
+        ap_page = getattr(self.built_page("generator"), "ap", None)  # never shown: no AP file to ask about
         return ap_page is None or ap_page.maybe_close()
 
     def _confirm_unsaved_tabs(self) -> bool:

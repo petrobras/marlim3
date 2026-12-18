@@ -15,9 +15,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
+from PySide6.QtCore import QEvent, QObject  # noqa: E402
 from PySide6.QtGui import QColor  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QSpinBox, QStyle  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication, QCheckBox, QComboBox, QLabel, QSpinBox, QStyle, QVBoxLayout, QWidget)
 
 from marlim3_ui.ui import style, theme  # noqa: E402
 from marlim3_ui.ui.design import tokens as design  # noqa: E402
@@ -79,6 +81,43 @@ def test_switching_themes_keeps_the_style_working(app):
     for name in (theme.LIGHT, theme.DARK, theme.LIGHT):
         assert theme.apply(app, name) is theme.tokens_for(name)
         assert app.style().pixelMetric(QStyle.PM_IndicatorWidth) == theme.indicator_px()
+
+
+class _StyleChanges(QObject):
+    """Counts the StyleChange events of the widgets it watches, by object name."""
+
+    def __init__(self, *widgets: QWidget) -> None:
+        super().__init__()
+        self.counts = dict.fromkeys((w.objectName() for w in widgets), 0)
+        for w in widgets:
+            w.installEventFilter(self)
+
+    def eventFilter(self, obj, event):  # noqa: N802 - Qt API
+        if event.type() == QEvent.Type.StyleChange:
+            self.counts[obj.objectName()] += 1
+        return False
+
+
+def test_a_theme_change_restyles_each_widget_a_fixed_number_of_times(app, qtbot):
+    """Replacing an application stylesheet, Qt restyles a widget once per ancestor (a theme change took seconds
+    with models open); apply() clears it first, and a deep widget is restyled as often as a shallow one."""
+    root = QWidget()
+    parent = root
+    for _ in range(12):
+        child = QWidget()
+        QVBoxLayout(parent).addWidget(child)
+        parent = child
+    deep, shallow = QLabel("deep"), QLabel("shallow")
+    deep.setObjectName("deep")
+    shallow.setObjectName("shallow")
+    QVBoxLayout(parent).addWidget(deep)
+    root.layout().addWidget(shallow)
+    qtbot.addWidget(root)
+    root.show()
+    changes = _StyleChanges(deep, shallow)
+    theme.apply(app, theme.LIGHT)
+    assert changes.counts["deep"] == changes.counts["shallow"] <= 3, changes.counts  # 14 and 2 before
+    assert deep.palette().color(deep.foregroundRole()).name() == theme.tokens_for(theme.LIGHT).text
 
 
 def test_indicator_colours_by_state(app):

@@ -952,7 +952,7 @@
   "sim.tab.batch": "Batch",
   "sim.tab.logs": "Logs",
   "sim.tab.single": "Simulate",
-  "splash.opening": "Opening {name} ({n} of {total})…",
+  "splash.opening": "Opening {name}…",
   "splash.starting": "Starting…",
   "splash.window": "Building the window…",
   "start.addResults": "Add results folder…",

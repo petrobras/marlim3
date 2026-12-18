@@ -22,7 +22,7 @@ class CaseStrip(DocumentTabBar):
         self.setMovable(False)  # the order is Modelos'
         self.setDrawBase(False)
         self.setIconSize(QSize(8, 8))
-        self.closeRequested.connect(lambda i: window.close_tab(window.documents.tab(i)))
+        self.closeRequested.connect(lambda i: window.close_tab(window.documents.entry(i)))
         self.menuRequested.connect(window._tab_menu)
         self._syncing = False
         docs = window.documents

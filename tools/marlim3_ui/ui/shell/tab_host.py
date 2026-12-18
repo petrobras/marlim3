@@ -2,6 +2,8 @@
 
 ``TabHost`` is a mixin of ``MainWindow`` (it uses the window's ``documents``, ``docs``,
 ``bottom``, ``commands`` and update methods); it keeps the tab rules out of the window module.
+A tab of the restored session still waiting for its model (``PendingTab``) opens it the first time
+it is shown or used (``opened``); closing it opens nothing.
 """
 
 from __future__ import annotations
@@ -12,7 +14,9 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QMainWindow, QMenu
 
 from ...app import preferences as pref
+from ..busy import busy
 from ..document_tab import DocumentTab
+from ..document_tabs import PendingTab
 from ..run_controller import RunController
 from .host import Window
 
@@ -35,7 +39,8 @@ class TabHost(Window):
         self.models.setCurrentIndex(1 if tab else 0)
         self._update_all()
 
-    def add_tab(self, tab: DocumentTab, focus: bool = True) -> None:
+    def add_tab(self, tab: DocumentTab, focus: bool = True, instead: PendingTab | None = None) -> None:
+        """``tab`` at the end of the tab strip, or in the place of ``instead``."""
         conns = [
             (tab.titleChanged, lambda t=tab: self._tab_title_changed(t)),
             (tab.remember, self._remember),
@@ -50,12 +55,31 @@ class TabHost(Window):
             sig.connect(slot)
         self._connections[tab] = conns
         tab.runs.set_engine(self.engine_id)
-        index = self.documents.addTab(tab, "")
+        index = self.documents.addTab(tab, "") if instead is None else self.documents.replace(instead, tab)
         self.documents.refresh_title(tab)
         if focus:
             self.documents.setCurrentIndex(index)
             self.show_page("models")
         self._update_actions()
+
+    def opened(self, entry: DocumentTab | PendingTab) -> DocumentTab | None:
+        """The model of a tab: ``entry`` itself, or for a tab of the restored session, its model opened now in
+        its place. ``None`` if it no longer opens: the banner says why and the tab goes."""
+        if isinstance(entry, DocumentTab):
+            return entry
+        with busy():
+            tab = self.load(entry.path)
+        if tab is None:
+            if self.documents.currentWidget() is entry and self.documents.indexOf(self._last_tab) >= 0:
+                self.documents.setCurrentWidget(self._last_tab)  # back to the tab shown before
+            self.documents.removeTab(self.documents.indexOf(entry))
+            entry.deleteLater()
+            self._update_actions()
+            return None
+        self._remember(tab.path)
+        self.add_tab(tab, focus=False, instead=entry)
+        tab.messages.check_unreconciled()
+        return tab
 
     def _take(self, tab: DocumentTab) -> None:
         """Remove ``tab`` from this window without destroying it."""
@@ -108,15 +132,21 @@ class TabHost(Window):
             self.set_bottom_visible(True)
             self.bottom.show_problems()
 
-    def focus_tab(self, tab: DocumentTab) -> None:
+    def focus_tab(self, tab: DocumentTab | PendingTab) -> None:
         self.documents.setCurrentWidget(tab)
         self.show_page("models")
         self.raise_()
         self.activateWindow()
 
-    def close_tab(self, tab: DocumentTab | None, ask: bool = True) -> bool:
+    def close_tab(self, tab: DocumentTab | PendingTab | None, ask: bool = True) -> bool:
         if tab is None:
             return False
+        if isinstance(tab, PendingTab):  # never opened: nothing to save or to stop
+            self.workspace.remember_closed(str(tab.path))
+            self.documents.removeTab(self.documents.indexOf(tab))
+            tab.deleteLater()
+            self._update_actions()
+            return True
         if ask and not tab.maybe_close():
             return False
         if tab.path is not None:
@@ -132,13 +162,16 @@ class TabHost(Window):
         self.close_tab(self.current_tab())
 
     def close_others(self, keep: DocumentTab) -> None:
-        for t in [t for t in self.documents.all_tabs() if t is not keep]:
+        self.documents.setCurrentWidget(keep)  # no tab about to close is shown (and opened) meanwhile
+        for t in [t for t in self.documents.entries() if t is not keep]:
             if not self.close_tab(t):
                 return
 
     def close_right(self, of: DocumentTab) -> None:
         index = self.documents.indexOf(of)
-        for t in self.documents.all_tabs()[index + 1:]:
+        if self.documents.currentIndex() > index:
+            self.documents.setCurrentWidget(of)  # no tab about to close is shown (and opened) meanwhile
+        for t in self.documents.entries()[index + 1:]:
             if not self.close_tab(t):
                 return
 
@@ -178,7 +211,8 @@ class TabHost(Window):
             menu.exec(pos)
 
     def build_tab_menu(self, index: int) -> QMenu | None:
-        tab = self.documents.tab(index)
+        entry = self.documents.entry(index)
+        tab = self.opened(entry) if entry is not None else None  # its commands act on the model
         if tab is None:
             return None
         return self.commands.build_tab_menu(self, self.state(tab), tab)

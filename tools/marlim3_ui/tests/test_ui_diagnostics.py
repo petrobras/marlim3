@@ -1,4 +1,4 @@
-"""Logging and the hooks for unhandled errors (no Qt).
+"""Logging, the hooks for unhandled errors and the start-up clock (no Qt).
 
 Run: ``uv run pytest tests/test_ui_diagnostics.py``
 """
@@ -10,6 +10,7 @@ import logging.handlers
 import sys
 import tempfile
 import threading
+import time
 import types
 
 import pytest
@@ -194,3 +195,32 @@ def test_diagnostic_info_lists_versions_and_the_log_file(logs):
     for name in ("Marlim 3 UI:", "Marlim 3 tools:", "Python:", "OS:", "Engines: 3.10.3 (native)"):
         assert name in text
     assert f"Log file: {logs}" in text
+
+
+@pytest.mark.skipif(sys.platform not in ("linux", "win32"), reason="asked of Windows and Linux only")
+def test_the_process_age_is_the_time_since_the_process_started():
+    age = diagnostics.process_age()
+    assert age is not None and age >= 0.0
+    time.sleep(0.05)
+    assert diagnostics.process_age() >= age
+
+
+def test_the_startup_clock_gives_the_time_each_phase_ended(monkeypatch):
+    monkeypatch.setattr(diagnostics, "process_age", lambda: 0.25)
+    clock = diagnostics.StartupClock()
+    assert clock.from_launch and clock.marks == [("python", 0.25)]
+    qt = clock.mark("qt")
+    ready = clock.mark("ready")
+    assert 0.25 <= qt <= ready < 1.0
+    assert clock.summary() == f"start-up: ready in {ready:.2f} s (python 0.25, qt {qt:.2f}; seconds since the launch)"
+
+
+@pytest.mark.parametrize("age", [None, -1.0, 3600.0], ids=["unknown", "negative", "an-old-process"])
+def test_without_a_launch_time_the_startup_clock_counts_from_its_creation(monkeypatch, age):
+    monkeypatch.setattr(diagnostics, "process_age", lambda: age)
+    clock = diagnostics.StartupClock()
+    assert not clock.from_launch and clock.marks == []
+    assert clock.summary() == "start-up: nothing timed"
+    ready = clock.mark("ready")
+    assert 0.0 <= ready < 1.0
+    assert clock.summary() == f"start-up: ready in {ready:.2f} s (seconds since the start of main())"

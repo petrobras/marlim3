@@ -1,10 +1,15 @@
-"""Tab strip of open models: movable, closable, detachable, with a context menu and the view switcher."""
+"""Tab strip of open models: movable, closable, detachable, with a context menu and the view switcher.
+
+A tab of the restored session holds only its file's name (``PendingTab``) until it is first shown or used:
+then the window opens the model in its place (``DocumentTabWidget.pendingShown``)."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QMouseEvent
-from PySide6.QtWidgets import QHBoxLayout, QTabBar, QTabWidget, QToolButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QTabBar, QTabWidget, QToolButton, QWidget
 from shiboken6 import isValid
 
 from ..core.i18n import tr
@@ -84,6 +89,19 @@ class DocumentTabBar(QTabBar):
         super().mouseMoveEvent(e)
 
 
+class PendingTab(QWidget):
+    """A model of the restored session that has not been shown or used yet: a tab with the file's name and
+    nothing built. A start with several models opens only the one shown (each takes a fifth of a second or
+    more); the window opens this one in its place the first time it is shown or used."""
+
+    def __init__(self, path: Path):
+        super().__init__()
+        self.path = path
+
+    def title(self) -> str:
+        return self.path.name
+
+
 class DocumentTabWidget(QTabWidget):
     """The open models as tabs; beside them, the current tab's view switcher (its ``view_bar``).
 
@@ -92,6 +110,7 @@ class DocumentTabWidget(QTabWidget):
     """
 
     tabsChanged = Signal()  # a tab came, went, moved or changed its title or unsaved mark
+    pendingShown = Signal(object)  # a PendingTab became current: the window opens its model in its place
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -106,7 +125,17 @@ class DocumentTabWidget(QTabWidget):
         self._corner_lay.setContentsMargins(0, 0, 0, 0)
         self._shown: DocumentTab | None = None
         self.setCornerWidget(self.corner, Qt.Corner.TopRightCorner)
-        self.currentChanged.connect(lambda _i: self._show_view_bar(self.current()))
+        self.currentChanged.connect(self._current_changed)  # the first to hear of it
+        # Qt's own page stack, where the tabs live: a tab built in it is added without moving (Qt styles a
+        # filled widget again, all of it, when it moves into another parent)
+        self.tab_parent = self.findChild(QStackedWidget, "qt_tabwidget_stackedwidget",
+                                         Qt.FindChildOption.FindDirectChildrenOnly)
+
+    def _current_changed(self, index: int) -> None:
+        pending = self.widget(index)
+        if isinstance(pending, PendingTab):
+            self.pendingShown.emit(pending)  # opened in its place now: whoever hears of the change sees the model
+        self._show_view_bar(self.current())
 
     def _show_view_bar(self, tab: DocumentTab | None) -> None:
         old = self._shown
@@ -155,7 +184,37 @@ class DocumentTabWidget(QTabWidget):
         return w if isinstance(w, DocumentTab) else None
 
     def all_tabs(self) -> list[DocumentTab]:
+        """The open models (not the tabs of the restored session still waiting: see ``entries``)."""
         return [t for t in (self.tab(i) for i in range(self.count())) if t is not None]
+
+    def entry(self, index: int) -> DocumentTab | PendingTab | None:
+        w = self.widget(index)
+        return w if isinstance(w, (DocumentTab, PendingTab)) else None
+
+    def entries(self) -> list[DocumentTab | PendingTab]:
+        """Every tab in order, models open or waiting to be (``PendingTab``)."""
+        return [e for e in (self.entry(i) for i in range(self.count())) if e is not None]
+
+    def add_pending(self, path: Path, index: int = -1) -> PendingTab:
+        """A tab for the model at ``path``, opened when first shown or used; at ``index`` (default: the end)."""
+        pending = PendingTab(path)
+        index = self.insertTab(index, pending, pending.title())
+        self.setTabToolTip(index, str(path))
+        return pending
+
+    def replace(self, pending: PendingTab, tab: DocumentTab) -> int:
+        """``tab`` in the place of ``pending`` (current if it was), with no change signal: for whoever listens,
+        the tab is the same one. Returns its index."""
+        index = self.indexOf(pending)
+        shown = index == self.currentIndex()
+        blocked = self.blockSignals(True)
+        self.insertTab(index, tab, "")
+        if shown:
+            self.setCurrentIndex(index)
+        self.removeTab(index + 1)
+        self.blockSignals(blocked)
+        pending.deleteLater()
+        return index
 
     def current(self) -> DocumentTab | None:
         w = self.currentWidget()

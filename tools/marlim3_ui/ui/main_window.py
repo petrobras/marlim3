@@ -17,9 +17,9 @@ whole window read the current tab through ``ActiveDocument``.
 
 The window is assembled here; its behaviour lives in ``ui/shell/``: ``TabHost`` (tabs and
 panels), ``CommandTargets`` (what the commands run), ``WindowRules`` (session, closing,
-drops, app-wide messages), plus the widgets (command bar, status items, palette, start page,
-activity bar). What spans windows (recent files, the session's paths, the tab that shows a
-file) is ``app/workspace.py``.
+drops, app-wide messages), ``PageHost`` (the pages, most built when first used), plus the
+widgets (command bar, status items, palette, start page, activity bar). What spans windows
+(recent files, the session's paths, the tab that shows a file) is ``app/workspace.py``.
 """
 
 from __future__ import annotations
@@ -39,30 +39,25 @@ from ..core.i18n import tr
 from ..resources import app_icon_path
 from .active_document import ActiveDocument
 from .bottom_panel import BottomPanel
-from .busy import busy
 from .command_actions import CommandActions
 from .components.toast import Toast
 from .document_tab import DocumentTab
 from .document_tabs import DocumentTabWidget
 from .live import Retranslatable, Themed
 from . import unit_prefs
-from .results_page import ResultsPage
 from .run_controller import RunController
-from .settings_page import PreferencesDialog
 from .shell.activity_bar import ActivityBar
 from .shell.command_bar import CommandBar
 from .shell.command_targets import CommandTargets
 from .shell.file_menus import fill_demos, fill_recent
 from .shell.drop_overlay import DropOverlay
+from .shell.pages import PageHost
 from .shell.start_page import StartPage
 from .shell.status_bar import StatusItems
 from .shell.tab_host import TabHost
 from .shell.window_rules import WindowRules
 from .simulation_page import SimulationPage
-from .generator_window import GeneratorWindow
-from .library_page import LibraryPage
 from .shell.case_strip import CaseStrip
-from .tools_page import ToolsPage
 from .widgets import Banner, BannerSlot, connect_while
 
 MIN_WIDTH, MIN_HEIGHT = 1024, 640
@@ -74,7 +69,7 @@ def windows() -> list[MainWindow]:
     return context().workspace.windows
 
 
-class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, QMainWindow):
+class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, PageHost, QMainWindow):
     def __init__(self, prefs: Preferences | QSettings | None = None):
         super().__init__()
         self.prefs = Preferences.of(prefs) if prefs is not None else services().prefs
@@ -130,24 +125,15 @@ class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, Q
         self.workspace.add_window(self)
 
     def _build_pages(self) -> QSplitter:
-        """The pages (Modelos: start page or tabs; Simulação; Resultados; Ferramentas) over the bottom panel."""
+        """The pages (Modelos: start page or tabs; Simulação; Resultados; Gerador; Biblioteca; Ferramentas) over the
+        bottom panel. Modelos and Simulação are built now, the others when first used (``shell/pages.py``)."""
         self.documents = DocumentTabWidget()
         self.start = StartPage(self)
         self.models = QStackedWidget()
         self.models.addWidget(self.start)
         self.models.addWidget(self.documents)
         self.simulation = SimulationPage(self.docs, self)
-        self._results: ResultsPage | None = None  # Caso atual and Múltiplos resultados: built when first used
-        self.generator = GeneratorWindow(self.docs, self)  # Casos and AP / VFP
-        self.library = LibraryPage(self.docs, self)  # profiles applied to models (Temperatura, Velocidade)
-        self.tools = ToolsPage(self.docs, self)
-        self.preferences = PreferencesDialog(self.docs, self)
-        self.settings_page = self.preferences.page
-        self.pages = QStackedWidget()
-        self._page_widgets = {"models": self.models, "simulation": self.simulation, "results": QWidget(),
-                              "generator": self.generator, "library": self.library, "tools": self.tools}
-        for w in self._page_widgets.values():
-            self.pages.addWidget(w)
+        self._init_pages({"models": self.models, "simulation": self.simulation})
         self.bottom = BottomPanel(self)
         self.bottom.closed.connect(lambda: self.set_bottom_visible(False))
         self.bottom.setMinimumHeight(90)
@@ -177,8 +163,9 @@ class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, Q
         self.docs.changed.connect(self._update_status_bar)  # after the Problemas list refreshed
         self.docs.selectionChanged.connect(lambda *_: self.command_bar.update_crumb())
         self.docs.pathChanged.connect(self.command_bar.update_crumb)
+        self.documents.pendingShown.connect(self.opened)
         self.documents.currentChanged.connect(self._current_changed)
-        self.documents.bar.closeRequested.connect(lambda i: self.close_tab(self.documents.tab(i)))
+        self.documents.bar.closeRequested.connect(lambda i: self.close_tab(self.documents.entry(i)))
         self.documents.bar.detachRequested.connect(self._detach_index)
         self.documents.bar.menuRequested.connect(self._tab_menu)
         self.workspace.recentChanged.connect(self.start.refresh)
@@ -199,41 +186,6 @@ class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, Q
         h = min(DEFAULT_SIZE[1], int(area.height() * 0.9))
         self.resize(w, h)
         self.move(area.x() + (area.width() - w) // 2, area.y() + (area.height() - h) // 2)
-
-    # ---- pages
-
-    @property
-    def results(self) -> ResultsPage:
-        """Resultados, built the first time it is shown or used: its charts are most of the window's
-        start-up time, and many sessions never open it."""
-        if self._results is None:
-            placeholder = self._page_widgets["results"]
-            shown = self.pages.currentWidget() is placeholder
-            with busy():
-                self._results = ResultsPage(self.docs, self)
-            self.pages.insertWidget(self.pages.indexOf(placeholder), self._results)
-            self._page_widgets["results"] = self._results
-            self.pages.removeWidget(placeholder)
-            placeholder.deleteLater()
-            if shown:
-                self.pages.setCurrentWidget(self._results)
-        return self._results
-
-    def show_page(self, name: str) -> None:
-        if name == "settings":
-            self.open_preferences()
-            return
-        self.docs.flush()
-        if name == "results":
-            self.results  # noqa: B018 - built on first use
-        self.pages.setCurrentWidget(self._page_widgets[name])
-        self.activity.buttons[name].setChecked(True)
-        if hasattr(self, "case_strip"):
-            self.case_strip.update_visible()
-
-    def current_page(self) -> str:
-        w = self.pages.currentWidget()
-        return next(n for n, p in self._page_widgets.items() if p is w)
 
     # ---- recent files (``Workspace`` keeps them; every window's start page follows)
 
@@ -283,7 +235,8 @@ class MainWindow(Retranslatable, Themed, CommandTargets, TabHost, WindowRules, Q
 
     def apply_theme(self) -> None:
         self._update_actions()  # the theme choice in the menu
-        self.settings_page.appearance.fill()  # the menu and Preferências show the same choice
+        if self._preferences is not None:  # the menu and Preferências show the same choice (it reads it when built)
+            self._preferences.page.appearance.fill()
         self.bottom.problems.refresh()
         self._update_toolbar()
 

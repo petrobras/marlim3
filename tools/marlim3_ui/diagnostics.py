@@ -11,6 +11,9 @@
   or any other, and passes ``(summary, details)`` to ``report`` (the UI shows
   them in a dialog). Unraisable exceptions (raised in ``__del__`` or by the
   garbage collector) are only logged.
+* ``StartupClock`` times the start of the interface, from the launch of the
+  process where the system tells it (``process_age``): one log line when the
+  window is ready, with the time each phase ended.
 
 Modules log through ``logging.getLogger(__name__)``: every logger of the
 package is a child of ``marlim3_ui``, the one configured here.
@@ -26,6 +29,7 @@ import platform
 import sys
 import tempfile
 import threading
+import time
 import traceback
 from pathlib import Path
 from collections.abc import Callable
@@ -37,6 +41,7 @@ FALLBACK_FOLDER = "marlim3-ui-logs"  # in the temporary folder
 MAX_BYTES = 2 * 1024 * 1024
 BACKUPS = 4
 FORMAT = "%(asctime)s %(levelname)-8s [%(threadName)s] %(name)s: %(message)s"
+MAX_START_AGE = 600.0  # seconds: an older process was not just launched (the clock then counts from its creation)
 
 Report = Callable[[str, str], None]  # (summary, details)
 
@@ -205,3 +210,68 @@ def diagnostic_info(extra: dict[str, str] | None = None) -> str:
     path = log_file()
     rows["Log file"] = str(path) if path else "-"
     return "\n".join(f"{k}: {v}" for k, v in rows.items())
+
+
+def process_age() -> float | None:
+    """Seconds since the system started this process (before Python loaded), or ``None`` where that cannot be
+    read (only Windows and Linux are asked)."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+            kernel32.GetProcessTimes.restype = wintypes.BOOL
+            times = [wintypes.FILETIME() for _ in range(4)]  # creation, exit, kernel and user time
+            if not kernel32.GetProcessTimes(kernel32.GetCurrentProcess(), *(ctypes.byref(t) for t in times)):
+                return None
+            created = (times[0].dwHighDateTime << 32 | times[0].dwLowDateTime) / 1e7  # seconds since 1601 (UTC)
+            return time.time() - (created - 11_644_473_600)  # 1601 to 1970
+        if sys.platform.startswith("linux"):
+            with open("/proc/self/stat", encoding="ascii") as f:
+                fields = f.read().rpartition(")")[2].split()  # after the command name, which may hold spaces
+            with open("/proc/uptime", encoding="ascii") as f:
+                uptime = float(f.read().split()[0])
+            return uptime - int(fields[19]) / os.sysconf("SC_CLK_TCK")  # field 22, the start in ticks after boot
+    except (OSError, ValueError, AttributeError, IndexError):
+        pass
+    return None
+
+
+class StartupClock:
+    """The start of the interface: ``mark(name)`` when each phase ends, ``summary()`` for the log.
+
+    Times count from the launch of the process where the system tells it: the first mark, ``python``, is
+    then the time the process took to reach the clock (the interpreter and the imports before it).
+    Elsewhere they count from the creation of the clock, the first thing ``main()`` does.
+    """
+
+    def __init__(self) -> None:
+        age = process_age()
+        now = time.perf_counter()
+        if age is None or not 0.0 <= age < MAX_START_AGE:
+            age = None  # unknown, or not a process that was just launched
+        self.from_launch = age is not None
+        self.origin = now - (age or 0.0)
+        self.marks: list[tuple[str, float]] = [("python", age)] if age is not None else []
+
+    def elapsed(self) -> float:
+        return time.perf_counter() - self.origin
+
+    def mark(self, name: str) -> float:
+        """Ends the phase ``name``; returns its time."""
+        t = self.elapsed()
+        self.marks.append((name, t))
+        return t
+
+    def summary(self) -> str:
+        """``start-up: ready in 2.31 s (python 0.20, qt 0.45, …; seconds since the launch)``: the last mark,
+        then the time each phase before it ended."""
+        if not self.marks:
+            return "start-up: nothing timed"
+        *phases, (last, total) = self.marks
+        since = "the launch" if self.from_launch else "the start of main()"
+        times = ", ".join(f"{name} {t:.2f}" for name, t in phases)
+        return f"start-up: {last} in {total:.2f} s ({times}{'; ' if times else ''}seconds since {since})"

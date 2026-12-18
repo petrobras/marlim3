@@ -561,6 +561,21 @@ class LazyRefresh:
             self.refresh()
 
 
+def swap_in(stack: QStackedWidget, index: int, widget: QWidget) -> None:
+    """Put ``widget``, built on first use, in the place of the placeholder at ``index`` in ``stack`` (shown if
+    it was). No ``currentChanged``: for whoever listens, the page or view shown is the same one."""
+    placeholder = stack.widget(index)
+    shown = stack.currentIndex() == index
+    blocked = stack.blockSignals(True)
+    stack.insertWidget(index, widget)
+    if shown:
+        stack.setCurrentIndex(index)
+    if placeholder is not None:
+        stack.removeWidget(placeholder)
+        placeholder.deleteLater()
+    stack.blockSignals(blocked)
+
+
 # ---------------------------------------------------------------- collapsible panes
 
 QWIDGETSIZE_MAX = (1 << 24) - 1

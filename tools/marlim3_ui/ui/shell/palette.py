@@ -35,7 +35,7 @@ def entries(window) -> list[model.Entry]:
     current = window.current_tab()
     open_paths = set()
     for w in windows():
-        for t in w.documents.all_tabs():
+        for t in w.documents.entries():  # the restored tabs not opened yet too
             if t.path is not None:
                 open_paths.add(str(t.path))
             if t is not current:

@@ -230,6 +230,21 @@ def test_new_schema_violation_blocks_write_but_old_one_does_not():
     assert doc.value == {"n": 2, "m": -5}
 
 
+def test_jsonschema_is_imported_when_a_model_is_first_validated():
+    """Not before the splash screen (the start imports the editing core): with what it imports, it takes a
+    twentieth of a second, most of a second on a first start on Windows."""
+    import subprocess
+
+    code = ("import sys\n"
+            "from marlim3_ui.core import editing, schema\n"
+            "index = schema.for_language('pt')\n"
+            "assert 'jsonschema' not in sys.modules, 'imported before a model is validated'\n"
+            "assert index.can_validate == ('jsonschema' in sys.modules)\n")
+    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[2]))
+    done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+
+
 # ---------------------------------------------------------------- editing blocks and rows
 
 

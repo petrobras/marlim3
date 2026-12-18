@@ -26,10 +26,13 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton  # noqa: E4
 from marlim3_ui.app import preferences as pref  # noqa: E402
 from marlim3_ui.app.context import AppContext, install  # noqa: E402
 from marlim3_ui.core import results_service as rs  # noqa: E402
+from marlim3_ui.core.i18n import tr  # noqa: E402
 from marlim3_ui.core.jobs import Job  # noqa: E402
 from marlim3_ui.ui import theme  # noqa: E402
 from marlim3_ui.ui.main_window import MainWindow, windows  # noqa: E402
-from marlim3_ui.ui.results_page import ResultsWorkspace, case_run, workspace_panes  # noqa: E402
+from marlim3_ui.ui.results_page import (  # noqa: E402
+    VIEW_KEYS, ResultsWorkspace, built_view, case_run, workspace_panes,
+)
 from marlim3_ui.ui.services import Services, services  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
@@ -212,6 +215,31 @@ def test_both_pages_are_panes_with_the_timeline_and_a_view_switch(window, model,
     assert current.timeline.canvas.cursor_time is None  # the instant mark belongs to Perfis
 
 
+def test_multiplos_resultados_and_each_view_are_built_when_first_shown(window, model, qtbot):
+    """Resultados opens with Caso atual alone; a tab builds a view the first time it shows cases in it."""
+    page = window.results
+    current = page.current
+    assert not isinstance(page.workspaces.widget(1), ResultsWorkspace)  # Múltiplos resultados: not yet
+    assert page.workspaces.count() == 2 and page.workspaces.tabToolTip(1) == tr("results.ws.foldersTip")
+    assert not any(built_view(current, key) for key, _text in VIEW_KEYS)  # no model, no cases: no view
+    window.open_path(model)
+    window.show_page("results")
+    qtbot.waitUntil(lambda: current.views.currentWidget() is current.tabs, timeout=5000)
+    assert [key for key, _text in VIEW_KEYS if built_view(current, key)] == ["trends"]  # the view shown
+    assert current.tabs.currentWidget() is current.trends and current.tabs.count() == len(VIEW_KEYS)
+    page.view_switch.buttons["profiles"].click()
+    assert [key for key, _text in VIEW_KEYS if built_view(current, key)] == ["trends", "profiles"]
+    assert current.tabs.currentWidget() is current.profiles and current.tabs.indexOf(current.profiles) == 1
+    qtbot.waitUntil(lambda: bool(current.profiles.times), timeout=5000)  # read once built
+    page.workspaces.setCurrentIndex(1)  # chosen: built in its tab's place
+    folders = page.ws
+    assert isinstance(folders, ResultsWorkspace) and page.workspaces.widget(1) is folders is page.folders
+    assert page.workspaces.count() == 2 and page.workspaces.tabToolTip(1) == tr("results.ws.foldersTip")
+    assert page.view_switch.value() == "trends" and built_view(folders, "trends") is None  # empty: no view
+    folders.add_folders([model.parent / model.stem])
+    assert built_view(folders, "trends") is not None and built_view(folders, "profiles") is None
+
+
 def test_tendencias_keeps_different_variables_per_position(window, model, qtbot):
     case = model.parent / model.stem
     (case / "TENDP-2.dat").write_text(
@@ -344,7 +372,6 @@ def test_the_open_models_are_on_every_page_but_ferramentas(window, model, qtbot)
 
 
 def test_a_failed_run_leads_to_its_log(window, model, qtbot, monkeypatch):
-    from marlim3_ui.core.i18n import tr
     from marlim3_ui.ui.shell import run_menu
 
     tab = window.open_path(model)
@@ -587,8 +614,6 @@ def test_pt_profiles_draw_pressure_against_temperature_with_a_hydrate_curve_and_
 
 
 def main_window_tr(key: str, **kw) -> str:
-    from marlim3_ui.core.i18n import tr
-
     return tr(key, **kw)
 
 

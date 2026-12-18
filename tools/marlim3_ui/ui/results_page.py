@@ -42,7 +42,7 @@ from .edit.timeline import StaticModel, TimelineBar, with_timeline
 from ..core.jobs import Job
 from .widgets import (
     ElidingComboBox, PaneSplitter, PaneRef, Panel, PanesButton, alive, connect_while, context_menu, icon_button,
-    remember_panes,
+    remember_panes, swap_in,
 )
 
 LINES = ("production", "service")
@@ -262,6 +262,49 @@ VIEW_KEYS = (("trends", "results.tab.trends"), ("profiles", "results.tab.profile
              ("parametric", "results.tab.parametric"), ("parametric-profiles", "results.tab.parametricProfiles"))
 
 
+class _View:
+    """A view of the workspace, built the first time it is shown or used: ``ws.profiles`` builds Perfis."""
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self.key = name.replace("_", "-")  # parametric_profiles: "parametric-profiles"
+
+    def __get__(self, ws, owner=None):  # noqa: ANN001 - a ResultsWorkspace
+        return self if ws is None else view_of(ws, self.key)
+
+
+def view_of(ws: ResultsWorkspace, key: str) -> QWidget:
+    """The view ``key`` of ``ws`` (``VIEW_KEYS``), built now in its placeholder's place if never used before."""
+    view = built_view(ws, key)
+    if view is None:
+        view = ws.__dict__[key.replace("-", "_")] = _make_view(key, ws)
+        swap_in(ws.tabs, view_index(key), view)
+    return view
+
+
+def built_view(ws: ResultsWorkspace, key: str) -> QWidget | None:
+    """The view ``key`` of ``ws`` if it was built; nothing is built to answer."""
+    return ws.__dict__.get(key.replace("-", "_"))
+
+
+def view_index(key: str) -> int:
+    return next(i for i, (k, _text) in enumerate(VIEW_KEYS) if k == key)
+
+
+def _make_view(key: str, ws: ResultsWorkspace) -> QWidget:
+    if key == "trends":
+        return TrendsView(ws)
+    if key == "profiles":
+        return ProfilesView(ws)
+    if key == "summary":
+        return SummaryResultsView(ws)
+    from .results_parametric import ParametricView  # they build on _ChartTab, below
+    from .results_parametric_profiles import ParametricProfilesView
+    from .results_pt import PTProfilesView
+
+    kind = {"pt": PTProfilesView, "parametric": ParametricView}.get(key, ParametricProfilesView)
+    return kind(ws)
+
+
 class ResultsWorkspace(Retranslatable, Themed, QWidget):
     """One Resultados tab: the timeline, Pastas / casos and the charts, in panes like a model tab.
 
@@ -272,6 +315,12 @@ class ResultsWorkspace(Retranslatable, Themed, QWidget):
     """
 
     viewChanged = Signal(str)
+    trends = _View()  # Tendências
+    profiles = _View()  # Perfis
+    pt = _View()  # Perfis pT
+    summary = _View()  # Resumo permanente
+    parametric = _View()  # Análise paramétrica
+    parametric_profiles = _View()  # Perfis paramétricos
 
     def __init__(self, docs, window, linked: bool = False, parent: QWidget | None = None):
         super().__init__(parent)
@@ -335,19 +384,9 @@ class ResultsWorkspace(Retranslatable, Themed, QWidget):
             for widget in importing:
                 widget.hide()
 
-        self.tabs = QStackedWidget()  # Tendências · Perfis · Resumo, switched from the page's tab strip
-        self.trends = TrendsView(self)
-        self.profiles = ProfilesView(self)
-        self.summary = SummaryResultsView(self)
-        from .results_parametric import ParametricView  # they build on _ChartTab, below
-        from .results_parametric_profiles import ParametricProfilesView
-        from .results_pt import PTProfilesView
-
-        self.pt = PTProfilesView(self)
-        self.parametric = ParametricView(self)
-        self.parametric_profiles = ParametricProfilesView(self)
-        for view in (self.trends, self.profiles, self.pt, self.summary, self.parametric, self.parametric_profiles):
-            self.tabs.addWidget(view)
+        self.tabs = QStackedWidget()  # the views (VIEW_KEYS), switched from the page's tab strip
+        for _key in VIEW_KEYS:  # each built the first time it is shown with cases, or used (``view_of``)
+            self.tabs.addWidget(QWidget())
         self.tabs.currentChanged.connect(self._view_changed)
         self.empty = ResultsEmpty(self._import_folders, self._import_files)
         self.empty.foldersChosen.connect(self.add_folders)
@@ -410,19 +449,14 @@ class ResultsWorkspace(Retranslatable, Themed, QWidget):
     # ---- the views (Tendências · Perfis · Perfis pT · Resumo · Análise paramétrica · Perfis paramétricos)
 
     def show_view(self, key: str) -> None:
-        view = {"trends": self.trends, "profiles": self.profiles, "pt": self.pt, "summary": self.summary,
-                "parametric": self.parametric, "parametric-profiles": self.parametric_profiles}.get(key)
-        if view is not None and self.tabs.currentWidget() is not view:
-            self.tabs.setCurrentWidget(view)
+        if key in dict(VIEW_KEYS) and self.current_view() != key:
+            self.tabs.setCurrentIndex(view_index(key))
 
     def current_view(self) -> str:
-        w = self.tabs.currentWidget()
-        return {id(self.profiles): "profiles", id(self.pt): "pt", id(self.summary): "summary",
-                id(self.parametric): "parametric",
-                id(self.parametric_profiles): "parametric-profiles"}.get(id(w), "trends")
+        return VIEW_KEYS[max(0, self.tabs.currentIndex())][0]
 
     def _view_changed(self, _i: int) -> None:
-        if self.tabs.currentWidget() not in (self.profiles, self.pt):
+        if self.current_view() not in ("profiles", "pt"):
             self.timeline.canvas.set_cursor(None)  # the instant mark belongs to Perfis and Perfis pT
         self.update_views()
         self.viewChanged.emit(self.current_view())
@@ -581,9 +615,11 @@ class ResultsWorkspace(Retranslatable, Themed, QWidget):
         self._render_cases()
 
     def update_views(self) -> None:
-        w = self.tabs.currentWidget()
-        if w is not None and hasattr(w, "reload"):
-            w.reload()
+        """The view shown reads the cases again; one never shown is built when there are cases to show."""
+        key = self.current_view()
+        view = view_of(self, key) if self.views.currentWidget() is self.tabs else built_view(self, key)
+        if view is not None and hasattr(view, "reload"):
+            view.reload()
 
     def case_name(self, case: rs.CaseFolder) -> str:
         return rs.case_names(self.results.cases).get(rs.case_key(case), case.path.name)
@@ -661,12 +697,13 @@ def _tool_state(ws: ResultsWorkspace) -> None:
 
 def workspace_panes(ws: ResultsWorkspace) -> list[PaneRef]:
     """What ▥ offers in a Resultados tab: the timeline, Pastas / casos and the panes of the view shown."""
-    view = ws.tabs.currentWidget()
-    if isinstance(view, SummaryResultsView):  # steady state: no chart, no chart options
-        return [(ws.top, "timeline"), (ws.split, "cases")] + (
-            [(view.stack, "details")] if ws.views.currentWidget() is ws.tabs else [])
     out: list[PaneRef] = [(ws.top, "timeline"), (ws.split, "cases")]
-    if isinstance(view, _ChartTab) and ws.views.currentWidget() is ws.tabs:
+    if ws.views.currentWidget() is not ws.tabs:  # no cases: no view shown
+        return out
+    view = view_of(ws, ws.current_view())
+    if isinstance(view, SummaryResultsView):  # steady state: no chart, no chart options
+        return out + [(view.stack, "details")]
+    if isinstance(view, _ChartTab):
         out += [(view.stack, k) for k in view.stack.panes]
         side = view.panes if view.panes is not None else view.split
         out += [(side, k) for k in side.panes]
@@ -842,19 +879,22 @@ class ResultsPage(Retranslatable, QWidget):
     """Resultados: two tabs with the same panes. **Caso atual** follows the model open in Modelos
     (Pastas / casos hidden at first); **Múltiplos resultados** takes folders and files to compare cases.
     Beside the tabs: Tendências · Perfis · Resumo, Atualizar, Atualizar automaticamente (for a run still
-    writing) and ▥, for the tab shown."""
+    writing) and ▥, for the tab shown.
+
+    Múltiplos resultados is built the first time it is chosen or used (``folders``), and each view of a tab
+    the first time it shows cases (``view_of``): most sessions open few of them."""
 
     def __init__(self, docs, window, parent: QWidget | None = None):
         super().__init__(parent)
+        self.docs, self.window_ = docs, window
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 8, 12, 12)
         lay.setSpacing(6)
         self.current = ResultsWorkspace(docs, window, linked=True)
-        self.folders = ResultsWorkspace(docs, window, linked=False)
         self.workspaces = QTabWidget()
         self.workspaces.setDocumentMode(True)
         self.workspaces.addTab(self.current, icons.icon("results"), tr("results.ws.current"))
-        self.workspaces.addTab(self.folders, icons.icon("multi"), tr("results.ws.folders"))
+        self.workspaces.addTab(QWidget(), icons.icon("multi"), tr("results.ws.folders"))  # until ``folders``
         self.view_switch = SegmentedControl([(k, tr(t)) for k, t in VIEW_KEYS], "trends",
                                             accessible=tr("results.views"), foldable=True)
         self.view_switch.changed.connect(lambda key: self.ws.show_view(key))
@@ -873,8 +913,7 @@ class ResultsPage(Retranslatable, QWidget):
             cl.addWidget(w)
         self.workspaces.setCornerWidget(corner, Qt.Corner.TopRightCorner)
         self.workspaces.currentChanged.connect(self._tab_changed)
-        for ws in (self.current, self.folders):
-            ws.viewChanged.connect(self._view_shown)
+        self.current.viewChanged.connect(self._view_shown)
         lay.addWidget(self.workspaces, 1)
         self.live.set_enabled(self.auto.isChecked())
         self.retranslate()
@@ -885,7 +924,29 @@ class ResultsPage(Retranslatable, QWidget):
         w = self.workspaces.currentWidget()
         return w if isinstance(w, ResultsWorkspace) else self.current
 
-    def _tab_changed(self, _i: int) -> None:
+    @property
+    def folders(self) -> ResultsWorkspace:
+        """Múltiplos resultados, built the first time it is chosen or used, in its placeholder tab's place."""
+        placeholder = self.workspaces.widget(1)
+        if isinstance(placeholder, ResultsWorkspace):
+            return placeholder
+        ws = ResultsWorkspace(self.docs, self.window_, linked=False)
+        ws.viewChanged.connect(self._view_shown)
+        shown = self.workspaces.currentIndex() == 1
+        blocked = self.workspaces.blockSignals(True)  # the tab shown is the same one
+        self.workspaces.insertTab(1, ws, icons.icon("multi"), tr("results.ws.folders"))
+        self.workspaces.setTabToolTip(1, tr("results.ws.foldersTip"))
+        if shown:
+            self.workspaces.setCurrentIndex(1)
+        self.workspaces.removeTab(2)
+        self.workspaces.blockSignals(blocked)
+        if placeholder is not None:
+            placeholder.deleteLater()
+        return ws
+
+    def _tab_changed(self, i: int) -> None:
+        if i == 1:
+            self.folders  # noqa: B018 - built the first time it is chosen
         self.view_switch.set_value(self.ws.current_view())
         self.live.signature = None  # other folders: compared from now on
         if self.auto.isChecked():

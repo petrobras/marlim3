@@ -1,10 +1,10 @@
 name: Desktop UI portable
 
-# Portable builds of the desktop interface, Windows and Linux: the PyInstaller folder, a smoke start, and an
-# archive of the folder to unpack and run (no installer): a zip on Windows, a tar.gz on Linux (built on
-# Ubuntu 22.04, so its glibc 2.35 or newer runs it). The executable is signed when a code-signing certificate is
-# configured (repository secrets WINDOWS_CERT_PFX, base64 of a .pfx, and WINDOWS_CERT_PASSWORD); without
-# them it is unsigned (Windows SmartScreen asks once: More info, Run anyway) and the run says so.
+# Portable builds of the desktop interface, Windows and Linux: the PyInstaller folder, a smoke start (which shows
+# the start-up times), and an archive of the folder to unpack and run (no installer): a zip on Windows, a tar.gz on
+# Linux (built on Ubuntu 22.04, so its glibc 2.35 or newer runs it). The executable is signed when a code-signing
+# certificate is configured (repository secrets WINDOWS_CERT_PFX, base64 of a .pfx, and WINDOWS_CERT_PASSWORD);
+# without them it is unsigned (Windows SmartScreen asks once: More info, Run anyway) and the run says so.
 # The interface is its own uv project (tools/marlim3_ui/pyproject.toml, which holds its version) and is
 # released under ui-v<version> tags, which build it; so do pull requests that change its packaging, and manual
 # runs (any branch, one or both platforms). No schedule and nothing on engine changes: the engine files it ships
@@ -89,6 +89,14 @@ jobs:
         run: |
           $p = Start-Process -FilePath dist\Marlim3-UI\Marlim3-UI.exe -ArgumentList "--smoke-test" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The bundled app exited with code $($p.ExitCode)" }
+
+      - name: Start-up times
+        run: |
+          # The windowed app has no console: its log has the line the smoke test prints elsewhere (shown only).
+          $log = @("$env:APPDATA\Marlim3\Marlim 3\logs\marlim3-ui.log", "$env:TEMP\marlim3-ui-logs\marlim3-ui.log") |
+            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if ($log) { Select-String -LiteralPath $log -Pattern "start-up:" | ForEach-Object { $_.Line } }
+          else { "No log found" }
 
       - name: Prepare signing
         if: env.HAS_CERT == 'true'

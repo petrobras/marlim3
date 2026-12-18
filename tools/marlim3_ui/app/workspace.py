@@ -95,17 +95,20 @@ class Workspace(QObject):
         self.recentChanged.emit()
 
     def session_paths(self, windows: list[Any] | None = None) -> list[str]:
-        """The files open in ``windows`` (default: every window), to reopen next time."""
+        """The files open in ``windows`` (default: every window), to reopen next time: every tab, the ones of
+        the restored session not opened yet too."""
         return [str(t.path) for w in (self.windows if windows is None else windows)
-                for t in w.documents.all_tabs() if t.path is not None and str(t.path) not in self.forgotten]
+                for t in w.documents.entries() if t.path is not None and str(t.path) not in self.forgotten]
 
     def find_tab(self, path: Path | str) -> tuple[Any, Any] | None:
-        """The window and tab that already show ``path``, in any window."""
+        """The window and tab that already show ``path``, in any window (a tab of the restored session not
+        opened yet opens its model now)."""
         key = path_key(Path(path))
         for w in self.windows:
-            for t in w.documents.all_tabs():
+            for t in w.documents.entries():
                 if t.path is not None and path_key(Path(t.path)) == key:
-                    return w, t
+                    tab = w.opened(t)
+                    return (w, tab) if tab is not None else None
         return None
 
     # ---- documents

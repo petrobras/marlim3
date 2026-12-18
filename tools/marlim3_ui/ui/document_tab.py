@@ -60,7 +60,7 @@ from .run_controller import RunController
 from .tree_actions import build_menu
 from .components.segmented import SegmentedControl
 from .overview.responsive import TramoLayout
-from .widgets import Banner, BannerSlot, LazyRefresh, PaneSplitter
+from .widgets import Banner, BannerSlot, LazyRefresh, PaneSplitter, swap_in
 
 DEFAULT_VIEW = "overview"
 WORKBENCH_VIEWS = ("overview", "table")  # views that show Árvore, Edição and Ajuda Contextual
@@ -74,16 +74,6 @@ class OverviewView(Retranslatable, QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
-        self.full = FullXYView(docs)
-        self.xy = self.full.xy
-        self.slot = _Slot()
-        self.split = QSplitter(Qt.Orientation.Horizontal)
-        self.split.setHandleWidth(6)
-        self.split.addWidget(self.full)
-        self.split.addWidget(self.slot)
-        self.split.setCollapsible(1, False)  # the XY column can be dragged closed; the workbench cannot
-        self.split.setStretchFactor(0, 1)
-        self.split.setStretchFactor(1, 1)
         # narrow windows: the two columns as tabs
         self.columns = SegmentedControl((("plot", tr("tramo.plot")), ("model", tr("tramo.model"))), "plot",
                                         accessible=tr("tramo.columns"))
@@ -92,8 +82,18 @@ class OverviewView(Retranslatable, QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
-        row.addWidget(self.split, 1)
         lay.addLayout(row, 1)
+        self.split = QSplitter(Qt.Orientation.Horizontal, self)  # in place before the columns (see DocumentTab)
+        self.split.setHandleWidth(6)
+        row.addWidget(self.split, 1)
+        self.full = FullXYView(docs, self.split)  # built in the splitter (a widget made in one joins it)
+        self.xy = self.full.xy
+        self.slot = _Slot(self.split)
+        self.split.addWidget(self.full)
+        self.split.addWidget(self.slot)
+        self.split.setCollapsible(1, False)  # the XY column can be dragged closed; the workbench cannot
+        self.split.setStretchFactor(0, 1)
+        self.split.setStretchFactor(1, 1)
 
     def retranslate(self) -> None:
         self.full.split.refresh_labels()
@@ -173,35 +173,36 @@ def built_part(tab, name: str):  # noqa: ANN001, ANN201 - a DocumentTab; the par
 
 
 def _build_parts(tab, name: str) -> tuple[dict, dict]:  # noqa: ANN001 - a DocumentTab
-    """The attributes of view ``name`` and its splitters (remembered sizes)."""
-    docs, open_table = tab.docs, tab.open_table
+    """The attributes of view ``name`` and its splitters (remembered sizes). Each view is built in the view
+    stack it goes into (see ``DocumentTab``: a filled widget moved into another parent is styled again)."""
+    docs, open_table, views = tab.docs, tab.open_table, tab.views
     if name == "steady":
-        steady = SteadyView(docs)  # Tramo's XY moves into it while it is shown
+        steady = SteadyView(docs, views)  # Tramo's XY moves into it while it is shown
         return {"steady": steady}, {"steady": steady.split}
     if name == "ducts":
-        ducts = DuctsView(docs, open_table)  # Tramo's XY moves into it while it is shown
+        ducts = DuctsView(docs, open_table, views)  # Tramo's XY moves into it while it is shown
         return {"ducts": ducts}, {"ducts": ducts.split}
     if name == "output":
-        output = OutputView(docs)  # Saída: profiles and trends
+        output = OutputView(docs, views)  # Saída: profiles and trends
         return {"output": output, "output_split": output.split}, {"output": output.split}
     if name == "transients":
-        transients = TransientsView(docs, open_table)  # Transientes: inputs over time
+        transients = TransientsView(docs, open_table, views)  # Transientes: inputs over time
         return {"transients": transients, "transients_split": transients.split}, {"transients": transients.split}
     if name == "fluids":
-        fluids = FluidsView(docs, open_table)
+        fluids = FluidsView(docs, open_table, views)
         return ({"fluids": fluids, "fluids_main": fluids.main, "fluids_split": fluids.split},
                 {"fluids_main": fluids.main, "fluids_split": fluids.split})
     if name == "summary":
-        return {"summary": SummaryView(docs, open_table)}, {}
+        return {"summary": SummaryView(docs, open_table, views)}, {}
     if name == "sections":
-        return {"sections": SectionsView(docs, open_table)}, {}
-    text = TextView(docs)  # Texto: an Árvore of its own beside the text, for navigation
-    text.reveal_in_tree = lambda ptr: docs.select(ptr, reveal=True)
-    text.edit.cursorPositionChanged.connect(tab.textCursorMoved)
+        return {"sections": SectionsView(docs, open_table, views)}, {}
+    split = PaneSplitter(Qt.Orientation.Horizontal, views)  # Texto: an Árvore of its own beside the text
     tree = _tree(tab)
-    split = PaneSplitter(Qt.Orientation.Horizontal)
     tree.revealing.connect(lambda: split.set_collapsed("tree", False))
     split.add_pane("tree", tree, 0)
+    text = TextView(docs, split)  # built in the splitter, after the Árvore (a widget made in one joins it)
+    text.reveal_in_tree = lambda ptr: docs.select(ptr, reveal=True)
+    text.edit.cursorPositionChanged.connect(tab.textCursorMoved)
     split.addWidget(text)
     split.setStretchFactor(1, 1)
     return {"text": text, "text_tree": tree, "text_split": split}, {"text": split}
@@ -214,11 +215,7 @@ def build_view(tab, name: str) -> None:  # noqa: ANN001 - a DocumentTab
         return
     parts, splitters = _build_parts(tab, name)
     tab.__dict__.update(parts)
-    index = VIEWS.index(name)
-    placeholder = tab.views.widget(index)
-    tab.views.insertWidget(index, tab.view(name))
-    tab.views.removeWidget(placeholder)
-    placeholder.deleteLater()
+    swap_in(tab.views, VIEWS.index(name), tab.view(name))
     for key, sp in splitters.items():
         tab.memory.add(key, sp)
     view = parts[name]
@@ -257,16 +254,43 @@ class DocumentTab(Retranslatable, Themed, QWidget):
         self.panels_btn, self.panels_menu = self.view_bar.panels_btn, self.view_bar.panels_menu
         self.more_btn, self.more_menu = self.view_bar.more_btn, self.view_bar.more_menu
 
+        # Each container is in its place before it is filled: Qt styles a filled widget again, all of it, each
+        # time it moves into another parent (the application's style sheet), and building the parts first and
+        # then putting each into the next one up restyled most of the tab five times over.
+        body = QWidget(self)
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(12, 0, 12, 12)
+        lay.addWidget(body, 1)
         # the timeline: a pane the whole width of the tab, above every view (and the banner)
         self.timeline = TimelineBar(self.docs, self.runs)
         rest = QWidget()
         rl = QVBoxLayout(rest)
         rl.setContentsMargins(0, 0, 0, 0)
         rl.setSpacing(0)
+        self.top = with_timeline(self.timeline, rest, body)
+        bl.addWidget(self.top)
         self.banner = Banner()
         rl.addWidget(BannerSlot(self.banner, (0, 8, 0, 0)))
+        self.views = QStackedWidget(rest)
+        rl.addWidget(self.views, 1)
 
-        # Workbench: Árvore | Edição over Ajuda Contextual (Visão Geral and Tabela)
+        # Views
+        self.overview = OverviewView(self.docs, self.runs, self, self.views)
+        self.xy = self.overview.full
+        # double click: a duct opens in Dutos; equipment is edited beside the plot (elsewhere: in Tabela)
+        self.overview.xy.open_table = lambda p: open_xy_item(self, p)
+        self.overview.xy.menu_open_table = self.open_table
+        self.overview.xy.menu_goto_text = self.goto_text
+        self.table_view = _Slot()
+        self.overview_sizes: list[int] = []
+
+        # Workbench: Árvore | Edição over Ajuda Contextual (Visão Geral and Tabela), built in Tramo's slot
+        self.work = PaneSplitter(Qt.Orientation.Vertical, self.overview.slot)
+        self.overview.slot.layout().addWidget(self.work)
+        self.work_top = PaneSplitter(Qt.Orientation.Horizontal, self.work)
+        self.work.addWidget(self.work_top)
+        self.work.setStretchFactor(0, 1)
+        self.workbench = self.work
         self.tree = _tree(self)
         # Revealing from Tramo/Tabela opens a collapsed Árvore there; from Texto, the Texto tree opens.
         self.tree.revealing.connect(
@@ -275,37 +299,12 @@ class DocumentTab(Retranslatable, Themed, QWidget):
         self.table.goto_text = self.goto_text
         self.table.show_help = lambda: self.set_panel_visible("inspector", True)
         self.inspector = InspectorPanel(self.docs)
-        self.work_top = PaneSplitter(Qt.Orientation.Horizontal)
         self.work_top.add_pane("tree", self.tree, 0)
         self.work_top.add_pane("table", self.table, 1)
         self.table.setMinimumWidth(280)
-        self.work = PaneSplitter(Qt.Orientation.Vertical)
-        self.work.addWidget(self.work_top)
-        self.work.setStretchFactor(0, 1)
         self.work.add_pane("help", self.inspector, 0)
-        self.workbench = self.work
-
-        # Views
-        self.overview = OverviewView(self.docs, self.runs, self)
-        self.xy = self.overview.full
-        # double click: a duct opens in Dutos; equipment is edited beside the plot (elsewhere: in Tabela)
-        self.overview.xy.open_table = lambda p: open_xy_item(self, p)
-        self.overview.xy.menu_open_table = self.open_table
-        self.overview.xy.menu_goto_text = self.goto_text
-        self.table_view = _Slot()
-        self.overview_sizes: list[int] = []
-        self.views = QStackedWidget()
         for name in VIEWS:  # the other views are built the first time they are shown or used
             self.views.addWidget(_Slot() if name in LAZY_VIEWS else self.view(name))
-        self.overview.slot.layout().addWidget(self.workbench)
-
-        rl.addWidget(self.views, 1)
-        self.top = with_timeline(self.timeline, rest)
-        body = QWidget()
-        bl = QVBoxLayout(body)
-        bl.setContentsMargins(12, 0, 12, 12)
-        bl.addWidget(self.top)
-        lay.addWidget(body, 1)
 
         self.xy_split = self.xy.split
         self.memory = LayoutMemory(self, {"top": self.top, "overview": self.overview.split, "xy": self.xy.split,

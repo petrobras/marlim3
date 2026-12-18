@@ -683,9 +683,9 @@ class TimelinePanel(Retranslatable, Panel):
             sp.refresh_labels()
 
 
-def with_timeline(bar: TimelineBar, rest: QWidget) -> PaneSplitter:
+def with_timeline(bar: TimelineBar, rest: QWidget, parent: QWidget | None = None) -> PaneSplitter:
     """A vertical splitter: the timeline pane (key ``"timeline"``) over ``rest``, which takes the height."""
-    sp = PaneSplitter(Qt.Orientation.Vertical)
+    sp = PaneSplitter(Qt.Orientation.Vertical, parent)
     sp.add_pane("timeline", TimelinePanel(bar), 0, scroll=False)
     sp.addWidget(rest)
     sp.setStretchFactor(1, 1)

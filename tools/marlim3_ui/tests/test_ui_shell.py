@@ -5,9 +5,13 @@ Run: ``QT_QPA_PLATFORM=offscreen uv run pytest tests/test_ui_shell.py``
 
 from __future__ import annotations
 
+import logging
 import os
+import re
+import subprocess
 import sys
 import shutil
+import time
 import uuid
 from pathlib import Path
 
@@ -20,11 +24,13 @@ pytest.importorskip("pyqtgraph")
 shiboken6 = pytest.importorskip("shiboken6")
 
 from PySide6.QtCore import QEvent, QPoint, QSettings, QStandardPaths, Qt  # noqa: E402
+from PySide6.QtGui import QAction  # noqa: E402
 from PySide6.QtWidgets import QApplication, QCheckBox, QMessageBox  # noqa: E402
 
 from marlim3_ui.app import preferences as pref  # noqa: E402
 from marlim3_ui.app.context import AppContext, install  # noqa: E402
 from marlim3_ui.ui import document_tab, icons, main_window, single_instance, theme  # noqa: E402
+from marlim3_ui.ui.document_tabs import PendingTab  # noqa: E402
 from marlim3_ui.ui.main_window import MainWindow, windows  # noqa: E402
 from marlim3_ui.ui.shell.file_menus import fill_demos  # noqa: E402
 from marlim3_ui.ui.services import Services, services  # noqa: E402
@@ -55,8 +61,9 @@ def prefs(tmp_path):
     for w in list(windows()):
         for t in w.documents.all_tabs():
             t.docs.doc = None
-        if hasattr(w, "generator"):
-            w.generator.ap.history.dirty = False  # nothing to ask on close
+        ap_page = getattr(w.built_page("generator"), "ap", None)  # built when first used
+        if ap_page is not None:
+            ap_page.history.dirty = False  # nothing to ask on close
         w.close()
         w.deleteLater()
     ctx.workspace.clear()
@@ -306,35 +313,139 @@ def test_session_restores_open_tabs(window, models, prefs, qtbot):
         window.close_tab(t)
     again = MainWindow(prefs)
     assert again.restore_session() == 2
-    assert [t.path for t in again.documents.all_tabs()] == models[:2]
+    assert [t.path for t in again.documents.entries()] == models[:2]
     prefs.setValue("ui/restoreSession", False)
-    for t in again.documents.all_tabs():
+    for t in again.documents.entries():
         again.close_tab(t)
     assert again.restore_session() == 0
 
 
-def test_session_restore_names_each_model_for_the_splash_screen(window, models, prefs):
-    for p in models[:2]:
-        window.open_path(p)
-    window.save_session()
-    for t in window.documents.all_tabs():
-        window.close_tab(t)
+def test_session_restore_opens_the_model_shown_names_it_for_the_splash_screen_and_logs_its_time(
+        window, models, prefs, caplog):
+    window.prefs.set(pref.SESSION_FILES, [str(p) for p in models])
     again = MainWindow(prefs)
     steps = []
-    assert again.restore_session(step=lambda n, total, name: steps.append((n, total, name))) == 2
-    assert steps == [(1, 2, models[0].name), (2, 2, models[1].name)]
+    with caplog.at_level(logging.INFO, logger="marlim3_ui"):
+        assert again.restore_session(step=steps.append) == 3
+    assert steps == [models[2].name]  # the last one, shown; the others open when first shown
+    timed = [m for m in caplog.messages if m.startswith("session: ")]
+    assert [re.sub(r"opened in \d+\.\d\d s$", "", m) for m in timed] == [f"session: {models[2].name} "]
+    assert [type(e) for e in again.documents.entries()] == [PendingTab, PendingTab, document_tab.DocumentTab]
 
 
-def test_results_page_is_built_when_first_used(window):
-    from marlim3_ui.ui.results_page import ResultsPage
+def _restored(prefs, paths):
+    window = MainWindow(prefs)
+    window.resize(1400, 850)
+    window.show()
+    window.prefs.set(pref.SESSION_FILES, [str(p) for p in paths])
+    assert window.restore_session() == len(paths)
+    return window
 
-    assert window._results is None  # most of the start-up time: not built until needed
+
+def test_a_restored_tab_opens_its_model_in_its_place_when_first_shown(prefs, models):
+    window = _restored(prefs, models)
+    docs = window.documents
+    assert [docs.tabText(i) for i in range(3)] == [p.name for p in models]
+    assert docs.tabToolTip(0) == str(models[0]) and docs.currentIndex() == 2
+    assert window.workspace.session_paths() == [str(p) for p in models]  # in their order, opened or not
+    seen = []
+    docs.currentChanged.connect(lambda _i: seen.append(window.current_tab()))
+    docs.setCurrentIndex(0)
+    tab = docs.tab(0)
+    assert isinstance(tab, document_tab.DocumentTab) and tab.path == models[0]
+    assert seen == [tab]  # whoever hears of the change sees the model, never the tab standing for it
+    assert window.docs.controller is tab.docs and tab.view_bar.isVisible()
+    assert isinstance(docs.entry(1), PendingTab) and docs.count() == 3
+    assert window.recent_files()[0] == str(models[0])  # opened: a recent file again
+
+
+def test_a_restored_tab_closes_without_opening_its_model_and_opens_it_when_used(prefs, models, monkeypatch):
+    window = _restored(prefs, models)
+    docs = window.documents
+    loaded = []
+    load = window.load
+    monkeypatch.setattr(window, "load", lambda path: loaded.append(path.name) or load(path))
+    docs.bar.closeRequested.emit(0)  # ×: nothing to save, nothing opened
+    assert [e.path for e in docs.entries()] == models[1:] and window.workspace.closed == [str(models[0])]
+    assert loaded == []
+    tab = window.open_path(models[1], focus=False)  # its file opened again: the tab opens it, in place
+    assert docs.tab(0) is tab and tab.path == models[1] and docs.currentIndex() == 1 and loaded == ["b.mr3"]
+    window.reopen_closed()
+    assert isinstance(docs.entry(2), document_tab.DocumentTab) and docs.entry(2).path == models[0]
+    window.close_others(docs.tab(2))  # closing never opens a model first
+    assert docs.entries() == [docs.tab(0)] and loaded == ["b.mr3", "a.mr3"]
+
+
+def test_the_tab_menu_of_a_restored_tab_opens_its_model(prefs, models):
+    window = _restored(prefs, models)
+    menu = window.build_tab_menu(0)
+    assert menu is not None and window.documents.tab(0).path == models[0] and window.documents.currentIndex() == 2
+    assert menu.findChild(QAction, "tab.run") is not None
+    menu.deleteLater()
+
+
+def test_a_restored_tab_whose_model_no_longer_opens_goes_and_the_tab_shown_stays(prefs, models):
+    window = _restored(prefs, models)
+    models[0].unlink()
+    window.documents.setCurrentIndex(0)
+    assert [e.path for e in window.documents.entries()] == models[1:]
+    assert window.current_tab().path == models[2] and window.banner.isVisible()
+    assert isinstance(window.documents.entry(0), PendingTab)  # its neighbour still waits
+
+
+@pytest.mark.parametrize("name, kind", [("results", "ResultsPage"), ("generator", "GeneratorWindow"),
+                                        ("library", "LibraryPage"), ("tools", "ToolsPage")])
+def test_pages_are_built_when_first_used(window, name, kind):
+    assert window.built_page(name) is None  # most of the window's build time: not built until needed
     assert window.current_page() == "simulation"
-    window.show_page("results")
-    assert isinstance(window._results, ResultsPage) and window.pages.currentWidget() is window.results
-    assert window.current_page() == "results"
+    window.show_page(name)
+    page = window.built_page(name)
+    assert type(page).__name__ == kind and window.pages.currentWidget() is page is getattr(window, name)
+    assert window.current_page() == name
     window.show_page("simulation")
-    assert window.results is window._results  # once
+    assert getattr(window, name) is page and window.pages.indexOf(page) >= 0  # once, in its place
+    assert window.pages.count() == 6
+
+
+def test_a_page_used_from_code_is_built_without_being_shown(window, tmp_path):
+    assert window.built_page("results") is None
+    window.results.add_folders([tmp_path], quiet=True)  # dropped folders, a run's results…
+    assert window.built_page("results") is window.results and window.current_page() == "simulation"
+
+
+def test_a_placeholder_gives_way_in_place_shown_if_it_was_and_without_a_change_signal(qtbot):
+    import shiboken6
+    from PySide6.QtWidgets import QStackedWidget, QWidget
+
+    from marlim3_ui.ui.widgets import swap_in
+
+    stack = QStackedWidget()
+    qtbot.addWidget(stack)
+    first, slot, last = QWidget(), QWidget(), QWidget()
+    for w in (first, slot, last):
+        stack.addWidget(w)
+    stack.setCurrentWidget(slot)
+    changes = []
+    stack.currentChanged.connect(changes.append)
+    built = QWidget()
+    swap_in(stack, 1, built)
+    assert [stack.widget(i) for i in range(stack.count())] == [first, built, last]
+    assert stack.currentWidget() is built and not changes  # the same page, for whoever listens
+    other = QWidget()
+    swap_in(stack, 2, other)  # one not shown: what is shown stays
+    assert stack.currentWidget() is built and stack.widget(2) is other and not changes
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert not shiboken6.isValid(slot) and not shiboken6.isValid(last)
+
+
+def test_preferences_are_built_when_first_opened(window):
+    assert window._preferences is None
+    window.set_theme(theme.LIGHT)  # Preferências shows the theme: nothing to refill before it exists
+    window.set_theme(theme.DARK)
+    assert window._preferences is None
+    window.open_preferences()
+    assert window.preferences.isVisible() and window.settings_page is window.preferences.page
+    window.preferences.close()
 
 
 def test_model_tab_views_are_built_when_first_shown(window, models):
@@ -414,6 +525,44 @@ def test_splash_screen_says_what_the_about_box_says():
     splash.step("Abrindo x.mr3 (1 de 2)…")
     assert splash.message() == "Abrindo x.mr3 (1 de 2)…" and not splash.pixmap().isNull()
     splash.close()
+
+
+def test_the_splash_screen_shows_at_once():
+    """Qt 6.12's splash screen waited a second when shown, for a window Qt maps only after that wait."""
+    from marlim3_ui.ui.design.tokens import LIGHT_TOKENS
+    from marlim3_ui.ui.splash import Splash
+
+    splash = Splash()
+    started = time.perf_counter()
+    splash.show()
+    assert time.perf_counter() - started < 0.5 and splash.isVisible()
+    splash.step("x")
+    assert splash.grab().toImage().pixelColor(40, 3).name() == LIGHT_TOKENS.accent  # still painted by Qt
+    splash.close()
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="a Linux display-less start")
+def test_the_smoke_test_starts_the_app_and_prints_the_start_up_times(tmp_path):
+    home = tmp_path / "home"
+    (home / "runtime").mkdir(parents=True, mode=0o700)
+    env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
+           "XDG_DATA_HOME": str(home / "data"), "XDG_CACHE_HOME": str(home / "cache"),
+           "XDG_RUNTIME_DIR": str(home / "runtime"), "QT_QPA_PLATFORM": "offscreen",
+           "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
+    done = subprocess.run([sys.executable, "-m", "marlim3_ui", "--smoke-test"], env=env, cwd=tmp_path,
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-2000:]
+    line = next((t for t in done.stdout.splitlines() if t.startswith("start-up: ")), done.stdout)
+    m = re.fullmatch(r"start-up: ready in (\d+\.\d\d) s \((.+); seconds since (the launch|the start of main\(\))\)",
+                     line)
+    assert m, line
+    marks = dict((name, float(t)) for name, t in (part.rsplit(" ", 1) for part in m[2].split(", ")))
+    phases = ["qt", "services", "splash", "theme", "imports", "window"]
+    assert list(marks) == (["python", *phases] if m[3] == "the launch" else phases)
+    assert list(marks.values()) == sorted(marks.values()) and marks["window"] <= float(m[1])
+    assert marks["splash"] - marks["services"] < 0.6  # a second more before Splash skipped Qt's wait
+    log = home / "data" / "Marlim3" / "Marlim 3" / "logs" / "marlim3-ui.log"
+    assert line in log.read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- single instance
@@ -1553,6 +1702,8 @@ def test_edit_table_keeps_spreadsheet_paste_and_remembers_columns_per_path(windo
 
 
 def test_generator_header_menu_keeps_its_items_and_adds_the_table_ones(window):
+    window.show_page("generator")  # built when first shown: its columns fit the header once laid out
+    QApplication.processEvents()
     gen = window.generator.cases
     header = gen.grid.horizontalHeader()
     menu = gen.grid_tools.build_menu(header.sectionViewportPosition(0) and None or header.rect().center())

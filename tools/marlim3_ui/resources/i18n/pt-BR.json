@@ -952,7 +952,7 @@
   "sim.tab.batch": "Lote",
   "sim.tab.logs": "Logs",
   "sim.tab.single": "Simular",
-  "splash.opening": "Abrindo {name} ({n} de {total})…",
+  "splash.opening": "Abrindo {name}…",
   "splash.starting": "Iniciando…",
   "splash.window": "Montando a janela…",
   "start.addResults": "Adicionar pasta de resultados…",
