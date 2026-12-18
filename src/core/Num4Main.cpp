@@ -9477,6 +9477,35 @@ void avaliaPerm(SProd *malha, Rede &arqRede, int narq, int &semPerm) {
             }
         }
     }
+
+    for (int i = 0; i < narq; i++) {
+    	if (arqRede.malha[i].nafluente > 0 && arqRede.malha[i].perm == 1) {
+    		int afluAtivo=0;
+    		for(int iaflu=0;iaflu<arqRede.malha[i].nafluente;iaflu++){
+    			int indaflu = arqRede.malha[i].afluente[iaflu];
+    			afluAtivo+=arqRede.malha[indaflu].perm;
+    		}
+    		if(afluAtivo>0 && malha[i].celula[0].acsr.tipo!=0){
+    			int iRecebe=1;
+    			while(iRecebe<malha[i].ncel-1 && malha[i].celula[iRecebe].acsr.tipo!=0)iRecebe++;
+    			if(iRecebe<malha[i].ncel-1  && malha[i].celula[iRecebe].acsr.tipo==0){
+    				malha[i].celula[iRecebe].acsr.tipo=malha[i].celula[0].acsr.tipo;
+                    if (malha[i].celula[0].acsr.tipo == 1) {
+                        malha[i].celula[iRecebe].acsr.injg=malha[i].celula[0].acsr.injg;
+                    } else if (malha[i].celula[0].acsr.tipo == 2) {
+                    	malha[i].celula[iRecebe].acsr.injl=malha[i].celula[0].acsr.injl;
+                    } else if (malha[i].celula[0].acsr.tipo == 3) {
+                    	malha[i].celula[iRecebe].acsr.ipr=malha[i].celula[0].acsr.ipr;
+                    }  else if (malha[i].celula[0].acsr.tipo == 10) {
+                    	malha[i].celula[iRecebe].acsr.injm=malha[i].celula[0].acsr.injm;
+                    } else if (malha[i].celula[0].acsr.tipo == 9 && malha[i].celula[0].acsr.fontechk.abertura > 1e-6) {
+                    	 malha[i].celula[iRecebe].acsr.fontechk=malha[i].celula[0].acsr.fontechk;
+                    }
+                    malha[i].celula[0].acsr.tipo=0;
+    			}
+    		}
+    	}
+    }
 }
 
 void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
@@ -9520,22 +9549,6 @@ void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLo
                         malha[i].celula[j].acsr.injl.FluidoPro.tabelaDinamica = 0;
                     } else if (malha[i].celula[j].acsr.tipo == 3) {
                         malha[i].celula[j].acsr.ipr.FluidoPro.tabelaDinamica = 0;
-                    } else if (malha[i].celula[j].acsr.tipo == 15) {
-                        malha[i].celula[j].acsr.radialPoro.flup.tabelaDinamica = 0;
-                        int ncelRad = malha[j].celula[i].acsr.radialPoro.ncel;
-                        for (int k = 0; k < ncelRad; k++) {
-                            malha[j].celula[i].acsr.radialPoro.celula[k].flup.tabelaDinamica = 0;
-                        }
-                    } else if (malha[i].celula[j].acsr.tipo == 16) {
-                        malha[i].celula[j].acsr.poroso2D.dados.flup.tabelaDinamica = 0;
-                        int ncelRad = malha[j].celula[i].acsr.poroso2D.dados.transfer.ncel;
-                        for (int k = 0; k < ncelRad; k++) {
-                            malha[j].celula[i].acsr.poroso2D.dados.transfer.celula[k].flup.tabelaDinamica = 0;
-                        }
-                        int ncelEle = malha[j].celula[i].acsr.poroso2D.malha.nele;
-                        for (int k = 0; k < ncelEle; k++) {
-                            malha[j].celula[i].acsr.poroso2D.malha.mlh2d[k].flup.tabelaDinamica = 0;
-                        }
                     } else if (malha[i].celula[j].acsr.tipo == 10) {
                         malha[i].celula[j].acsr.injm.FluidoPro.tabelaDinamica = 0;
                     } else if (malha[i].celula[j].acsr.tipo == 9 && malha[i].celula[j].acsr.fontechk.abertura > 1e-6) {
