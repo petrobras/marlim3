@@ -13189,6 +13189,7 @@ CapturaExcecao capturaOmp;
                             if (vg1dRede[i].chaveredeT == 1 && arqRede.injec == 0 && (*arqRede.vg1dSP).chaveAnelGL == 0) {
                                 vg1dRede[i].RGOMax = 14000.;
                                 vg1dRede[i].modoTransiente = 1;
+                                for(int j=0; j< vg1dRede[i].narq;j++)malha[i][j].kimpT=0;
                                 SolveRedeTrans(malha[i], arqRedeTemp[i], inativo, indativo, i); // metodo em que se faz a resolucao transiente da rede interna
                                 vg1dRede[i].modoTransiente = 0;
                             }
