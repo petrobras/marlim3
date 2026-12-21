@@ -10063,7 +10063,7 @@ void Ler::parse_fonteCalor(JSON_entrada_fonteCalor& fonteCalor_json) {
 							(int) fonteCalor_json[indAtivo].tempo().size();
 					fonteCal[i].tempo = new double[fonteCal[i].parserie];
 					fonteCal[i].cal = new double[fonteCal[i].parserie];
-					for (int j = 0; j < dpreq[i].parserie; j++) {
+					for (int j = 0; j < fonteCal[i].parserie; j++) {
 						fonteCal[i].tempo[j] =
 								fonteCalor_json[indAtivo].tempo()[j];
 						fonteCal[i].cal[j] =

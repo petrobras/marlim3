@@ -2272,7 +2272,7 @@ double ProFlu::VisOM(double temper) const{
 				else indMin++;
 			}
 			double raz=(temper-tempTab[indMin])/(tempTab[indMin+1]-tempTab[indMin]);
-			viso=(1.-raz)*viscTab[indMin]+raz*tempTab[indMin+1];
+			viso=(1.-raz)*viscTab[indMin]+raz*viscTab[indMin+1];
 		}
 		return viso;
     }
