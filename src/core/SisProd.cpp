@@ -2553,29 +2553,33 @@ double SProd::areaValvCali(double PCal, double TCal, double PVO, double PT,
     double PBT = PB80 * (1 + 0.00215 * (Temp - 80));
     double compara = PVO * (1 - Rvalv) + PT * Rvalv;
     double abertura = 0.;
-    if (compara > PBT)
+    if (compara > PBT){
         abertura = 1.;
+    }
+    else{
+    	double areafol = areagarg / Rvalv;
+    	double BSR;
+    	if (dextern * 100. / 2.54 > 1.1)
+    		BSR = 500.0 * areafol;
+    	else
+    		BSR = 1950.0 * areafol;
+    	double XMVS = ((PVO - PBT) * areafol - (PVO - PT) * areagarg) / BSR;
 
-    double areafol = areagarg / Rvalv;
-    double BSR;
-    if (dextern * 100. / 2.54 > 1.1)
-        BSR = 500.0 * areafol;
-    else
-        BSR = 1950.0 * areafol;
-    double XMVS = ((PVO - PBT) * areafol - (PVO - PT) * areagarg) / BSR;
-
-    // IF THE VALVE IS CLOSED, QG = 0
-    if (XMVS <= 0.0)
-        abertura = 0.;
-
-    double DP = sqrt(areagarg * 4. / M_PI);
-    double RP = DP / 2.0;
-    double RB = sqrt(areafol / M_PI);
-    double APE = M_PI * RP * XMVS * (XMVS + 2.0 * sqrt(RB * RB - RP * RP));
-    APE = APE / sqrt((XMVS + sqrt(RB * RB - RP * RP)) * (XMVS + sqrt(RB * RB - RP * RP)) + RP * RP);
-    if (APE > areagarg)
-        APE = areagarg;
-    abertura = APE / areagarg;
+    	// IF THE VALVE IS CLOSED, QG = 0
+    	if (XMVS <= 0.0){
+    		abertura = 0.;
+    	}
+    	else{
+    		double DP = sqrt(areagarg * 4. / M_PI);
+    		double RP = DP / 2.0;
+    		double RB = sqrt(areafol / M_PI);
+    		double APE = M_PI * RP * XMVS * (XMVS + 2.0 * sqrt(RB * RB - RP * RP));
+    		APE = APE / sqrt((XMVS + sqrt(RB * RB - RP * RP)) * (XMVS + sqrt(RB * RB - RP * RP)) + RP * RP);
+    		if (APE > areagarg)
+    			APE = areagarg;
+    		abertura = APE / areagarg;
+    	}
+    }
 
     return abertura;
 }
