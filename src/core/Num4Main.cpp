@@ -7936,7 +7936,7 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
                     inichute = (sistem1.celula[1].MC - sistem1.celula[1].Mliqini) * 86400 /
                                    (sistem1.celula[1].flui.Deng * 1.225) +
                                (1. - sistem1.celula[1].flui.BSW) *
-                                   sistem1.celula[1].QL * sistem1.celula[1].flui.RS(tl, pl) * 86400;
+                                   sistem1.celula[1].QL * sistem1.celula[1].flui.RS(pl, tl) * 86400;
                 else if (sistem1.celula[0].acsr.tipo == 2)
                     inichute = sistem1.celula[1].QL * 86400;
             }
