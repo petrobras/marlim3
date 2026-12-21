@@ -469,12 +469,19 @@ struct detVALVGL {
     double diagarg;  // Orifice diameter, in meters
     double frec;     // Not used
     double frecLiq;  // Not used
-    double pcali;    // Calibration pressure, in psi
+    double pcali;    // Test rack opening (calibration) pressure, in psig
     double tcali;    // Calibration temperature, in degrees Fahrenheit
-    double diaexter; // Port diameter, in meters
+    double diaexter; // Valve outer diameter, in meters (not used by the Marlim3-GLV valve model)
     double cd;       // Discharge coefficient
     double cdLiq;    // Liquid discharge coefficient for gas-lift unloading
     double razarea;  // Area ratio for a pressure-operated valve
+    // Marlim3-GLV fork: pressure-operated valve model (see valvulaCalibrada.h)
+    double taxaCarga;    // Bellows-assembly load rate at zero dome pressure, in psi/in
+    double incTaxaCarga; // Change of load rate with dome pressure, in (psi/in)/psi
+    int baseTaxaCarga;   // Dome pressure for the load rate: 0 = at calibration temperature, 1 = at valve temperature
+    double diaesfera;    // Ball diameter, in meters (0 = port diameter + 0.062 in)
+    int modeloTemp;      // Dome temperature model: 0 = original, 1 = Winkler and Eads (1989), 2 = linear
+    double incTemp;      // Slope of the linear dome temperature model, in psi/F
 };
 
 // Defines a gas source

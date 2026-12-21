@@ -3430,6 +3430,54 @@ void validadorTipo::valida_fonte_gaslift(Value &fonteGasLift_json, std::vector<s
                 erros.push_back(indiceFonte + "/diametroExterno: deve ser do tipo number");
             }
         }
+
+        // Validar campo taxaCargaFole (opcional; Marlim3-GLV)
+        if (fonteGasLift_json[i].HasMember("taxaCargaFole")) {
+            if (!fonteGasLift_json[i]["taxaCargaFole"].IsNumber()) {
+                sucesso = false;
+                erros.push_back(indiceFonte + "/taxaCargaFole: deve ser do tipo number");
+            }
+        }
+
+        // Validar campo inclinacaoTaxaCarga (opcional; Marlim3-GLV)
+        if (fonteGasLift_json[i].HasMember("inclinacaoTaxaCarga")) {
+            if (!fonteGasLift_json[i]["inclinacaoTaxaCarga"].IsNumber()) {
+                sucesso = false;
+                erros.push_back(indiceFonte + "/inclinacaoTaxaCarga: deve ser do tipo number");
+            }
+        }
+
+        // Validar campo baseTaxaCarga (opcional; Marlim3-GLV)
+        if (fonteGasLift_json[i].HasMember("baseTaxaCarga")) {
+            if (!fonteGasLift_json[i]["baseTaxaCarga"].IsInt()) {
+                sucesso = false;
+                erros.push_back(indiceFonte + "/baseTaxaCarga: deve ser do tipo integer");
+            }
+        }
+
+        // Validar campo diametroEsfera (opcional; Marlim3-GLV)
+        if (fonteGasLift_json[i].HasMember("diametroEsfera")) {
+            if (!fonteGasLift_json[i]["diametroEsfera"].IsNumber()) {
+                sucesso = false;
+                erros.push_back(indiceFonte + "/diametroEsfera: deve ser do tipo number");
+            }
+        }
+
+        // Validar campo modeloTemperaturaDomo (opcional; Marlim3-GLV)
+        if (fonteGasLift_json[i].HasMember("modeloTemperaturaDomo")) {
+            if (!fonteGasLift_json[i]["modeloTemperaturaDomo"].IsInt()) {
+                sucesso = false;
+                erros.push_back(indiceFonte + "/modeloTemperaturaDomo: deve ser do tipo integer");
+            }
+        }
+
+        // Validar campo inclinacaoDomoTemperatura (opcional; Marlim3-GLV)
+        if (fonteGasLift_json[i].HasMember("inclinacaoDomoTemperatura")) {
+            if (!fonteGasLift_json[i]["inclinacaoDomoTemperatura"].IsNumber()) {
+                sucesso = false;
+                erros.push_back(indiceFonte + "/inclinacaoDomoTemperatura: deve ser do tipo number");
+            }
+        }
     }
 }
 

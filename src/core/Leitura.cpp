@@ -8220,6 +8220,12 @@ void Ler::troca_gaslift(detVALVGL& valv1,
 	valv1.posicP = valv2.posicP;
 	valv1.razarea = valv2.razarea;
 	valv1.tipo = valv2.tipo;
+	valv1.taxaCarga = valv2.taxaCarga;
+	valv1.incTaxaCarga = valv2.incTaxaCarga;
+	valv1.baseTaxaCarga = valv2.baseTaxaCarga;
+	valv1.diaesfera = valv2.diaesfera;
+	valv1.modeloTemp = valv2.modeloTemp;
+	valv1.incTemp = valv2.incTemp;
 }
 
 /*!
@@ -8342,6 +8348,13 @@ void Ler::parse_fonte_gaslift(JSON_entrada_fonteGasLift& fonte_gaslift_json) {
 				//else
 					valvgl[i].frecLiq = valvgl[i].frec;
 
+				// Marlim3-GLV fork: defaults of the pressure-operated valve model
+				valvgl[i].taxaCarga = 0.;
+				valvgl[i].incTaxaCarga = 0.;
+				valvgl[i].baseTaxaCarga = 0;
+				valvgl[i].diaesfera = 0.;
+				valvgl[i].modeloTemp = 0;
+				valvgl[i].incTemp = 0.;
 				if (valvgl[i].tipo != 1) {
 					valvgl[i].razarea = 0.1;
 					valvgl[i].pcali = 1.;
@@ -8382,15 +8395,70 @@ void Ler::parse_fonte_gaslift(JSON_entrada_fonteGasLift& fonte_gaslift_json) {
 						valvgl[i].tcali =
 								fonte_gaslift_json[indAtivo].temperaturaCalibracao();
 					}
-					// caso a chave "diametroExterno" nao exista
-					if (!fonte_gaslift_json[indAtivo].diametroExterno().exists()) {	          //alteravalpres
-						// RN-102: chave "diametroExterno" requerida em caso de valvula do tipo 1
-						logger.log(LOGGER_FALHA,
-						LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
-								"diametroExterno", chaveJson, "tipoValvula: 1");
-					} else {
+					// Marlim3-GLV fork: diametroExterno only picked the fixed load
+					// rate of the original model, so it is now optional and unused.
+					valvgl[i].diaexter = 1.;
+					if (fonte_gaslift_json[indAtivo].diametroExterno().exists())
 						valvgl[i].diaexter =
 								fonte_gaslift_json[indAtivo].diametroExterno();
+					// Marlim3-GLV fork: bellows load rate line (required)
+					if (!fonte_gaslift_json[indAtivo].taxaCargaFole().exists()) {
+						logger.log(LOGGER_FALHA,
+						LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+								"taxaCargaFole", chaveJson, "tipoValvula: 1");
+					} else {
+						valvgl[i].taxaCarga =
+								fonte_gaslift_json[indAtivo].taxaCargaFole();
+						if (valvgl[i].taxaCarga <= 0.)
+							logger.log(LOGGER_FALHA,
+							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+									"taxaCargaFole <= 0", chaveJson, "taxaCargaFole<=0");
+					}
+					if (fonte_gaslift_json[indAtivo].inclinacaoTaxaCarga().exists()) {
+						valvgl[i].incTaxaCarga =
+								fonte_gaslift_json[indAtivo].inclinacaoTaxaCarga();
+						if (valvgl[i].incTaxaCarga < 0.)
+							logger.log(LOGGER_FALHA,
+							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+									"inclinacaoTaxaCarga < 0", chaveJson, "inclinacaoTaxaCarga<0");
+					}
+					if (fonte_gaslift_json[indAtivo].baseTaxaCarga().exists()) {
+						valvgl[i].baseTaxaCarga =
+								fonte_gaslift_json[indAtivo].baseTaxaCarga();
+						if (valvgl[i].baseTaxaCarga != 0 && valvgl[i].baseTaxaCarga != 1)
+							logger.log(LOGGER_FALHA,
+							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+									"baseTaxaCarga must be 0 or 1", chaveJson, "baseTaxaCarga");
+					}
+					// Marlim3-GLV fork: ball diameter (optional; default port + 0.062 in)
+					if (fonte_gaslift_json[indAtivo].diametroEsfera().exists()) {
+						valvgl[i].diaesfera =
+								fonte_gaslift_json[indAtivo].diametroEsfera();
+						if (valvgl[i].diaesfera <= valvgl[i].diagarg)
+							logger.log(LOGGER_FALHA,
+							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+									"diametroEsfera <= diametroOrificio", chaveJson,
+									"diametroEsfera<=diametroOrificio");
+					}
+					// Marlim3-GLV fork: dome temperature model (optional; default original)
+					if (fonte_gaslift_json[indAtivo].modeloTemperaturaDomo().exists()) {
+						valvgl[i].modeloTemp =
+								fonte_gaslift_json[indAtivo].modeloTemperaturaDomo();
+						if (valvgl[i].modeloTemp < 0 || valvgl[i].modeloTemp > 2)
+							logger.log(LOGGER_FALHA,
+							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+									"modeloTemperaturaDomo must be 0, 1 or 2", chaveJson,
+									"modeloTemperaturaDomo");
+					}
+					if (valvgl[i].modeloTemp == 2) {
+						if (!fonte_gaslift_json[indAtivo].inclinacaoDomoTemperatura().exists())
+							logger.log(LOGGER_FALHA,
+							LOG_ERR_PARSE_BUSINESS_RULE_VALIDATION,
+									"inclinacaoDomoTemperatura", chaveJson,
+									"modeloTemperaturaDomo: 2");
+						else
+							valvgl[i].incTemp =
+									fonte_gaslift_json[indAtivo].inclinacaoDomoTemperatura();
 					}
 				}
 			}
@@ -22597,6 +22665,12 @@ void Ler::copia_fonte_gaslift(Ler& arqAntigo) {
 			valvgl[i].pcali = arqAntigo.valvgl[i].pcali;
 			valvgl[i].tcali = arqAntigo.valvgl[i].tcali;
 			valvgl[i].diaexter = arqAntigo.valvgl[i].diaexter;
+			valvgl[i].taxaCarga = arqAntigo.valvgl[i].taxaCarga;
+			valvgl[i].incTaxaCarga = arqAntigo.valvgl[i].incTaxaCarga;
+			valvgl[i].baseTaxaCarga = arqAntigo.valvgl[i].baseTaxaCarga;
+			valvgl[i].diaesfera = arqAntigo.valvgl[i].diaesfera;
+			valvgl[i].modeloTemp = arqAntigo.valvgl[i].modeloTemp;
+			valvgl[i].incTemp = arqAntigo.valvgl[i].incTemp;
 		}
 
 	}

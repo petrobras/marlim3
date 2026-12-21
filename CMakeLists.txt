@@ -342,6 +342,16 @@ if(MARLIM_BUILD_TESTS)
 
     add_test(NAME friction_factor COMMAND test_friction_factor)
 
+    # Marlim3-GLV fork: pressure-calibrated gas lift valve model.
+    add_executable(test_valvula_calibrada
+        ${CMAKE_SOURCE_DIR}/tools/tests/cpp/test_valvula_calibrada.cpp
+        ${SRCDIR}/valvulaCalibrada.cpp
+    )
+    target_include_directories(test_valvula_calibrada PRIVATE ${INCDIR})
+    set_target_properties(test_valvula_calibrada PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+    add_test(NAME valvula_calibrada COMMAND test_valvula_calibrada)
+
     # Multi-stage ESP regressions on the public MultiESP demo. The engine's C++ sources, without the entry point,
     # go into a static library, so the linker takes only what the test uses. The Fortran sources are compiled here
     # with a module directory of their own, so a parallel build never renames the module files of another target.

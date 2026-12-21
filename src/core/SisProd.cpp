@@ -9,6 +9,7 @@
 #include "FA_Hidratos.h"
 #include "FA_Hidratos_Servico.h"
 #include "OutputI18n.h"
+#include "valvulaCalibrada.h"
 #include <chrono>
 #include <math.h>
 
@@ -2528,44 +2529,24 @@ void SProd::renovaGasBuf() {
     }
 }
 
-double SProd::areaValvCali(double PCal, double TCal, double PVO, double PT,
-                           double dextern, double areagarg, double Rvalv, double Temp) {
-    // PCal: Calibration pressure.
-    // PVO: Casing pressure.
-    // PT: Tubing pressure.
-    // Rvalv: Area ratio.
-    // Temp: Bottom-hole temperature in Fahrenheit.
-
-    double PB80 = PCal * (1 - Rvalv);
-    PB80 = (PB80 + 14.6959488) * (80 + 460.67) / (TCal * 1.8 + 491.67) - 14.6959488;
-    double PBT = PB80 * (1 + 0.00215 * (Temp - 80));
-    double compara = PVO * (1 - Rvalv) + PT * Rvalv;
-    double abertura = 0.;
-    if (compara > PBT)
-        abertura = 1.;
-
-    double areafol = areagarg / Rvalv;
-    double BSR;
-    if (dextern * 100. / 2.54 > 1.1)
-        BSR = 500.0 * areafol;
-    else
-        BSR = 1950.0 * areafol;
-    double XMVS = ((PVO - PBT) * areafol - (PVO - PT) * areagarg) / BSR;
-
-    // IF THE VALVE IS CLOSED, QG = 0
-    if (XMVS <= 0.0)
-        abertura = 0.;
-
-    double DP = sqrt(areagarg * 4. / M_PI);
-    double RP = DP / 2.0;
-    double RB = sqrt(areafol / M_PI);
-    double APE = M_PI * RP * XMVS * (XMVS + 2.0 * sqrt(RB * RB - RP * RP));
-    APE = APE / sqrt((XMVS + sqrt(RB * RB - RP * RP)) * (XMVS + sqrt(RB * RB - RP * RP)) + RP * RP);
-    if (APE > areagarg)
-        APE = areagarg;
-    abertura = APE / areagarg;
-
-    return abertura;
+double SProd::areaValvCali(int ind, double PVO, double PT, double Temp) {
+    // Marlim3-GLV fork: the model lives in valvulaCalibrada.cpp.
+    // PVO: casing (injection) pressure at the valve, psig.
+    // PT: tubing pressure at the valve, psig.
+    // Temp: injection gas temperature at the valve, F.
+    const detVALVGL& vgl = arq.valvgl[ind];
+    ParamValvulaCalibrada v;
+    v.pcal = vgl.pcali;
+    v.tcal = vgl.tcali;
+    v.razao = vgl.razarea;
+    v.dporta = vgl.diagarg;
+    v.desfera = vgl.diaesfera;
+    v.taxaCarga = vgl.taxaCarga;
+    v.incTaxaCarga = vgl.incTaxaCarga;
+    v.baseTaxaCarga = vgl.baseTaxaCarga;
+    v.modeloTemp = vgl.modeloTemp;
+    v.incTemp = vgl.incTemp;
+    return aberturaVGLCalibrada(v, PVO, PT, Temp);
 }
 
 void SProd::calctempGas(int i, double tempantiga, int modoPerm) {
@@ -2969,9 +2950,8 @@ void SProd::ValvGasTrans() {
             else
                 celulaG[posicVGLG[i]].massfonteCH = 0.;
             if (chokeVGL[i].tipo == 1) {
-                double abre = areaValvCali(chokeVGL[i].pcalib * 14.223595, chokeVGL[i].tcalib, (chokeVGL[i].presEstag - 1.033211) * 14.223595,
-                                           (chokeVGL[i].presGarg - 1.033211) * 14.223595, chokeVGL[i].dextern, chokeVGL[i].areagarg, chokeVGL[i].areagarg / chokeVGL[i].areafole,
-                                           1.8 * chokeVGL[i].tempEstag + 32);
+                double abre = areaValvCali(i, (chokeVGL[i].presEstag - 1.033211) * 14.223595,
+                                           (chokeVGL[i].presGarg - 1.033211) * 14.223595, 1.8 * chokeVGL[i].tempEstag + 32);
                 celulaG[posicVGLG[i]].massfonteCH *= abre;
             }
         }
@@ -2991,9 +2971,8 @@ void SProd::ValvGasTrans() {
                     else
                         celulaG[posicVGLG[j]].massfonteCH = 0.;
                     if (chokeVGL[j].tipo == 1) {
-                        double abre = areaValvCali(chokeVGL[j].pcalib * 14.223595, chokeVGL[j].tcalib,
-                                                   (chokeVGL[j].presEstag - 1.033211) * 14.223595, (chokeVGL[j].presGarg - 1.033211) * 14.223595, chokeVGL[j].dextern,
-                                                   chokeVGL[j].areagarg, chokeVGL[j].areagarg / chokeVGL[j].areafole, 1.8 * chokeVGL[j].tempEstag + 32);
+                        double abre = areaValvCali(j, (chokeVGL[j].presEstag - 1.033211) * 14.223595,
+                                           (chokeVGL[j].presGarg - 1.033211) * 14.223595, 1.8 * chokeVGL[j].tempEstag + 32);
                         celulaG[posicVGLG[j]].massfonteCH *= abre;
                     }
                 }
@@ -3010,9 +2989,8 @@ void SProd::ValvGasTrans() {
                     else
                         celulaG[posicVGLG[j]].massfonteCH = 0.;
                     if (chokeVGL[j].tipo == 1) {
-                        double abre = areaValvCali(chokeVGL[j].pcalib * 14.223595, chokeVGL[j].tcalib,
-                                                   (chokeVGL[j].presEstag - 1.033211) * 14.223595, (chokeVGL[j].presGarg - 1.033211) * 14.223595, chokeVGL[j].dextern,
-                                                   chokeVGL[j].areagarg, chokeVGL[j].areagarg / chokeVGL[j].areafole, 1.8 * chokeVGL[j].tempEstag + 32);
+                        double abre = areaValvCali(j, (chokeVGL[j].presEstag - 1.033211) * 14.223595,
+                                           (chokeVGL[j].presGarg - 1.033211) * 14.223595, 1.8 * chokeVGL[j].tempEstag + 32);
                         celulaG[posicVGLG[j]].massfonteCH *= abre;
                     }
                 }
@@ -3168,9 +3146,8 @@ double SProd::BuscaPresInjDesc() {
                         massica = 0.;
                     if (chokeVGL[j].tipo == 1) {
 
-                        double abre = areaValvCali(chokeVGL[j].pcalib * 14.223595, chokeVGL[j].tcalib, (chokeVGL[j].presEstag - 1.033211) * 14.223595,
-                                                   (chokeVGL[j].presGarg - 1.033211) * 14.223595, chokeVGL[j].dextern, chokeVGL[j].areagarg, chokeVGL[j].areagarg / chokeVGL[j].areafole,
-                                                   1.8 * chokeVGL[j].tempEstag + 32);
+                        double abre = areaValvCali(j, (chokeVGL[j].presEstag - 1.033211) * 14.223595,
+                                           (chokeVGL[j].presGarg - 1.033211) * 14.223595, 1.8 * chokeVGL[j].tempEstag + 32);
                         massica *= abre;
                     }
                     double vazmaxAux = massica / (rho1);
@@ -25985,10 +25962,8 @@ void SProd::calcVazGasPerm(int i) {
             else
                 celulaG[posicVGLG[j]].massfonteCH = 0.;
             if (chokeVGL[j].tipo == 1) {
-                double abre = areaValvCali(chokeVGL[j].pcalib * 14.223595, chokeVGL[j].tcalib, (chokeVGL[j].presEstag - 1.033211) * 14.223595,
-                                           (chokeVGL[j].presGarg - 1.033211) * 14.223595, chokeVGL[j].dextern, chokeVGL[j].areagarg,
-                                           chokeVGL[j].areagarg / chokeVGL[j].areafole,
-                                           1.8 * chokeVGL[j].tempEstag + 32);
+                double abre = areaValvCali(j, (chokeVGL[j].presEstag - 1.033211) * 14.223595,
+                                           (chokeVGL[j].presGarg - 1.033211) * 14.223595, 1.8 * chokeVGL[j].tempEstag + 32);
                 celulaG[posicVGLG[j]].massfonteCH *= abre;
             }
 

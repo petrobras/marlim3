@@ -202,13 +202,24 @@ Valve type:
 
 Physical parameters:
 
-- `orificeDiameter` · `diametroOrificio`
-- `outerDiameter` · `diametroExterno` — port diameter for pressure-calibrated valve
+- `orificeDiameter` · `diametroOrificio` [m] — orifice diameter, or port diameter of a pressure-calibrated valve
+- `outerDiameter` · `diametroExterno` [m] — valve outer diameter; optional and not used by the Marlim3-GLV valve model
 - `vglDischCoef` · `cdvgl` — discharge coefficient, single-phase model (default 0.84)
 - `liquidDischCoef` · `cdvLiq` — discharge coefficient for the liquid-flowing (gas-lift discharge) case (default 0.9)
-- `areaRatio` · `razaoArea` — port-to-diaphragm area ratio, for pressure-calibrated valves (`valveType = 1`), based on the Marlim 2 VGL model
-- `calibrationPressure` · `pressaoCalibracao` [psi]
-- `calibrationTemperature` · `temperaturaCalibracao` [degF]
+- `areaRatio` · `razaoArea` — R, port area divided by bellows effective area, for pressure-calibrated valves (`valveType = 1`)
+- `calibrationPressure` · `pressaoCalibracao` [psig] — test rack opening pressure, with the tubing side at atmospheric pressure
+- `calibrationTemperature` · `temperaturaCalibracao` [degF] — test rack temperature
+
+Pressure-calibrated valve model (Marlim3-GLV fork, `src/core/valvulaCalibrada.cpp`):
+
+- `bellowsLoadRate` · `taxaCargaFole` [psi/in] — bellows-assembly load rate at zero dome pressure (required)
+- `loadRateSlope` · `inclinacaoTaxaCarga` [(psi/in)/psi] — change of load rate with dome pressure (default 0)
+- `loadRateBasis` · `baseTaxaCarga` — dome pressure used in the load rate line: `0` = at the calibration temperature (default), `1` = at the valve temperature
+- `ballDiameter` · `diametroEsfera` [m] — stem ball diameter (default port diameter + 0.062 in)
+- `domeTemperatureModel` · `modeloTemperaturaDomo` — `0` = original Marlim3 (gas law to 80 degF, then 1 + 0.00215 (T − 80)), `1` = Winkler and Eads (1989), `2` = straight line
+- `domeTemperatureSlope` · `inclinacaoDomoTemperatura` [psi/degF] — slope of the straight line model, from the calibration temperature (required for model 2)
+
+The dome pressure at the calibration temperature is `calibrationPressure × (1 − areaRatio)`, taken to the valve temperature by the selected model. The stem travel is `x = [(pc − pd) − R (pc − pt)] / load rate`, where pc is the casing pressure and pt the tubing pressure at the valve, and the valve is closed when x ≤ 0. The flow area is the lateral area of the frustum of a cone from the seat edge to the ball center (Takács 2005), capped at the port area, and it multiplies the orifice gas rate.
 
 !!! note
     `annulusColumnFlag = true` is convenient when the service-line pressure tap should be automatically aligned by elevation with the production-side tap.

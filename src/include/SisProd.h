@@ -1213,8 +1213,8 @@ class SProd {
     void renovaGasBuf();
 
     /// Calculates gas-lift-valve opening area from calibration and operating conditions.
-    double areaValvCali(double PCal, double TCal, double PVO, double PT,
-                        double dextern, double areagarg, double Rvalv, double Temp);
+    /// Marlim3-GLV fork: ind is the valve index in arq.valvgl; pressures in psig, temperature in F.
+    double areaValvCali(int ind, double PVO, double PT, double Temp);
     /// Advances the temperature of one gas-line control volume.
     void calctempGas(int i, double tempantiga, int modoPerm = 0);
     /// Solves gas-line pressure and flow in the completion-fluid region during unloading.

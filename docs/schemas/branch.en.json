@@ -1450,7 +1450,7 @@
           },
           "calibrationPressure": {
             "type": "number",
-            "description": "Calibration pressure inside valve bellows (for pressure-calibrated valve, valveType 1).",
+            "description": "Test rack opening pressure, gauge, with the tubing side at atmospheric pressure (for pressure-calibrated valve, valveType 1). The dome pressure at the calibration temperature is calibrationPressure x (1 - areaRatio).",
             "unit": "psi"
           },
           "calibrationTemperature": {
@@ -1460,8 +1460,48 @@
           },
           "outerDiameter": {
             "type": "number",
-            "description": "Port diameter (for pressure-calibrated valve, valveType 1).",
+            "description": "Valve outer diameter. Optional and not used by the Marlim3-GLV valve model; the port diameter is orificeDiameter.",
             "unit": "m"
+          },
+          "bellowsLoadRate": {
+            "type": "number",
+            "description": "Bellows-assembly load rate at zero dome pressure: load rate = bellowsLoadRate + loadRateSlope x dome pressure (for pressure-calibrated valve, valveType 1; required). Marlim3-GLV fork.",
+            "unit": "psi/in"
+          },
+          "loadRateSlope": {
+            "type": "number",
+            "default": 0,
+            "description": "Change of the load rate with dome pressure, in (psi/in)/psi (for valveType 1; optional, default 0). Marlim3-GLV fork.",
+            "unit": "1/in"
+          },
+          "loadRateBasis": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "Dome pressure at which the load rate is evaluated. 0 -> at the calibration temperature; 1 -> at the valve temperature (for valveType 1). Marlim3-GLV fork."
+          },
+          "ballDiameter": {
+            "type": "number",
+            "description": "Diameter of the stem ball that seats on the port (for valveType 1; optional, default port diameter + 0.062 in). Marlim3-GLV fork.",
+            "unit": "m"
+          },
+          "domeTemperatureModel": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "default": 0,
+            "description": "Dome pressure temperature model. 0 -> original Marlim3 (gas law to 80 degF, then 1 + 0.00215 (T - 80)); 1 -> Winkler and Eads (1989); 2 -> straight line with domeTemperatureSlope (for valveType 1). Marlim3-GLV fork."
+          },
+          "domeTemperatureSlope": {
+            "type": "number",
+            "description": "Slope of the dome pressure with temperature for domeTemperatureModel 2, from the calibration temperature. Marlim3-GLV fork.",
+            "unit": "psi/degF"
           }
         }
       }

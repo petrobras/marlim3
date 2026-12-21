@@ -854,6 +854,13 @@ class JSON_entrada_fontePoro2D_Item : public JSONObject {
 #define JSON_entrada_fonteGasLift_Item_pressaoCalibracao JSONNumber
 #define JSON_entrada_fonteGasLift_Item_temperaturaCalibracao JSONNumber
 #define JSON_entrada_fonteGasLift_Item_diametroExterno JSONNumber
+// Marlim3-GLV fork
+#define JSON_entrada_fonteGasLift_Item_taxaCargaFole JSONNumber
+#define JSON_entrada_fonteGasLift_Item_inclinacaoTaxaCarga JSONNumber
+#define JSON_entrada_fonteGasLift_Item_baseTaxaCarga JSONInteger
+#define JSON_entrada_fonteGasLift_Item_diametroEsfera JSONNumber
+#define JSON_entrada_fonteGasLift_Item_modeloTemperaturaDomo JSONInteger
+#define JSON_entrada_fonteGasLift_Item_inclinacaoDomoTemperatura JSONNumber
 
 /*!
  * Store one gas-lift valve and its calibration properties.
@@ -879,6 +886,12 @@ class JSON_entrada_fonteGasLift_Item : public JSONObject {
     JSON_entrada_fonteGasLift_Item_pressaoCalibracao &pressaoCalibracao();
     JSON_entrada_fonteGasLift_Item_temperaturaCalibracao &temperaturaCalibracao();
     JSON_entrada_fonteGasLift_Item_diametroExterno &diametroExterno();
+    JSON_entrada_fonteGasLift_Item_taxaCargaFole &taxaCargaFole();
+    JSON_entrada_fonteGasLift_Item_inclinacaoTaxaCarga &inclinacaoTaxaCarga();
+    JSON_entrada_fonteGasLift_Item_baseTaxaCarga &baseTaxaCarga();
+    JSON_entrada_fonteGasLift_Item_diametroEsfera &diametroEsfera();
+    JSON_entrada_fonteGasLift_Item_modeloTemperaturaDomo &modeloTemperaturaDomo();
+    JSON_entrada_fonteGasLift_Item_inclinacaoDomoTemperatura &inclinacaoDomoTemperatura();
 };
 
 #define JSON_entrada_fonteGasLift JSONArray<JSON_entrada_fonteGasLift_Item>

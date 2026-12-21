@@ -1420,6 +1420,12 @@ JSON_entrada_fonteGasLift_Item::JSON_entrada_fonteGasLift_Item(){
 	contents["pressaoCalibracao"] = make_shared<JSON_entrada_fonteGasLift_Item_pressaoCalibracao>();
 	contents["temperaturaCalibracao"] = make_shared<JSON_entrada_fonteGasLift_Item_temperaturaCalibracao>();
 	contents["diametroExterno"] = make_shared<JSON_entrada_fonteGasLift_Item_diametroExterno>();
+	contents["taxaCargaFole"] = make_shared<JSON_entrada_fonteGasLift_Item_taxaCargaFole>();
+	contents["inclinacaoTaxaCarga"] = make_shared<JSON_entrada_fonteGasLift_Item_inclinacaoTaxaCarga>();
+	contents["baseTaxaCarga"] = make_shared<JSON_entrada_fonteGasLift_Item_baseTaxaCarga>();
+	contents["diametroEsfera"] = make_shared<JSON_entrada_fonteGasLift_Item_diametroEsfera>();
+	contents["modeloTemperaturaDomo"] = make_shared<JSON_entrada_fonteGasLift_Item_modeloTemperaturaDomo>();
+	contents["inclinacaoDomoTemperatura"] = make_shared<JSON_entrada_fonteGasLift_Item_inclinacaoDomoTemperatura>();
 }
 
 JSON_entrada_fonteGasLift_Item_ativo& JSON_entrada_fonteGasLift_Item::ativo(){
@@ -1480,6 +1486,30 @@ JSON_entrada_fonteGasLift_Item_temperaturaCalibracao& JSON_entrada_fonteGasLift_
 
 JSON_entrada_fonteGasLift_Item_diametroExterno& JSON_entrada_fonteGasLift_Item::diametroExterno(){
 	return static_cast<JSON_entrada_fonteGasLift_Item_diametroExterno&>(*contents["diametroExterno"].get());
+}
+
+JSON_entrada_fonteGasLift_Item_taxaCargaFole& JSON_entrada_fonteGasLift_Item::taxaCargaFole(){
+	return static_cast<JSON_entrada_fonteGasLift_Item_taxaCargaFole&>(*contents["taxaCargaFole"].get());
+}
+
+JSON_entrada_fonteGasLift_Item_inclinacaoTaxaCarga& JSON_entrada_fonteGasLift_Item::inclinacaoTaxaCarga(){
+	return static_cast<JSON_entrada_fonteGasLift_Item_inclinacaoTaxaCarga&>(*contents["inclinacaoTaxaCarga"].get());
+}
+
+JSON_entrada_fonteGasLift_Item_baseTaxaCarga& JSON_entrada_fonteGasLift_Item::baseTaxaCarga(){
+	return static_cast<JSON_entrada_fonteGasLift_Item_baseTaxaCarga&>(*contents["baseTaxaCarga"].get());
+}
+
+JSON_entrada_fonteGasLift_Item_diametroEsfera& JSON_entrada_fonteGasLift_Item::diametroEsfera(){
+	return static_cast<JSON_entrada_fonteGasLift_Item_diametroEsfera&>(*contents["diametroEsfera"].get());
+}
+
+JSON_entrada_fonteGasLift_Item_modeloTemperaturaDomo& JSON_entrada_fonteGasLift_Item::modeloTemperaturaDomo(){
+	return static_cast<JSON_entrada_fonteGasLift_Item_modeloTemperaturaDomo&>(*contents["modeloTemperaturaDomo"].get());
+}
+
+JSON_entrada_fonteGasLift_Item_inclinacaoDomoTemperatura& JSON_entrada_fonteGasLift_Item::inclinacaoDomoTemperatura(){
+	return static_cast<JSON_entrada_fonteGasLift_Item_inclinacaoDomoTemperatura&>(*contents["inclinacaoDomoTemperatura"].get());
 }
 
 JSON_entrada_material_Item::JSON_entrada_material_Item(){

@@ -1619,7 +1619,7 @@
           },
           "pressaoCalibracao": {
             "type": "number",
-            "description": "Pressão de calibração do interior do fole da válvula [para válvula de pressão (calibradas), tipoValvula 1].",
+            "description": "Pressão de abertura no teste de bancada, manométrica, com o lado da coluna à pressão atmosférica [para válvula de pressão (calibradas), tipoValvula 1]. A pressão de domo na temperatura de calibração é pressaoCalibracao x (1 - razaoArea).",
             "unit": "psi"
           },
           "temperaturaCalibracao": {
@@ -1629,8 +1629,48 @@
           },
           "diametroExterno": {
             "type": "number",
-            "description": "Diâmetro da porta [para válvula de pressão (calibradas), tipoValvula 1].",
+            "description": "Diâmetro externo da válvula. Opcional e não usado pelo modelo de válvula do Marlim3-GLV; o diâmetro da porta é diametroOrificio.",
             "unit": "m"
+          },
+          "taxaCargaFole": {
+            "type": "number",
+            "description": "Taxa de carga do conjunto do fole com pressão de domo nula: taxa de carga = taxaCargaFole + inclinacaoTaxaCarga x pressão de domo [para tipoValvula 1; obrigatória]. Fork Marlim3-GLV.",
+            "unit": "psi/in"
+          },
+          "inclinacaoTaxaCarga": {
+            "type": "number",
+            "default": 0,
+            "description": "Variação da taxa de carga com a pressão de domo, em (psi/in)/psi [para tipoValvula 1; opcional, padrão 0]. Fork Marlim3-GLV.",
+            "unit": "1/in"
+          },
+          "baseTaxaCarga": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "Pressão de domo usada na taxa de carga. 0 -> na temperatura de calibração; 1 -> na temperatura da válvula [para tipoValvula 1]. Fork Marlim3-GLV."
+          },
+          "diametroEsfera": {
+            "type": "number",
+            "description": "Diâmetro da esfera da haste que assenta na sede [para tipoValvula 1; opcional, padrão diâmetro da porta + 0,062 in]. Fork Marlim3-GLV.",
+            "unit": "m"
+          },
+          "modeloTemperaturaDomo": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "default": 0,
+            "description": "Modelo de temperatura da pressão de domo. 0 -> original do Marlim3 (lei dos gases até 80 degF, depois 1 + 0,00215 (T - 80)); 1 -> Winkler e Eads (1989); 2 -> reta com inclinacaoDomoTemperatura [para tipoValvula 1]. Fork Marlim3-GLV."
+          },
+          "inclinacaoDomoTemperatura": {
+            "type": "number",
+            "description": "Inclinação da pressão de domo com a temperatura para modeloTemperaturaDomo 2, a partir da temperatura de calibração. Fork Marlim3-GLV.",
+            "unit": "psi/degF"
           }
         }
       }

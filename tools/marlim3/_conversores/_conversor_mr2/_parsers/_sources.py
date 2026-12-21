@@ -297,8 +297,10 @@ def _parse_single_gas_lift_valve(id_valvula, fgl_mr2, comp_prod, comp_servico):
 
     # Calibration
     pcal_str = fgl_mr2.get('pcal', '0')
-    pcal = kgf_por_cm2_manometrica_to_absoluta(float(pcal_str) if pcal_str else 0)
-    pcal_psi = pcal * 14.223  # kgf/cm2 absolute -> psi
+    # Marlim3-GLV fork: the engine reads pressaoCalibracao as gauge psi (the
+    # test rack opening pressure), so the Marlim2 gauge value is not made absolute.
+    pcal = float(pcal_str) if pcal_str else 0
+    pcal_psi = pcal * 14.223  # kgf/cm2 gauge -> psig
     tcal_str = fgl_mr2.get('tcal', '0')
     tcal = float(tcal_str) if tcal_str else 0
     tcal_f = tcal * 9.0 / 5.0 + 32.0  # °C -> °F
