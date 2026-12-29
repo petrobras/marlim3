@@ -6,7 +6,7 @@
  */
 #include "solverPoisson.h"
 
-solverP::solverP(varGlob1D *Vvg1dSP, string nomeArquivoEntrada, double vCondGlob, double vCondLoc, double vhE, double vhInt,
+solverP::solverP(SimulationContext *Vvg1dSP, string nomeArquivoEntrada, double vCondGlob, double vCondLoc, double vhE, double vhInt,
                  double vTint, double vTamb, double vdiamI, double vdiamE, int vindcel) :
 				 dados(nomeArquivoEntrada, vCondGlob, vCondLoc, vhE, vhInt, vTint, vTamb, vdiamI, vdiamE),
 				 termolivre(1), matglob(1, 1)

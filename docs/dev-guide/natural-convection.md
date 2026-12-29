@@ -55,7 +55,7 @@ When `tipoSimulacao == convecNatural`, `main()` in [`Num4Main.cpp`](https://gith
 ### Construction
 
 ```cpp
-varGlob1D vg1dConvec2D = varGlob1D();
+SimulationContext vg1dConvec2D = SimulationContext();
 solv2D resolucao(nomeArquivoEntrada, nomeArquivoLog, &vg1dConvec2D);
 ```
 
@@ -78,7 +78,7 @@ The constructor:
 | `flucVF` | `ProFluColVF` | VOF/holdup fluid properties struct |
 | `corteVF` | `cortedutoVF` | Cross-section and layer definitions |
 | `matVF` | `materialVF*` | Array of material properties |
-| `vg1dSP` | `varGlob1D*` | Pointer to global variables (CFL, relaxation factors, gravity, angles) |
+| `vg1dSP` | `SimulationContext*` | Pointer to global variables (CFL, relaxation factors, gravity, angles) |
 | `interface` | `detInterFace` | Interface tracking configuration |
 | `nPrime` | `int` | Number of PISO corrector steps |
 | `solverMat` | `int` | Linear solver selector (see Linear Solvers section) |
@@ -312,7 +312,7 @@ where $d_f = \overline{a_P^{-1}}$ is the average inverse momentum coefficient (`
 
 ### SIMPLE-based algorithm variants
 
-The solver implements a pressure-velocity coupling controlled by `metodoAcopPV` (stored in `varGlob1D`). Supported values are:
+The solver implements a pressure-velocity coupling controlled by `metodoAcopPV` (stored in `SimulationContext`). Supported values are:
 
 | `metodoAcopPV` | Variant | Description |
 |----------------|---------|----------|

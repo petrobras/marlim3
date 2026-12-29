@@ -17,7 +17,7 @@ using namespace std;
 
 arranjo::arranjo(double vdia, double vuls, double vugs,
                  double vrl, double vrg,   double vmil,
-				 double vmig,double vhol,double vang, double vdina, int vmap,varGlob1D* Vvg1dSP){
+				 double vmig,double vhol,double vang, double vdina, int vmap,SimulationContext* Vvg1dSP){
 
 	vg1dSP=Vvg1dSP;
 	dia=vdia;

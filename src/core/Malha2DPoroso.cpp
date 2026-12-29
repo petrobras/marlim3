@@ -13,7 +13,7 @@ malha2dPoro::malha2dPoro():
 	mlh2d=vector<elem2dPoroso>(0);
 }
 
-malha2dPoro::malha2dPoro(varGlob1D* Vvg1dSP,double** xcoor, int** noEle,int* tipo,double* atributo,int nVert, int neleV, int nno, int vperm,
+malha2dPoro::malha2dPoro(SimulationContext* Vvg1dSP,double** xcoor, int** noEle,int* tipo,double* atributo,int nVert, int neleV, int nno, int vperm,
 		int vtrans,	ProFlu vflup,tabelaPemRelOA vkRelOA,tabelaPemRelOG vkRelOG,
 		tabelaPresCapOA vpcOA,tabelaPresCapGO vpcGO):
 	vecSolv(neleV){
@@ -21,7 +21,7 @@ malha2dPoro::malha2dPoro(varGlob1D* Vvg1dSP,double** xcoor, int** noEle,int* tip
 	nele=neleV;
 	if(nele>0){
 	    for(int i=0; i<neleV;i++){
-	    	elem2dPoroso temp(vg1dSP,xcoor, noEle, tipo, atributo, nVert, nele, nno,vperm, vtrans, i,vflup,vkRelOA,vkRelOG,
+            elem2dPoroso temp(vg1dSP,xcoor, noEle, tipo, atributo, nVert, nele, nno,vperm, vtrans, i,vflup,vkRelOA,vkRelOG,
 	    			vpcOA,vpcGO);
 	    	mlh2d.push_back(temp);
 	    }

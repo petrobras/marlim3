@@ -6,7 +6,7 @@
  */
 #include "Elem2DPoroso.h"
 
-elem2dPoroso::elem2dPoroso(varGlob1D *Vvg1dSP, double **xcoor, int **noEle, int *tipo, double *atributo, int nVert, int nele, int nno,
+elem2dPoroso::elem2dPoroso(SimulationContext *Vvg1dSP, double **xcoor, int **noEle, int *tipo, double *atributo, int nVert, int nele, int nno,
                            int vperm, int vtrans, int i, ProFlu vflup, tabelaPemRelOA vkRelOA, tabelaPemRelOG vkRelOG,
                            tabelaPresCapOA vpcOA, tabelaPresCapGO vpcGO) : TL(1), local(1, nVert + 1) {
     vg1dSP = Vvg1dSP;

@@ -39,7 +39,7 @@ Rede::Rede() {
     tramoSecundario = -1;
 }
 
-Rede::Rede(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, varGlob1D *Vvg1dSP) {
+Rede::Rede(const string IMPFILE, const string ARQUIVO_LOG, const tipoValidacaoJson_t VALIDACAO, const tipoSimulacao_t SIMULACAO, SimulationContext *Vvg1dSP) {
     entrada = IMPFILE;
     entradaLog = ARQUIVO_LOG;
     validacaoJson = VALIDACAO;
@@ -268,6 +268,7 @@ void Rede::parse_configuracao_inicial(Value &configuracao_inicial_json) {
     relax = 0.5;
     fluidoRede = 1;
     tabelaDinamica = 0;
+    TmaxR = 0;
     apenasPreProc = 0;
     chute = 0;
     nthrRede = 1;

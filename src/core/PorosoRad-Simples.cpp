@@ -9,6 +9,7 @@
 #include "PorosoRad-Simples.h"
 #include "Matriz.h"
 #include "Vetor.h"
+#include "UnitConversions.h"
 #include <algorithm>
 #include <fstream>
 #include <math.h>
@@ -39,7 +40,7 @@ PorosRadSimp::PorosRadSimp() {
     iniciaVariaveis();
 }
 
-PorosRadSimp::PorosRadSimp(string nomeArquivoEntrada, varGlob1D *Vvg1dSP) {
+PorosRadSimp::PorosRadSimp(string nomeArquivoEntrada, SimulationContext *Vvg1dSP) {
     iniciaVariaveis();
     lerDados(nomeArquivoEntrada);
     double *vkx = 0;
@@ -834,8 +835,8 @@ void PorosRadSimp::lerDados(string nomeArquivoEntrada) {
         if (flup.PC > PCMax)
             PCMax = flup.PC;
         tabentCrit.npont = tabent.npont;
-        tabentCrit.tmin = (tabent.tmin + 273.15) / ((TCMax - 460. - 32.) / 1.8 + 273.15);
-        tabentCrit.tmax = (tabent.tmax + 273.15) / ((TCMin - 460. - 32.) / 1.8 + 273.15);
+        tabentCrit.tmin = (tabent.tmin + units::kZeroCelsiusInKelvin) / ((TCMax - 460. - 32.) / 1.8 + units::kZeroCelsiusInKelvin);
+        tabentCrit.tmax = (tabent.tmax + units::kZeroCelsiusInKelvin) / ((TCMin - 460. - 32.) / 1.8 + units::kZeroCelsiusInKelvin);
         tabentCrit.pmin = tabent.pmin * 0.9678411 * 14.69595 / PCMax;
         tabentCrit.pmax = tabent.pmax * 0.9678411 * 14.69595 / PCMin;
 

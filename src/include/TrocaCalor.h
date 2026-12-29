@@ -14,7 +14,7 @@
 #include "Vetor.h"
 #include "dados1Poisson.h"
 #include "solverPoisson.h"
-#include "variaveisGlobais1D.h"
+#include "SimulationContext.h"
 
 constexpr double CoefGopalHT[] = {1.6643, -2.2114, -0.3647, 1.4385, 0.5220, -0.8511,
                                   -0.0364, 1.0490, 0.1391, -0.2988, 0.0007, 0.9969,
@@ -107,8 +107,8 @@ class TransCal {
     // Buried-pipeline heat transfer model
     solverP poisson2D;
     int indCel;
-    varGlob1D *vg1dSP;
-    TransCal(varGlob1D *Vvg1dSP = 0, const DadosGeo vgeom = DadosGeo(), const int vpermanente = -1, const int *const vncamada = 0,
+    SimulationContext *vg1dSP;
+    TransCal(SimulationContext *Vvg1dSP = 0, const DadosGeo vgeom = DadosGeo(), const int vpermanente = -1, const int *const vncamada = 0,
              const double *const vdrcamada = 0, double **const vTcamada = 0, const double vTint = 0.,
              const double vTextern1 = 0., const double vTextern2 = 0., const double vVint = 0.,
              const double vVextern1 = 0.,

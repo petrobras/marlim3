@@ -546,9 +546,9 @@ SolveRedeTrans(malha[], arqRede, ...)
   │    │    dt = min_i( malha[i].determinaDT() )
   │    │    Apply dt uniformly to all branches and all cells
   │    │
-  │    ├─ Valve state snapshot: aberturaVal0() on each branch
+  │    ├─ Valve state snapshot: captureValveAreaRatios(BeforeBoundaryUpdate) on each branch
   │    ├─ Update time-dependent BCs: arq.atualiza(), atualizaCC1()
-  │    ├─ Valve state check: aberturaVal1()
+  │    ├─ Valve state check: captureValveAreaRatios(AfterBoundaryUpdate)
   │    │    If valve changed → force modeloCompleto = 0
   │    │
   │    ├─ Save initial-state backup:
@@ -584,7 +584,7 @@ SolveRedeTrans(malha[], arqRede, ...)
 
 **Time step**: the global dt is the **minimum** CFL-limited time step across all active branches, applied uniformly to ensure synchronised advancement. `atenuaDtMax()` and `restringeDTporValv()` further constrain the time step.
 
-**Valve transient safety**: `aberturaVal0()` records valve openings before BC updates; `aberturaVal1()` records them after. If any valve opening changed, `modeloCompleto` is forced to 0 (simplified model without $\partial p / \partial t$ correction), preventing numerical instability during valve transients.
+**Valve transient safety**: `captureValveAreaRatios(BeforeBoundaryUpdate)` records valve openings before BC updates; `captureValveAreaRatios(AfterBoundaryUpdate)` records them after. If any valve opening changed, `modeloCompleto` is forced to 0 (simplified model without $\partial p / \partial t$ correction), preventing numerical instability during valve transients.
 
 **Coupling iteration**: the `kontaAcop` loop runs 1 or 2 times depending on `modeloCompletoGlob` (computed as the AND of all active branches' `modeloCompleto` flags). When running twice, `FeiticoDoTempo2()` / `FeiticoDoTempo3()` swap time-level arrays (e.g., $n \leftrightarrow n+1$) and restore the initial-state backup so the second pass uses improved pressure estimates.
 

@@ -16,8 +16,8 @@
 
 using namespace rapidjson;
 
-LerVap::LerVap(const string IMPFILE, varGlob1D *Vvg1dSP) {
-    vg1dSP = Vvg1dSP;
+LerVap::LerVap(const string IMPFILE, SimulationContext *context) {
+    vg1dSP = context;
     dtmaxserie.parserie = 0;
     ConContEntrada = 0;
     nmaterial = 0;

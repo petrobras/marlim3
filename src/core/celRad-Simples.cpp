@@ -7,7 +7,7 @@
 #include "celRad-Simples.h"
 
 
-celradSimp::celradSimp(varGlob1D* Vvg1dSP, int vncel,int vicel,double vr0, double vr1, double vrm,double vkXL,double vkXR,
+celradSimp::celradSimp(SimulationContext* Vvg1dSP, int vncel,int vicel,double vr0, double vr1, double vrm,double vkXL,double vkXR,
 		double vkYL,double vkYR,double vporo,double vcompresPoro,double vPcamada,double vPint,
 		double vpresRes2,double vpresRes,double vQL, double vQR, double vtRes, double vdt, double vzD0,
 		double vzD,

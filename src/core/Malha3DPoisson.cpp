@@ -7,7 +7,7 @@
 #include "Malha3DPoisson.h"
 
 
-malha3d::malha3d(varGlob1D* DGP3DV,eleOBJ* velementoUNV, double** xcoor, int** noEle,int* tipo,
+malha3d::malha3d(SimulationContext* DGP3DV,eleOBJ* velementoUNV, double** xcoor, int** noEle,int* tipo,
 		double* atributo,int nVert, int neleV, int nno):
 	vecSolv(neleV){
 	DGP3D=DGP3DV;
@@ -16,7 +16,7 @@ malha3d::malha3d(varGlob1D* DGP3DV,eleOBJ* velementoUNV, double** xcoor, int** n
 	double areatot=0.;
 	if(nele>0){
 	    for(int i=0; i<neleV;i++){
-	    	elem3dPoisson temp(DGP3D,velementoUNV[i],xcoor, noEle, tipo, atributo, nVert, nele, nno, i);
+            elem3dPoisson temp(DGP3D,velementoUNV[i],xcoor, noEle, tipo, atributo, nVert, nele, nno, i);
 	    	mlh3d.push_back(temp);
 	    	voltot+=mlh3d[i].cel3D.vElem;
 	    	for(int j=0; j<mlh3d[i].cel3D.nvert;j++){

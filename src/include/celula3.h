@@ -9,7 +9,7 @@
 #include "TrocaCalor.h"
 #include "Vetor.h"
 #include "acessorios.h"
-#include "variaveisGlobais1D.h"
+#include "SimulationContext.h"
 #include <algorithm>
 #include <complex>
 #include <fstream>
@@ -422,11 +422,9 @@ class Cel {
 
     double corrigeMassaPres; // Currently unused.
     int mudaDT;
-    int mudaDTL;
     double dpdt;
     double dpdtIni;
     double m2d;
-    double m2dL;
     double d2pdt2;
     double termoHidro; // Hydrostatic pressure variation between the current and right control volumes.
     double termoFric;  // Frictional pressure variation between the current and right control volumes.
@@ -466,7 +464,7 @@ class Cel {
 
     int miniTabAtraso;
 
-    varGlob1D *vg1dSP;
+    SimulationContext *vg1dSP;
 
     int modoParafina;
     int hidratado; //alteracao hidratos modelo 3
@@ -536,7 +534,7 @@ class Cel {
     double pExpli;
     double MCExpli;
 
-    Cel(varGlob1D *Vvg1dSP = 0, const DadosGeo vdutoL = DadosGeo(),
+    Cel(SimulationContext *Vvg1dSP = 0, const DadosGeo vdutoL = DadosGeo(),
         const DadosGeo vduto = DadosGeo(),
         const DadosGeo vdutoR = DadosGeo(),
         const ProFlu vflui = ProFlu(),

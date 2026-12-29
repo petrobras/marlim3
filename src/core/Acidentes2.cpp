@@ -1,4 +1,5 @@
 #include "Acidentes2.h"
+#include "UnitConversions.h"
 
 double dpVarA(const double vazmas,const double pres, const double temp, const double areaM, const double areaJ,const double alf,
 		                   const double bet,
@@ -17,7 +18,7 @@ double dpVarA(const double vazmas,const double pres, const double temp, const do
 double dTVarA(const double vazmas,const double pres, const double temp, const double areaM, const double areaJ,const double alf,
 		                   const double bet,
 		                   const ProFlu fluido,const ProFluCol fluidocol){
-   double dp=dpVarA(vazmas,pres,temp,areaM,areaJ,alf,bet,fluido,fluidocol)/98066.5;
+   double dp=dpVarA(vazmas,pres,temp,areaM,areaJ,alf,bet,fluido,fluidocol)/units::kPascalPerKgfPerCm2;
    double k=fluido.ConstAdG(pres,temp);
    double Tad=pow((pres+dp)/pres,(k-1)/k)*(temp+273)-273-temp;
    double rhog=fluido.MasEspGas(pres, temp);
@@ -66,8 +67,8 @@ double FunRPresCritH(const double eps, const double* const par){
  double alf=rhol*x/(rhog*(1-x)+rhol*x);
  double rhomis=alf*rhog*pow(eps,1/k)+(1-alf)*rhol;
  double val=x*Cpg*(T0+273.)*(pow(eps,(k-1)/k)-1.)+
-       (1-x)*p0*98066.5*(eps-1)/rhol+
-       0.5*k*eps*par[0]*98066.5/(alf*rhomis);
+       (1-x)*p0*units::kPascalPerKgfPerCm2*(eps-1)/rhol+
+       0.5*k*eps*par[0]*units::kPascalPerKgfPerCm2/(alf*rhomis);
  return val;
 }
 
@@ -88,7 +89,7 @@ double RPresCritH(const double pres, const double temp, const double alf, const 
  double t2=(cpmis*t1-0.5*cmis*cmis)/cpmis;
  double aux1=x*rhol/((1-x)*rhog*pow(t2/t1,1/(k-1))+x*rhol);
  double rhomis2=(1-aux1)*rhol+aux1*rhog*pow(t2/t1,1/(k-1));
- double val=(pres*98066.5+cmis*cmis*(rhomis2-rhomis))/98066.5;
+ double val=(pres*units::kPascalPerKgfPerCm2+cmis*cmis*(rhomis2-rhomis))/units::kPascalPerKgfPerCm2;
  val/=pres;
  if(val<0.)val=0.;
 
@@ -169,7 +170,7 @@ double RPresH(const double pres, const double temp,const double alf,const double
     double masentrada=(rg1*Qg+rl1*Ql);
     double rmist=rl1*(1-alf)+rg1*alf;
     double delp=0.5*(1/rmist)*(1/pow(areaGarg,2.)-1/pow(areaTub,2.))*masentrada*masentrada;
-    double presEstag=presGarg+delp/98066.5;
+    double presEstag=presGarg+delp/units::kPascalPerKgfPerCm2;
 
 
 
@@ -187,7 +188,7 @@ double RPresHVap(const double pres, const double temp,const double alf,
     double masentrada=(rg1*Qg+rl1*Ql);
     double rmist=rl1*(1-alf)+rg1*alf;
     double delp=0.5*(1/rmist)*(1/pow(areaGarg,2.)-1/pow(areaTub,2.))*masentrada*masentrada;
-    double presEstag=presGarg+delp/98066.5;
+    double presEstag=presGarg+delp/units::kPascalPerKgfPerCm2;
 
       return presEstag/presGarg;
 }
@@ -201,7 +202,7 @@ double DPBocConH(const double pres, const double temp,const double alf,const dou
   double eps;
 
   eps=RP;
-  return pres*98066.5*(eps-1);
+  return pres*units::kPascalPerKgfPerCm2*(eps-1);
 }
 
 double DPBocConHVap(const double pres, const double temp,const double alf,
@@ -212,7 +213,7 @@ double DPBocConHVap(const double pres, const double temp,const double alf,
   double eps;
 
   eps=RP;
-  return pres*98066.5*(eps-1);
+  return pres*units::kPascalPerKgfPerCm2*(eps-1);
 }
 
 double DTBocConH(const double pres, const double temp,const double alf,const double bet,const double delp,
@@ -361,7 +362,7 @@ double choke::vazmassSachd(double y, double presE, double tempE,double alf, doub
 	       double rm2=x*Vg2+(1-x)*Vl;
 	       rm2=1./rm2;
 
-	       G2= 2*presE*98066.5*rm2*rm2*((1-x)*(1-y)/rhol+x*(k/(k-1.))*(Vg-y*Vg2));
+	       G2= 2*presE*units::kPascalPerKgfPerCm2*rm2*rm2*((1-x)*(1-y)/rhol+x*(k/(k-1.))*(Vg-y*Vg2));
 	       G2=sqrt(G2);
 		}
 		else{
@@ -381,8 +382,8 @@ double choke::vazmassSachd(double y, double presE, double tempE,double alf, doub
 		       double rm2=xi*Vg2+(1-xi)*Vl;
 		       rm2=1./rm2;
 
-		       G2= 2*presE*98066.5*rm2*rm2*((1-xi)*(1-y)/rhol+xi*(k/(k-1.))*(Vg-y*Vg2));
-		       double GL= 2*presE*98066.5*rhol*rhol*((1-y)/rhol);
+		       G2= 2*presE*units::kPascalPerKgfPerCm2*rm2*rm2*((1-xi)*(1-y)/rhol+xi*(k/(k-1.))*(Vg-y*Vg2));
+		       double GL= 2*presE*units::kPascalPerKgfPerCm2*rhol*rhol*((1-y)/rhol);
 		       G2=(x/xi)*G2+((xmin-x)/xi)*GL;
 
 		       G2=sqrt(G2);
@@ -418,7 +419,7 @@ double choke::vazmaxSachd(double presE, double tempE,double alf, double bet,doub
     	 double rm2=x*Vg2+(1-x)*Vl;
     	 rm2=1./rm2;
 
-    	 G2= 2*presE*98066.5*rm2*rm2*((1-x)*(1-y)/rhol+x*(k/(k-1.))*(Vg-y*Vg2));
+    	 G2= 2*presE*units::kPascalPerKgfPerCm2*rm2*rm2*((1-x)*(1-y)/rhol+x*(k/(k-1.))*(Vg-y*Vg2));
 		 G2=sqrt(G2);
      }
      else{
@@ -441,8 +442,8 @@ double choke::vazmaxSachd(double presE, double tempE,double alf, double bet,doub
          double rm2=xi*Vg2+(1-xi)*Vl;
          rm2=1./rm2;
 
-         G2= 2*presE*98066.5*rm2*rm2*((1-xi)*(1-y)/rhol+xi*(k/(k-1.))*(Vg-y*Vg2));
-	     double GL= 2*presE*98066.5*rhol*rhol*((1-y)/rhol);
+         G2= 2*presE*units::kPascalPerKgfPerCm2*rm2*rm2*((1-xi)*(1-y)/rhol+xi*(k/(k-1.))*(Vg-y*Vg2));
+	     double GL= 2*presE*units::kPascalPerKgfPerCm2*rhol*rhol*((1-y)/rhol);
 	     G2=(x/xi)*G2+((xmin-x)/xi)*GL;
          G2=sqrt(G2);
      }

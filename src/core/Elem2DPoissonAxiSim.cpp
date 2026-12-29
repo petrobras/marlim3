@@ -7,7 +7,7 @@
 #include "Elem2DPoissonAxiSim.h"
 
 
-elem2dPoissonAxiSim::elem2dPoissonAxiSim(varGlob1D* Vvg1dSP,double** xcoor,
+elem2dPoissonAxiSim::elem2dPoissonAxiSim(SimulationContext* Vvg1dSP,double** xcoor,
 		int** noEle,int* tipo,double* atributo,int nVert, int nele, int nno, int vperm,
 		int vtrans,int i,int vacopD,double vtemp,double vfluxCal,double vcond,double vcp,
 		double vrho,double vdt) :

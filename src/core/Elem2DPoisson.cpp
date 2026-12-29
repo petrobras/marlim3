@@ -7,7 +7,7 @@
 #include "Elem2DPoisson.h"
 
 
-elem2dPoisson::elem2dPoisson(varGlob1D* Vvg1dSP,double** xcoor, int** noEle,int* tipo,double* atributo,int nVert, int nele, int nno, int vperm,
+elem2dPoisson::elem2dPoisson(SimulationContext* Vvg1dSP,double** xcoor, int** noEle,int* tipo,double* atributo,int nVert, int nele, int nno, int vperm,
 		int vtrans,int i,double vtemp,double vfluxCal,double vcond,double vcp,double vrho,double vdt) :
 				TL(1), local(1,nVert+1) {
 	vg1dSP=Vvg1dSP;

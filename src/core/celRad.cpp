@@ -179,7 +179,7 @@ celrad::celrad(int vncel,int vicel,double vr0, double vr1, double vrm,double vkX
 		double vpresRes,double vQL, double vQR, double vtRes, double vdt, double vzD0, double vzD,
 		double vzD1,double vdh,double vsL,double vsW,double vsLRes,double vsWRes,double vsWPoc,
 		double vsatConata,const double vip,tabelaPemRelOA vkRelOA,tabelaPemRelOG vkRelOG,tabelaPresCapOA vpcOA,tabelaPresCapGO vpcGO,
-		ProFluCol vfluc, ProFlu vflup,celrad* vcelL, celrad* vcelR,varGlob1D* Vvg1dSP):
+		ProFluCol vfluc, ProFlu vflup,celrad* vcelL, celrad* vcelR,SimulationContext* Vvg1dSP):
 		localvet(4),localmat(4,11){
 
 	vg1dSP=Vvg1dSP;
