@@ -263,11 +263,12 @@ cmake --preset gcc-release
 cmake --build --preset gcc-release -j$(sysctl -n hw.ncpu)
 ```
 
-### Windows (MSYS2 / MinGW64)
+### Windows (MSYS2 / UCRT64)
 
 Ensure `g++` and `gfortran` are in your PATH (e.g., via
-[MSYS2](https://www.msys2.org/) with the `mingw-w64-x86_64-gcc` and
-`mingw-w64-x86_64-gcc-fortran` packages).
+[MSYS2](https://www.msys2.org/) with the `mingw-w64-ucrt-x86_64-gcc` and
+`mingw-w64-ucrt-x86_64-gcc-fortran` packages, built from the UCRT64 shell).
+MSYS2 no longer provides `gfortran` for its MINGW64 environment.
 
 ```bash
 cmake --preset mingw-release
