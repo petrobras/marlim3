@@ -503,7 +503,7 @@ flowchart TD
 
     subgraph Build[2 · Native executable build]
         B1[Linux x64<br/>manylinux2014 via Docker]
-        B2[Windows x64<br/>MSYS2 / MinGW64]
+        B2[Windows x64<br/>MSYS2 / UCRT64]
         B3[macOS ARM64<br/>Homebrew gcc + cmake]
     end
 
@@ -547,7 +547,7 @@ flowchart TD
 
 **1. Python checks** — runs on Ubuntu and checks for syntax errors/undefined names with `flake8` and validates the package import.
 
-**2. Native executable build** — compiles the C/Fortran engine in parallel for Linux (inside a `manylinux2014` container for maximum compatibility), Windows (MSYS2/MinGW64), and macOS ARM64 (Homebrew). Each platform produces an artifact with the executable and its SHA-256.
+**2. Native executable build** — compiles the C/Fortran engine in parallel for Linux (inside a `manylinux2014` container for maximum compatibility), Windows (MSYS2/UCRT64), and macOS ARM64 (Homebrew). Each platform produces an artifact with the executable and its SHA-256.
 
 **3. Tests** — each test job downloads the artifact compiled by the previous stage (from the same pipeline run), validates the SHA-256, installs the executable in the Python package, and runs `pytest tools/tests/ -v`. This ensures tests always use the freshly compiled binary.
 
