@@ -1,7 +1,9 @@
 """The multi-stage ESP reports its shaft power in the steady state, as the transient does: the first ESP power column
-of resumoPermanente.dat and the pump power of the trend at t = 0 are the motor power times the motor efficiency."""
+of resumoPermanente.dat and the pump power of the trend at t = 0 are the motor power times the motor efficiency. The
+motor power stays in the second ESP power column. Both checks need a successful run with a positive motor power."""
 
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -57,21 +59,34 @@ def run(engine, tmp_path_factory):
         capture_output=True, text=True, errors="replace", timeout=300,
     )
     assert process.returncode == 0, process.stdout[-3000:] + process.stderr[-3000:]
-    names, rows = table(directory / "resumoPermanente.dat")
-    summary = dict(zip(names, rows[0]))
-    motor = float(summary[MOTOR])
-    return directory, summary, motor, motor * pump["motorEfficiency"] / 100
+    log = directory / "simulacao.log"
+    status = (json.loads(log.read_text(encoding="utf-8", errors="replace"))["resultadoSimulacao"]["status"]
+              if log.is_file() else "no simulacao.log")
+    summary = {}
+    if (directory / "resumoPermanente.dat").is_file():
+        names, rows = table(directory / "resumoPermanente.dat")
+        summary = dict(zip(names, rows[0])) if rows else {}
+    motor = float(summary.get(MOTOR, "nan"))
+    return directory, status, summary, motor, motor * pump["motorEfficiency"] / 100
+
+
+def check_run(status, motor):
+    """The engine exits with 0 also when the simulation fails: the outcome is the status in simulacao.log."""
+    assert status == "sucesso", f"simulacao.log status {status!r}"
+    assert math.isfinite(motor) and motor > 0, f"motor power {motor} HP in resumoPermanente.dat"
 
 
 def test_summary_reports_the_shaft_power(run):
-    _, summary, motor, shaft = run
+    _, status, summary, motor, shaft = run
+    check_run(status, motor)
     reported = float(summary[SHAFT])
     assert reported == pytest.approx(shaft, rel=1e-4), (
         f"first ESP power column {reported} HP, motor power {motor} HP, shaft power {shaft} HP")
 
 
 def test_trend_starts_with_the_shaft_power(run):
-    directory, _, motor, shaft = run
+    directory, status, _, motor, shaft = run
+    check_run(status, motor)
     trends = [path for path in directory.glob("TENDP-*.dat") if "Pump power (kW)" in path.read_text(errors="replace")]
     assert len(trends) == 1
     names, rows = table(trends[0])
