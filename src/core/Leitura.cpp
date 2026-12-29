@@ -10063,7 +10063,7 @@ void Ler::parse_fonteCalor(JSON_entrada_fonteCalor& fonteCalor_json) {
 							(int) fonteCalor_json[indAtivo].tempo().size();
 					fonteCal[i].tempo = new double[fonteCal[i].parserie];
 					fonteCal[i].cal = new double[fonteCal[i].parserie];
-					for (int j = 0; j < dpreq[i].parserie; j++) {
+					for (int j = 0; j < fonteCal[i].parserie; j++) {
 						fonteCal[i].tempo[j] =
 								fonteCalor_json[indAtivo].tempo()[j];
 						fonteCal[i].cal[j] =
@@ -18096,6 +18096,22 @@ void Ler::atualiza(int inicio, int extrem,int anel,
 			else
 				freqsup = bcs[i].freq[ind];
 			celula[celpos].acsr.bcs.freqnova = freqinf * raz
+					+ (1 - raz) * freqsup;
+		}
+	}
+
+	if (nmultibcs > 0) {
+		double freqinf;
+		double freqsup;
+		for (int i = 0; i < nmultibcs; i++) {
+			celpos = multiBcs[i].posicP;
+			indraz(ind, raz, tempo, multiBcs[i].parserie, multiBcs[i].tempo);
+			freqinf = multiBcs[i].freq[ind];
+			if (ind < multiBcs[i].parserie - 1)
+				freqsup = multiBcs[i].freq[ind + 1];
+			else
+				freqsup = multiBcs[i].freq[ind];
+			celula[celpos].acsr.multibcs.freqnova = freqinf * raz
 					+ (1 - raz) * freqsup;
 		}
 	}
