@@ -47,7 +47,7 @@ class solverPoro {
     double sWPoc;
     SparseMtx<double> matglob;
     Vcr<double> termolivre;
-    int tipoTabelaDinamica;
+    int tipoTabelaDinamica = 0;
     vector<tabelaDinamica> tabDin;
     int ntabDin;
     int reinicia;

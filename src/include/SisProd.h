@@ -258,15 +258,15 @@ class SProd {
     /**
      * @brief Gas-injection pressure.
      */
-    double presiniG;
+    double presiniG = 0.;
     /**
      * @brief Gas-injection temperature in the service line.
      */
-    double tempiniG;
+    double tempiniG = 0.;
     /**
      * @brief Reserved source mass-flow value; currently unused.
      */
-    double massfonte;
+    double massfonte = 0.;
     /**
      * @brief CFL safety factor, typically set to 0.8.
      */
@@ -286,7 +286,7 @@ class SProd {
      * @brief Time-averaged void fraction in the final production-line control volume. Used by the surface-choke
      * operating-mode logic.
      */
-    double alfMedMov;
+    double alfMedMov = 0.;
     /**
      * @brief Start time of the moving-average window.
      */
@@ -949,7 +949,7 @@ class SProd {
     /**
      * @brief Minimum time step allowed by the current cycle.
      */
-    double dtCicMin;
+    double dtCicMin = 0.;
 
     /**
      * @brief Production cells handled by the two-dimensional Poisson model.

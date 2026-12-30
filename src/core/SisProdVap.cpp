@@ -4671,8 +4671,7 @@ void SProdVap::ImprimeTrend() {
             }
             escreveTrend << "\n";
             escreveTrend.close();
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
     if (arq.ntendtransp > 0) {
@@ -4709,8 +4708,7 @@ void SProdVap::ImprimeTrend() {
             }
             escreveTrend << "\n";
             escreveTrend.close();
-            arqRelatorioPerfis << tmp.c_str() << endl;
-            arqRelatorioPerfis.flush();
+            registraArquivoRelatorio(tmp);
         }
     }
 }
