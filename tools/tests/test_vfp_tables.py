@@ -17,6 +17,52 @@ TABLE_FILES = (
     ("bhpsIMEXnew.imx", "whtsIMEXnew.imx"),
     ("bhpsEclipsenew.ecp", "thtsEclipsenew.ecp"),
 )
+# Synthetic three-component fluid (methane, n-butane and n-decane, 20/20/60 mol %) in the PVTsim CTM tag layout. Molar
+# mass, Tc, Pc (46.0, 38.0 and 21.2 bar, written in atm), acentric factor and ideal-gas Cp coefficients (written as
+# Cp/R) from Reid, Prausnitz & Poling, The Properties of Gases and Liquids, 4th ed., appendix A; parachors from Quayle's
+# increments. EOS code 5 is PR78 without volume shift, and every kij is 0.
+CTM_FLUID = """\
+Synthetic three-component fluid (C1, nC4, nC10) in the PVTsim CTM tag layout
+<Fluid IPROPS>
+{Fluid Type} 1= Plus, 2= No-Plus, 4 = char {EoS}  {NComp}  {NPFrax} {Amount Unit} {ICHAX} {ISATX} {C7+ Char} {Wax frac in} {Author}
+2,5,3,0,0,0,0,0,0,0
+<Short Comp Name>
+3
+C1,nC4,nC10
+<Tc> (K)
+3
+190.40,425.20,617.70
+<Pc> (atm)
+3
+45.398470,37.503084,20.922773
+<Acentric Factor> (no unit)
+3
+0.011,0.199,0.489
+<Mwn> Number average (g/mol)
+3
+16.043,58.123,142.285
+<Cp1> 1st coefficient in expression for Cp/R
+3
+2.315371662E+00,1.141087323E+00,-9.517681020E-01
+<Cp2> 2nd coefficient in expression for Cp/R
+3
+6.270146740E-03,3.984844840E-02,1.155761366E-01
+<Cp3> 3rd coefficient in expression for Cp/R
+3
+1.439740197E-06,-1.332691845E-05,-6.360356026E-05
+<Cp4> 4th coefficient in expression for Cp/R
+3
+-1.361558816E-09,-3.394274717E-10,1.360356026E-08
+<Parachor> (no unit)
+3
+71.0,191.0,431.0
+<kij PR>
+3
+0.0,0.0,0.0
+<Comp Amount CT> mol percent
+3
+20.0,20.0,60.0
+"""
 pytestmark = pytest.mark.simulacao
 
 
@@ -37,7 +83,8 @@ def engine():
 def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
            pressures=(10, 20), table=True, choke=None, threads=2,
            inlet_condition=0, series_length=1, analysis_override=None,
-           expected_error=None, model_override=None, expected_returncode=0):
+           expected_error=None, model_override=None, expected_returncode=0,
+           inlet_quality=0.0, gas_oil_ratio=0, edit_model=None):
     directory.mkdir(parents=True, exist_ok=True)
     model = json.loads((ROOT / "demos/smoothPipeFriction/atritoTuboLiso.mr3").read_text(encoding="utf-8"))
     model["configuracaoInicial"].update({
@@ -46,6 +93,7 @@ def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
         "arquivoAP": "leituraAP.json",
     })
     model["fonteLiquido"][0]["temperatura"] = [80.0]
+    model["fluidosProducao"][0]["rgo"] = gas_oil_ratio
     if inlet_condition:
         boundary = {
             "ativo": True,
@@ -55,7 +103,7 @@ def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
             "razaoBeta": [0.0] * series_length,
         }
         if inlet_condition == 1:
-            boundary["titulo"] = [0.0] * series_length
+            boundary["titulo"] = [inlet_quality] * series_length
             boundary["indFluido"] = 0
             model["configuracaoInicial"]["condicaoPressao"] = boundary
         else:
@@ -73,7 +121,7 @@ def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
         "nthread": threads,
         "imprimePerfil": choke is not None and not table,
         "psep": {"pressao": list(pressures)},
-        "RGO-fluido0": {"RGO": [0]},
+        "RGO-fluido0": {"RGO": [gas_oil_ratio]},
         "BSW-fluido0": {"BSW": [0]},
         "FonteLiquido": [{"indiceFL": 0, "vazLiq": list(rates)}],
     }
@@ -81,6 +129,8 @@ def run_ap(engine, directory, mode, parallel=False, rates=(1000, 2000, 3000),
         analysis = analysis_override
     if model_override is not None:
         model.update(model_override)
+    if edit_model is not None:
+        edit_model(model)
     (directory / "model.mr3").write_text(json.dumps(model), encoding="utf-8")
     (directory / "leituraAP.json").write_text(json.dumps(analysis), encoding="utf-8")
     process = subprocess.run(
@@ -247,3 +297,100 @@ def test_parallel_inlet_boundary_series_preserves_serial_results(
         for row in table_rows(parallel / TABLE_FILES[3][0], 2)
         for value in row[-3:]
     )
+
+
+@pytest.mark.parametrize("threads", [1, 2, 4])
+def test_parallel_gas_inlet_with_active_choke_preserves_serial_results(engine, tmp_path, threads):
+    # gas pressure inlet behind an active surface choke: the parallel sweep, whose flow guesses come from the inlet gas
+    # source, solves every sequence as the serial sweep does
+    options = {
+        "mode": 3,
+        "rates": (1000,),
+        "pressures": (10, 15, 20),
+        "choke": 0.1,
+        "inlet_condition": 1,
+        "inlet_quality": 1.0,
+        "gas_oil_ratio": 100,
+    }
+    serial = run_ap(engine, tmp_path / "serial", **options)
+    parallel = run_ap(engine, tmp_path / "parallel", parallel=True, threads=threads, **options)
+    for filename in TABLE_FILES[3]:
+        serial_rows = table_rows(serial / filename, 3)
+        parallel_rows = table_rows(parallel / filename, 3)
+        for serial_row, parallel_row in zip(serial_rows, parallel_rows, strict=True):
+            assert all(math.isfinite(value) for value in parallel_row)
+            assert parallel_row == pytest.approx(serial_row, rel=1e-4)
+    assert all(row[-1] == 30 for row in table_rows(parallel / TABLE_FILES[3][0], 3))
+
+
+def compositional_rich_gas(model):
+    model["configuracaoInicial"].update({
+        "modeloFluidoTabelaFlash": False,
+        "modeloFluidoComposicional": True,
+        "pvtsimArq": "C1-nC4-nC10.ctm",
+        "tipoFluido": 1,
+    })
+    model["fluidosProducao"][0].update({
+        "fracCO2": 0.0, "correlacaoCritica": 1, "modeloOleoMorto": 0,
+        "temp1": 20.0, "visc1": 0.92, "temp2": 40.0, "visc2": 0.68,
+    })
+    model["fonteLiquido"][0]["beta"] = [0.0]
+
+
+@pytest.mark.parametrize("threads", [1, 4])
+def test_parallel_compositional_rich_gas_inlet_with_active_choke_preserves_serial_results(engine, tmp_path, threads):
+    # two-phase pressure inlet of a gas-dominated compositional fluid behind an active surface choke: the steady state
+    # takes the guess of the parallel sweep in its black-oil stage, which carries the inlet flow in a liquid source,
+    # while the compositional stage carries it in a gas source; the parallel sweep solves every sequence as the serial
+    # sweep does
+    options = {
+        "mode": 3,
+        "rates": (1000,),
+        "pressures": (10, 15, 20),
+        "choke": 0.3,
+        "inlet_condition": 1,
+        "inlet_quality": 0.9,
+        "edit_model": compositional_rich_gas,
+    }
+    runs = []
+    for name, parallel in (("serial", False), ("parallel", True)):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "C1-nC4-nC10.ctm").write_text(CTM_FLUID, encoding="utf-8")
+        runs.append(run_ap(engine, directory, parallel=parallel, threads=threads, **options))
+    serial, parallel = runs
+    for filename in TABLE_FILES[3]:
+        serial_rows = table_rows(serial / filename, 3)
+        parallel_rows = table_rows(parallel / filename, 3)
+        for serial_row, parallel_row in zip(serial_rows, parallel_rows, strict=True):
+            assert all(math.isfinite(value) for value in parallel_row)
+            assert parallel_row == pytest.approx(serial_row, rel=1e-4)
+
+
+@pytest.mark.parametrize("threads", [1, 4])
+def test_parallel_compositional_rich_gas_inlet_without_choke_discards_the_serial_failures(engine, tmp_path, threads):
+    # without a choke, the compositional stage of this rich gas fails at a separator pressure of 11 kgf/cm2 after its
+    # black-oil stage converged; another guess cannot change the compositional start, so the parallel sweep discards
+    # that sequence without trying again and, as the serial sweep, solves the other two
+    options = {
+        "mode": 3,
+        "rates": (1000,),
+        "pressures": (10, 11, 13),
+        "inlet_condition": 1,
+        "inlet_quality": 0.9,
+        "edit_model": compositional_rich_gas,
+        "expected_returncode": 5,
+    }
+    runs = []
+    for name, parallel in (("serial", False), ("parallel", True)):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "C1-nC4-nC10.ctm").write_text(CTM_FLUID, encoding="utf-8")
+        runs.append(run_ap(engine, directory, parallel=parallel, threads=threads, **options))
+    serial, parallel = runs
+    for filename in TABLE_FILES[3]:
+        serial_rows = table_rows(serial / filename, 3)
+        parallel_rows = table_rows(parallel / filename, 3)
+        for serial_row, parallel_row in zip(serial_rows, parallel_rows, strict=True):
+            assert parallel_row == pytest.approx(serial_row, rel=1e-4)
+    assert [row[-1] for row in table_rows(parallel / TABLE_FILES[3][0], 3)] == [30, -1e10, 30]
