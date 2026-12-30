@@ -11,10 +11,10 @@ import re
 from pathlib import Path
 
 from marlim3_ui import resources
-from marlim3_ui.resources import (ENGINE_BINARY_DIR, ENGINE_BUILD_ICONS, ENGINE_DIRS, ENGINE_FILES, PACKAGE_DIR,
-                                  REPO_ROOT, SCHEMAS_DIR)
+from marlim3_ui.resources import (BUILD_ICONS, ENGINE_BINARY_DIR, ENGINE_DIRS, ENGINE_FILES, PACKAGE_DIR, REPO_ROOT,
+                                  SCHEMAS_DIR)
 
-ENGINE_PATHS = ("docs/schemas", "tools/marlim3", "_version.py", "marlim3_desktop")
+ENGINE_PATHS = ("docs/schemas", "tools/marlim3", "_version.py")
 CLIMB = re.compile(r"__file__\)\.resolve\(\)\.parents\[(\d+)\]")
 
 
@@ -37,12 +37,12 @@ def _strings_but_docstrings(tree: ast.AST) -> list[str]:
 
 def test_every_file_the_interface_reads_from_the_engine_tree_exists():
     missing = [src for src, _dest in ENGINE_FILES if not (REPO_ROOT / src).is_file()]
-    missing += [d for d in (*ENGINE_DIRS, SCHEMAS_DIR, ENGINE_BINARY_DIR, ENGINE_BUILD_ICONS)
+    missing += [d for d in (*ENGINE_DIRS, SCHEMAS_DIR, ENGINE_BINARY_DIR)
                 if not (REPO_ROOT / d).is_dir()]
     assert not missing, f"renamed or removed in the engine repository: {missing} (update resources.ENGINE_FILES)"
     assert {f"{SCHEMAS_DIR}/{n}" for n in ("branch.pt.json", "branch.en.json", "leituraAP.pt.json")} <= {
         src for src, _dest in ENGINE_FILES}
-    assert (REPO_ROOT / ENGINE_BUILD_ICONS / "app-icon.ico").is_file()
+    assert (BUILD_ICONS / "app-icon.ico").is_file() and (BUILD_ICONS / "app-icon.icns").is_file()
 
 
 def test_only_resources_names_paths_outside_the_interface():
@@ -62,7 +62,7 @@ def test_only_resources_names_paths_outside_the_interface():
 
 def test_the_build_spec_takes_the_engine_files_from_the_manifest():
     spec = (PACKAGE_DIR / "packaging" / "marlim3-ui.spec").read_text(encoding="utf-8")
-    assert "ENGINE_FILES" in spec and "ENGINE_DIRS" in spec and "ENGINE_BUILD_ICONS" in spec
+    assert "ENGINE_FILES" in spec and "ENGINE_DIRS" in spec and "BUILD_ICONS" in spec
     assert not any(e in spec for e in ("docs/schemas", '"docs"', '"_version.py"', '"translations.json"'))
 
 

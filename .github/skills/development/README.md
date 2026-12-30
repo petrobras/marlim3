@@ -28,7 +28,7 @@ Only the name and description of the skill stay in the agent's context; the rest
    - "Add the input key X to the configuration section."
    The agent loads the skill when the request matches its description.
 3. To call it explicitly, type `/development` followed by the request.
-4. The instructions are applied automatically when you create or edit files under `src/`, `tools/marlim3/`, `tools/gui/`, `tools/regression_tool/`, `tools/marlim3_desktop/`, `tools/tests/` or `demos/`.
+4. The instructions are applied automatically when you create or edit files under `src/`, `tools/marlim3/`, `tools/regression_tool/`, `tools/tests/` or `demos/`.
 
 ### Other agents
 

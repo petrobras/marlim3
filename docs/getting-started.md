@@ -32,23 +32,23 @@ executables.
 
 ### Desktop application
 
-Each tagged release provides a standalone desktop application containing the
-Streamlit GUI, its Python runtime and dependencies, and the native Marlim3
-simulation engine:
+Each tagged release provides the desktop application, a graphical interface to
+build models, run them and see the results, with the native Marlim3 simulation
+engine included:
 
 | Platform | Release asset |
 |----------|---------------|
-| Linux x64 | `Marlim3-xGUI-vX.Y.Z-linux-x64` |
-| Windows x64 | `Marlim3-xGUI-vX.Y.Z-windows-x64.exe` |
-| macOS Apple Silicon | `Marlim3-xGUI-vX.Y.Z-macos-arm64.dmg` |
+| Windows x64 | `Marlim3-xGUI-vX.Y.Z-windows-x64.zip` |
+| Linux x64 | `Marlim3-xGUI-vX.Y.Z-linux-x64.tar.gz` |
 
 Download the matching asset from the GitHub Releases page, where `vX.Y.Z` is
-the release tag and `xGUI` stands for external GUI, and run it. No Python
-installation or compiler is required. The Linux desktop application requires
-only glibc 2.34 or newer from the operating system.
+the release tag and `xGUI` stands for external GUI, unpack it and run it. No
+Python installation or compiler is required, and nothing is installed. The Linux
+application needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or later). There
+is no macOS build: on macOS, run it from source (see [Usage](#usage)).
 
-See [tools/marlim3_desktop/README.md](tools/desktop-app.md) for platform
-details, checksum verification, and diagnostic logs.
+See [tools/marlim3_ui/README.md](tools/desktop-app.md) for what the application
+does and for its logs.
 
 ### Command-line executable
 
@@ -103,64 +103,38 @@ download the executable.
 
 ### Desktop application
 
-The desktop application starts the Streamlit server locally on `127.0.0.1` and
-renders it in an embedded Qt WebEngine desktop window. The packaged application
-includes Qt and its Chromium runtime, so it does not depend on an installed web
-browser or open the interface in the system browser. Simulation data remains on
-the local machine. The window opens maximized with the Marlim3 logo as its
-application icon. Closing the window with the title-bar `X` shuts down the local
-Streamlit process tree and releases its dynamically allocated port.
+Unpack the archive in a folder of your own and run it from there. Models, results
+and simulations stay on the local machine.
+
+**Windows** — unzip `Marlim3-xGUI-vX.Y.Z-windows-x64.zip` and double-click
+`Marlim3-UI.exe` in the `Marlim3-UI` folder. If Windows SmartScreen asks, choose
+**More info** → **Run anyway**.
 
 **Linux**
 
 ```bash
-chmod +x Marlim3-xGUI-vX.Y.Z-linux-x64
-./Marlim3-xGUI-vX.Y.Z-linux-x64
+tar -xzf Marlim3-xGUI-vX.Y.Z-linux-x64.tar.gz
+./Marlim3-UI/Marlim3-UI
 ```
 
-The Linux desktop executable is a self-contained ELF binary. Its only system
-runtime requirement is glibc 2.34 or newer.
+At the first start the engine in the `engine` folder becomes the default one.
+Others are added in *Preferences › Engines*.
 
-**Windows** — double-click `Marlim3-xGUI-vX.Y.Z-windows-x64.exe`.
+SHA-256 checksum files are published alongside every release asset.
 
-**macOS** — open `Marlim3-xGUI-vX.Y.Z-macos-arm64.dmg`, then drag `Marlim3.app` to
-the `Applications` folder. The current macOS release targets Apple Silicon
-(`arm64`). A signed and notarized release opens normally through Gatekeeper.
-Unsigned development or fork builds may require the user to explicitly allow the
-application: try to open it once, then go to **System Settings** → **Privacy &
-Security** → **Open Anyway**.
-
-SHA-256 checksum files are published alongside every desktop artifact.
-
-Developers can build the standalone application for the current operating system
-with:
+**From source** (any platform, macOS included) — the interface is a separate uv
+project. From a local clone:
 
 ```bash
-uv run --directory tools python -m marlim3_desktop.build
+cd tools
+uv run --project marlim3_ui python -m marlim3_ui
 ```
-
-The script detects the platform, builds the native engine, installs the desktop
-dependencies, and writes one artifact to `dist/`, which the release pipeline
-publishes as `Marlim3-xGUI-vX.Y.Z-<platform>`.
 
 ### Python package
 
 Use Marlim3 as a Python library in your scripts or notebooks. See
 [tools/marlim3/README.md](tools/python-package.md) for the API guide, including the
 bilingual interface and a worked example.
-
-**Graphical interface.** Marlim3 includes a Streamlit-based GUI for
-interactively building inputs, running simulations, and visualizing results in
-the browser. From a local clone:
-
-```bash
-uv sync --group gui
-uv run streamlit run tools/gui/app.py
-```
-
-The GUI auto-detects an executable from `build/` or `tools/marlim3/` under the
-repository root. If neither is available, provide the executable path manually
-in the app.
 
 **Regression tool.** Marlim3 also includes a regression and native coverage tool
 for registering models, running them against the instrumented engine, and

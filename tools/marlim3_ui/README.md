@@ -29,7 +29,7 @@ uv run --project marlim3_ui python -m marlim3_ui --smoke-test   # start, print t
 ```
 
 Portable Windows and Linux builds are produced by CI (see *Builds* below): unzip and run, nothing is
-installed.
+installed. The engine's releases have them with the engine included (`Marlim3-xGUI-v…`). On macOS, run it from source.
 
 ## What the interface uses from the engine repository
 
@@ -43,12 +43,11 @@ fails when one is renamed upstream):
 | | `tools/marlim3/_output_headers.py`, `tools/marlim3/_conversores/_conversor_marlim3_tplppl.py` | the TPL/PPL converter, loaded from source |
 | | `tools/marlim3/translations.json` | models written with English keys |
 | `ENGINE_DIRS` | `demos/` | *File › Demos*, shipped beside the executable with the interface's own (`resources/demos`) |
-| `ENGINE_BUILD_ICONS` | `tools/marlim3_desktop/assets/icons` | the executable's icon (build only) |
 | `ENGINE_BINARY_DIR` | `tools/marlim3` | an engine built in the repository, offered in *Preferences › Engines* |
 
 The Marlim2 and FLOWedit imports run in a separately configured Python with the `marlim3` package
 installed (`resources/convert_adapter.py`), not inside the interface. Everything else here belongs to the
-interface, so the repository root stays as upstream has it.
+interface: the project at the repository root knows nothing of it.
 
 ## The window
 
@@ -867,7 +866,7 @@ uv run --group build pyinstaller packaging/marlim3-ui.spec --noconfirm
 
 To ship an engine, put its executable in `dist/Marlim3-UI/engine/` (or set `MARLIM3_ENGINE` when
 building): at first start it becomes the default engine. The *Desktop UI portable* workflow
-(`.github/workflows/ui-installer.yml`) builds the Windows zip and the Linux tar.gz **on demand only** (*Actions ›
+(`.github/workflows/ui-installer.yml`, whose jobs are in `ui-build.yml`) builds the Windows zip and the Linux tar.gz **on demand only** (*Actions ›
 Desktop UI portable › Run workflow*, choosing the branch and Windows, Linux or both); no pull request, push, tag or
 schedule starts it. The executable is signed when
 the repository has `WINDOWS_CERT_PFX` and `WINDOWS_CERT_PASSWORD`; otherwise SmartScreen asks once.
@@ -881,8 +880,13 @@ The interface has its own version (`version` in this folder's `pyproject.toml`, 
 tags), shown in About with the repository's version. Its CI stays apart from the engine's: the *Desktop UI*
 workflow (`ui.yml`) runs the checks, the tests on Linux and Windows, and three demos with the real engine **for a
 release** (a `ui-v*` tag) and by hand on any branch, not on pull requests: run it by hand before merging a change to
-the interface or to an engine file it reads. The actions of both workflows are pinned by commit, and the engine's
+the interface or to an engine file it reads. The actions of these workflows are pinned by commit, and the engine's
 *Build, Test & Release* skips changes made only to the interface.
+
+An engine release (a `v*` tag, *Build, Test & Release*) also builds both archives, **with the engine it has just
+tested** in the `engine` folder, and publishes them as `Marlim3-xGUI-v<engine version>-windows-x64.zip` and
+`Marlim3-xGUI-v<engine version>-linux-x64.tar.gz`: a failed build of the interface stops that release. Run by hand on a
+branch, the same workflow makes both archives and publishes nothing, which checks a release before its tag.
 
 To release the interface:
 

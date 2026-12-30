@@ -19,6 +19,7 @@ from pathlib import Path
 PACKAGE_DIR = Path(__file__).resolve().parent
 RESOURCES = PACKAGE_DIR / "resources"
 ICONS = RESOURCES / "icons"
+BUILD_ICONS = PACKAGE_DIR / "packaging" / "icons"  # the executable's icon (.ico, .icns), build only
 REPO_ROOT = PACKAGE_DIR.parents[1]  # the engine repository, when running from source
 
 # (path from the repository root, folder inside a desktop build): the files the interface reads from the
@@ -35,7 +36,6 @@ ENGINE_FILES: tuple[tuple[str, str], ...] = (
     ("tools/marlim3/translations.json", "marlim3"),  # English-key models (core/translation.py)
 )
 ENGINE_DIRS: tuple[str, ...] = ("demos",)  # shipped beside the executable (core/demos.py)
-ENGINE_BUILD_ICONS = "tools/marlim3_desktop/assets/icons"  # the executable's icon (.ico, .icns), build only
 ENGINE_BINARY_DIR = "tools/marlim3"  # where an engine built in the repository is found (Preferências › Motores)
 SCHEMAS_DIR = "docs/schemas"
 ENGINE_LICENSE = "LICENSE.md"  # of the whole repository, build only

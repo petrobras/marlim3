@@ -19,7 +19,7 @@ from pathlib import Path
 pkg = Path(SPECPATH).resolve().parent
 tools = pkg.parent
 sys.path.insert(0, str(tools))
-from marlim3_ui.resources import ENGINE_BUILD_ICONS, ENGINE_DIRS, ENGINE_FILES, REPO_ROOT, ui_demos_dir, ui_version  # noqa: E402
+from marlim3_ui.resources import BUILD_ICONS, ENGINE_DIRS, ENGINE_FILES, REPO_ROOT, ui_demos_dir, ui_version  # noqa: E402
 
 datas = [
     (str(pkg / "resources"), "marlim3_ui/resources"),
@@ -44,7 +44,7 @@ a = Analysis(
     hiddenimports=["decimal", "glob", "functools", "PySide6.QtSvg", "PySide6.QtNetwork"],
     excludes=[
         "tkinter", "_tkinter", "IPython", "pytest", "marlim3_ui.tests", "scipy", "matplotlib", "pandas",
-        "streamlit", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
+        "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
         "PySide6.QtQml", "PySide6.QtQuick", "PySide6.Qt3DCore", "PySide6.QtMultimedia",
         "PySide6.QtPdf",
     ],
@@ -74,8 +74,7 @@ version_file.write_text(f"""VSVersionInfo(
   ]
 )
 """, encoding="utf-8")
-icon = REPO_ROOT / ENGINE_BUILD_ICONS / (
-    "app-icon.ico" if sys.platform.startswith("win") else "app-icon.icns")
+icon = BUILD_ICONS / ("app-icon.ico" if sys.platform.startswith("win") else "app-icon.icns")
 
 exe = EXE(
     pyz,

@@ -1,4 +1,4 @@
 {%
-  include-markdown "../../tools/marlim3_desktop/README.md"
+  include-markdown "../../tools/marlim3_ui/README.md"
   rewrite-relative-urls=true
 %}

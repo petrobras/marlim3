@@ -6,5 +6,3 @@ include tools/marlim3/translations.json
 include tools/marlim3/_conversores/_conversor_mr2/_resources/templateMR2toMRT.json
 include tools/tests/test*.py
 recursive-include tools/assets *
-recursive-include tools/gui *.py *.toml
-recursive-include tools/marlim3_desktop *.py *.md *.png *.ico *.icns *.spec *.desktop *.xml

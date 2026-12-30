@@ -1,6 +1,6 @@
 ---
-description: "Use when editing the Marlim3 Python package, interface or tools: engine resolution, bilingual keys, file encoding and the project environment."
-applyTo: "tools/marlim3/**, tools/gui/**, tools/regression_tool/**, tools/marlim3_desktop/**"
+description: "Use when editing the Marlim3 Python package or tools: engine resolution, bilingual keys, file encoding and the project environment."
+applyTo: "tools/marlim3/**, tools/regression_tool/**"
 ---
 # Marlim3 Python code
 

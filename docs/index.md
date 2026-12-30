@@ -26,7 +26,7 @@
 
 ## How You Can Use `Marlim3`
 
-- **Streamlit GUI** for interactive model setup and result inspection (available also as a standalone app in GitHub Releases section)
+- **Desktop application** for interactive model setup and result inspection (Windows and Linux, in the GitHub Releases section)
 - **Python package** for automation, integration, and parametric studies
 - **Command-line executable** for direct simulation workflows
 
