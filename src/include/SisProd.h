@@ -1010,6 +1010,8 @@ class SProd {
     vector<int> kontaTempoCelUni;
 
     double titVerifica;
+    int kontaMarcha;
+    int indAP;
 
     const char *saidaTextoSis[16] = {"                          Post Coitum Omine Animal Triste Est                   ",
                                      "           'Ouca-me. O fim quase nunca esta longe, em nenhum momento!'          ",

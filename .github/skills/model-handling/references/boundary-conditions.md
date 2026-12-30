@@ -8,7 +8,7 @@
 
 ## Closure strategy (pick exactly one inlet approach)
 
-1. **Source-driven** (most common for wells): no inlet BC object; fluid enters through `ipr` / `liquidSource` / `massSource` / `gasSource` placed at a `measuredLength`. Line inlet is closed.
+1. **Source-driven** (most common for wells): no inlet BC object; fluid enters through `ipr` / `liquidSource` / `massSource` / `gasSource` placed at a `measuredLength`. Line inlet is closed. A first source above the first cell leaves a closed section below it (for example, a sump below the perforations), which the steady state keeps without flow, full of liquid if the first pipe rises or is horizontal and full of gas if it descends ([demos/simplifiedProduction-rathole](../../../../demos/simplifiedProduction-rathole/simplifiedProduction-rathole.mr3)).
 2. **Inlet pressure**: `initialConfig.pressureCondition` — schedule of `time`, `pressure`, `temperature`, `fluidQuality` (PT `titulo`), `betaRatio`.
 3. **Inlet pressure + mass flow** (steady-state only): `initialConfig.flowRatePressureCondition` — `time`, `pressure`, `temperature`, `massFlowRate` [kg/s], `betaRatio`. Fully determines the system from the inlet.
 
