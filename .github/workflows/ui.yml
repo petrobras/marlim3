@@ -3,24 +3,14 @@ name: Desktop UI
 # Lint, type and layer checks and Qt tests of the desktop interface (tools/marlim3_ui), off-screen, with
 # reference screenshots of the main screens uploaded for review. The interface is its own uv project
 # (tools/marlim3_ui/pyproject.toml, with its lock and the ruff, mypy and import-linter configuration) and is
-# released on its own (ui-v* tags), so this workflow stays out of the engine's way:
-# it runs on pull requests that touch the interface, or an engine file it reads (resources.py, ENGINE_FILES), on
-# ui-v* tags and by hand: the Qt tests on Linux and Windows, and three demos with the engine built from the same
-# commit. No schedule, and nothing on engine releases (_version.py) or demo changes.
+# released on its own (ui-v* tags), so this workflow stays out of the engine's way: it runs for a release of the
+# interface (a ui-v* tag) and by hand on any branch, never on pull requests, pushes to a branch or a schedule.
+# It has the Qt tests on Linux and Windows, and three demos with the engine built from the same commit. Run it by hand
+# before merging a change to the interface, or to an engine file it reads (resources.py, ENGINE_FILES).
 # Actions are pinned by commit (a tag can be moved by its owner); the version is in the comment beside it.
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "tools/marlim3_ui/**"
-      - "docs/schemas/**"
-      - "tools/marlim3/_output_headers.py"
-      - "tools/marlim3/_conversores/_conversor_marlim3_tplppl.py"
-      - "tools/marlim3/translations.json"
-      - ".github/workflows/ui.yml"
-  push:
+  push:  # a release of the interface
     tags:
       - "ui-v*"
   workflow_dispatch:
@@ -30,7 +20,6 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_LOCKED: "1"

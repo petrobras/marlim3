@@ -6,30 +6,19 @@ name: Desktop UI portable
 # when a code-signing certificate is configured (repository secrets WINDOWS_CERT_PFX, base64 of a .pfx, and
 # WINDOWS_CERT_PASSWORD); without them it is unsigned (Windows SmartScreen asks once: More info, Run anyway) and the
 # run says so.
-# The interface is its own uv project (tools/marlim3_ui/pyproject.toml, which holds its version) and is
-# released under ui-v<version> tags, which build it and put both archives in a GitHub release (the one that the
-# interface's update check looks for, core/updates.py); pull requests that change its packaging and manual runs (any
-# branch, one or both platforms) only build it. No schedule and nothing on engine changes: the engine files it ships
-# (tools/marlim3_ui/resources.py) are checked by ui.yml.
+# It runs on demand only (Actions > Desktop UI portable > Run workflow), never by itself: no pull request, push, tag
+# or schedule starts it. On a branch it builds the platforms chosen and keeps the archives with the run.
+# The interface is its own uv project (tools/marlim3_ui/pyproject.toml, which holds its version) and is released
+# under ui-v<version> tags. To release: push the tag, wait for ui.yml to pass on it, then run this workflow on the tag
+# with both platforms. That run also puts both archives in a GitHub release, the one that the interface's update check
+# looks for (core/updates.py).
 # Actions are pinned by commit (a tag can be moved by its owner); the version is in the comment beside it.
 
 on:
-  pull_request:  # only a change to how the interface is packaged; the engine files it ships are checked by ui.yml
-    branches:
-      - main
-    paths:
-      - "tools/marlim3_ui/packaging/**"
-      - "tools/marlim3_ui/pyproject.toml"
-      - "tools/marlim3_ui/uv.lock"
-      - "tools/marlim3_ui/resources.py"
-      - ".github/workflows/ui-installer.yml"
-  push:  # a release of the interface
-    tags:
-      - "ui-v*"
   workflow_dispatch:
     inputs:
       platforms:
-        description: "Platforms to build"
+        description: "Platforms to build (both, on a ui-v* tag, also makes the release)"
         type: choice
         options: [both, windows, linux]
         default: both
@@ -39,7 +28,6 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_LOCKED: "1"
@@ -48,7 +36,7 @@ env:
 jobs:
   portable:
     name: Windows portable
-    if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'linux'
+    if: inputs.platforms != 'linux'
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -153,7 +141,7 @@ jobs:
 
   linux:
     name: Linux portable
-    if: github.event_name != 'workflow_dispatch' || inputs.platforms != 'windows'
+    if: inputs.platforms != 'windows'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     defaults:
@@ -232,7 +220,7 @@ jobs:
 
   release:
     name: Release
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: startsWith(github.ref, 'refs/tags/ui-v') && inputs.platforms == 'both'
     needs: [portable, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
