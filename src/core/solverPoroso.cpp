@@ -1640,6 +1640,9 @@ void solverPoro::transientePoroso(double &delt) {
     double inf;
     double sup;
 
+    int nbaseK=40;
+    if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+
     lAcopTot = 0.;
     if (dados.acop == 1) {
         for (int i = 0; i < malha.nele; i++) {
@@ -1920,6 +1923,15 @@ capturaOmp.relanca();
         }
         for (int i = 0; i < malha.nele; i++)
             malha.vecSolv[i] = malha.mlh2d[i].cel2D.presC;
+		double eps=0.00001;
+		int iter=malha.nele;
+		int retorna;
+		if (dados.solverMat == 0)
+			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
+		else if (dados.solverMat == 1)
+			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
+		else
+			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
         norma = 0.;
         for (int i = 0; i < malha.nele; i++) {
             malha.mlh2d[i].cel2D.presCI = malha.mlh2d[i].cel2D.presC;
@@ -2091,6 +2103,10 @@ void solverPoro::pseudoTransientePoroso() {
     reinicia = 0;
     double delt;
     delt = 0;
+
+    int nbaseK=40;
+    if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+
     for (int i = 0; i < malha.nele; i++) {
         malha.mlh2d[i].cel2D.presCI = malha.mlh2d[i].cel2D.presC;
         malha.mlh2d[i].cel2D.presC0 = malha.mlh2d[i].cel2D.presC;
@@ -2374,6 +2390,16 @@ capturaOmp.relanca();
             }
             for (int i = 0; i < malha.nele; i++)
                 malha.vecSolv[i] = malha.mlh2d[i].cel2D.presC;
+
+    		double eps=0.00001;
+    		int iter=malha.nele;
+    		int retorna;
+    		if (dados.solverMat == 0)
+    			retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
+    		else if (dados.solverMat == 1)
+    			retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
+    		else
+    			retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
 
             norma = 0.;
             for (int i = 0; i < malha.nele; i++) {
@@ -2711,6 +2737,11 @@ void solverPoro::avancoPressao() {
     int indsra;
     itera = 0;
     double minP = 100000000000.;
+
+    int nbaseK=40;
+    if((malha.nele-1)<nbaseK)nbaseK=(malha.nele-1);
+
+
     while ((norma > (1.e-5 * dados.temp.relax) || itera < 3) && (itera < 80)) {
 {
 CapturaExcecao capturaOmp;
@@ -2776,7 +2807,18 @@ malha.vecSolv[i] = malha.mlh2d[i].cel2D.presC;
 }
 capturaOmp.relanca();
 }
-        norma = 0.;
+
+		double eps=0.00001;
+		int iter=malha.nele;
+		int retorna;
+		if (dados.solverMat == 0)
+				retorna=matglob.GMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
+		else if (dados.solverMat == 1)
+				retorna=matglob.FGMRES(malha.vecSolv,termolivre,eps,iter,1,nbaseK);
+		else
+				retorna=matglob.BiCGStab(malha.vecSolv, termolivre, eps, iter, precn);
+
+		norma = 0.;
         for (int i = 0; i < malha.nele; i++) {
             malha.mlh2d[i].cel2D.presCI = malha.mlh2d[i].cel2D.presC;
             malha.mlh2d[i].cel2D.presC = malha.vecSolv[i];

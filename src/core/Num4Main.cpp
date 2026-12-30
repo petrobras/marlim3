@@ -59,6 +59,7 @@
 #include "solverPoroso.h"
 #include "variaveisGlobais1D.h"
 #include "versao.h"
+#include <algorithm>
 #include <ctime>
 #include <fstream>
 #include <iostream>
@@ -7882,7 +7883,32 @@ double permanenteSimples(SProd &sistem1, double inichute = -1.) {
     return ciclo;
 }
 
-double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
+// Flow guess of a pressure inlet, as left by the steady stage that takes the guess: the only stage, or the black-oil
+// stage of a compositional case, which runs with tipoFluido 0 and may therefore set up another source than the
+// compositional stage. The stage keeps the inlet flow in a source in cell 0: tipoFonte is its type (1 gas, 2 liquid),
+// and vazao its flow, or -1 when the stage did not converge. For any inlet, falhaSoComposicional marks a compositional
+// case whose black-oil stage converged and whose compositional stage failed.
+struct ChuteEntradaPressao {
+    int tipoFonte = 0;
+    double vazao = -1.;
+    bool falhaSoComposicional = false;
+};
+
+static void registraChuteEntradaPressao(const SProd &sistema, double saida, ChuteEntradaPressao *chuteEntrada) {
+    if (chuteEntrada == nullptr || sistema.arq.ConContEntrada != 1)
+        return;
+    const int tipo = sistema.celula[0].acsr.tipo;
+    chuteEntrada->tipoFonte = tipo;
+    chuteEntrada->vazao = -1.;
+    if (fabs(saida) < 1e9) {
+        if (tipo == 1)
+            chuteEntrada->vazao = sistema.celula[0].acsr.injg.QGas;
+        else if (tipo == 2)
+            chuteEntrada->vazao = sistema.celula[0].acsr.injl.QLiq;
+    }
+}
+
+double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1., ChuteEntradaPressao *chuteEntrada = nullptr) {
     // este metodo age em conjunto com o metodo permanenteSimples, em verdade, e um metodo que se tornou necessario principalmente
     // pelo uso do modelo composicional. O modelo composicional, a despeito da melhor qualidade no cálculo de proipŕiedades,
     // principalmente quando se tem a disputa de várias correntes de hidrocarboneto com composições distintas,
@@ -7891,11 +7917,14 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
     // como chute para o modelo composicional, esta abordagem levou a uma melhora no desempenho do calculo permanente composicional
     sistem1.modoPerm = 1;
     double saida = -1.e10;
+    if (chuteEntrada != nullptr)
+        chuteEntrada->falhaSoComposicional = false;
     // caso sem necessidade de fazer uma pre-simulacao black-oil para aumento de desempenho
     if (sistem1.arq.flashCompleto != 2 ||
-        (sistem1.arq.pocinjec == 1 && sistem1.arq.condpocinj.CC == 4))
+        (sistem1.arq.pocinjec == 1 && sistem1.arq.condpocinj.CC == 4)) {
         saida = permanenteSimples(sistem1, chute0);
-    else {
+        registraChuteEntradaPressao(sistem1, saida, chuteEntrada);
+    } else {
         if (sistem1.arq.pocinjec == 0) {
             // alterando as "flags" que indicam que a simulacao e composicional para flags indicando que a simulacao sera black-oil
             sistem1.arq.flashCompleto = 0;
@@ -7932,6 +7961,7 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
             }
             // calculo de solucao como black oil
             saida = permanenteSimples(sistem1, chute0);
+            registraChuteEntradaPressao(sistem1, saida, chuteEntrada);
 
             // preparando os valores de pressao ou vazao de fundo para serem utilizadas como chutes iniciais para
             // a solucao black-oil
@@ -7945,7 +7975,7 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
                     inichute = (sistem1.celula[1].MC - sistem1.celula[1].Mliqini) * 86400 /
                                    (sistem1.celula[1].flui.Deng * 1.225) +
                                (1. - sistem1.celula[1].flui.BSW) *
-                                   sistem1.celula[1].QL * sistem1.celula[1].flui.RS(tl, pl) * 86400;
+                                   sistem1.celula[1].QL * sistem1.celula[1].flui.RS(pl, tl) * 86400;
                 else if (sistem1.celula[0].acsr.tipo == 2)
                     inichute = sistem1.celula[1].QL * 86400;
             }
@@ -7992,7 +8022,10 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
             if (sistem1.arq.tabelaDinamica == 1)
                 preparaTabDin(sistem1);
             // calculo de solucao composicional
+            const double saidaBlackOil = saida;
             saida = permanenteSimples(sistem1, inichute);
+            if (chuteEntrada != nullptr)
+                chuteEntrada->falhaSoComposicional = fabs(saidaBlackOil) < 1e9 && fabs(saida) > 0.9e10;
         } else {
             // neste namesapace faz-se algo similar ao que foi feito anteriormente para sistemas de producao ou exportacao,
             // para sistemas de injecao. Nestre caso, altera-se a "flag" que indica que o calcvulo não e composicional para black oil
@@ -8246,9 +8279,9 @@ double SolveTramoSolteiro(SProd &sistem1, double chute0 = -1.) {
 }
 
 // Na varredura, uma falha numerica descarta so a sequencia corrente (falha > 0.9e10, como no retorno normal).
-double SolveTramoSolteiroAP(SProd &sistema, double chute = -1.) {
+double SolveTramoSolteiroAP(SProd &sistema, double chute = -1., ChuteEntradaPressao *chuteEntrada = nullptr) {
     try {
-        return SolveTramoSolteiro(sistema, chute);
+        return SolveTramoSolteiro(sistema, chute, chuteEntrada);
     } catch (const std::exception &e) {
         logger.log(LOGGER_AVISO, LOG_WARN_PARSE_BUSINESS_RULE_VALIDATION, e.what(), "", "");
         return 1.1e10;
@@ -8260,6 +8293,32 @@ void registraSequenciaDescartada(int iSeq) {
         logger.log(LOGGER_AVISO, LOG_WARN_UNIT_DISCARDED, "sequencia " + to_string(iSeq), "sequenciaAP",
                    to_string(iSeq));
 }
+
+// Guess of sequence k of the parallel sweep: true when k was solved, with, in valor, its bottom-hole pressure for a
+// source inlet, or its inlet gas or liquid flow for a pressure inlet. A sequence publishes its state and its result in
+// the same critical section.
+static bool chuteDaSequenciaAP(int k, const int *indfalha, const double *presFundo, const double *QGFundo,
+                               const double *QLFundo, int conContEntrada, int tipoEntrada, double &valor) {
+    bool resolvida;
+#pragma omp critical(marlim_ap_chute)
+    {
+        resolvida = indfalha[k] == 1;
+        if (resolvida) {
+            if (conContEntrada == 0)
+                valor = presFundo[k];
+            else if (tipoEntrada == 1)
+                valor = QGFundo[k];
+            else if (tipoEntrada == 2)
+                valor = QLFundo[k];
+        }
+        if (isnan(valor))
+            valor = -1.;
+    }
+    return resolvida;
+}
+
+// Steady solves that the last search for a guess may add to a sequence of the parallel sweep.
+constexpr int maxTentativasBuscaAP = 3;
 
 void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidacaoJson_t validacaoJson, SProd &sistem1) {
     // metodo em que e feita a sequencia de simulacoes de analise parametrica, observando que a analise parametrica e
@@ -8344,10 +8403,12 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
         vecArq[iSeq].vg1dSP = &vg1dTramo[iSeq];
     }
     double chute=-1;
+    ChuteEntradaPressao chuteEntradaGeral;
     if(sistem1.arq.pocinjec==0){
-    	double falha0=SolveTramoSolteiroAP(sistem1);
+    	double falha0=SolveTramoSolteiroAP(sistem1, -1., &chuteEntradaGeral);
     	if(fabs(falha0)<1e9){
     		if(sistem1.arq.ConContEntrada==0)chute=sistem1.celula[0].pres;
+    		else if(sistem1.arq.ConContEntrada==1)chute=chuteEntradaGeral.vazao;
     		else{
     			double pres=sistem1.celula[0].pres;
     			double temp=sistem1.celula[0].temp;
@@ -8462,85 +8523,98 @@ void leituraAPparalelo(string nomeArquivoAP, string nomeArquivoLog, tipoValidaca
                 sistem2.celula[0].acsr.injg.QGas = vazE;
             }
         }
+        sistem2.indAP=iSeq;
 		#pragma omp critical
 			cout<<"Resolvendo Sequencia "<<iSeq<<" da analise parametrica"<< endl;
 			double chuteSeq1=-1;
 			double chuteSeq2=-1;
 			double chuteSeq3=-1;
 			double chuteSeq1b=-1;
-		falha=SolveTramoSolteiroAP(sistem2,chute);
-		if(fabs(falha)>(0.9e10) && chute!=-1){
-				falha=SolveTramoSolteiroAP(sistem2);
+		ChuteEntradaPressao chuteEntrada;
+		// a failed sequence is tried again unless its compositional stage failed after the black-oil stage converged:
+		// the compositional stage starts from the black-oil result, so another guess would lead to the same failure
+		auto tentaDeNovo=[&falha,&chuteEntrada](){ return fabs(falha)>(0.9e10) && !chuteEntrada.falhaSoComposicional; };
+		falha=SolveTramoSolteiroAP(sistem2,chute,&chuteEntrada);
+		if(tentaDeNovo() && chute!=-1){
+				falha=SolveTramoSolteiroAP(sistem2,-1.,&chuteEntrada);
 		}
-		if(iSeq>0 && fabs(falha)>(0.9e10)){
-			if(indfalha[iSeq-1]==1){
-	    		if(sistem2.arq.ConContEntrada==0)chuteSeq1=presFundo[iSeq-1];
-	    		else{
-	    			if(sistem2.celula[0].acsr.tipo==1)
-	    				chuteSeq1=QGFundo[iSeq-1];
-	    			else if(sistem2.celula[0].acsr.tipo==2)
-	    				chuteSeq1=QLFundo[iSeq-1];
-	    		}
-	    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1);
-			}
+		const int conContEntrada=sistem2.arq.ConContEntrada;
+		// a pressure inlet reads the guesses of the source type that the steady stage taking its guess sets up; until an
+		// attempt of this sequence records that type, it takes the one of the first steady state of the sweep, since the
+		// steady state takes the inlet conditions from the deck in every sequence
+		int tipoEntrada=sistem2.celula[0].acsr.tipo;
+		if(conContEntrada==1)
+			tipoEntrada=chuteEntrada.tipoFonte!=0?chuteEntrada.tipoFonte:chuteEntradaGeral.tipoFonte;
+		if(iSeq>0 && tentaDeNovo()){
+			if(chuteDaSequenciaAP(iSeq-1, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq1))
+				falha=SolveTramoSolteiroAP(sistem2,chuteSeq1,&chuteEntrada);
 		}
-		if(iSeq<analisePara.nVariaveis-1 && fabs(falha)>(0.9e10)){
-			if(indfalha[iSeq+1]==1){
-		    	if(sistem2.arq.ConContEntrada==0)chuteSeq2=presFundo[iSeq+1];
-		    	else{
-		    		if(sistem2.celula[0].acsr.tipo==1)
-		    			chuteSeq2=QGFundo[iSeq+1];
-		    		else if(sistem2.celula[0].acsr.tipo==2)
-		    			chuteSeq2=QLFundo[iSeq+1];
-		    	}
-		    	if(chuteSeq2!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq2);
-			}
+		if(iSeq<analisePara.nVariaveis-1 && tentaDeNovo()){
+			if(chuteDaSequenciaAP(iSeq+1, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq2) &&
+					chuteSeq2!=-1)
+				falha=SolveTramoSolteiroAP(sistem2,chuteSeq2,&chuteEntrada);
 		}
-		if(fabs(falha)>(0.9e10) && iSeq>1){
-			if(indfalha[iSeq-2]==1){
-		    		if(sistem2.arq.ConContEntrada==0)chuteSeq1b=presFundo[iSeq-2];
-		    		else{
-		    			if(sistem2.celula[0].acsr.tipo==1)
-		    				chuteSeq1b=QGFundo[iSeq-2];
-		    			else if(sistem2.celula[0].acsr.tipo==2)
-		    				chuteSeq1b=QLFundo[iSeq-2];
-		    		}
-		    		falha=SolveTramoSolteiroAP(sistem2,chuteSeq1b);
+		if(tentaDeNovo() && iSeq>1){
+			if(chuteDaSequenciaAP(iSeq-2, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteSeq1b))
+				falha=SolveTramoSolteiroAP(sistem2,chuteSeq1b,&chuteEntrada);
+		}
+		if(tentaDeNovo()){
+			// the nearest solved sequences, before and after in turn (iSeq-1, iSeq+1, iSeq-2, iSeq+2, ...), whose guess is
+			// usable and was not tried yet, until one converges or maxTentativasBuscaAP solves were made; a guess is usable
+			// when it is positive, since -1 marks no guess and the steady solver ignores a flow guess that is not positive
+			vector<double> chutesTentados{chute, chuteSeq1, chuteSeq2, chuteSeq1b};
+			int tentativas=0;
+			for(int distancia=1;tentaDeNovo() && tentativas<maxTentativasBuscaAP &&
+					(iSeq-distancia>=0 || iSeq+distancia<analisePara.nVariaveis);distancia++){
+				for(int testaI : {iSeq-distancia, iSeq+distancia}){
+					double chuteBusca=-1;
+					if(!tentaDeNovo() || tentativas==maxTentativasBuscaAP || testaI<0 ||
+							testaI>=analisePara.nVariaveis ||
+							!chuteDaSequenciaAP(testaI, indfalha, presFundo, QGFundo, QLFundo, conContEntrada, tipoEntrada, chuteBusca) ||
+							chuteBusca<=0 || find(chutesTentados.begin(), chutesTentados.end(), chuteBusca)!=chutesTentados.end())
+						continue;
+					chutesTentados.push_back(chuteBusca);
+					chuteSeq3=chuteBusca;
+					falha=SolveTramoSolteiroAP(sistem2,chuteSeq3,&chuteEntrada);
+					tentativas++;
 				}
-		}
-		if(fabs(falha)>(0.9e10)){
-			int testaI=0;
-			while((indfalha[testaI]!=1 || testaI!=iSeq-1 || testaI!=iSeq+1 || testaI!=iSeq-2) &&
-					testaI<analisePara.nVariaveis)testaI++;
-			if(indfalha[testaI]==1){
-		    	if(sistem2.arq.ConContEntrada==0)chuteSeq3=presFundo[testaI];
-		    	else{
-		    		if(sistem2.celula[0].acsr.tipo==1)
-		    			chuteSeq3=QGFundo[testaI];
-		    		else if(sistem2.celula[0].acsr.tipo==2)
-		    			chuteSeq3=QLFundo[testaI];
-		    	}
-		    	if(chuteSeq3!=-1)falha=SolveTramoSolteiroAP(sistem2,chuteSeq3);
 			}
 		}
 		if(fabs(falha)>1e9){
 			//caso ocorre uma falha nma busca da solucao para um caso da analise parametrica
-			#pragma omp critical
+			#pragma omp critical(marlim_cout)
+			{
 				cout<<"----------------------------- falha no caso "<<iSeq<<" -------------------------------"<<endl;
+			}
 			registraSequenciaDescartada(iSeq);
 		}
 
         if (fabs(falha) < 1e9){
+        	//mudanca Rigon
 			double presSeq=sistem2.celula[0].pres;
 			double tempSeq=sistem2.celula[0].temp;
-            indfalha[iSeq] = 1;
-            resolvido[iSeq]=1;
+			double qgSeq=sistem2.celula[0].QG*86400*sistem1.celula[0].flui.MasEspGas(presSeq, tempSeq)/(sistem2.celula[0].flui.Deng*1.229);
+			double qlSeq=sistem2.celula[0].QL*86400*sistem1.celula[0].flui.MasEspLiq(presSeq, tempSeq)/(sistem2.celula[0].flui.MasEspLiq(1.0, 20));
+			if(conContEntrada==1){
+				// a pressure inlet keeps its flow in the cell-0 source, and celula[0].QG and QL stay at zero: it publishes the
+				// flow that the steady stage taking the guess recorded, under the type of its source
+				qgSeq=chuteEntrada.tipoFonte==1?chuteEntrada.vazao:0.;
+				qlSeq=chuteEntrada.tipoFonte==2?chuteEntrada.vazao:0.;
+			}
+			// the result is published with the state, so another sequence never reads a guess that is not complete
+			#pragma omp critical(marlim_ap_chute)
+			{
             presFundo[iSeq]=presSeq;
-            QGFundo[iSeq]=sistem2.celula[0].QG*86400*sistem1.celula[0].flui.MasEspGas(presSeq, tempSeq)/(sistem2.celula[0].flui.Deng*1.229);
-            QLFundo[iSeq]=sistem2.celula[0].QL*86400*sistem1.celula[0].flui.MasEspLiq(presSeq, tempSeq)/(sistem2.celula[0].flui.MasEspLiq(1.0, 20));
+            QGFundo[iSeq]=qgSeq;
+            QLFundo[iSeq]=qlSeq;
+            resolvido[iSeq]=1;
+            indfalha[iSeq] = 1;
+			}
         }
-        else
+        else{
+			#pragma omp critical(marlim_ap_chute)
             indfalha[iSeq] = -1;
+        }
 
         varSaida tempSaida;
         tempSaida.presIni = sistem2.celula[0].pres;
@@ -9023,6 +9097,7 @@ void leituraAP(string nomeArquivoAP, SProd &sistem1) {
                 sistem1.celula[0].acsr.injg.QGas = vazE;
             }
         }
+        sistem1.indAP=iSeq;
         double chute = -1.;
         cout << "Resolvendo Sequencia " << iSeq << " da analise parametrica" << endl;
         (*sistem1.vg1dSP).sequenciaAP = iSeq;
@@ -9402,6 +9477,35 @@ void avaliaPerm(SProd *malha, Rede &arqRede, int narq, int &semPerm) {
             }
         }
     }
+
+    for (int i = 0; i < narq; i++) {
+    	if (arqRede.malha[i].nafluente > 0 && arqRede.malha[i].perm == 1) {
+    		int afluAtivo=0;
+    		for(int iaflu=0;iaflu<arqRede.malha[i].nafluente;iaflu++){
+    			int indaflu = arqRede.malha[i].afluente[iaflu];
+    			afluAtivo+=arqRede.malha[indaflu].perm;
+    		}
+    		if(afluAtivo>0 && malha[i].celula[0].acsr.tipo!=0){
+    			int iRecebe=1;
+    			while(iRecebe<malha[i].ncel-1 && malha[i].celula[iRecebe].acsr.tipo!=0)iRecebe++;
+    			if(iRecebe<malha[i].ncel-1  && malha[i].celula[iRecebe].acsr.tipo==0){
+    				malha[i].celula[iRecebe].acsr.tipo=malha[i].celula[0].acsr.tipo;
+                    if (malha[i].celula[0].acsr.tipo == 1) {
+                        malha[i].celula[iRecebe].acsr.injg=malha[i].celula[0].acsr.injg;
+                    } else if (malha[i].celula[0].acsr.tipo == 2) {
+                    	malha[i].celula[iRecebe].acsr.injl=malha[i].celula[0].acsr.injl;
+                    } else if (malha[i].celula[0].acsr.tipo == 3) {
+                    	malha[i].celula[iRecebe].acsr.ipr=malha[i].celula[0].acsr.ipr;
+                    }  else if (malha[i].celula[0].acsr.tipo == 10) {
+                    	malha[i].celula[iRecebe].acsr.injm=malha[i].celula[0].acsr.injm;
+                    } else if (malha[i].celula[0].acsr.tipo == 9 && malha[i].celula[0].acsr.fontechk.abertura > 1e-6) {
+                    	 malha[i].celula[iRecebe].acsr.fontechk=malha[i].celula[0].acsr.fontechk;
+                    }
+                    malha[i].celula[0].acsr.tipo=0;
+    			}
+    		}
+    	}
+    }
 }
 
 void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLog, tipoValidacaoJson_t tipoValidacaoMrt,
@@ -9445,22 +9549,6 @@ void preparaRedeProd(SProd *malha, Rede &arqRede, int narq, string nomeArquivoLo
                         malha[i].celula[j].acsr.injl.FluidoPro.tabelaDinamica = 0;
                     } else if (malha[i].celula[j].acsr.tipo == 3) {
                         malha[i].celula[j].acsr.ipr.FluidoPro.tabelaDinamica = 0;
-                    } else if (malha[i].celula[j].acsr.tipo == 15) {
-                        malha[i].celula[j].acsr.radialPoro.flup.tabelaDinamica = 0;
-                        int ncelRad = malha[j].celula[i].acsr.radialPoro.ncel;
-                        for (int k = 0; k < ncelRad; k++) {
-                            malha[j].celula[i].acsr.radialPoro.celula[k].flup.tabelaDinamica = 0;
-                        }
-                    } else if (malha[i].celula[j].acsr.tipo == 16) {
-                        malha[i].celula[j].acsr.poroso2D.dados.flup.tabelaDinamica = 0;
-                        int ncelRad = malha[j].celula[i].acsr.poroso2D.dados.transfer.ncel;
-                        for (int k = 0; k < ncelRad; k++) {
-                            malha[j].celula[i].acsr.poroso2D.dados.transfer.celula[k].flup.tabelaDinamica = 0;
-                        }
-                        int ncelEle = malha[j].celula[i].acsr.poroso2D.malha.nele;
-                        for (int k = 0; k < ncelEle; k++) {
-                            malha[j].celula[i].acsr.poroso2D.malha.mlh2d[k].flup.tabelaDinamica = 0;
-                        }
                     } else if (malha[i].celula[j].acsr.tipo == 10) {
                         malha[i].celula[j].acsr.injm.FluidoPro.tabelaDinamica = 0;
                     } else if (malha[i].celula[j].acsr.tipo == 9 && malha[i].celula[j].acsr.fontechk.abertura > 1e-6) {
@@ -11599,6 +11687,8 @@ void RedeParalela(SProd *malha, Rede &arqRede, int narq,
             massLiqC = 0.;
         } else if (malha[iS].celula[0].acsr.tipo == 2) {
             massGas = 0.;
+            //mudanca Rigon
+            //double beta = malha[iS].celula[0].acsr.injg.QGas * malha[iS].celula[0].acsr.injl.bet;
             double beta = malha[iS].celula[0].acsr.injl.bet;
             double rhoP = 141.5 / (131.5 + malha[iS].celula[0].acsr.injl.FluidoPro.API);
             double rhoC = malha[iS].celula[0].acsr.injl.fluidocol.rholStd;
@@ -13099,6 +13189,7 @@ CapturaExcecao capturaOmp;
                             if (vg1dRede[i].chaveredeT == 1 && arqRede.injec == 0 && (*arqRede.vg1dSP).chaveAnelGL == 0) {
                                 vg1dRede[i].RGOMax = 14000.;
                                 vg1dRede[i].modoTransiente = 1;
+                                for(int j=0; j< vg1dRede[i].narq;j++)malha[i][j].kimpT=0;
                                 SolveRedeTrans(malha[i], arqRedeTemp[i], inativo, indativo, i); // metodo em que se faz a resolucao transiente da rede interna
                                 vg1dRede[i].modoTransiente = 0;
                             }

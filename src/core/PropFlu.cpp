@@ -2279,7 +2279,7 @@ double ProFlu::VisOM(double temper) const{
 				else indMin++;
 			}
 			double raz=(temper-tempTab[indMin])/(tempTab[indMin+1]-tempTab[indMin]);
-			viso=(1.-raz)*viscTab[indMin]+raz*tempTab[indMin+1];
+			viso=(1.-raz)*viscTab[indMin]+raz*viscTab[indMin+1];
 		}
 		return viso;
     }
@@ -3506,7 +3506,7 @@ double ProFlu::DZDT(double pres, double temp,double masespG)const{
     int interno=1;
     double presR=(0.9678411*14.69595*pres)/PCis;
     double tempR=(1.8*temp+32+460)/TCis;
-    if(tab>0){
+    if(tab>0 && std::isfinite(presR) && std::isfinite(tempR)){
       if(presR>dzdtP[1][0]-1e-5)interno=0;
       if(presR<dzdtP[npontos+1][0]+1e-5)interno=0;
       if(tempR>dzdtP[0][1]-1e-5)interno=0;
@@ -3725,7 +3725,7 @@ double ProFlu::DZDP(double pres, double temp,double masespG)const{
     int interno=1;
     double presR=(0.9678411*14.69595*pres)/PCis;
     double tempR=(1.8*temp+32+460)/TCis;
-    if(tab>0){
+    if(tab>0 && std::isfinite(presR) && std::isfinite(tempR)){
       if(presR>dzdpP[1][0]-1e-5)interno=0;
       if(presR<dzdpP[npontos+1][0]+1e-5)interno=0;
       if(tempR>dzdpP[0][1]-1e-5)interno=0;
@@ -4848,7 +4848,7 @@ double ProFlu::JTL(double pres,double temp) const{
 	double corrjtw=1;
 	if(Modeljtl==2)corrjtw=0;
 	if(flashCompleto!=1 || modelaAgua==1)jtw=(-1/(1000.*Denag)+corrjtw*(temp+273.15)*(3*1e-4)/(1000.*Denag));
-	else if(jtw>0.){
+	else if(BSW>0.){
 		double drhowdt=interpolaVarProd(pres, temp, DrhowDtF);
 		jtw=-1/(1000.*Denag)+(temp+273.15)*drhowdt/(1000.*Denag*1000*Denag);
 	}
