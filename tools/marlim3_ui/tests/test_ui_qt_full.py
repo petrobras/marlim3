@@ -176,7 +176,7 @@ def test_resumo_warns_when_a_wellhead_valve_is_far_from_the_wells_ducts(window, 
         return [lb for lb in tab.summary.findChildren(QLabel) if "⚠" in lb.text()]
 
     assert not warnings()
-    assert i18n.tr("summary.noValve.byEnvironment", valve="master2", well="2000.0") in tab.summary.label.text()
+    assert i18n.tr("summary.wellhead") not in tab.summary.label.text()  # the ducts tell where the well ends
     tab.docs.set_values([("/master1/comprimentoMedido", 2500)])
     QApplication.processEvents()
     (warning,) = warnings()
@@ -184,6 +184,13 @@ def test_resumo_warns_when_a_wellhead_valve_is_far_from_the_wells_ducts(window, 
                    distance="1500.0") in warning.text()
     warning.linkActivated.emit("/master1")  # a click leads to the valve
     assert tab.docs.selection == "/master1"
+    ducts = tab.docs.value["dutosProducao"]
+    bare = [{k: v for k, v in d.items() if k not in ("idFormacao", "acoplamentoTermico")} for d in ducts]
+    tab.docs.set_values([("/dutosProducao", bare)])
+    tab.show_view("summary")  # the click left it
+    QApplication.processEvents()
+    assert not warnings()  # no duct tells: the valve does, and the card says so
+    assert i18n.tr("summary.noWell.byValve", valve="master1", at="2500.0") in tab.summary.label.text()
 
 
 def test_summary_sections_and_sort(window, model):

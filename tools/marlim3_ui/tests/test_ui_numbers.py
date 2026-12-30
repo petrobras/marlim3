@@ -66,7 +66,7 @@ def test_a_decimal_comma_is_explained():
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import QLocale  # noqa: E402
+from PySide6.QtCore import QItemSelectionModel, QLocale  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
@@ -153,3 +153,30 @@ def test_a_profile_with_an_unread_cell_is_marked_and_not_saved(temperature, monk
         table.apply_units()
     table.item(1, 1).setText("10.5")
     assert not table.item(1, 1).toolTip() and temperature.save() is not None
+
+
+def test_one_column_is_pasted_beside_the_other(temperature):
+    from marlim3_ui.app.services import services
+
+    told = []
+    services().problem.connect(lambda _about, text: told.append(text))
+    table = temperature.table
+    _paste(table, "Y (m)\r\n0\r\n-500\r\n-1000\r\n")  # with nothing selected: the column still empty
+    assert table.points() == ([], []) and table.unread() == [1, 2, 3]  # kept, and told at the save if left so
+    _paste(table, "25,5\r\n10\r\n4\r\n")
+    assert table.points() == ([0, -500, -1000], [25.5, 10, 4]) and not told
+    table.setCurrentCell(1, 1)
+    _paste(table, "8\n3\n2")  # from the cell selected on: the last row has no Y yet
+    assert table.points() == ([0, -500, -1000], [25.5, 8, 3]) and table.unread() == [4]
+    _paste(table, "1\n\n#N/A")
+    assert told == [tr("lib.err.pasteOne", rows="2, 3")]
+
+
+def test_one_value_fills_the_cells_selected_in_the_library(temperature):
+    table = temperature.table
+    table.set_points([0, -100, -200, -300], [1, 2, 3, 4])
+    for row in (1, 2, 3):
+        table.item(row, 1).setSelected(True)
+    table.setCurrentCell(3, 1, QItemSelectionModel.SelectionFlag.NoUpdate)
+    _paste(table, "4,5")
+    assert table.points() == ([0, -100, -200, -300], [1, 4.5, 4.5, 4.5])

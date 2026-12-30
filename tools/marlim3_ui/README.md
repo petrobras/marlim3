@@ -172,7 +172,7 @@ reached; afterwards it reads *Last run completed in …* with the run's duration
   labels the same way). Nothing stops a run: the engine is still the judge. Right-click › *Restore default
   value* writes the default.
 - **Ducts**: `dutosProducao` (or `dutosServico`, picked with *Production line* / *Service line*) in Editing's
-  table, beside the Branch XY and ambient charts, which follow every edit. A row over the table holds the line's
+  table, beside the Branch XY and ambient charts, which follow every edit. A row over the table, not over the charts, holds the line's
   **start** (`xProdInicio`/`yProdInicio`, or `xServInicio`/`yServInicio`), editable when the geometry comes
   from XY coordinates (`modoXY`), the only mode that reads it, and, on the service line, **Service line on**
   (`linhaGas`): off, its ducts are neither drawn nor simulated. A read-only **Length** column follows
@@ -180,7 +180,9 @@ reached; afterwards it reads *Last run completed in …* with the run's duration
   or the sum of the discretization's cells. **Expand nested objects** shows `condicoesIniciais` as one column
   per member (`tempExterna`, `velExterna`…) and `discretizacao` as one column per field (`nCelulas`,
   `comprimento`), each cell the list of its groups' values (typing it needs one value per group). A double
-  click on another nested object opens it in Table. Rules in `ui/edit/ducts_view.py`.
+  click on another nested object opens it in Table. A right click on cells of `temp`, `tempExterna` or `velExterna` (or
+  of the whole `condicoesIniciais`) offers the temperature and speed tables saved in Library: the ducts selected, and
+  only them, take the values, by their elevation, as one undo step. Rules in `ui/edit/ducts_view.py`.
 - **Steady state**: the Branch XY and ambient charts beside five sections. **Geometry**: service line
   (`linhaGas`), XY mode (`modoXY`) and, in XY mode, the line origins. **Selected settings**: annulus–tubing
   coupling steps (`acopColAnulPermForte`), production time (`Formacao.TempoProducao`).
@@ -211,10 +213,10 @@ reached; afterwards it reads *Last run completed in …* with the run's duration
   file first); where each fluid is used, as the engine reads it. Rules in `core/fluids.py`.
 - **Table**, **Text**, **Summary**, **Cross-sections**: Editing at full size (paging, block copy/paste
   from spreadsheets, through the columns on the screen: a hidden one is skipped); a JSON editor with line numbers, folding, bracket matching, find/replace and schema
-  hover; model and line cards, with the length and volume of the well and the production line (parted at
-  `master1`, the wellhead valve) and of the service line and the annulus (parted at `master2`), and a warning
-  when the valve is more than 100 m from where the ducts in the well (formation or thermal coupling) end;
-  without the valve, that end parts them; cross-section drawings with a legend of layers.
+  hover; model and line cards, with the length and volume of the well and the production line, and of the
+  service line and the annulus. The ducts in the well (formation or thermal coupling) say where it ends; the
+  wellhead valve (`master1`, or `master2` on the service line) parts the line only when no duct tells, and a
+  warning says when it is more than 100 m from that end; cross-section drawings with a legend of layers.
 - The **bottom panel** (Ctrl+J) shows the model's **Problems** (its syntax, what the schema rejects, the
   geometry, ids that repeat or lead nowhere, implausible values, and files it names that are missing or cannot be
   read), the **Runs** and the **Log** of a run. A large model (some 90 ducts or more) is checked in the
@@ -389,7 +391,9 @@ and 3D read each profile file once and keep its numbers in memory until the file
 view, **Refresh** and a run writing on read only the files that are new or changed. Past 256 MB of numbers
 (about 800 MB of files), the instants shown longest ago are read again when shown. Steady-state cases open on
 the summary, a table of every value in `resumoPermanente.dat`. A folder of hundreds of trend files opens in a
-fraction of a second (only each file's header is read). Compared cases pair a trend position by its file
+fraction of a second (only each file's header is read). The unit beside a time slider (s, min, h or d) is the same in
+Profiles, pT profiles, 3D and Cooldown, for the instants written there and the ticks of their timeline, and it is kept;
+until one is chosen it is that of the units in use, with hours for seconds in Cooldown. The time axis of Trends has its own, by a right click on it. Compared cases pair a trend position by its file
 name, then its label, then its length (within half a metre); a case without it is named under the chart.
 `nan` values are gaps, a line cut by a run still writing is left out, and a trend point at a fractional length (whose header and data the engine
 writes to two files, `TENDP-864.dat` and `TENDP-864.175.dat`) is read as one. Right-click a case for TPL/PPL output, written beside the input `.mr3`.
@@ -508,8 +512,8 @@ of `perfilProducao`), the pipe is hatched, in the tint of its holdup. The legend
 The whole line is drawn in one plane, that of the model, through the ducts as they are; a corner only has a short
 bend, inside it. A change of diameter is a cone with a steel collar. With `linhaGas`, the annulus is drawn around the
 tubing, from the wellhead down to where the service line ends, with the diameters of its section; the gas line on the
-sea bed is not drawn. The line, its diameters, the well (up to `master1`, or the end of
-the ducts in the formation) and the sea (ducts with `ambienteExterno` 1) come from the model of the results; without
+sea bed is not drawn. The line, its diameters, the well (the ducts in the
+formation, or up to `master1` when no duct tells) and the sea (ducts with `ambienteExterno` 1) come from the model of the results; without
 the model, or when its line no longer has the length of the profile, the lengths and elevations of the profile give
 the line, and the view says so.
 
@@ -562,13 +566,15 @@ chosen beside the map (the same one of pT profiles and of the subcooling).
   closes, the valve before it is used (`valvula`, `master1`). **Start** lists the closings found, and *Another
   instant…* takes one typed.
 - It ends when the first section **that counts** is inside the envelope. A section counts when its liquid holdup is at least
-  **Least holdup** (*Holdup mínimo*, 0.1 at first), and also when it is dry with liquid downstream, a pocket of gas
+  the **Liquid fraction limit** (*Limite da fração de líquido*, 0.1 at first), and also when it is dry with liquid downstream, a pocket of gas
   closed in. A dry section with only gas ahead of it, such as a drained riser, does not count. The two conditions are
   looked at together, at each instant. The time with the wet sections only is given too when it is another.
 - **Margin** (*Margem*) keeps a distance from the envelope: with 3 °C, a section is taken as inside while it is still
   3 °C hotter than it.
-- The map has the length across and the time up. Its colours tell the sections in and out of the envelope, with and
-  without liquid; the pointer reads the conditions of each point.
+- The map has the length across and the time up. Its colours tell what each section is: in the envelope,
+  red with the liquid fraction above the limit, orange with it above the limit downstream only, and yellow with it
+  below the limit there too; outside the envelope, avocado green above the limit and green below it. The pointer
+  reads the conditions of each point.
 - **Add profiles** (*Adicionar perfis*) opens the model and asks it for a profile every half an hour, or less, from the
   shut-in on, with pressure, temperature, holdup and BSW, beside those it already asks for. It is one step to undo; run
   the model again to use them. Between two profiles the line is taken to change in a straight line, and the view says
@@ -681,10 +687,12 @@ in `hidrato/`). Three panes:
 
 - **Library**: the saved profiles (a click opens one), New, Delete. A profile typed and not saved is asked about
   before another takes its place and when the window closes;
-- **Profile**: a name, the table Y (m) × value (Ctrl+V or *Paste* takes two columns from a spreadsheet, all
-  of their rows or none), Save (a cell that is no number is marked in red and has to be corrected first), and the apply buttons: **Apply to the current model**, **Apply to several models…** (open models
+- **Profile**: a name, the table Y (m) × value (Ctrl+V or *Paste* takes two columns from a spreadsheet, or one,
+  into the column of the cell selected, or the one still empty; all of their rows or none), Save (a cell that is no number is marked in red and has to be corrected first), and the apply buttons: **Apply to the current model**, **Apply to several models…** (open models
   get an unsaved edit, other files are written in place, with a result per file) and, for temperature,
-  **Apply as initial condition** (`temp`, used when `condicaoInicial` is 0);
+  **Apply as initial condition** (`temp`, used when `condicaoInicial` is 0). **Apply to** chooses the whole line, the
+  well only (with the annulus) or the subsea part only, parted where Summary parts the lines, each duct by its middle; a
+  line where nothing tells the well is left out, and the page says so;
 - **Chart**: the profile and the values the open model's production and service lines would get.
 
 The ducts' Y comes from the geometry: with XY (`modoXY`) the model's own coordinates, otherwise from the
@@ -708,7 +716,8 @@ Profiles is worked out from it.
 configured Python and `marlim3` package) and TPL/PPL output for one or several cases.
 
 **Preferences** has sections for General (language, theme, font size, density: changes may take a few
-seconds to reach every window, as the dialog notes; the `.mr3` association), Engines (up to 10, native or
+seconds to reach every window, as the dialog notes; the `.mr3` association, never offered
+  and with a warning: it may not work, on Windows 11 above all), Engines (up to 10, native or
 WSL, each checked as it is typed and with *Test engine*; *Add engines from the engine folder*),
 Execution (output folder, parallelism, confirm before replacing results), Python and converters, Legacy
 Marlim2 and Saved data. Export and import as JSON from the footer.
@@ -770,8 +779,11 @@ a tooltip. A high-contrast theme is used when the system asks for it (*View › 
 
 Every table shares the same behaviour (`ui/table_tools.py`): header titles wrap over up to three lines;
 right-click the header to show or hide columns, fit them to the width or to the content; read-only tables
-copy the selection as TSV with Ctrl+C (and with headers from the header menu); Editing and the case
-generator paste cell blocks from Excel or LibreOffice. Choices are remembered per table.
+copy the selection as TSV with Ctrl+C (and with headers from the header menu). Every table that is edited pastes
+with Ctrl+V, from another cell or from Excel or LibreOffice (`ui/cell_paste.py`): **one value goes into every cell
+selected**, after a confirmation with the count; a block that fits the cells selected a whole number of times is
+repeated over them, else it goes in once, from the first of them on. In a table whose rows are selected whole, the
+value goes into the column of the last cell clicked. Choices are remembered per table.
 
 ## Logs and unexpected errors
 

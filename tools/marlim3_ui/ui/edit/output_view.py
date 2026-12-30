@@ -34,6 +34,7 @@ from ...core.i18n import tr
 from ...core.model import finite
 from ...core.restart import saved_instants
 from ...core.steady import set_changes
+from ..cell_paste import CellPaste
 from ..components.search_field import SearchField
 from ..components.segmented import SegmentedControl
 from ..widgets import LazyRefresh, Panel, PaneSplitter, plain_tip
@@ -163,6 +164,7 @@ class PlanTable(UnitAware, QTableWidget):
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.setMaximumHeight(170)
         self.itemChanged.connect(self._grow)
+        CellPaste(self)
 
     def set_plan(self, plan: list[tuple[float, float]]) -> None:
         self.units = us.current()
@@ -421,7 +423,8 @@ class TrendsPane(Retranslatable, UnitAware, Panel):
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.table.itemChanged.connect(self._cell)
+        self.table.itemChanged.connect(lambda item: self._put([(item, item.text())]))
+        CellPaste(self.table, self._put)
         self.table.itemSelectionChanged.connect(self._selected)
         self.vars = VariableList(docs, "out.trends.vars")
         self.vars.toggled.connect(self._flags)
@@ -499,24 +502,27 @@ class TrendsPane(Retranslatable, UnitAware, Panel):
         self.vars.setEnabled(bool(rows))
         self.remove_btn.setEnabled(bool(rows))
 
-    def _cell(self, item: QTableWidgetItem) -> None:
-        r, c = item.row(), item.column()
+    def _put(self, cells: list[tuple[QTableWidgetItem, str]]) -> None:
+        """The points with ``cells`` as typed or pasted, as one undo step; a refused one leaves all as they were."""
         model = model_of(self.docs)
-        if model is None or r >= len(self.points):
+        if model is None or any(item.row() >= len(self.points) for item, _text in cells):
             return
-        ptr = self.points[r].pointer
-        if c == 0:
-            value: Any = item.checkState() == Qt.CheckState.Checked
-            key = "ativo"
-        elif c == 1:
-            value, key = item.text().strip(), "rotulo"
-        else:
-            key = "comprimentoMedido" if c == 2 else "dt"
-            value = typed_number(self.docs, jp.child(ptr, key), item.text())
-            if value is None:
-                self.docs.changed.emit()
-                return
-        write(self.docs, set_changes(model, jp.child(ptr, key), value))
+        changes: list[tuple[str, Any]] = []
+        for item, text in cells:
+            ptr, c = self.points[item.row()].pointer, item.column()
+            if c == 0:
+                value: Any = item.checkState() == Qt.CheckState.Checked
+                key = "ativo"
+            elif c == 1:
+                value, key = text.strip(), "rotulo"
+            else:
+                key = "comprimentoMedido" if c == 2 else "dt"
+                value = typed_number(self.docs, jp.child(ptr, key), text)
+                if value is None:
+                    self.docs.changed.emit()
+                    return
+            changes += set_changes(model, jp.child(ptr, key), value)
+        write(self.docs, changes)
 
     def _flags(self, keys: list[str], on: bool) -> None:
         model = model_of(self.docs)

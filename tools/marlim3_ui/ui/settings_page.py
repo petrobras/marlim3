@@ -347,6 +347,8 @@ class SettingsPage(Retranslatable, QWidget):
         self.assoc_note = QLabel(objectName="muted", wordWrap=True)
         assoc.addWidget(self.assoc_btn, 0, Qt.AlignmentFlag.AlignLeft)
         assoc.addWidget(self.assoc_note)
+        self.assoc_warning = IconLabel(objectName="muted", wrap=True)
+        assoc.addWidget(self.assoc_warning)
         frame.setVisible(sys.platform.startswith(("win", "linux")))  # Windows and Linux desktops only
 
         _f, ex, self.cards["execution.runs"] = card(lay["execution"])
@@ -562,6 +564,7 @@ class SettingsPage(Retranslatable, QWidget):
 
     def retranslate(self) -> None:
         self.interface_note.set_message("warning", tr("prefs.interface.note"))
+        self.assoc_warning.set_message("warning", tr("settings.associate.warning"))
         self.title.setText(tr("settings.title"))
         for i, name in enumerate(SECTIONS):
             self.sections.item(i).setText(tr("prefs.section." + name))

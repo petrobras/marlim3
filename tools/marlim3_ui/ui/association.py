@@ -1,7 +1,7 @@
 """Optional ``.mr3`` file association.
 
-Offered once; applied only with consent; other associations (``.json``
-included) are never touched. Declining is remembered and never asked again.
+Never offered: only the button of Preferências › Geral applies it, beside a warning that it may not work (Windows 11
+keeps its own choice of program). Other associations (``.json`` included) are never touched.
 """
 
 from __future__ import annotations
@@ -14,8 +14,6 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QMessageBox, QWidget
 
-from ..app import preferences as pref
-from ..app.preferences import Preferences
 from ..core.i18n import tr
 
 PROG_ID = "Marlim3.Model"
@@ -86,17 +84,6 @@ def associate() -> None:
         _associate_linux()
     else:
         raise OSError(tr("assoc.unsupported"))
-
-
-def offer_once(parent: QWidget, prefs: Preferences) -> None:
-    if prefs.get(pref.ASSOCIATION_OFFERED):
-        return
-    prefs.set(pref.ASSOCIATION_OFFERED, True)  # recorded before asking: never insist
-    answer = QMessageBox.question(parent, tr("assoc.title"), tr("assoc.text"),
-                                  QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                                  QMessageBox.StandardButton.No)
-    if answer == QMessageBox.StandardButton.Yes:
-        apply(parent)
 
 
 def apply(parent: QWidget) -> None:

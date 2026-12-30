@@ -20,7 +20,8 @@ from ...core import unit_system as us
 from ...core.i18n import tr
 from ...core.jsondoc import Node
 from ...core.presentation import format_cell
-from ..table_tools import TableTools, paste_columns, span_columns, visible_columns
+from ..cell_paste import clipboard_block, confirmed, paste_plan, tsv_escape
+from ..table_tools import TableTools, span_columns, visible_columns
 from .. import icons
 from ..components.breadcrumb import Breadcrumb
 from ..problems import schema_problems
@@ -58,48 +59,6 @@ def build_layout(node: Node | None, pointer: str) -> Layout:
             return Layout("objects", pointer, list(cols), list(items), len(items))
         return Layout("scalars", pointer, [tr("table.value")], list(items), len(items))
     return Layout("scalar", pointer, [tr("table.value")], [node], 1)
-
-
-def tsv_escape(text: str) -> str:
-    if any(c in text for c in '\t\n\r"'):
-        return '"' + text.replace('"', '""') + '"'
-    return text
-
-
-def tsv_parse(text: str) -> list[list[str]]:
-    rows: list[list[str]] = []
-    row: list[str] = []
-    cell: list[str] = []
-    i, n, quoted = 0, len(text), False
-    while i < n:
-        c = text[i]
-        if quoted:
-            if c == '"':
-                if i + 1 < n and text[i + 1] == '"':
-                    cell.append('"')
-                    i += 1
-                else:
-                    quoted = False
-            else:
-                cell.append(c)
-        elif c == '"' and not cell:
-            quoted = True
-        elif c == "\t":
-            row.append("".join(cell))
-            cell = []
-        elif c in "\r\n":
-            if c == "\r" and i + 1 < n and text[i + 1] == "\n":
-                i += 1
-            row.append("".join(cell))
-            rows.append(row)
-            row, cell = [], []
-        else:
-            cell.append(c)
-        i += 1
-    if cell or row:
-        row.append("".join(cell))
-        rows.append(row)
-    return rows
 
 
 class TableModel(QAbstractTableModel):
@@ -807,40 +766,28 @@ class TablePanel(Retranslatable, UnitAware, Panel):
 
     def paste(self) -> None:
         self.controller.flush()
-        text = QGuiApplication.clipboard().text()
-        if not text:
+        block = clipboard_block()
+        if not block or not self.view.currentIndex().isValid():
             return
-        block = tsv_parse(text.rstrip("\r\n") if "\t" in text or "\n" in text.rstrip("\r\n") else text)
-        if not block:
+        plan = paste_plan(self.view, block)
+        if plan is None or any(r >= self.model.rowCount() for r, _c, _text in plan):
+            self.controller.error.emit(tr("table.pasteTooBig", rows=len(block), cols=max(len(r) for r in block)))
             return
-        cur = self.view.currentIndex()
-        if not cur.isValid():
-            return
-        nrows, ncols = len(block), max(len(r) for r in block)
-        cols = paste_columns(self.view, ncols)
-        if cur.row() + nrows > self.model.rowCount() or cols is None:
-            self.controller.error.emit(tr("table.pasteTooBig", rows=nrows, cols=ncols))
-            return
+        if len({text for _r, _c, text in plan}) == 1:  # one value for a selection: the cells there that take one
+            plan = [cell for cell in plan if self.model.is_value_editable(*cell[:2])] or plan[:1]
         cells: list[tuple[str, str]] = []
-        for dr, row in enumerate(block):
-            for dc, value in enumerate(row):
-                r, c = cur.row() + dr, cols[dc]
-                if not self.model.is_value_editable(r, c):
-                    where = jp.display(self.model.pointer_at(r, c) or '')
-                    self.controller.error.emit(f"{where}: {tr('table.keyNotEditable')}")
-                    return
-                ptr = self.model.pointer_at(r, c)
-                try:
-                    cells += self.model.cell_edits(r, c, value)  # pasted in the units shown
-                except us.UnitError as e:
-                    self.controller.error.emit(tr("units.err.typed", unit=str(e),
-                                                  expected=self.model.unit_of(ptr)[0] or "—"))
-                    return
-                except ValueError as e:
-                    self.controller.error.emit(str(e))
-                    return
-        if len(cells) > 1:
-            answer = QMessageBox.question(self, tr("table.paste"), tr("table.pasteConfirm", rows=nrows, cols=ncols))
-            if answer != QMessageBox.StandardButton.Yes:
+        for r, c, value in plan:
+            ptr = self.model.pointer_at(r, c)
+            if not self.model.is_value_editable(r, c):
+                self.controller.error.emit(f"{jp.display(ptr or '')}: {tr('table.keyNotEditable')}")
                 return
-        self.controller.edit_block(cells)
+            try:
+                cells += self.model.cell_edits(r, c, value)  # pasted in the units shown
+            except us.UnitError as e:
+                self.controller.error.emit(tr("units.err.typed", unit=str(e), expected=self.model.unit_of(ptr)[0] or "—"))
+                return
+            except ValueError as e:
+                self.controller.error.emit(str(e))
+                return
+        if confirmed(self, plan):
+            self.controller.edit_block(cells)

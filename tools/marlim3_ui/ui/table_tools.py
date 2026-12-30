@@ -220,11 +220,11 @@ def span_columns(view, selected: set[int]) -> list[int]:
     return visible[at[0]:at[-1] + 1] if at else []
 
 
-def paste_columns(view, width: int) -> list[int] | None:
-    """The ``width`` columns a pasted block goes to: those on the screen from the current cell on, in their
+def paste_columns(view, width: int, first: int) -> list[int] | None:
+    """The ``width`` columns a pasted block goes to: those on the screen from ``first`` on, in their
     order there (a hidden one gets nothing); None when they are not enough."""
-    header, current = _header(view), max(0, view.currentIndex().column())
-    cols = [c for c in visible_columns(view) if header.visualIndex(c) >= header.visualIndex(current)][:width]
+    header = _header(view)
+    cols = [c for c in visible_columns(view) if header.visualIndex(c) >= header.visualIndex(first)][:width]
     return cols if len(cols) == width else None
 
 

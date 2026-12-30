@@ -129,13 +129,13 @@ class SummaryView(LazyRefresh, QScrollArea):
 
     @staticmethod
     def _wellhead_note(head: summary_mod.Wellhead | None) -> list[tuple[str, str]]:
-        """A row when the line is not split at its wellhead valve, or that valve is far from the well's ducts."""
-        if head is None or (head.at is not None and not head.far):
+        """A row when no duct tells where the well ends, or the wellhead valve is far from where they say."""
+        if head is None or (head.environment is not None and not head.far):
             return []
         well = summary_mod.format_length(head.environment)
-        if head.at is None:
-            text = tr("summary.noValve" if head.environment is None else "summary.noValve.byEnvironment",
-                      valve=head.valve, well=well)
+        if head.environment is None:
+            text = tr("summary.noWell" if head.at is None else "summary.noWell.byValve", valve=head.valve,
+                      at=summary_mod.format_length(head.at))
             return [(tr("summary.wellhead"), html.escape(text))]
         text = tr("summary.valveFar.end" if head.well_first else "summary.valveFar.start", valve=head.valve,
                   at=summary_mod.format_length(head.at), well=well, distance=summary_mod.format_length(head.distance))

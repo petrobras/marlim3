@@ -18,6 +18,7 @@ from __future__ import annotations
 import html
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,10 +27,10 @@ from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, Q
 from PySide6.QtGui import QColor, QCursor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QMenu, QSizePolicy, QToolTip, QWidget
 
-from ..live import Retranslatable, Themed
+from ..live import Retranslatable, Themed, UnitAware
 from ...core import results as results_mod
 from ...core import timeline as tl
-from ...core import translation
+from ...core import translation, units
 from ...core.i18n import tr
 from ...core.schema import detect_language
 from .. import icons
@@ -156,6 +157,7 @@ class TimelineCanvas(QWidget):
         self.timeline = tl.Timeline(None)
         self.run: RunMark | None = None
         self.cursor_time: float | None = None  # an instant marked on the line (the Perfis instant)
+        self.time_unit: Callable[[], str] = lambda: "s"  # of the ticks; in Resultados, that of the instants
         self.message = ""  # shown on the line when there is nothing to draw
         self.summary = ""  # tooltip of the line away from the symbols
         self.view = (0.0, 1.0)  # visible time window
@@ -395,7 +397,9 @@ def draw_axis(canvas: TimelineCanvas, p: QPainter) -> None:
     t = tokens()
     a, b = canvas.view
     rect = canvas.line_rect()
-    step = nice_step(b - a, max(2, int(rect.width() // 110)))
+    unit = canvas.time_unit()
+    one = units.transform(unit, "s")[0]
+    step = nice_step((b - a) / one, max(2, int(rect.width() // 110))) * one
     first = math.ceil(a / step) * step
     p.setPen(QPen(QColor(t.border_strong), 1))
     x0, x1 = max(rect.left(), canvas.x_at(0.0)), min(rect.right(), canvas.x_at(canvas.full_span()))
@@ -407,7 +411,8 @@ def draw_axis(canvas: TimelineCanvas, p: QPainter) -> None:
         p.setPen(QPen(QColor(t.grid), 1))
         p.drawLine(QPointF(x, TICKS_H), QPointF(x, LINE_Y + 4))
         p.setPen(QColor(t.muted))
-        p.drawText(QRectF(x - 50, 0, 100, TICKS_H), Qt.AlignmentFlag.AlignCenter, f"{tick:g}")
+        text = f"{tick / one:g}" + ("" if unit == "s" else f" {unit}")
+        p.drawText(QRectF(x - 50, 0, 100, TICKS_H), Qt.AlignmentFlag.AlignCenter, text)
         n += 1
         tick = first + n * step
     final = canvas.timeline.final_time
@@ -554,7 +559,7 @@ class StaticModel(QObject):
         """Nothing to select: the model is not open here."""
 
 
-class TimelineBar(Retranslatable, Themed, LazyRefresh, QFrame):
+class TimelineBar(Retranslatable, UnitAware, Themed, LazyRefresh, QFrame):
     """The strip at the top of a model tab: the line, the run of the case at its right, fit."""
 
     def __init__(self, controller, runs=None, parent: QWidget | None = None):
@@ -595,6 +600,9 @@ class TimelineBar(Retranslatable, Themed, LazyRefresh, QFrame):
         self.fit_btn.setAccessibleName(tr("timeline.fit"))
         self.canvas.setAccessibleName(tr("timeline.title"))
         self.request_refresh()
+
+    def apply_units(self) -> None:
+        self.canvas.update()  # its ticks
 
     def apply_theme(self) -> None:
         self.canvas.update()

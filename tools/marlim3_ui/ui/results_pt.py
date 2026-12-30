@@ -36,6 +36,7 @@ from .results_page import (
     LINES, HeldRanges, SliderFollow, _ChartTab, _form, held_key, hold_range, profile_picks, show_instants,
 )
 from .theme import chart_look, tokens
+from .time_unit import TimeLabel, TimeUnitBox, time_text
 from .widgets import ElidingComboBox, alive
 
 HYDRATE_P, HYDRATE_T = lib.KINDS["hydrate"].unit, "C"  # the units of a library hydrate curve
@@ -70,7 +71,7 @@ class PTProfilesView(UnitAware, _ChartTab):
         self.constant_t = DecimalBox(self)  # in the temperature unit shown; saved in °C
         self.constant_t.setDecimals(1)
         self.t_shown = "C"
-        self.apply_units()
+        self._constant_units()
         self.constant_t.valueChanged.connect(self._constant_changed)
         self.constant_name = QLineEdit(self)
         self.constant_name.setText(prefs.get(pref.RESULTS_PT_CONSTANT_NAME))
@@ -96,8 +97,7 @@ class PTProfilesView(UnitAware, _ChartTab):
         self.controls.addWidget(self.image_btn)
         # the time slider above the chart, as in Perfis
         self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.time_label = QLabel()
-        self.time_label.setMinimumWidth(80)
+        self.time_label = TimeLabel()
         self.time_title = QLabel(objectName="muted")
         bar = QWidget()
         row = QHBoxLayout(bar)
@@ -105,6 +105,7 @@ class PTProfilesView(UnitAware, _ChartTab):
         row.addWidget(self.time_title)
         row.addWidget(self.slider, 1)
         row.addWidget(self.time_label)
+        row.addWidget(TimeUnitBox(bar))
         self.chart.layout().insertWidget(0, bar)
         self.follow = SliderFollow(self.draw)  # the chart moves with the slider
         self.slider.valueChanged.connect(self._slider_moved)
@@ -121,6 +122,10 @@ class PTProfilesView(UnitAware, _ChartTab):
     # ---- choices
 
     def apply_units(self) -> None:
+        self._constant_units()
+        self.draw()  # a curve at another instant says which in its name
+
+    def _constant_units(self) -> None:
         """The constant temperature in the unit shown (Preferências › Unidades); the charts follow by themselves."""
         self.t_shown = us.current().display_unit(HYDRATE_T) or HYDRATE_T
         self.constant_t.blockSignals(True)
@@ -132,7 +137,7 @@ class PTProfilesView(UnitAware, _ChartTab):
 
     def _slider_moved(self, _v: int) -> None:
         if self.times:
-            self.time_label.setText(f"{self.times[self.slider.value()]:.1f} s")
+            self.time_label.show_time(self.times[self.slider.value()])
         self.follow.moved()
 
     def _fixed_toggled(self, on: bool) -> None:
@@ -193,7 +198,7 @@ class PTProfilesView(UnitAware, _ChartTab):
             nearest = rs.nearest_instant(times, current) if current is not None else None
             self.slider.setValue(times.index(nearest) if nearest is not None else 0)
             self.slider.blockSignals(False)
-            self.time_label.setText(f"{times[self.slider.value()]:.1f} s" if times else "")
+            self.time_label.show_time(times[self.slider.value()] if times else None)
             for line, box in self.line_checks.items():
                 box.setEnabled(bool(self.indexes[line]))
             self.status.setText("" if times else no_instants(per_line))
@@ -242,7 +247,7 @@ class PTProfilesView(UnitAware, _ChartTab):
             ti, pi = cols
             parts = [self.page.case_name(case)] if comparing else []
             if abs(t - wanted_time) > 1e-9:
-                parts.append(tr("results.timeUsed", time=f"{t:.1f}", diff=f"{t - wanted_time:+.1f}"))
+                parts.append(tr("results.timeUsed", time=time_text(t), diff=time_text(t - wanted_time, signed=True)))
             style = self.curve_style(len(curves), case, 0, comparing)
             dashed = "dot" if line == "service" and not self.stacked() else style.dash  # dashes: hydrate, constant
             curves.append((self.target(line), [r[ti] for r in ds.rows], [r[pi] for r in ds.rows], ds.columns[pi].unit,

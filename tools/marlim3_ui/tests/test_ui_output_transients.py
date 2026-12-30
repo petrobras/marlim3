@@ -18,6 +18,7 @@ pytest.importorskip("pytestqt")
 pytest.importorskip("pyqtgraph")
 
 from PySide6.QtCore import QItemSelectionModel, QSettings, QStandardPaths, Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox  # noqa: E402
 
 from marlim3_ui.app.context import AppContext, install  # noqa: E402
@@ -124,6 +125,34 @@ def test_output_trends(tab, monkeypatch):
     assert len(_saved(tab)["tendP"]) == 5
     trends.line.buttons["service"].click()
     assert trends.table.rowCount() == 2
+
+
+def test_one_value_is_pasted_in_several_trend_points(tab, monkeypatch):
+    tab.show_view("output")
+    _settle()
+    table = tab.output.trends.table
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    before = _saved(tab)["tendP"]
+    table.selectAll()
+    table.setCurrentCell(2, 3, QItemSelectionModel.SelectionFlag.NoUpdate)
+    QApplication.clipboard().setText("2,5")
+    QTest.keyClick(table, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    assert [p["dt"] for p in _saved(tab)["tendP"]] == [2.5] * 3
+    tab.docs.undo()  # one step
+    assert _saved(tab)["tendP"] == before
+    told = []
+    services().problem.connect(lambda _about, text: told.append(text))
+    table.setCurrentCell(0, 4)  # the count of variables
+    QTest.keyClick(table, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    assert len(told) == 1 and _saved(tab)["tendP"] == before
+    plan = tab.output.profiles.plan
+    plan.set_plan([(0, 100), (500, 100), (900, 100)])
+    for row in range(3):
+        plan.item(row, 1).setSelected(True)
+    plan.setCurrentCell(2, 1, QItemSelectionModel.SelectionFlag.NoUpdate)
+    QApplication.clipboard().setText("60")
+    QTest.keyClick(plan, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    assert plan.plan() == [(0, 60), (500, 60), (900, 60)]
 
 
 def test_output_and_sections_say_their_units_and_follow_the_ones_chosen(tab):

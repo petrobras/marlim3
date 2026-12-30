@@ -54,6 +54,7 @@ from .scene3d.controls import RatioSlider, TimeBar
 from .scene3d.labels import ABOVE, LEFT, RIGHT, Label
 from .scene3d.scenery import Shown, build
 from .theme import tokens
+from .time_unit import time_text
 from .widgets import ElidingComboBox, FlowLayout, Panel, PaneSplitter, alive, remember_panes
 
 LINE, SERVICE = "production", "service"  # the engine writes the flow pattern of the first only
@@ -599,9 +600,10 @@ class FlowSceneView(UnitAware, Retranslatable, QWidget):
 
     def _caption(self) -> str:
         parts = [self.cases.currentText()] if self.cases.count() > 1 else []
-        parts += [f"t = {self.time.time:.1f} s"] if len(self.time.times) > 1 else []
+        if self.time.time is not None and len(self.time.times) > 1:
+            parts.append(f"t = {time_text(self.time.time)}")
         if self.gas is not None and self.time.time is not None and abs(self.gas.flow.time - self.time.time) > TOGETHER:
-            parts.append(tr("results.scene.annulusTime", time=f"{self.gas.flow.time:.1f}"))
+            parts.append(tr("results.scene.annulusTime", time=time_text(self.gas.flow.time)))
         return " · ".join([*parts, tr("results.scene.caption", ratio=ratio_text(self.ratio.value),
                                       thickness=thickness_text(self.thickness.value))])
 
@@ -682,6 +684,7 @@ class FlowSceneView(UnitAware, Retranslatable, QWidget):
         if self.flow is not None and self.canvas.scene is not None:
             self.canvas.labels = self._labels(self.canvas.work)
             self.fittings.show_work(self.canvas.work)
+            self.canvas.caption = self._caption()
             self.canvas.redraw()
 
     def retranslate(self) -> None:
@@ -702,5 +705,5 @@ class FlowSceneView(UnitAware, Retranslatable, QWidget):
         self.canvas.setAccessibleName(tr("results.tab.flow3d"))
         self.canvas.setAccessibleDescription(tr("results.scene.hint"))
         self._drawer_chosen()
-        self.canvas.caption = self._caption()
+        self.canvas.caption = self._caption()  # also before there is a drawing
         self.apply_units()

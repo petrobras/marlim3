@@ -151,6 +151,30 @@ def test_a_decimal_comma_is_pasted_as_one_value_and_refused_when_typed(window, c
     page.history.dirty = False
 
 
+def test_one_value_fills_the_cells_selected_of_the_sweeps(window, case, monkeypatch):  # noqa: F811
+    _doc, page = _open(window, case)
+    table, told = page.sweeps, []
+    services().problem.connect(lambda _about, text: told.append(text))
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    before = json.loads(json.dumps(page.history.data))
+    assert len(before["psep"]["pressao"]) == 2
+    table.clearSelection()
+    for row in (0, 1):
+        table.item(row, 1).setSelected(True)
+    QApplication.clipboard().setText("12,5")
+    table.paste()
+    assert page.history.data["psep"]["pressao"] == [12.5, 12.5]
+    page.undo_btn.click()  # one step
+    assert page.history.data == before
+    table.clearSelection()
+    for row in (0, 1):
+        table.item(row, 1).setSelected(True)
+    QApplication.clipboard().setText("1 2 3")  # a list of values has no place in each cell
+    table.paste()
+    assert page.history.data == before and told
+    page.history.dirty = False
+
+
 def test_a_run_asks_about_the_unsaved_vfp_file_its_model_reads(window, case, monkeypatch):  # noqa: F811
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QLineEdit

@@ -252,7 +252,7 @@ def test_the_equipment_follows_the_instant(shown, tmp_path):  # noqa: F811 - the
     assert "Master 1: aberta" in rows(view) and "anular" not in view.canvas.caption
     view.time.slider.setValue(1)
     assert "Master 1: aberta 50 %" in rows(view)
-    assert tr("results.scene.annulusTime", time="0.0") in view.canvas.caption  # its nearest instant is another
+    assert tr("results.scene.annulusTime", time="0.0 s") in view.canvas.caption  # its nearest instant is another
     view.time.slider.setValue(2)
     assert "Master 1: fechada" in rows(view)
 

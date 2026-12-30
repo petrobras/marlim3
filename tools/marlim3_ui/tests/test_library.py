@@ -76,3 +76,31 @@ def test_apply_to_a_file_keeps_its_language(tmp_path):
     bad = tmp_path / "bad.mr3"
     bad.write_text("{", encoding="utf-8")
     assert lib.apply_to_file(bad, SEA, "tempExterna").error
+
+
+def test_only_the_well_or_only_the_subsea_part_takes_the_values(model):
+    every = {p.pointer for p in lib.plan(model, SEA)}
+    well = {p.pointer for p in lib.plan(model, SEA, portion=lib.WELL)}
+    subsea = {p.pointer for p in lib.plan(model, SEA, portion=lib.SUBSEA)}
+    assert well and subsea and not well & subsea and well | subsea == every
+    assert "/dutosProducao/0" in well and "/dutosServico/0" in subsea  # the bottom of the well; the start of the gas line
+    # the reference of Y does not change where the well is
+    assert {p.pointer for p in lib.plan(model, SEA, lib.SURFACE, lib.WELL)} == well
+    one = lib.plan(model, SEA, only={"/dutosProducao/1"})
+    assert [p.pointer for p in one] == ["/dutosProducao/1"]
+
+
+def test_a_line_whose_well_is_not_told_is_left_out_of_both_parts(model, monkeypatch):
+    monkeypatch.setattr(lib.summary, "wells", lambda *_a: [None, None])
+    for portion in (lib.WELL, lib.SUBSEA):
+        assert lib.portion_ducts(model, portion) == (set(), ["production", "service"])
+        assert lib.plan(model, SEA, portion=portion) == []
+    assert len(lib.plan(model, SEA)) == 7 and lib.portion_ducts(model, lib.WHOLE)[1] == []
+
+
+def test_a_file_without_ducts_in_the_part_is_told_and_not_written(tmp_path, monkeypatch):
+    monkeypatch.setattr(lib.summary, "wells", lambda *_a: [None, None])
+    target = tmp_path / DEMO.name
+    shutil.copy(DEMO, target)
+    r = lib.apply_to_file(target, SEA, "tempExterna", portion=lib.WELL)
+    assert r.error and target.read_bytes() == DEMO.read_bytes()

@@ -1,6 +1,6 @@
 """Dutos: the ducts of the production line (or of the service line) as a table, beside Tramo's XY.
 
-A row over the table holds the start of the line shown (``xProdInicio``/``yProdInicio`` or
+A row over the table, as wide as it, holds the start of the line shown (``xProdInicio``/``yProdInicio`` or
 ``xServInicio``/``yServInicio``, editable with ``modoXY``, the only mode that reads them) and, on the
 service line, *Service line on* (``linhaGas``).
 
@@ -11,6 +11,9 @@ The table is Edição's (``TablePanel``) on ``dutosProducao`` / ``dutosServico``
 * **Expand nested objects** opens ``condicoesIniciais`` into one column per member and ``discretizacao``
   into one column per field (``nCelulas``, ``comprimento``), each cell the list of its groups' values.
 
+A right click on cells of temperature or speed also offers the profiles saved in Biblioteca: the ducts selected take
+their values, by elevation.
+
 Edits go to the document as in Tabela, so the XY beside the table follows them as they are made.
 """
 
@@ -18,13 +21,16 @@ from __future__ import annotations
 
 import html
 import json
+from functools import partial
+from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QSplitter, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMenu, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from ..live import Retranslatable, UnitAware
-from ...core import geometry
+from ...app.services import services
+from ...core import geometry, library
 from ...core import jsonpointer as jp
 from ...core import steady as st
 from ...core import unit_system as us
@@ -33,10 +39,12 @@ from ...core.jsondoc import Node
 from ...core.presentation import format_cell
 from .. import controller as controller_mod
 from .. import icons
+from ..calculated import library_folder
+from ..cell_paste import selected_cells
 from ..components.segmented import SegmentedControl
 from ..overview.table_view import PAGE_SIZE, Layout, TableModel, TablePanel, build_layout
 from ..theme import tokens
-from ..widgets import help_tooltip
+from ..widgets import FlowLayout, help_tooltip
 from .steady_view import NumberField, model_of, shown_unit, write
 
 LINES = {geometry.PRODUCTION: "dutosProducao", geometry.SERVICE: "dutosServico"}
@@ -263,6 +271,57 @@ class DuctsTable(TablePanel):
             col = max(0, self.view.currentIndex().column())
             self.view.setCurrentIndex(self.model.index(local, col))
 
+    # ---- the temperatures and speeds of the library
+
+    def _library_cells(self) -> dict[str, set[str]]:
+        """The ducts selected in a column of temperatures or speeds, by the key of ``condicoesIniciais`` it shows. In
+        the column of the whole object, every one of them."""
+        found: dict[str, set[str]] = {}
+        for r, c in selected_cells(self.view):
+            path = jp.split(self.controller.model_pointer(self.model.pointer_at(r, c) or ""))
+            if len(path) not in (3, 4) or path[2] != library.CI:
+                continue
+            for kind in library.APPLIED:
+                for key in library.KINDS[kind].fields:
+                    if len(path) == 3 or path[3] == key:
+                        found.setdefault(key, set()).add(jp.join(path[:2]))
+        return found
+
+    def build_context_menu(self, pos) -> QMenu:
+        """Tabela's, with what the saved profiles of Biblioteca give the cells selected."""
+        menu = super().build_context_menu(pos)
+        cells = self._library_cells()
+        before = next((a for a in menu.actions() if a.isSeparator()), None)
+        for kind in library.APPLIED:
+            files = library.profile_files(library_folder(), kind) if cells else []
+            for key in (k for k in library.KINDS[kind].fields if k in cells):
+                sub = QMenu(tr(f"ducts.library.{kind}", key=key), menu)
+                for path in files:
+                    self._menu_action(sub, path.stem, partial(self.paste_profile, path, key, cells[key]))
+                if not files:
+                    sub.addAction(tr("ducts.library.none")).setEnabled(False)
+                if before is not None:
+                    menu.insertMenu(before, sub)
+                else:
+                    menu.addMenu(sub)
+        return menu
+
+    def paste_profile(self, path: Path, key: str, ducts: set[str], *_checked) -> bool:
+        """The values of the profile at ``path`` into ``key`` of ``ducts``, by their elevation: one step to undo."""
+        model = model_of(self.controller)
+        try:
+            profile = library.load_profile(path)
+        except (OSError, ValueError) as e:
+            self.controller.error.emit(tr("lib.err.read", error=e))
+            return False
+        plans = library.plan(model, profile, only=ducts)
+        if not plans:
+            self.controller.error.emit(tr("lib.err.noDucts"))
+            return False
+        done = write(self.controller, library.changes(model, plans, key))
+        services().notice.emit(tr("lib.applied", ducts=len(plans), field=key) if done else tr("lib.nothing"))
+        return done
+
     def _double_clicked(self, index) -> None:
         node = self.model.node_at(index.row(), index.column())
         nested = node is not None and (node.kind == "object" or (
@@ -271,9 +330,21 @@ class DuctsTable(TablePanel):
             self.open_table(node.pointer)  # an object inside a duct: Tabela, at that object
 
 
+def _cell(*widgets: QWidget, after: int = 0) -> QWidget:
+    """``widgets`` side by side, kept together when their row wraps; ``after``: a gap to the right of them."""
+    cell = QWidget()
+    lay = QHBoxLayout(cell)
+    lay.setContentsMargins(0, 0, after, 0)
+    lay.setSpacing(6)
+    for w in widgets:
+        lay.addWidget(w)
+    return cell
+
+
 class LineStart(Retranslatable, UnitAware, QWidget):
     """The row over the table: *Service line on* (``linhaGas``, on the service line only) and the start of
-    the line shown, disabled unless the geometry comes from XY coordinates (``modoXY``)."""
+    the line shown, disabled unless the geometry comes from XY coordinates (``modoXY``). In a narrow pane it goes on
+    in a second row."""
 
     def __init__(self, docs, parent: QWidget | None = None):
         super().__init__(parent)
@@ -282,28 +353,27 @@ class LineStart(Retranslatable, UnitAware, QWidget):
         self.labelled: object = None  # the schema the labels were written with (its units and help)
         self.service = QCheckBox()
         self.service.clicked.connect(self._service)
-        self.service_box = QWidget()  # the box and the gap after it, hidden together
-        sl = QHBoxLayout(self.service_box)
-        sl.setContentsMargins(0, 0, 16, 0)
-        sl.addWidget(self.service)
+        self.service_box = _cell(self.service, after=10)  # hidden with the gap after it
         self.start_label = QLabel()
         self.labels: dict[str, QLabel] = {}
         self.fields: dict[str, NumberField] = {}
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(6)
-        lay.addWidget(self.service_box)
-        lay.addWidget(self.start_label)
+        self.cells: dict[str, QWidget] = {}
+        row = FlowLayout(spacing=12)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.service_box)
+        row.addWidget(_cell(self.start_label))
         for keys in st.START.values():
             for key in keys:
                 self.labels[key], self.fields[key] = QLabel(), NumberField(docs, st.setting_pointer(key))
                 self.fields[key].setMaximumWidth(120)
-                lay.addSpacing(6)
-                lay.addWidget(self.labels[key])
-                lay.addWidget(self.fields[key])
+                self.cells[key] = _cell(self.labels[key], self.fields[key])
+                row.addWidget(self.cells[key])
         self.hint = QLabel(objectName="muted", wordWrap=True)  # wraps rather than widen a narrow window
-        lay.addSpacing(10)
-        lay.addWidget(self.hint, 1)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(4)
+        lay.addLayout(row)
+        lay.addWidget(self.hint)
         docs.changed.connect(self.refresh)
         self.retranslate()
         self.refresh()  # built when Dutos is first shown, the model already open
@@ -330,9 +400,8 @@ class LineStart(Retranslatable, UnitAware, QWidget):
         for key, field in self.fields.items():
             shown = key in st.START[self.line]
             field.show_value(st.value(model, st.setting_pointer(key)))
-            for w in (field, self.labels[key]):
-                w.setVisible(shown)
-                w.setEnabled(xy)
+            self.cells[key].setVisible(shown)
+            self.cells[key].setEnabled(xy)
         self.start_label.setEnabled(xy)
         self.hint.setVisible(not xy)
 
@@ -360,7 +429,7 @@ class LineStart(Retranslatable, UnitAware, QWidget):
 
 
 class DuctsView(Retranslatable, QWidget):
-    """Dutos: the line switch and the expand button, the line's start (``LineStart``), then the table │
+    """Dutos: the line switch and the expand button, then the line's start (``LineStart``) over the table │
     ``slot`` (Tramo's XY, moved here)."""
 
     def __init__(self, docs, open_table, parent: QWidget | None = None):
@@ -392,16 +461,21 @@ class DuctsView(Retranslatable, QWidget):
         bar.addWidget(self.note, 1)
         lay.addLayout(bar)
         self.start = LineStart(docs)
-        lay.addWidget(self.start)
         self.table = DuctsTable(docs)
         self.table.open_table = open_table
-        self.table.setMinimumWidth(320)
+        self.left = QWidget()  # the start belongs to the table: not over the XY
+        self.left.setMinimumWidth(320)
+        left = QVBoxLayout(self.left)
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(8)
+        left.addWidget(self.start)
+        left.addWidget(self.table, 1)
         self.slot = QWidget()
         self.slot_layout = QVBoxLayout(self.slot)
         self.slot_layout.setContentsMargins(0, 0, 0, 0)
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.setHandleWidth(6)
-        self.split.addWidget(self.table)
+        self.split.addWidget(self.left)
         self.split.addWidget(self.slot)
         self.split.setCollapsible(0, False)
         self.split.setStretchFactor(0, 3)

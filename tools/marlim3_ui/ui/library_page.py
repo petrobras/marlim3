@@ -3,7 +3,7 @@
 One tab per kind of profile, **Temperatura** and **Velocidade** (ambient current speed), each with:
 
 * **Perfil** (left): the profiles saved in the library, a name, the table Y × value (Ctrl+V pastes
-  two columns from a spreadsheet), Salvar / Excluir;
+  two columns from a spreadsheet, or one), Salvar / Excluir;
 * **Gráfico** (right): the profile, and the values the open model would get along its production and
   service lines (Y as the model is read: its coordinates with XY, else from the angles with the
   surface at 0; *Referência de Y* changes it);
@@ -36,6 +36,7 @@ from ..core import unit_system as us
 from ..core.i18n import tr
 from ..core.presentation import format_cell
 from . import icons
+from .cell_paste import selected_cells
 from .charts import MultiAxisPlot, series_color
 from .live import Retranslatable, Themed, UnitAware
 from .theme import tokens
@@ -65,7 +66,7 @@ def _row_list(rows: list[int]) -> str:
 
 
 class ProfileTable(Themed, UnitAware, QTableWidget):
-    """Y × value; one empty row at the end for the next point; Ctrl+V pastes two columns.
+    """Y × value; one empty row at the end for the next point; Ctrl+V pastes two columns, or one.
 
     The cells are in the units shown (Preferências › Unidades, or typed: ``10 bar``); ``points()`` and
     ``set_points`` in the engine's (``units``), as the library stores them. A cell that is no number stays as
@@ -186,38 +187,55 @@ class ProfileTable(Themed, UnitAware, QTableWidget):
         return ys, vs
 
     def paste(self) -> None:
-        """Two columns from the clipboard, all or nothing: a row that can't be read is told, never left out
-        (but a title above the numbers is no row)."""
-        rows = []
-        for line in QApplication.clipboard().text().splitlines():
+        """The clipboard, all or nothing: a row that can't be read is told, never left out (but a title above the numbers
+        is no row). Two columns are points; one goes into the column of the first cell selected, from there down, or
+        with nothing selected into the column still empty; one value goes into every cell selected."""
+        rows: list[list[str]] = []
+        for line in QApplication.clipboard().text().rstrip().splitlines():
             parts = [p.strip() for p in line.replace(";", "\t").split("\t")] if "\t" in line or ";" in line \
                 else line.split()
-            if any(parts):
-                rows.append((*parts, "", "")[:2])
-        while rows and not any(any(ch.isdigit() for ch in text) for text in rows[0]):
-            rows.pop(0)
+            if rows or any(ch.isdigit() for ch in line):  # else a title
+                rows.append(parts)
+        width = 1 if all(len(parts) < 2 for parts in rows) else 2
+        if width == 2:
+            rows = [parts for parts in rows if any(parts)]
         if not rows:
             return
+        chosen = selected_cells(self) if self.selectedIndexes() else []
+        column = 0 if width == 2 else chosen[0][1] if chosen else self._empty_column()
         try:
-            columns = [numbers.pasted([row[c] for row in rows]) for c in (0, 1)]
+            texts = [numbers.pasted([(*row, "", "")[c] for row in rows]) for c in range(width)]
         except numbers.AmbiguousNumber as e:
             services().problem.emit(VALUE, tr("edit.ambiguousPaste", text=str(e)))
             return
-        new, wrong = [], []
-        for n, (a, b) in enumerate(zip(*columns), 1):
-            y, v = self._engine(a, 0), self._engine(b, 1)
-            if y is None or v is None:
-                wrong.append(n)
-            else:
-                new.append((self._shown(y, 0), self._shown(v, 1)))
+        read = [[self._engine(text, column + c) for text in column_] for c, column_ in enumerate(texts)]
+        wrong = [n for n, row in enumerate(zip(*read), 1) if None in row]
         if wrong:
-            services().problem.emit(VALUE, tr("lib.err.paste", rows=_row_list(wrong)))
+            services().problem.emit(VALUE, tr("lib.err.paste" if width == 2 else "lib.err.pasteOne", rows=_row_list(wrong)))
             return
-        merged = self._rows()
-        start = min(max(0, self.currentRow()) if self.selectedIndexes() else len(merged), len(merged))
-        merged[start:start + len(new)] = new
-        self._fill(merged)
+        if width == len(rows) == 1 and len(chosen) > 1:
+            cells = [(r, c, texts[0][0]) for r, c in chosen]
+            if any(self._engine(text, c) is None for _r, c, text in cells):
+                services().problem.emit(VALUE, tr("lib.err.pasteOne", rows="1"))
+                return
+        else:
+            start = chosen[0][0] if chosen else len(self._rows()) if width == 2 else 0
+            cells = [(start + n, column + c, text) for c, column_ in enumerate(texts) for n, text in enumerate(column_)]
+        self._write(cells)
         services().settled.emit(VALUE, "")  # a paste refused before
+
+    def _empty_column(self) -> int:
+        """The first column without a text: where the second of two columns copied apart goes."""
+        return next((c for c in (0, 1) if not any(row[c] for row in self._rows())), 0)
+
+    def _write(self, cells: list[tuple[int, int, str]]) -> None:
+        """``cells`` (row, column, text) over the points, in the units shown; an empty row in between closes up."""
+        rows = [list(self._texts(r)) for r in range(self.rowCount())]
+        rows += [["", ""] for _ in range(max(r for r, _c, _t in cells) + 1 - len(rows))]
+        for r, c, text in cells:
+            value = self._engine(text, c)
+            rows[r][c] = text if value is None else self._shown(value, c)
+        self._fill([(a, b) for a, b in rows if a or b])
 
     def remove_selected(self) -> None:
         rows = sorted({i.row() for i in self.selectedIndexes()}, reverse=True)
@@ -471,7 +489,16 @@ class ProfileTab(Retranslatable, Themed, QWidget):
         self.initial_btn = QPushButton() if len(self.spec.fields) > 1 else None
         self.apply_btn.clicked.connect(lambda: self.apply_current(self.spec.fields[0]))
         self.many_btn.clicked.connect(self.apply_many)
+        self.portion_label, self.portion = QLabel(), QComboBox()
+        for portion in lib.PORTIONS:
+            self.portion.addItem("", portion)
+        self.portion_label.setBuddy(self.portion)
+        self.portion.activated.connect(lambda _i: self.redraw())
         actions = self.editor.apply_box
+        where = QHBoxLayout()
+        where.addWidget(self.portion_label)
+        where.addWidget(self.portion, 1)
+        actions.addLayout(where)
         actions.addWidget(self.apply_btn)
         actions.addWidget(self.many_btn)
         if self.initial_btn is not None:
@@ -508,7 +535,8 @@ class ProfileTab(Retranslatable, Themed, QWidget):
             self.plot.add_curve([v for _y, v in pts], [y for y, _v in pts], "m", tr("lib.curve.profile"),
                                 series_color(0), symbol="o")
         model = self.model()
-        plans = lib.plan(model, p, self.current_reference()) if model is not None and p.valid() else []
+        plans = (lib.plan(model, p, self.current_reference(), self.portion.currentData())
+                 if model is not None and p.valid() else [])
         for n, line in enumerate(("production", "service")):
             xs: list[float] = []
             ys: list[float] = []
@@ -533,13 +561,18 @@ class ProfileTab(Retranslatable, Themed, QWidget):
         if model is None:
             return tr("lib.status.noModel")
         ref = tr("lib.ref." + self.current_reference())
+        portion = self.portion.currentData()
+        untold = lib.portion_ducts(model, portion)[1]
+        left = "\n".join(tr("lib.status.untold", line=tr(f"lib.curve.{line}")) for line in untold)
         if not plans:
-            return tr("lib.status.noDucts", reference=ref)
+            return left or tr("lib.status.noDucts" if portion == lib.WHOLE else "lib.status.noPortion", reference=ref,
+                              portion=self.portion.currentText())
         span = p.span()
         ys = [y for d in plans for y in (d.y_start, d.y_end)]
         outside = span is not None and (min(ys) < span[0] or max(ys) > span[1])
-        text = tr("lib.status.model", ducts=len(plans), low=f"{min(ys):.6g}", high=f"{max(ys):.6g}", reference=ref)
-        return text + ("\n" + tr("lib.status.outside") if outside else "")
+        text = tr("lib.status.model", ducts=len(plans), low=f"{min(ys):.6g}", high=f"{max(ys):.6g}", reference=ref,
+                  portion=self.portion.currentText())
+        return "\n".join(t for t in (text, tr("lib.status.outside") if outside else "", left) if t)
 
     def apply_current(self, target: str) -> bool:
         win = self.page.window_
@@ -548,13 +581,13 @@ class ProfileTab(Retranslatable, Themed, QWidget):
         p = self.editor.profile()
         if tab is None or model is None or not p.valid() or not self.editor.complete():
             return False
-        plans = lib.plan(model, p, self.current_reference())
+        plans = lib.plan(model, p, self.current_reference(), self.portion.currentData())
         found = lib.changes(model, plans, target)
         if not found:
             QMessageBox.information(self, tr("lib.apply"), tr("lib.nothing"))
             return False
         text = tr("lib.apply.confirm", field=target, ducts=len(plans), name=tab.title(),
-                  reference=tr("lib.ref." + self.current_reference()))
+                  reference=tr("lib.ref." + self.current_reference()), portion=self.portion.currentText())
         if target == "temp":
             text += "\n\n" + tr("lib.apply.initialNote")
         if QMessageBox.question(self, tr("lib.apply"), text) != QMessageBox.StandardButton.Yes:
@@ -574,10 +607,11 @@ class ProfileTab(Retranslatable, Themed, QWidget):
             return []
         self.page.remember_folder(Path(paths[0]).parent)
         if QMessageBox.question(self, tr("lib.applyMany"), tr("lib.applyMany.confirm", count=len(paths),
-                                                              field=self.spec.fields[0])) \
+                                                              field=self.spec.fields[0],
+                                                              portion=self.portion.currentText())) \
                 != QMessageBox.StandardButton.Yes:
             return []
-        results = [self.page.apply_to_path(Path(path), p, self.spec.fields[0]) for path in paths]
+        results = [self.page.apply_to_path(Path(path), p, self.spec.fields[0], self.portion.currentData()) for path in paths]
         lines = [f"{r.path.name}: " + (tr("lib.result.error", error=r.error) if r.error
                                        else tr("lib.result.ok", ducts=r.ducts, writes=r.writes))
                  for r in results]
@@ -593,6 +627,10 @@ class ProfileTab(Retranslatable, Themed, QWidget):
             self.reference.addItem(tr("lib.ref." + ref), ref)
         self.reference.setCurrentIndex(max(0, self.reference.findData(current)))
         self.reference.setToolTip(tr("lib.reference.tip"))
+        self.portion_label.setText(tr("lib.portion"))
+        self.portion.setToolTip(tr("lib.portion.tip"))
+        for i, portion in enumerate(lib.PORTIONS):
+            self.portion.setItemText(i, tr("lib.portion." + portion))
         self.apply_btn.setText(tr("lib.apply"))
         self.apply_btn.setToolTip(tr("lib.apply.tip", field=self.spec.fields[0]))
         self.many_btn.setText(tr("lib.applyMany"))
@@ -735,7 +773,7 @@ class LibraryPage(Retranslatable, QWidget):
         if self.prefs is not None:
             self.prefs.set(pref.LIBRARY_MODELS, str(folder))
 
-    def apply_to_path(self, path: Path, profile: lib.Profile, target: str) -> lib.FileResult:
+    def apply_to_path(self, path: Path, profile: lib.Profile, target: str, portion: str = lib.WHOLE) -> lib.FileResult:
         """An open model takes the change as an edit (unsaved, undoable); a closed one is written in place."""
         workspace = getattr(self.window_, "workspace", None)
         found = workspace.find_tab(path) if workspace is not None else None  # open in any window
@@ -745,19 +783,19 @@ class LibraryPage(Retranslatable, QWidget):
             tabs = self.window_.documents.all_tabs() if hasattr(self.window_, "documents") else []
             tab = next((t for t in tabs if t.path is not None and _same(t.path, path)), None)
         if tab is None:
-            return lib.apply_to_file(path, profile, target)
+            return lib.apply_to_file(path, profile, target, portion=portion)
         result = lib.FileResult(path)
         model = _model_of(tab.docs)
         if model is None:
             result.error = tr("lib.err.invalid")
             return result
-        plans = lib.plan(model, profile)
+        plans = lib.plan(model, profile, portion=portion)
         found = lib.changes(model, plans, target)
         result.ducts, result.writes = len(plans), len(found)
         if found and not tab.docs.set_values(found):
             result.error = tr("lib.err.invalid")
-        elif found:
-            result.error = None
+        elif not plans:
+            result.error = tr("lib.err.noDucts")
         return result
 
     def model_changed(self) -> None:

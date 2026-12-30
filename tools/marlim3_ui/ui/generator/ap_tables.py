@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget,
@@ -27,7 +27,7 @@ from ...core import unit_system as us
 from ...core.i18n import tr
 from .. import icons
 from ..live import Retranslatable
-from ..overview.table_view import tsv_parse
+from ..cell_paste import CellPaste, clipboard_block, confirmed, selected_cells
 from ...app.services import VALUE, services
 from ..table_tools import TableTools, paste_columns
 from ..theme import mono_font
@@ -92,7 +92,8 @@ class SectionEditor(Retranslatable, QWidget):
         self.table.verticalHeader().hide()
         self.tools = TableTools(self.table, "ap.section", dynamic=True,
                                 context=lambda: self.section.key if self.section else "")
-        self.table.itemChanged.connect(self._edited)
+        self.table.itemChanged.connect(lambda cell: self._edited([cell]))
+        CellPaste(self.table, self._pasted, self.tools)
         lay.addWidget(self.table, 1)
         row = QHBoxLayout()
         self.add_btn = QPushButton(icons.icon("add"), "")
@@ -171,33 +172,47 @@ class SectionEditor(Retranslatable, QWidget):
         self.remove_btn.setEnabled(bool(items))
         self._filling = False
 
-    def _edited(self, cell: QTableWidgetItem) -> None:
+    def _pasted(self, cells: list[tuple[QTableWidgetItem, str]]) -> None:
+        self._filling = True
+        for cell, text in cells:
+            cell.setText(text)
+        self._filling = False
+        self._edited([cell for cell, _text in cells])
+
+    def _edited(self, cells: list[QTableWidgetItem]) -> None:
+        """The section with the texts of ``cells``, as one undo step; one that cannot be read leaves all as they were."""
         s = self.section
-        key = cell.data(Qt.ItemDataRole.UserRole)
-        if self._filling or s is None or not key:
+        if self._filling or s is None:
             return
-        row, text = cell.row(), cell.text().strip()
-        value: Any = None
-        if key == s.index_key:
-            if not text.isdigit():
-                services().problem.emit(VALUE, tr("ap.badIndex", key=key, text=text))
-                self.page.refresh()
-                return
-            value = int(text)
-        elif text:
-            value = read_series(s, key, text, self.items(self.page.history.data)[row].get(key))
-            if value is None:
-                self.page.refresh()
-                return
+        found: list[tuple[int, str, Any]] = []
+        for cell in cells:
+            row, key, text = cell.row(), cell.data(Qt.ItemDataRole.UserRole), cell.text().strip()
+            if not key:
+                continue
+            value: Any = None
+            if key == s.index_key:
+                if not text.isdigit():
+                    services().problem.emit(VALUE, tr("ap.badIndex", key=key, text=text))
+                    self.page.refresh()
+                    return
+                value = int(text)
+            elif text:
+                value = read_series(s, key, text, self.items(self.page.history.data)[row].get(key))
+                if value is None:
+                    self.page.refresh()
+                    return
+            found.append((row, key, value))
 
         def apply(data: dict[str, Any]) -> None:
-            item = data[s.key][row] if s.multiple else data[s.key]
-            if value is None:
-                item.pop(key, None)
-            else:
-                item[key] = value
+            for row, key, value in found:
+                item = data[s.key][row] if s.multiple else data[s.key]
+                if value is None:
+                    item.pop(key, None)
+                else:
+                    item[key] = value
 
-        self.page.change(apply)
+        if found:
+            self.page.change(apply)
 
     def add(self) -> None:
         s = self.section
@@ -335,13 +350,18 @@ class SweepTable(QTableWidget):
         self._put([(item.column(), item.row(), values, 1)])  # one value, or a list / range typed in one cell
 
     def paste(self) -> None:
-        """The clipboard's cells from the current one on: they take the place of the values there."""
-        block = tsv_parse(QGuiApplication.clipboard().text().rstrip("\r\n"))
-        row = max(0, self.currentRow())
+        """The clipboard's cells from the first one selected on: they take the place of the values there. One value goes
+        into every cell selected."""
+        block = clipboard_block()
         width = max((len(r) for r in block), default=0)
         if not width:
             return
-        columns = paste_columns(self, width)
+        cells = selected_cells(self)
+        if len(cells) > 1 and len(block) == width == 1:
+            self._fill(cells, block[0][0].strip())
+            return
+        row = cells[0][0]
+        columns = paste_columns(self, width, cells[0][1])
         if columns is None:
             services().problem.emit(VALUE, tr("gen.err.pasteCols"))
             return
@@ -359,6 +379,25 @@ class SweepTable(QTableWidget):
             if values:
                 changes.append((column, row, values, len(texts)))
         self._put(changes)
+
+    def _fill(self, cells: list[tuple[int, int]], text: str) -> None:
+        """``text`` into each of ``cells``; every one on its own row, so a list or a range does not go in."""
+        try:
+            text = numbers.pasted([text])[0]
+        except numbers.AmbiguousNumber as e:
+            services().problem.emit(VALUE, tr("edit.ambiguousPaste", text=str(e)))
+            return
+        changes = []
+        for r, c in cells:
+            values = self._read(c, text) if text else []
+            if values is None:
+                return
+            if len(values) > 1:
+                services().problem.emit(VALUE, tr("ap.fillOne"))
+                return
+            changes.append((c, r, values, 1))
+        if confirmed(self, [(r, c, text) for r, c in cells]):
+            self._put(changes)
 
     def clear_cells(self) -> None:
         cells = sorted({(i.column(), i.row()) for i in self.selectedItems() if i.text()}, reverse=True)

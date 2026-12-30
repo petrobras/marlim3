@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QApplication, QCheckBox, QMessageBox  # noqa: E402
 
 from marlim3_ui.app import preferences as pref  # noqa: E402
 from marlim3_ui.app.context import AppContext, install  # noqa: E402
-from marlim3_ui.ui import document_tab, icons, main_window, single_instance, theme  # noqa: E402
+from marlim3_ui.ui import association, document_tab, icons, main_window, single_instance, theme  # noqa: E402
 from marlim3_ui.ui.document_tabs import PendingTab  # noqa: E402
 from marlim3_ui.ui.main_window import MainWindow, windows  # noqa: E402
 from marlim3_ui.ui.shell.file_menus import fill_demos  # noqa: E402
@@ -1077,6 +1077,32 @@ def test_results_case_menu(window, tmp_path):
     assert case_model(root / "a") == root / "a.mr3" and case_model(root / "b") is None
 
 
+def test_a_value_copied_fills_the_cells_selected_of_the_cases(window, models, monkeypatch):
+    from PySide6.QtCore import QItemSelectionModel
+    from PySide6.QtWidgets import QMessageBox
+
+    window.open_path(models[0])
+    gen = window.generator.cases
+    gen.n_cols.setValue(2)
+    grid = gen.grid
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    for row in (0, 1, 2):
+        for col in (0, 1):
+            grid.selectionModel().select(grid.model().index(row, col), QItemSelectionModel.SelectionFlag.Select)
+    QApplication.clipboard().setText("7")
+    grid.paste_cells()
+    assert not any(gen.cells(0))  # not agreed
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    grid.paste_cells()
+    assert gen.cells(0)[:4] == ["7", "7", "7", ""] and gen.cells(1)[:3] == ["7"] * 3
+    grid.clearSelection()
+    rows = grid.rowCount()
+    grid.setCurrentCell(rows - 1, 0)
+    QApplication.clipboard().setText("1\n2\n3")
+    grid.paste_cells()  # past the last row: more rows
+    assert grid.rowCount() == rows + 2 and gen.cells(0)[rows - 1:rows + 2] == ["1", "2", "3"]
+
+
 def test_generator_column_menu(window, models):
     window.open_path(models[0])
     gen = window.generator.cases
@@ -1622,6 +1648,8 @@ def test_association_lives_in_preferences_general(window):
     page.show_section("general")
     general = page.pages.currentWidget()
     assert general.isAncestorOf(page.assoc_btn) and page.assoc_btn.text() == main_window.tr("menu.associate")
+    assert "Windows 11" in page.assoc_warning.text()  # it may not work there
+    assert not hasattr(association, "offer_once")  # nobody is asked at the start
     for label, key in ((page.python_note, "settings.python.note"), (page.mr2_note, "settings.mr2.note"),
                        (page.parallelism_note, "settings.parallelism.note")):
         assert label.text() == main_window.tr(key)

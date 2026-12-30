@@ -34,6 +34,7 @@ from .results_page import _ChartTab, _form
 from .results_parametric import MAX_CURVES, _unit, _value, pick_file, profile_xy
 from .results_parts import swatch, unread_notes
 from .table_tools import TableTools
+from .time_unit import time_text
 from .widgets import ElidingComboBox, PaneSplitter, Panel, alive, plain_tip
 
 CASE = Qt.ItemDataRole.UserRole  # the case number, on the first column's item
@@ -221,7 +222,7 @@ class ParametricProfilesView(UnitAware, _ChartTab):
             for c in table.profile_columns.get(line, []):
                 variable.addItem(f"{dat.variable_name(dat.Column(c.name, c.unit, c.location))} ({c.unit})", c.name)
             for t in table.instants(line):
-                instant.addItem(f"{t:g} s", t)
+                instant.addItem(time_text(t, whole=True), t)
         for combo, value in zip((variable, instant), kept):
             combo.setCurrentIndex(max(0, combo.findData(value)))
             combo.blockSignals(False)
@@ -271,6 +272,9 @@ class ParametricProfilesView(UnitAware, _ChartTab):
 
     def apply_units(self) -> None:
         self._fill_cases()
+        instant = self.combos["instant"]
+        for i in range(instant.count()):
+            instant.setItemText(i, time_text(instant.itemData(i), whole=True))
 
     def _first(self, row: int) -> QTableWidgetItem:
         """The row's first item: the case number, its check box and colour."""

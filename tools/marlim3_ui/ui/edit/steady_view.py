@@ -37,6 +37,7 @@ from ...core import units as un
 from ...core.i18n import tr
 from ...core.model import as_list, is_obj
 from ...core.presentation import CellError, format_cell, parse_number
+from ..cell_paste import CellPaste
 from ..components.icon_label import IconLabel
 from ..components.number_field import DecimalBox
 from ..components.segmented import SegmentedControl
@@ -101,6 +102,22 @@ def write(docs, changes: list[tuple[str, Any]]) -> bool:
         docs.changed.emit()
         return False
     return True
+
+
+def write_numbers(docs, texts: list[tuple[str, str]]) -> bool:
+    """The number typed or pasted for each pointer, in the units shown, as one undo step; one that is no number leaves
+    every one as it was."""
+    model = model_of(docs)
+    if model is None or not texts:
+        return False
+    changes: list[tuple[str, Any]] = []
+    for pointer, text in texts:
+        v = typed_number(docs, pointer, text)
+        if v is None:
+            docs.changed.emit()
+            return False
+        changes += st.set_changes(model, pointer, v)
+    return write(docs, changes)
 
 
 def _form() -> QFormLayout:
@@ -257,7 +274,8 @@ class FluidSection(Retranslatable, Panel):
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.table.itemChanged.connect(self._cell)
+        self.table.itemChanged.connect(lambda item: self._put([(item, item.text())]))
+        CellPaste(self.table, self._put)
         self.body_layout.addWidget(holder)
         tl = QVBoxLayout()
         tl.setContentsMargins(12, 0, 12, 12)
@@ -307,16 +325,8 @@ class FluidSection(Retranslatable, Panel):
         if model is not None:
             write(self.docs, st.set_changes(model, st.setting_pointer("tipoFluido"), self.fluid_type.itemData(index)))
 
-    def _cell(self, item: QTableWidgetItem) -> None:
-        pointer = item.data(POINTER)
-        model = self._model()
-        if not pointer or model is None:
-            return
-        v = typed_number(self.docs, pointer, item.text())
-        if v is None:
-            self.docs.changed.emit()
-            return
-        write(self.docs, st.set_changes(model, pointer, v))
+    def _put(self, cells: list[tuple[QTableWidgetItem, str]]) -> None:
+        write_numbers(self.docs, [(pointer, text) for item, text in cells if (pointer := item.data(POINTER))])
 
     def refresh(self, model: dict[str, Any]) -> None:
         fluid = rm.fluid(model)
@@ -521,6 +531,10 @@ class BoundaryTable(QTableWidget):
         head.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         head.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.itemChanged.connect(self._changed)
+        CellPaste(self, self._put)
+
+    def _put(self, cells: list[tuple[QTableWidgetItem, str]]) -> None:
+        write_numbers(self.docs, [(self.rows[item.row()].pointer, text) for item, text in cells])
 
     def fill(self, rows: list[st.Boundary]) -> None:
         self.rows = rows
@@ -568,11 +582,7 @@ class BoundaryTable(QTableWidget):
             on = item.checkState() == Qt.CheckState.Checked
             write(self.docs, st.set_changes(model, jp.child(row.owner, "ativo"), on))
         elif item.column() == self.VALUE:
-            v = typed_number(self.docs, row.pointer, item.text())
-            if v is None:
-                self.docs.changed.emit()
-                return
-            write(self.docs, st.set_changes(model, row.pointer, v))
+            self._put([(item, item.text())])
 
     def selected(self) -> list[st.Boundary]:
         picked = sorted({i.row() for i in self.selectedIndexes()})

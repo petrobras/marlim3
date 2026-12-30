@@ -27,7 +27,7 @@ class Stretch:
 
 @dataclass(frozen=True)
 class Wellhead:
-    """Where a line meets the well: the position of its valve, and the one its ducts' environment gives."""
+    """Where a line meets the well: the position its ducts' environment gives, and that of its valve."""
 
     valve: str  # master1 or master2
     pointer: str | None  # of the valve; None: not on the line
@@ -37,8 +37,8 @@ class Wellhead:
 
     @property
     def position(self) -> float | None:
-        """The valve's; without one, the environment's."""
-        return self.environment if self.at is None else self.at
+        """The environment's; the valve's when no duct tells."""
+        return self.at if self.environment is None else self.environment
 
     @property
     def distance(self) -> float:
@@ -122,8 +122,9 @@ def in_well(seg: Segment) -> bool:
 
 
 def wellhead(line: Line, accessories: list[equipment.Accessory], injector: bool) -> Wellhead:
-    """Where ``line`` meets the well: at its valve (``master1``, which the schema defines as the position of the
-    wet Christmas tree, or ``master2`` on the service line), checked against the environment of the ducts."""
+    """Where ``line`` meets the well: where its ducts with the environment of the well end (or start), checked against
+    its valve (``master1``, which the schema defines as the position of the wet Christmas tree, or ``master2`` on the
+    service line), which tells only when no duct does."""
     # production flows out of the well (an injector, into it); the service line, down its annulus
     well_first = line.line == PRODUCTION and not injector
     valve = "master1" if line.line == PRODUCTION else "master2"

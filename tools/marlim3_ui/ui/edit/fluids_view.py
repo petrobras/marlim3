@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QItemSelectionModel, QSize, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
@@ -30,6 +30,7 @@ from ...core.i18n import tr
 from ...core.model import as_dict
 from ...core.presentation import format_cell
 from .. import icons
+from ..cell_paste import CellPaste
 from ..problems import schema_problems
 from ..theme import tokens
 from ..table_tools import TableTools
@@ -82,7 +83,7 @@ class FluidTable(QTableWidget):
         super().__init__(0, self.FIXED, parent)
         self.controller, self.open_table = controller, open_table
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)  # to paste a value in several fluids
         self.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed
                              | QAbstractItemView.EditTrigger.AnyKeyPressed)
         self.verticalHeader().hide()
@@ -92,10 +93,11 @@ class FluidTable(QTableWidget):
         self._filling = False
         self.itemChanged.connect(self._edited)
         self.tools = TableTools(self, "fluids", fixed=(0,))
+        CellPaste(self, self._put, self.tools)
         context_menu(self, self.build_menu)
 
     def fill(self, value: dict | None, uses: list[fl.Use]) -> None:
-        current = self.current_pointer()
+        current, column = self.current_pointer(), self.currentColumn()
         self._filling = True
         self.fluids = fl.fluids(value) if value is not None else []
         keys: list[str] = [k for k in FIRST_KEYS if any(k in f.value for f in self.fluids)]
@@ -123,7 +125,10 @@ class FluidTable(QTableWidget):
         self._filling = False
         rows = [r for r, f in enumerate(self.fluids) if f.pointer == current]
         if rows or self.fluids:
-            self.selectRow(rows[0] if rows else 0)
+            row = rows[0] if rows else 0
+            self.selectRow(row)
+            self.setCurrentCell(row, min(max(0, column), self.columnCount() - 1),  # where the next paste goes
+                                QItemSelectionModel.SelectionFlag.NoUpdate)
 
     def _fill_row(self, r: int, f: fl.Fluid, uses: list[fl.Use]) -> None:
         fixed = ["", tr(KIND_KEYS[f.kind]), str(fl.use_count(uses, f))]
@@ -160,12 +165,20 @@ class FluidTable(QTableWidget):
     def _edited(self, item: QTableWidgetItem) -> None:
         if self._filling or item.column() < self.FIXED:
             return
-        pointer = item.data(POINTER)
-        if not pointer:
-            return
-        text = typed_value(self.controller, pointer, item.text())
-        if text is None or not self.controller.edit_text(pointer, text):
-            self.controller.changed.emit()  # rejected: the view shows the model again
+        self._put([(item, item.text())])
+
+    def _put(self, cells: list[tuple[QTableWidgetItem, str]]) -> None:
+        """The values typed or pasted, as one undo step."""
+        edits = []
+        for item, typed in cells:
+            pointer = item.data(POINTER)
+            text = typed_value(self.controller, pointer, typed) if pointer else None
+            if text is None:
+                self.controller.changed.emit()  # rejected: the view shows the model again
+                return
+            edits.append((self.controller.doc_pointer(pointer), text))
+        if not self.controller.edit_block(edits):
+            self.controller.changed.emit()
 
     def current_pointer(self) -> str | None:
         r = self.currentRow()

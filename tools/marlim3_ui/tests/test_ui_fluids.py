@@ -161,6 +161,28 @@ def test_editing_a_cell_writes_the_model_and_undo_restores_it(tab):
     assert table.item(0, _column(table, "api")).text() == "20"
 
 
+def test_a_value_copied_is_pasted_in_the_fluids_selected(tab, monkeypatch):
+    from PySide6.QtCore import QItemSelectionModel, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    table = tab.fluids.table
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    api = _column(table, "api")
+    table.setCurrentCell(0, api)
+    QTest.keyClick(table, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+    assert QApplication.clipboard().text() == "20"  # the cell, not the row
+    QApplication.clipboard().setText("31")
+    QTest.keyClick(table, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    assert tab.docs.value["fluidosProducao"][0]["api"] == 31
+    assert (table.currentRow(), table.currentColumn()) == (0, api)  # ready for the next one
+    table.selectAll()
+    table.setCurrentCell(0, api, QItemSelectionModel.SelectionFlag.NoUpdate)
+    QApplication.clipboard().setText("32")
+    QTest.keyClick(table, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    assert tab.docs.value["fluidosProducao"][0]["api"] == 32
+
+
 def test_the_form_writes_options_and_keeps_file_names_relative(tab, tmp_path):
     form = tab.fluids.form
     box = form.fields["tabelaRSPB"]  # not in the model: its default, the label in italics

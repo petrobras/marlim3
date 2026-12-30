@@ -317,6 +317,31 @@ def test_a_removed_case_stays_out_until_imported_again(window, tmp_path):
     assert [c.path for c in ws.results.cases] == [a, b]
 
 
+def test_the_unit_of_time_goes_to_every_slider(window, model, qtbot):
+    from marlim3_ui.ui.time_unit import TimeUnitBox
+
+    window.open_path(model)
+    window.show_page("results")
+    current = window.results.current
+    window.results.view_switch.buttons["profiles"].click()
+    profiles = current.profiles
+    qtbot.waitUntil(lambda: len(profiles.times) == len(INSTANTS), timeout=5000)
+    box = profiles.findChild(TimeUnitBox)
+    profiles.slider.setValue(len(INSTANTS) - 1)
+    seconds = profiles.times[-1]
+    assert profiles.time_label.text() == f"{seconds:.1f} s" and box.currentData() == "s"
+    box.choose("min")
+    assert profiles.time_label.text() == f"{seconds / 60:.2f} min"
+    assert current.timeline.canvas.time_unit() == "min" and profiles.slider.value() == len(INSTANTS) - 1
+    window.results.view_switch.buttons["pt"].click()
+    other = current.pt.findChild(TimeUnitBox)
+    assert other.currentData() == "min"  # the views built later too
+    other.choose("d")
+    assert box.currentData() == "d" and profiles.time_label.text() == f"{seconds / 86400:.4f} d"
+    assert services().prefs.get(pref.RESULTS_TIME_UNIT) == "d"  # remembered
+    box.choose("s")
+
+
 # ---------------------------------------------------------------- Perfis: fixed scale
 
 

@@ -91,13 +91,7 @@ def scene_colors(theme: str) -> SceneColors:
     return SCENE.get(theme, SCENE[DARK])
 
 
-#: the map of a shutdown, by the states of ``core.cooldown``: out of the hydrate envelope with no liquid and with
-#: liquid, then in it with nothing but gas ahead, with liquid ahead and with liquid
-COOLDOWN: dict[str, tuple[str, ...]] = {
-    DARK: ("#262b34", "#2f62ad", "#aab2c0", "#f2c14e", "#f2665c"),
-    LIGHT: ("#eef0f3", "#5b96e6", "#4d5463", "#e0a21a", "#cf222e"),
-}
-
-
-def cooldown_colors(theme: str) -> tuple[str, ...]:
-    return COOLDOWN.get(theme, COOLDOWN[DARK])
+#: the map of a shutdown, by the states of ``core.cooldown``, in any theme: out of the hydrate envelope with less liquid
+#: than the limit and with more, then in it with less all the way downstream, with more downstream and with more in the
+#: section. Petrobras colours (green, lime, yellow, orange), and a red, which they do not have
+COOLDOWN = ("#008043", "#95a101", "#eccd01", "#ce7000", "#d3202e")

@@ -14,10 +14,11 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QEvent, QSettings, QStandardPaths, Qt  # noqa: E402
+from PySide6.QtCore import QEvent, QItemSelectionModel, QSettings, QStandardPaths, Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from marlim3_ui.core import i18n  # noqa: E402
+from marlim3_ui.app import preferences as pref  # noqa: E402
+from marlim3_ui.core import i18n, library  # noqa: E402
 from marlim3_ui.ui import theme  # noqa: E402
 from marlim3_ui.ui.charts import MultiAxisPlot  # noqa: E402
 from marlim3_ui.ui.main_window import MainWindow, windows  # noqa: E402
@@ -151,6 +152,8 @@ def test_ducts_line_start_and_service_line_on(window, model):
     assert x.isVisibleTo(start) and y.isVisibleTo(start) and not start.fields["xServInicio"].isVisibleTo(start)
     assert x.isEnabled() and not start.hint.isVisibleTo(start)  # modoXY is on: the start is read
     assert not start.service_box.isVisibleTo(start)  # the production line is always on
+    assert tab.ducts.left.isAncestorOf(start) and tab.ducts.left.isAncestorOf(tab.ducts.table)  # over the table only
+    assert not tab.ducts.slot.isAncestorOf(start) and tab.ducts.split.widget(0) is tab.ducts.left
     assert x.text() == "" and x.placeholderText() == "0"  # not in the model: its default, greyed
     assert start.labels["xProdInicio"].text() == "x (m)" and "xProdInicio" in x.toolTip()
     x.setText("-150")
@@ -227,3 +230,70 @@ def test_a_model_with_a_thousand_ducts_opens_and_draws_its_ambient_chart(window,
     qtbot.wait(50)
     plots = [p for p in tab.findChildren(MultiAxisPlot) if any(len(c.xData) > 5000 for c in p.named_curves(False))]
     assert plots
+
+
+def _select(table, cells):
+    selection = table.view.selectionModel()
+    table.view.scrollTo(table.model.index(*cells[-1]))
+    table.view.setCurrentIndex(table.model.index(*cells[-1]))
+    selection.clearSelection()
+    for r, c in cells:
+        selection.select(table.model.index(r, c), QItemSelectionModel.SelectionFlag.Select)
+
+
+def _submenus(table):
+    menu = table.build_context_menu(table.view.visualRect(table.view.currentIndex()).center())
+    return menu, {a.menu().title(): a.menu() for a in menu.actions() if a.menu() is not None}
+
+
+def test_ducts_take_the_values_of_a_table_of_the_library(window, model, prefs, tmp_path):
+    services().prefs.set(pref.LIBRARY_FOLDER, str(tmp_path / "biblioteca"))
+    tab, m = _ducts(window, model)
+    table = tab.ducts.table
+    tab.ducts.expand.setChecked(True)
+    m = table.model
+    temp = _col(m, "tempExterna")
+    title = i18n.tr("ducts.library.temperature", key="tempExterna")
+    _select(table, [(1, temp), (2, temp)])
+    menu, subs = _submenus(table)
+    assert list(subs) == [title] and not subs[title].actions()[0].isEnabled()  # none saved
+    library.save_profile(tmp_path / "biblioteca", library.Profile("temperature", "Mar", [0, -1000], [33, 33]))
+    menu, subs = _submenus(table)
+    before = json.loads(json.dumps(tab.docs.value["dutosProducao"]))
+    subs[title].actions()[0].trigger()
+    ducts = tab.docs.value["dutosProducao"]
+    for r in (1, 2):
+        assert set(ducts[r]["condicoesIniciais"]["tempExterna"]) == {33}
+    assert ducts[0] == before[0] and ducts[3] == before[3]  # not selected
+    tab.docs.undo()  # one step
+    assert tab.docs.value["dutosProducao"] == before
+    _select(table, [(1, _col(m, "rotulo"))])
+    assert not _submenus(table)[1]  # not a column of temperatures or speeds
+    tab.ducts.expand.setChecked(False)
+    _select(table, [(1, _col(table.model, "condicoesIniciais"))])
+    assert len(_submenus(table)[1]) == 3  # the whole object: every one of them
+
+
+def test_one_value_copied_goes_into_every_cell_selected(window, model, monkeypatch):
+    tab, m = _ducts(window, model)
+    table = tab.ducts.table
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: asked.append(a[2]) or QMessageBox.Yes))
+    before = json.loads(json.dumps(tab.docs.value["dutosProducao"]))
+    y, length = _col(m, "yCoor"), _col(m, i18n.tr("ducts.length"))
+    _select(table, [(r, c) for r in (1, 2, 3) for c in (y, length)])  # the length is computed: it takes nothing
+    QApplication.clipboard().setText("350")
+    table.paste()
+    ducts = tab.docs.value["dutosProducao"]
+    assert [d["yCoor"] for d in ducts[1:]] == [350] * 3 and ducts[0] == before[0] and "350" in asked[0]
+    tab.docs.undo()  # one step
+    assert tab.docs.value["dutosProducao"] == before
+    x = _col(m, "xCoor")
+    _select(table, [(r, c) for r in (0, 1, 2, 3) for c in (x, y)])
+    QApplication.clipboard().setText("1\t2\n3\t4\n")  # two rows on four: twice
+    table.paste()
+    assert [(d["xCoor"], d["yCoor"]) for d in tab.docs.value["dutosProducao"]] == [(1, 2), (3, 4)] * 2
+    _select(table, [(1, y), (2, y), (3, y)])
+    QApplication.clipboard().setText("7\n8\n")  # does not fit three: once, from the first cell selected on
+    table.paste()
+    assert [d["yCoor"] for d in tab.docs.value["dutosProducao"]] == [2, 7, 8, 4]

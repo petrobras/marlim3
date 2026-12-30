@@ -210,7 +210,7 @@ def shown(window, qtbot, folder: Path):  # noqa: F811
 
 def test_the_view_says_the_time_and_where(window, curve, case, qtbot):  # noqa: F811
     v = shown(window, qtbot, case)
-    assert v.start.currentText() == tr("cooldown.start.valve", valve=tr("equip.chokeSup"), time="3600")
+    assert v.start.currentText() == tr("cooldown.start.valve", valve=tr("equip.chokeSup"), time="1 h")
     # the second section, 50 °C at 0 s, gets to 25 °C at 2.5 h: 1.5 h after the choke closes; the drained two do not count
     assert v.answer.text() == tr("cooldown.answer", time="1.5 h") and v.result.first.length == 150
     assert "150 m" in v.first.text() and "0.60" in v.first.text() and not v.wet.isVisibleTo(v) and not v.notes.text()
@@ -220,7 +220,7 @@ def test_the_view_says_the_time_and_where(window, curve, case, qtbot):  # noqa: 
     v.holdup.setValue(0.7)
     assert v.result.first.length == 50 and services().prefs.get(pref.RESULTS_COOLDOWN_HOLDUP) == 0.7
     v.start.setCurrentIndex(v.start.findData(-1))
-    assert v.instant.isVisibleTo(v) and v.instant.value() == 3600  # it goes on from the one shown
+    assert v.instant.isVisibleTo(v) and v.instant.value() == 1  # it goes on from the one shown
     v.instant.setValue(0)
     assert v.answer.text() == tr("cooldown.answer", time="3.0 h")
     v.holdup.setValue(0.9)
@@ -238,6 +238,26 @@ def test_the_view_follows_the_units(window, curve, case, qtbot):  # noqa: F811
         assert services().prefs.get(pref.RESULTS_COOLDOWN_MARGIN) == pytest.approx(10)
     finally:
         unit_prefs.choose(services().prefs, us.UnitSystem())
+
+
+def test_the_instants_follow_the_unit_of_time(window, curve, case, qtbot):  # noqa: F811
+    v = shown(window, qtbot, case)
+    v.start.setCurrentIndex(v.start.findData(-1))
+    answer = v.answer.text()
+    assert v.unit.currentData() == "h"  # at first here
+    v.unit.choose("h")
+    assert v.instant.suffix() == " h" and v.instant.value() == 1 and v.answer.text() == answer
+    assert v.start.itemText(0) == tr("cooldown.start.valve", valve=tr("equip.chokeSup"), time="1 h")
+    v.instant.setValue(0)
+    assert v.interval() == (0, None) and v.answer.text() == tr("cooldown.answer", time="2.5 h")
+    v.unit.choose("min")
+    assert v.answer.text() == tr("cooldown.answer", time="150 min")
+    assert tr("cooldown.axis.time", unit="min") in v.map.getAxis("left").labelText
+    v.instant.setValue(0.5)
+    assert v.interval() == (30, None)
+    v.unit.choose("s")
+    assert v.instant.value() == 30 and tr("cooldown.axis.time", unit="s") in v.map.getAxis("left").labelText
+    assert v.answer.text().endswith(" s")
 
 
 def test_the_view_says_what_is_missing(window, case, qtbot):  # noqa: F811

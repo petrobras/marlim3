@@ -9,11 +9,11 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication, QKeySequence
-from PySide6.QtWidgets import QAbstractItemView, QMessageBox, QTableWidget, QTableWidgetItem
+from PySide6.QtWidgets import QAbstractItemView, QTableWidget, QTableWidgetItem
 
 from ...core.i18n import tr
-from ..overview.table_view import tsv_escape, tsv_parse
-from ..table_tools import paste_columns, span_columns
+from ..cell_paste import clipboard_block, confirmed, paste_plan, tsv_escape
+from ..table_tools import span_columns
 
 
 class ValueGrid(QTableWidget):
@@ -93,29 +93,25 @@ class ValueGrid(QTableWidget):
         QGuiApplication.clipboard().setText("\r\n".join(lines))
 
     def paste_cells(self) -> None:
-        text = QGuiApplication.clipboard().text()
-        block = tsv_parse(text.rstrip("\r\n")) if text else []
-        if not block:
-            return
-        r0 = max(0, self.currentRow())
-        ncols = max(len(r) for r in block)
-        cols = paste_columns(self, ncols)
-        if cols is None:
+        plan = paste_plan(self, clipboard_block())
+        if plan is None:
             self.error.emit(tr("gen.err.pasteCols"))
             return
-        if r0 + len(block) > self.rowCount():
-            self.rowsNeeded.emit(r0 + len(block))
-        if len(block) * ncols > 1 and QMessageBox.question(
-                self, tr("table.paste"),
-                tr("table.pasteConfirm", rows=len(block), cols=ncols)) != QMessageBox.StandardButton.Yes:
+        if not plan:
             return
-        if len(block) * ncols == 1:
-            self.set_cell(r0, cols[0], block[0][0])  # as typed: it may be a series
+        if len({text for _r, _c, text in plan}) == 1 and self.series(plan[0][1], plan[0][2]) is not None:
+            del plan[1:]  # a series fills the rows by itself, from the first cell on
+        if not confirmed(self, plan):
+            return
+        last = max(r for r, _c, _text in plan)
+        if last >= self.rowCount():
+            self.rowsNeeded.emit(last + 1)
+        if len(plan) == 1:
+            self.set_cell(*plan[0])  # as typed: it may be a series
             return
         self.blockSignals(True)
-        for dr, row in enumerate(block):
-            for dc, value in enumerate(row):
-                self.set_cell(r0 + dr, cols[dc], value)
+        for r, c, text in plan:
+            self.set_cell(r, c, text)
         self.blockSignals(False)
         self.edited.emit()
 

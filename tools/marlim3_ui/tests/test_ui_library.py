@@ -113,6 +113,32 @@ def test_apply_to_the_current_model_and_as_initial_condition(window, case, monke
     assert "temp" not in json.loads(tab.docs.doc.text)["servicePipe"][0]["initialConditions"]
 
 
+def test_a_profile_goes_only_to_the_part_chosen(window, case, tmp_path, monkeypatch):
+    other = tmp_path / "other.mr3"
+    shutil.copy(case, other)
+    tab = window.open_path(case)
+    window.show_page("library")
+    temp = window.library.profiles["temperature"]
+    _fill(temp, [0, -1000], [33, 33])
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *a, **k: ([str(other)], ""))
+    before = json.loads(tab.docs.doc.text)
+    temp.portion.setCurrentIndex(temp.portion.findData(lib.SUBSEA))
+    temp.redraw()
+    assert temp.portion.currentText() in temp.status.text()
+    assert temp.apply_current("tempExterna") and temp.portion.currentText() in asked[-1]
+    after = json.loads(tab.docs.doc.text)
+    assert after["productionPipe"][0] == before["productionPipe"][0]  # in the well
+    assert after["servicePipe"][0]["initialConditions"]["ambientTemp"][0] == 33
+    temp.portion.setCurrentIndex(temp.portion.findData(lib.WELL))
+    assert [r.error for r in temp.apply_many()] == [None] and temp.portion.currentText() in asked[-1]
+    written = json.loads(other.read_text(encoding="utf-8"))
+    assert written["productionPipe"][0]["initialConditions"]["ambientTemp"][0] == 33
+    assert written["servicePipe"][0] == before["servicePipe"][0]
+
+
 def test_apply_speed_to_several_models(window, case, tmp_path, monkeypatch):
     other = tmp_path / "other.mr3"
     shutil.copy(case, other)

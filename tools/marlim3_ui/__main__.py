@@ -111,8 +111,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="start, show the window, print the start-up times, draw a 3D view and quit after a "
                              "moment (exit code 0): checks a build")
     args = parser.parse_args(argv)
-    if args.smoke_test:  # no hand-over to a running app, no association offer, no restored session
-        os.environ["MARLIM3_UI_NO_SINGLE_INSTANCE"] = os.environ["MARLIM3_UI_NO_ASSOCIATION"] = "1"
+    if args.smoke_test:  # no hand-over to a running app, no restored session
+        os.environ["MARLIM3_UI_NO_SINGLE_INSTANCE"] = "1"
 
     from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import QApplication
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     ctx.services.ensure_local_engine()  # first start: the engine in <UI folder>/engine
     clock.mark("theme")
     splash.step(tr("splash.window"))
-    from .ui.main_window import MainWindow, windows
+    from .ui.main_window import MainWindow
 
     clock.mark("imports")  # the charts, numpy, the model tabs
     window = MainWindow(prefs)
@@ -188,10 +188,6 @@ def main(argv: list[str] | None = None) -> int:
         clock.mark(f"{len(args.models)} files" if len(args.models) > 1 else "1 file")
     if server is not None:
         server.on_request = lambda models, batch: open_request(_active_window(window), models, batch)
-    if not os.environ.get("MARLIM3_UI_NO_ASSOCIATION"):
-        from .ui import association
-
-        QTimer.singleShot(800, lambda: association.offer_once(_active_window(window), prefs) if windows() else None)
     code = app.exec()
     if autosave is not None:
         autosave.stop()  # a normal end: no draft is kept

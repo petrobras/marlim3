@@ -239,6 +239,11 @@ def test_the_columns_follow_the_choice_and_a_curve_is_pasted(window, tmp_path):
                 "40000\t20\t1,5\t50\n50000\t10\t1,4\t30\n60000\t5\t1,3\t10\n")
     assert curve.rowCount() == 7 and curve.rows()[0] == [0, 60.5, 1, 0]
     assert dialog.form.problem() == ""
+    curve.clearSelection()
+    for row in (0, 2, 4):
+        curve.item(row, 2).setSelected(True)
+    curve.paste("1,3\n")  # one value: every cell selected
+    assert [r[2] for r in curve.rows()] == [1.3, 1.2, 1.3, 1.5, 1.3, 1.4, 1.3]
     dialog.close()
     dialog.deleteLater()
 

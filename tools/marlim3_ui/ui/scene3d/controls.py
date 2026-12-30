@@ -16,6 +16,7 @@ from ...core.flow_scene import round_ratio
 from ...core.i18n import tr
 from .. import icons
 from ..live import Retranslatable
+from ..time_unit import TimeLabel, TimeUnitBox
 from ..widgets import ElidingComboBox, icon_button
 
 STEPS = 1000  # of a ratio slider, from its lowest to its highest value
@@ -131,8 +132,7 @@ class TimeBar(Retranslatable, QWidget):
         self.title = QLabel(objectName="muted")
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.valueChanged.connect(self._slid)
-        self.shown = QLabel()
-        self.shown.setMinimumWidth(80)
+        self.shown = TimeLabel()
         self.speed = ElidingComboBox(self, chars=9)
         self.speed.addItem("", 0)
         for s in SPEEDS:
@@ -146,6 +146,7 @@ class TimeBar(Retranslatable, QWidget):
             row.addWidget(w)
         row.addWidget(self.slider, 1)
         row.addWidget(self.shown)
+        row.addWidget(TimeUnitBox(self))
         row.addWidget(self.speed)
         self.timer = QTimer(self, interval=TICK_MS)
         self.timer.timeout.connect(self._advance)
@@ -212,7 +213,7 @@ class TimeBar(Retranslatable, QWidget):
         self.moved.emit()
 
     def _show(self) -> None:
-        self.shown.setText(f"{self.time:.1f} s" if self.time is not None else "")
+        self.shown.show_time(self.time)
         name = tr("results.scene.pause" if self.playing else "results.scene.play")
         self.play_btn.setIcon(icons.icon("pause" if self.playing else "run", "muted", active="text"))
         self.play_btn.setToolTip(name)

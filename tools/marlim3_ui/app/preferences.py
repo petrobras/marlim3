@@ -112,11 +112,12 @@ RESULTS_3D_LABELS = Key("results/3d/labels", bool, True, doc="3D: pressures and 
 RESULTS_3D_MOVEMENT = Key("results/3d/movement", bool, True, doc="3D: the flow drawn moving")
 RESULTS_3D_SPEED = Key("results/3d/speed", int, 0,
                        doc="3D: seconds of the simulation per second of playback; 0: chosen for the run")
+RESULTS_TIME_UNIT = Key("results/timeUnit", str, "",
+                        doc="Resultados: the unit of the instants (s, min, h, d); empty: that of the unit system")
 CHART_PALETTE = Key("charts/palette", str, "marlim", doc="Gráficos: the palette of the series (``ui.design.charts``)")
 CHART_COLORS = Key("charts/colors", list, (), doc="Gráficos: the user's own colours, #rrggbb")
 CHART_LINE = Key("charts/lineWidth", float, 2.0, doc="Gráficos: the width of the curves, in pixels")
 CHART_GRID = Key("charts/grid", bool, True, doc="Gráficos: the grid shown")
-ASSOCIATION_OFFERED = Key("association/offered", bool, False, doc="the .mr3 association was offered once")
 HIGH_CONTRAST = Key("ui/highContrast", bool, False, doc="high-contrast colours even when the system does not ask")
 LIBRARY_FOLDER = Key("library/folder", str, "", doc="Biblioteca folder; empty: Documents/Marlim3/Biblioteca")
 LIBRARY_MODELS = Key("library/modelsFolder", str, "", doc="where Biblioteca last looked for models to apply to")
@@ -141,9 +142,9 @@ KEYS: tuple[Key, ...] = (VERSION, THEME, FONT_SIZE, DENSITY, LANGUAGE, RESTORE_S
                          RESULTS_COOLDOWN_HOLDUP, RESULTS_COOLDOWN_MARGIN, RESULTS_PT_CONSTANT, RESULTS_PT_CONSTANT_T,
                          RESULTS_PT_CONSTANT_NAME, RESULTS_3D_DRAWING, RESULTS_3D_UNIT, RESULTS_3D_WATER,
                          RESULTS_3D_FORMATION, RESULTS_3D_EQUIPMENT, RESULTS_3D_LABELS, RESULTS_3D_MOVEMENT,
-                         RESULTS_3D_SPEED,
+                         RESULTS_3D_SPEED, RESULTS_TIME_UNIT,
                          CHART_PALETTE, CHART_COLORS, CHART_LINE, CHART_GRID,
-                         ASSOCIATION_OFFERED, UPDATE_CHECK, HIGH_CONTRAST)
+                         UPDATE_CHECK, HIGH_CONTRAST)
 FAMILIES: tuple[Family, ...] = (PANEL_VISIBLE, PANE_SIZES, PANE_COLLAPSED, TABLE_FIT, TABLE_WRAP, TABLE_HIDDEN,
                                 TABLE_HIDDEN_IN, AXIS_UNIT)
 

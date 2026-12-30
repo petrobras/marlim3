@@ -18,7 +18,8 @@ pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 pytest.importorskip("pyqtgraph")
 
-from PySide6.QtCore import QSettings, QStandardPaths, Qt  # noqa: E402
+from PySide6.QtCore import QItemSelectionModel, QSettings, QStandardPaths, Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from marlim3_ui.app.context import AppContext, install  # noqa: E402
@@ -194,6 +195,25 @@ def test_boundary_conditions_edit_one_or_many(tab, monkeypatch):
     gas = next(i for i, r in enumerate(table.rows) if r.group == "gasSource")
     table.item(gas, 0).setCheckState(Qt.CheckState.Checked)
     assert _saved(tab)["gasSource"][0]["active"] is True
+
+
+def test_one_value_is_pasted_in_the_boundary_conditions_selected(tab, monkeypatch):
+    table = tab.steady.boundary.table
+    rows = [i for i, r in enumerate(table.rows) if r.kind == "temperature"]
+    assert len(rows) > 1
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    before = _saved(tab)
+    table.setCurrentCell(rows[-1], table.VALUE)
+    for r in rows:
+        table.selectionModel().select(table.model().index(r, 0), QItemSelectionModel.SelectionFlag.Select
+                                      | QItemSelectionModel.SelectionFlag.Rows)
+    QApplication.clipboard().setText("55")
+    QTest.keyClick(table, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+    saved = _saved(tab)
+    assert saved["ipr"][0]["temperatures"] == [55] and saved["gasInj"]["temperature"] == [55]
+    assert saved["separator"] == before["separator"]
+    tab.docs.undo()
+    assert _saved(tab) == before
 
 
 def test_the_steady_form_shows_and_takes_values_in_the_units_chosen(tab, monkeypatch):

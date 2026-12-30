@@ -20,7 +20,9 @@ the value at each relative position of ``condicoesIniciais.compInter``:
   their values.
 
 Temperature goes to ``tempExterna`` (ambient) or to ``temp`` (initial condition); speed to
-``velExterna``. ``apply_to_file`` does the same on a model file on disk (its own keys, one write).
+``velExterna``. The ducts can be only those in the well or only those out of it (``portion``: parted where Resumo parts
+the lines, by the middle of each duct), or some of them (``only``). ``apply_to_file`` does the same on a model file on
+disk (its own keys, one write).
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ import bisect
 import json
 import math
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -36,8 +39,9 @@ from typing import Any
 from . import geometry
 from . import jsonpointer as jp
 from . import schema as schema_mod
-from . import translation
+from . import summary, translation
 from .editing import Editor
+from .i18n import tr
 from .jsondoc import Document, write_atomic
 from .model import config, finite, is_obj
 
@@ -45,6 +49,7 @@ FORMAT = "marlim3-profile"
 CI = "condicoesIniciais"
 POSITIONS = "compInter"
 MODEL, SURFACE = "model", "surface"  # Y references
+WHOLE, WELL, SUBSEA = PORTIONS = ("whole", "well", "subsea")  # of the lines: the well (and the annulus), or out of it
 
 
 @dataclass(frozen=True)
@@ -162,6 +167,24 @@ def lines(doc: Any, reference: str) -> list[geometry.Line]:
     return [ln for ln in (prod, serv) if ln.usable]
 
 
+def portion_ducts(doc: Any, portion: str) -> tuple[set[str], list[str]]:
+    """The ducts in ``portion``, by pointer, and the lines left out: those where nothing tells the well apart."""
+    prod, serv = (geometry.build_line(doc, which) for which in (geometry.PRODUCTION, geometry.SERVICE))
+    found: set[str] = set()
+    untold = []
+    for line, well in zip((prod, serv), summary.wells(doc, prod, serv)):
+        if not line.usable:
+            continue
+        if portion != WHOLE and well is None:
+            untold.append(line.line)
+            continue
+        for seg in line.segments:
+            inside = well is not None and well[0] <= (seg.s_start + seg.s_end) / 2 <= well[1]
+            if portion == WHOLE or inside == (portion == WELL):
+                found.add(seg.pointer)
+    return found, untold
+
+
 @dataclass
 class DuctPlan:
     pointer: str
@@ -183,14 +206,19 @@ def _positions(profile: Profile, y0: float, y1: float) -> list[float]:
     return sorted(set(round(p, 12) for p in out))
 
 
-def plan(doc: Any, profile: Profile, reference: str | None = None) -> list[DuctPlan]:
-    """What ``profile`` gives each active duct (``reference``: the model's default when None)."""
+def plan(doc: Any, profile: Profile, reference: str | None = None, portion: str = WHOLE,
+         only: Collection[str] | None = None) -> list[DuctPlan]:
+    """What ``profile`` gives each active duct of ``portion`` (``reference``: the model's default when None), of those in
+    ``only`` when given."""
     if not profile.valid():
         return []
+    ducts = portion_ducts(doc, portion)[0]
     ref = reference or default_reference(doc)
     out = []
     for line in lines(doc, ref):
         for seg in line.segments:
+            if seg.pointer not in ducts or only is not None and seg.pointer not in only:
+                continue
             y0, y1 = seg.start.y, seg.end.y
             pos = _positions(profile, y0, y1)
             vals = [_tidy(profile.at(y0 + p * (y1 - y0))) for p in pos]
@@ -276,7 +304,8 @@ class FileResult:
     error: str | None = None
 
 
-def apply_to_file(path: Path, profile: Profile, target: str, reference: str | None = None) -> FileResult:
+def apply_to_file(path: Path, profile: Profile, target: str, reference: str | None = None,
+                  portion: str = WHOLE) -> FileResult:
     """Apply ``profile`` to the model saved at ``path`` (written in place, keeping its layout)."""
     result = FileResult(Path(path))
     try:
@@ -286,12 +315,12 @@ def apply_to_file(path: Path, profile: Profile, target: str, reference: str | No
             raise ValueError("invalid JSON")
         language = schema_mod.detect_language(value)
         model = translation.to_pt(value) if language == "en" else value
-        plans = plan(model, profile, reference)
+        plans = plan(model, profile, reference, portion)
         found = changes(model, plans, target)
         result.ducts = len(plans)
         result.writes = len(found)
         if not plans:
-            raise ValueError("no ducts")
+            raise ValueError(tr("lib.err.noDucts"))
         if found:
             if language == "en":
                 found = [(translation.doc_pointer(value, p), translation.to_en(v)) for p, v in found]

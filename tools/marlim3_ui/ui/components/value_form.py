@@ -178,8 +178,13 @@ class ValueTable(UnitAware, QTableWidget):
         super().keyPressEvent(e)
 
     def paste(self, text: str) -> None:
-        """Cells of a spreadsheet from the current one on, in the units shown; the table grows to take them."""
+        """Cells of a spreadsheet from the current one on, in the units shown; the table grows to take them. One value
+        goes into every cell selected."""
         cells = [line.split("\t") for line in text.rstrip("\r\n").splitlines()]
+        chosen = self.selectedIndexes()
+        if len(chosen) > 1 and len(cells) == len(cells[0]) == 1:
+            self._fill([(i.row(), i.column()) for i in chosen], cells[0][0])
+            return
         r0, c0 = max(self.currentRow(), 0), max(self.currentColumn(), 0)
         width = min(max((len(row) for row in cells), default=0), self.columnCount() - c0)
         if width <= 0:
@@ -196,5 +201,13 @@ class ValueTable(UnitAware, QTableWidget):
             for r, cell in enumerate(texts):
                 if not (self.fixed_first and r0 + r == 0 and c0 + c == 0):
                     rows[r0 + r][c0 + c] = read_number(cell, column.unit, column.hint)
+        self.show_rows(self.columns_, rows)
+        self.edited.emit()
+
+    def _fill(self, cells: list[tuple[int, int]], text: str) -> None:
+        rows = self.rows()
+        for r, c in cells:
+            if not (self.fixed_first and r == c == 0):
+                rows[r][c] = read_number(text, self.columns_[c].unit, self.columns_[c].hint)
         self.show_rows(self.columns_, rows)
         self.edited.emit()

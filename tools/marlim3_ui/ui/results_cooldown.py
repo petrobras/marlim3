@@ -27,13 +27,14 @@ from . import icons, tasks
 from .calculated import DIFFERENCE, fill_hydrates
 from .charts import MultiAxisPlot
 from .components.number_field import DecimalBox
-from .design.flow import cooldown_colors
+from .design.flow import COOLDOWN
 from .edit.steady_view import model_of, write
 from .live import Retranslatable, Themed, UnitAware
 from .plotting import save_image_dialog
 from .results_page import ResultsWorkspace
 from .results_parts import Message, dot, no_instants
 from .theme import tokens
+from .time_unit import TimeUnitBox, in_seconds, in_unit, time_text, time_unit
 from .widgets import ElidingComboBox, FlowLayout, Panel, PaneSplitter, alive, plain, remember_panes
 
 LINE = "production"
@@ -69,16 +70,28 @@ def read_case(store: rs.ProfileStore, models: ModelStore, case: rs.CaseFolder) -
     return Found(case, model, closings, history)
 
 
+HOURS = "h"  # the unit of time here until one is chosen
+
+
 def duration(seconds: float) -> str:
-    """``8.3 h``, ``42 min``."""
+    """In the unit chosen for the instants; in hours, a short one is told in minutes: ``8.3 h``, ``42 min``."""
+    unit = time_unit(HOURS)
+    if unit != HOURS:
+        return f"{in_unit(seconds, HOURS):.{2 if unit == 'd' else 0}f} {unit}"
     return f"{seconds / 3600:.1f} h" if seconds >= 3570 else f"{seconds / 60:.0f} min"
+
+
+def axis_unit() -> tuple[str, float]:
+    """The unit of the time of the map, and its seconds."""
+    unit = time_unit(HOURS)
+    return unit, units.transform(unit, "s")[0]
 
 
 def closing_name(closing: cd.Closing) -> str:
     name = tr(f"equip.{closing.key}")
     if closing.key == "valvula" and closing.position is not None:
         name += " " + us.measure(closing.position, "m", "length", 0)
-    return tr("cooldown.start.valve", valve=name, time=f"{closing.start:g}")
+    return tr("cooldown.start.valve", valve=name, time=time_text(closing.start, whole=True, rest=HOURS))
 
 
 class CooldownMap(MultiAxisPlot):
@@ -104,9 +117,10 @@ class CooldownMap(MultiAxisPlot):
         if h is None or c is None or self.states is None:
             self.finish()
             return
-        colors = np.array([QColor(x).getRgb() for x in cooldown_colors(tokens().name)], dtype=np.uint8)
+        colors = np.array([QColor(x).getRgb() for x in COOLDOWN], dtype=np.uint8)
         image = pg.ImageItem(colors[self.states], axisOrder="row-major", levels=(0, 255))
-        image.setRect(QRectF(h.edges[0], 0.0, h.edges[-1] - h.edges[0], c.until / 3600))
+        unit, one = axis_unit()
+        image.setRect(QRectF(h.edges[0], 0.0, h.edges[-1] - h.edges[0], c.until / one))
         image.setZValue(-10)
         box = self.getPlotItem().getViewBox()
         box.setDefaultPadding(0.0)
@@ -114,15 +128,20 @@ class CooldownMap(MultiAxisPlot):
         for entry, key, symbol in ((c.wet, "cooldown.mark.wet", "d"), (c.first, "cooldown.mark.first", "o")):
             if entry is None or (entry is c.wet and entry == c.first):
                 continue
-            at = entry.after / 3600
+            at = entry.after / one
             if entry is c.first:
-                self.getPlotItem().addItem(pg.InfiniteLine(
-                    at, angle=0, pen=pg.mkPen(tokens().text, width=1.5, style=Qt.PenStyle.DashLine)))
+                for color, width in ((tokens().surface, 4), (tokens().text, 1.5)):  # edged, to be seen over any colour
+                    self.getPlotItem().addItem(pg.InfiniteLine(
+                        at, angle=0, pen=pg.mkPen(color, width=width, style=Qt.PenStyle.DashLine)))
             point = self.add_curve([entry.length], [at], "", tr(key), tokens().text, "none", symbol)
             point.setSymbolBrush(pg.mkBrush(tokens().surface))
             point.setSymbolSize(11)
-        self.getAxis("left").setLabel(tr("cooldown.axis.time"))  # adding a curve names the axis after its unit
+        self.getAxis("left").setLabel(tr("cooldown.axis.time", unit=unit))  # adding a curve names the axis after its unit
         self.finish()
+
+    def apply_units(self) -> None:
+        super().apply_units()
+        self.draw()
 
     def apply_theme(self) -> None:
         super().apply_theme()
@@ -134,7 +153,7 @@ class CooldownMap(MultiAxisPlot):
         found = None
         if self.history is not None and self.result is not None and box.sceneBoundingRect().contains(pos):
             p = box.mapSceneToView(pos)
-            found = cd.reading(self.history, self.result, p.y() * 3600, p.x())
+            found = cd.reading(self.history, self.result, p.y() * axis_unit()[1], p.x())
         self.readout.setText(self.words(found) if found is not None else "")
 
     def words(self, r: cd.Reading) -> str:
@@ -169,7 +188,7 @@ class StateLegend(Retranslatable, Themed, QWidget):
 
     def apply_theme(self) -> None:
         for state, (mark, _text) in self.rows.items():
-            mark.setPixmap(dot(cooldown_colors(tokens().name)[state]).pixmap(12, 12))
+            mark.setPixmap(dot(COOLDOWN[state]).pixmap(12, 12))
 
     def retranslate(self) -> None:
         for state, (_mark, text) in self.rows.items():
@@ -230,23 +249,25 @@ class CooldownView(UnitAware, Retranslatable, QWidget):
         self.cases, self.start, self.hydrate = (ElidingComboBox(self) for _ in range(3))
         self.instant, self.holdup, self.margin = (DecimalBox(self) for _ in range(3))
         self.instant.setRange(0, 1e10)
-        self.instant.setSuffix(" s")
+        self.other = 0.0  # what ``instant`` holds, in s: its box rounds it in the unit chosen
+        self.unit = TimeUnitBox(self, HOURS)
         self.holdup.setRange(0.0, 1.0)
         self.holdup.setSingleStep(0.05)
         self.holdup.setValue(prefs.get(pref.RESULTS_COOLDOWN_HOLDUP))
         self.margin.setDecimals(1)
         for box in (self.instant, self.holdup, self.margin):
             box.setKeyboardTracking(False)
-        for wide in (self.cases, self.start, self.hydrate, self.instant, self.holdup, self.margin):
+        for wide in (self.cases, self.start, self.hydrate, self.instant, self.holdup, self.margin, self.unit):
             wide.setSizePolicy(QSizePolicy.Policy.Expanding, wide.sizePolicy().verticalPolicy())
         self.cases.currentIndexChanged.connect(lambda _i: self._read())
         self.start.currentIndexChanged.connect(lambda _i: self._start_chosen())
-        self.instant.valueChanged.connect(lambda _v: self.work_out())
+        self.instant.valueChanged.connect(self._instant_typed)
         self.hydrate.currentIndexChanged.connect(self._hydrate_chosen)
         self.holdup.valueChanged.connect(self._holdup_typed)
         self.margin.valueChanged.connect(self._margin_typed)
         self.rows = {"results.scene.case": self.cases, "cooldown.start": self.start, "cooldown.instant": self.instant,
-                     "results.pt.hydrate": self.hydrate, "cooldown.holdup": self.holdup, "cooldown.margin": self.margin}
+                     "results.pt.hydrate": self.hydrate, "cooldown.holdup": self.holdup, "cooldown.margin": self.margin,
+                     "results.timeUnit": self.unit}
         self.form = QFormLayout()
         self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
@@ -329,11 +350,22 @@ class CooldownView(UnitAware, Retranslatable, QWidget):
     def _start_chosen(self) -> None:
         other = self.start.currentData() == OTHER
         if other and self.result is not None:  # it goes on from the instant shown
-            self.instant.blockSignals(True)
-            self.instant.setValue(self.result.start)
-            self.instant.blockSignals(False)
+            self.other = self.result.start
+            self._show_instant()
         self.form.setRowVisible(self.instant, other)
         self.work_out()
+
+    def _instant_typed(self, value: float) -> None:
+        self.other = in_seconds(value, HOURS)
+        self.work_out()
+
+    def _show_instant(self) -> None:
+        self.instant.blockSignals(True)
+        unit = time_unit(HOURS)
+        self.instant.setDecimals(2 if unit == "s" else 4)
+        self.instant.setSuffix(" " + unit)
+        self.instant.setValue(in_unit(self.other, HOURS))
+        self.instant.blockSignals(False)
 
     def _hydrate_chosen(self, _i: int) -> None:
         services().prefs.set(pref.RESULTS_PT_HYDRATE, self.hydrate.currentData() or "")
@@ -353,7 +385,7 @@ class CooldownView(UnitAware, Retranslatable, QWidget):
         """The shut-in, and when the valve opens again."""
         chosen = self.start.currentData()
         if self.found is None or chosen is None or chosen == OTHER:
-            return self.instant.value(), None
+            return self.other, None
         closing = self.found.closings[chosen]
         return closing.start, closing.end
 
@@ -419,7 +451,7 @@ class CooldownView(UnitAware, Retranslatable, QWidget):
         if not found.closings:
             out.append(tr("cooldown.note.noValve"))
         if c.late:
-            out.append(tr("cooldown.note.late", time=f"{found.history.times[0]:g}"))
+            out.append(tr("cooldown.note.late", time=time_text(found.history.times[0], whole=True, rest=HOURS)))
         if c.first is not None and c.uncertain:
             out.append(tr("cooldown.note.far", start=duration(c.first.between[0]), end=duration(c.first.between[1])))
         if found.history.dry_oil:
@@ -442,6 +474,7 @@ class CooldownView(UnitAware, Retranslatable, QWidget):
         self.margin.setSuffix(" " + units.label(shown))
         self.margin.setValue(us.display_value(services().prefs.get(pref.RESULTS_COOLDOWN_MARGIN), "C", DIFFERENCE))
         self.margin.blockSignals(False)
+        self._show_instant()
         self._words()
 
     def _words(self) -> None:

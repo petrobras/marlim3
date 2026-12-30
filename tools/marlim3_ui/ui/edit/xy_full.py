@@ -37,7 +37,7 @@ class AmbientChart(Retranslatable, LazyRefresh, Panel):
     """Second chart, always against measured length, one Y axis per unit (service dashed).
 
     Check boxes choose the lines (Produção, Serviço) and which part of them (Poço, Linha), split where Resumo
-    splits them: at the wellhead valves.
+    splits them: where the ducts in the well end, or at the wellhead valves when none tells.
     """
 
     def __init__(self, controller, parent: QWidget | None = None):

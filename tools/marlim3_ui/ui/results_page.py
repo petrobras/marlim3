@@ -51,6 +51,7 @@ from .results_parts import (
 from .components.segmented import SegmentedControl
 from .edit.timeline import StaticModel, TimelineBar, with_timeline
 from ..core.jobs import Job
+from .time_unit import TimeLabel, TimeUnitBox, time_text, time_unit
 from .widgets import (
     ElidingComboBox, PaneSplitter, PaneRef, Panel, PanesButton, alive, connect_while, context_menu, icon_button,
     plain, plain_tip, remember_panes, swap_in,
@@ -376,6 +377,8 @@ class ResultsWorkspace(Retranslatable, Themed, QWidget):
             self.timeline.request_refresh()  # built after the model was read: filled when shown
         else:
             self.timeline = TimelineBar(self.source.model, lambda: self.source)
+
+        self.timeline.canvas.time_unit = time_unit
 
         # Pastas / casos, top to bottom: Adicionar (files, a folder, a typed path) · the cases (checked ones
         # are drawn) · O caso selecionado (remove it from the list, convert it to TPL/PPL)
@@ -1872,7 +1875,7 @@ def show_instants(view: Any, req: int, picks: list[Pick], show: Callable[[list[d
     tasks.run(work, done, failed, owner=view)
 
 
-class ProfilesView(_ChartTab):
+class ProfilesView(UnitAware, _ChartTab):
     def __init__(self, page: ResultsWorkspace):
         super().__init__(page, legend_top=True)
         self.add_line_boxes(with_position=False)
@@ -1888,8 +1891,7 @@ class ProfilesView(_ChartTab):
         # The time slider sits above the chart, where the eye already is.
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setAccessibleName(tr("results.time"))
-        self.time_label = QLabel()
-        self.time_label.setMinimumWidth(80)
+        self.time_label = TimeLabel()
         self.time_title = QLabel(tr("results.time"), objectName="muted")
         bar = QWidget()
         row = QHBoxLayout(bar)
@@ -1897,6 +1899,7 @@ class ProfilesView(_ChartTab):
         row.addWidget(self.time_title)
         row.addWidget(self.slider, 1)
         row.addWidget(self.time_label)
+        row.addWidget(TimeUnitBox(bar))
         self.chart.layout().insertWidget(0, bar)
         self.follow = SliderFollow(self.draw)  # the chart moves with the slider
         self.slider.valueChanged.connect(self._slider_moved)
@@ -1925,9 +1928,12 @@ class ProfilesView(_ChartTab):
             if nearest in self.times:
                 self.slider.setValue(self.times.index(nearest))
 
+    def apply_units(self) -> None:
+        self.draw()  # a curve at another instant says which in its name
+
     def _slider_moved(self, _v: int) -> None:
         if self.times:
-            self.time_label.setText(f"{self.times[self.slider.value()]:.1f} s")
+            self.time_label.show_time(self.times[self.slider.value()])
         self.follow.moved()
 
     def reload(self) -> None:
@@ -1957,7 +1963,7 @@ class ProfilesView(_ChartTab):
             if times:
                 self.slider.setValue(times.index(rs.nearest_instant(times, current)) if current is not None else 0)
             self.slider.blockSignals(False)
-            self.time_label.setText(f"{times[self.slider.value()]:.1f} s" if times else "")
+            self.time_label.show_time(times[self.slider.value()] if times else None)
             for line in self.boxes:
                 cols: list[str] = []
                 for _c, ps in per_line[line]:
@@ -2027,7 +2033,7 @@ class ProfilesView(_ChartTab):
                 if multiple:
                     parts.append(dat.variable_name(ds.columns[yi]))
                 if abs(t - wanted_time) > 1e-9:
-                    parts.append(tr("results.timeUsed", time=f"{t:.1f}", diff=f"{t - wanted_time:+.1f}"))
+                    parts.append(tr("results.timeUsed", time=time_text(t), diff=time_text(t - wanted_time, signed=True)))
                 xs = [r[xi] for r in ds.rows]
                 ys = [r[yi] for r in ds.rows]
                 style = self.curve_style(len(curves), case, k, comparing)  # past six series: dashes, then markers
