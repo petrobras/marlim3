@@ -1,0 +1,208 @@
+{
+  "sistema": "MULTIFASICO",
+  "configuracaoInicial": {
+    "linhaGas": false,
+    "transiente": false,
+    "modoXY": true,
+    "xProdInicio": 0.0,
+    "yProdInicio": -1000,
+    "Formacao": {
+      "Propriedades": [
+        {
+          "id": 0,
+          "rotulo": "Rocha típica",
+          "condutividade": 2.5,
+          "calorEspecifico": 1000,
+          "massaEspecifica": 2500
+        }
+      ],
+      "TempoProducao": 365
+    }
+  },
+  "fluidosProducao": [
+    {
+      "id": 0,
+      "api": 28,
+      "rgo": 100,
+      "densidadeGas": 0.75,
+      "bsw": 0.1
+    }
+  ],
+  "fluidoGas": {
+    "densidadeGas": 0.75
+  },
+  "material": [
+    {
+      "id": 0,
+      "rotulo": "Aço",
+      "tipo": 0,
+      "condutividade": 45,
+      "calorEspecifico": 480,
+      "rho": 7850
+    },
+    {
+      "id": 1,
+      "rotulo": "Fluido de completação",
+      "tipo": 2
+    },
+    {
+      "id": 2,
+      "rotulo": "Cimento",
+      "tipo": 0,
+      "condutividade": 1.0,
+      "calorEspecifico": 1000,
+      "rho": 1900
+    },
+    {
+      "id": 3,
+      "rotulo": "Isolante",
+      "tipo": 0,
+      "condutividade": 0.17,
+      "calorEspecifico": 1500,
+      "rho": 750
+    }
+  ],
+  "secaoTransversal": [
+    {
+      "id": 0,
+      "rotulo": "Tieback",
+      "diametroInterno": 0.2032,
+      "rugosidade": 4.5e-05,
+      "camadas": [
+        {
+          "rotulo": "Parede de aço",
+          "idMaterial": 0,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.0127
+        },
+        {
+          "rotulo": "Isolamento",
+          "idMaterial": 3,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.05
+        }
+      ]
+    }
+  ],
+  "dutosProducao": [
+    {
+      "id": 0,
+      "rotulo": "Flowline",
+      "idCorte": 0,
+      "ambienteExterno": 1,
+      "angulo": 0.0,
+      "xCoor": 6000.0,
+      "yCoor": -1000,
+      "discretizacao": [
+        {
+          "nCelulas": 60,
+          "comprimento": 100.0
+        }
+      ],
+      "nCelulas_XY": 60,
+      "condicoesIniciais": {
+        "compInter": [
+          0,
+          1
+        ],
+        "tempExterna": [
+          4,
+          4
+        ],
+        "velExterna": [
+          0.1,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "rotulo": "Riser (trecho inferior)",
+      "idCorte": 0,
+      "ambienteExterno": 1,
+      "angulo": 0.7378150601204649,
+      "xCoor": 6330.0,
+      "yCoor": -700.0,
+      "discretizacao": [
+        {
+          "nCelulas": 4,
+          "comprimento": 111.4955156048888
+        }
+      ],
+      "nCelulas_XY": 4,
+      "condicoesIniciais": {
+        "compInter": [
+          0,
+          1
+        ],
+        "tempExterna": [
+          4,
+          8.8
+        ],
+        "velExterna": [
+          0.1,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "rotulo": "Riser (trecho superior)",
+      "idCorte": 0,
+      "ambienteExterno": 1,
+      "angulo": 1.2120256565243244,
+      "xCoor": 6600.0,
+      "yCoor": 20.0,
+      "discretizacao": [
+        {
+          "nCelulas": 8,
+          "comprimento": 96.12004213482223
+        }
+      ],
+      "nCelulas_XY": 8,
+      "condicoesIniciais": {
+        "compInter": [
+          0,
+          1
+        ],
+        "tempExterna": [
+          8.8,
+          20
+        ],
+        "velExterna": [
+          0.1,
+          0.3
+        ]
+      }
+    }
+  ],
+  "separador": {
+    "tempo": [
+      0
+    ],
+    "pressao": [
+      15
+    ]
+  },
+  "perfilProducao": {
+    "tempo": [
+      0
+    ],
+    "pressao": true,
+    "temperatura": true,
+    "holdup": true,
+    "ugs": true,
+    "uls": true,
+    "arra": true,
+    "rhog": true,
+    "rhol": true,
+    "vazaoMassicaGas": true,
+    "vazaoMassicaLiquido": true,
+    "QLstd": true,
+    "QLWstd": true,
+    "QGstd": true,
+    "hidro": true,
+    "fric": true,
+    "temperaturaAmbiente": true
+  }
+}

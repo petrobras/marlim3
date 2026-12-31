@@ -56,9 +56,8 @@ Tests that run the engine are marked `simulacao` and need the executable in `too
 | `MARLIM3_CMAKE_PRESET` | preset of the import fallback build (default `gcc-release`) |
 | `MARLIM3_COMPILE_FROM_SOURCE=1` | `setup.py` compiles the engine when installing from source |
 | `MARLIM3_TUFFP_LIB` | path of the optional TUFFP shared library |
-| `MARLIM3_EXEC` | engine used by the interface in `tools/gui/` |
 | `OMP_NUM_THREADS` | OpenMP threads |
 
 ## CI
 
-`.github/workflows/build-test-release.yml` builds the engine on Linux (manylinux), Windows (MSYS2) and macOS ARM64 and runs `pytest tools/tests/` on each with that build. On `v*` tags it also builds the desktop apps and publishes the GitHub release and the PyPI package. Releases come from `Release-*` labels on pull requests ("Releasing a new version" in `CONTRIBUTING.md`).
+`.github/workflows/build-test-release.yml` builds the engine on Linux (manylinux), Windows (MSYS2) and macOS ARM64 and runs `pytest tools/tests/` on each with that build. On `v*` tags it also builds the desktop app (`tools/marlim3_ui`, through `ui-build.yml`) and publishes the GitHub release and the PyPI package. Releases come from `Release-*` labels on pull requests ("Releasing a new version" in `CONTRIBUTING.md`).

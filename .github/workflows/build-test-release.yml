@@ -1,15 +1,28 @@
 name: Build, Test & Release
 
 on:
+  # The desktop interface (tools/marlim3_ui) has its own workflows (ui.yml, ui-installer.yml): a change only
+  # there does not build the engine. Tag pushes are never path-filtered. A release includes the interface.
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "tools/marlim3_ui/**"
+      - ".github/workflows/ui.yml"
+      - ".github/workflows/ui-installer.yml"
+      - ".github/workflows/ui-build.yml"
   push:
     branches:
       - main
     tags:
       - "v*"
-  # Used by tag-release.yml, whose GITHUB_TOKEN tag push does not trigger this workflow.
+    paths-ignore:
+      - "tools/marlim3_ui/**"
+      - ".github/workflows/ui.yml"
+      - ".github/workflows/ui-installer.yml"
+      - ".github/workflows/ui-build.yml"
+  # Used by tag-release.yml, whose GITHUB_TOKEN tag push does not trigger this workflow. Run by hand on a branch, it
+  # also builds the desktop app of a release, to check it before the tag; only a tag publishes.
   workflow_dispatch:
 
 permissions:
@@ -42,8 +55,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # A release tag must match _version.py, which sets the PyPI, CMake and
-      # desktop versions and the download URL used by the Python package.
+      # A release tag must match _version.py, which sets the PyPI and CMake
+      # versions and the download URL used by the Python package.
       - name: Check tag matches _version.py
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: python3 .github/scripts/release_version.py check-tag "${GITHUB_REF_NAME}"
@@ -608,295 +621,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  desktop-linux:
-    name: Desktop App – Linux x64
-    runs-on: ubuntu-24.04
-    needs: test-linux
-    if: startsWith(github.ref, 'refs/tags/v')
-    env:
-      PYTHONPATH: tools
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Download validated Linux engine
-        uses: actions/download-artifact@v7
-        with:
-          name: Marlim3-linux-x64
-          path: artifact-in
-          run-id: ${{ github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install engine into package directory
-        run: |
-          set -euo pipefail
-          ( cd artifact-in && sha256sum -c Marlim3.sha256 )
-          install -m 0755 artifact-in/Marlim3 tools/marlim3/Marlim3
-
-      - name: Build desktop executable in manylinux_2_34
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = "x86_64"
-          docker run --rm \
-            -v "${{ github.workspace }}:/workspace" \
-            -w /workspace \
-            quay.io/pypa/manylinux_2_34_x86_64 \
-            bash -lc '
-              set -euo pipefail
-              dnf install -y \
-                alsa-lib cups-libs dbus-libs fontconfig gtk3 mesa-libEGL \
-                mesa-libGL libglvnd-gles libglvnd-opengl nspr nss \
-                libX11-xcb libXcomposite libXdamage libXi libXrandr \
-                libXrender libXtst libxcb libxkbcommon-x11 libxkbfile \
-                xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms \
-                xcb-util-renderutil xcb-util-wm
-              export PATH="/opt/python/cp312-cp312/bin:${PATH}"
-              export UV_PROJECT_ENVIRONMENT=/tmp/marlim3-desktop-venv
-              export MARLIM3_SKIP_BUILD=1
-              export MARLIM3_SKIP_EXECUTABLE_RESOLUTION=1
-              export PYTHONPATH=/workspace/tools
-              export MARLIM3_GLIBC_BASELINE=2.34
-              python -m pip install "uv==0.13.1"
-              uv python install 3.12
-              managed_python="$(uv python find --managed-python 3.12)"
-              uv sync --python "${managed_python}" \
-                --locked --no-dev --group gui --group desktop
-              uv run --no-dev --group gui --group desktop python -m marlim3_desktop.build \
-                --skip-engine-build --skip-dependency-sync --skip-validate --skip-package
-            '
-          sudo chown -R "$(id -u):$(id -g)" dist build
-
-      - name: Install virtual display for Linux smoke test
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb
-
-      - name: Validate and package desktop executable
-        run: |
-          set -euo pipefail
-          xvfb-run -a env QT_QPA_PLATFORM=xcb QTWEBENGINE_DISABLE_SANDBOX=1 \
-            python3 -m marlim3_desktop.build --skip-build
-          ls -lh dist/Marlim3-desktop-linux-x64*
-
-      - name: Upload desktop executable + checksum
-        uses: actions/upload-artifact@v6
-        with:
-          name: Marlim3-desktop-linux-x64
-          path: |
-            dist/Marlim3-desktop-linux-x64
-            dist/Marlim3-desktop-linux-x64.sha256
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-          if-no-files-found: error
-
-  desktop-windows:
-    name: Desktop App – Windows x64
-    runs-on: windows-2022
-    needs: test-windows
-    if: startsWith(github.ref, 'refs/tags/v')
-    env:
-      PYTHONPATH: tools
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v7.0.0
-        with:
-          version: "0.13.1"
-          enable-cache: true
-
-      - name: Install GUI and desktop build dependencies
-        shell: pwsh
-        run: uv sync --locked --no-dev --group gui --group desktop
-
-      - name: Download validated Windows engine
-        uses: actions/download-artifact@v7
-        with:
-          name: Marlim3-windows-x64
-          path: artifact-in
-          run-id: ${{ github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install engine into package directory
-        shell: pwsh
-        run: |
-          $expected = (Get-Content artifact-in\Marlim3.exe.sha256 -Raw).Split()[0].ToLower()
-          $actual = (Get-FileHash artifact-in\Marlim3.exe -Algorithm SHA256).Hash.ToLower()
-          if ($expected -ne $actual) { throw "SHA-256 mismatch on downloaded Windows engine" }
-          Copy-Item artifact-in\Marlim3.exe tools\marlim3\Marlim3.exe -Force
-
-      - name: Build, validate and package desktop executable
-        shell: pwsh
-        run: |
-          if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") { throw "Expected Windows x64 runner" }
-          $env:QT_QPA_PLATFORM = "offscreen"
-          $env:QTWEBENGINE_DISABLE_SANDBOX = "1"
-          uv run --no-dev --group gui --group desktop python -m marlim3_desktop.build `
-            --skip-engine-build --skip-dependency-sync
-          Get-Item dist\Marlim3-desktop-windows-x64.exe, dist\Marlim3-desktop-windows-x64.exe.sha256 | Format-List FullName, Length
-
-      - name: Upload desktop executable + checksum
-        uses: actions/upload-artifact@v6
-        with:
-          name: Marlim3-desktop-windows-x64
-          path: |
-            dist/Marlim3-desktop-windows-x64.exe
-            dist/Marlim3-desktop-windows-x64.exe.sha256
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-          if-no-files-found: error
-
-  desktop-macos:
-    name: Desktop App – macOS ARM64
-    runs-on: macos-15
-    needs: test-macos
-    if: startsWith(github.ref, 'refs/tags/v')
-    env:
-      PYTHONPATH: tools
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v7.0.0
-        with:
-          version: "0.13.1"
-          enable-cache: true
-
-      - name: Install GUI and desktop build dependencies
-        run: uv sync --locked --no-dev --group gui --group desktop
-
-      - name: Download validated macOS engine
-        uses: actions/download-artifact@v7
-        with:
-          name: Marlim3-macos-arm64
-          path: artifact-in
-          run-id: ${{ github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install engine into package directory
-        run: |
-          set -euo pipefail
-          ( cd artifact-in && shasum -a 256 -c Marlim3.sha256 )
-          install -m 0755 artifact-in/Marlim3 tools/marlim3/Marlim3
-
-      - name: Build and validate desktop app bundle
-        env:
-          QTWEBENGINE_DISABLE_SANDBOX: "1"
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = "arm64"
-          uv run --no-dev --group gui --group desktop python -m marlim3_desktop.build \
-            --skip-engine-build --skip-dependency-sync --skip-package
-
-      - name: Import Apple Developer ID certificate
-        if: github.repository == 'petrobras/marlim3' && startsWith(github.ref, 'refs/tags/v')
-        env:
-          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${MACOS_CERTIFICATE_BASE64:-}" || \
-                -z "${MACOS_CERTIFICATE_PASSWORD:-}" || \
-                -z "${MACOS_KEYCHAIN_PASSWORD:-}" ]]; then
-            echo "macOS signing secrets are incomplete; producing an unsigned DMG."
-            echo "MACOS_SIGNING_READY=false" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          KEYCHAIN_PATH="$RUNNER_TEMP/marlim3-signing.keychain-db"
-          echo "$MACOS_CERTIFICATE_BASE64" | base64 -D > "$RUNNER_TEMP/marlim3-cert.p12"
-          security create-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$RUNNER_TEMP/marlim3-cert.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          echo "MACOS_SIGNING_READY=true" >> "$GITHUB_ENV"
-
-      - name: Sign app bundle
-        if: github.repository == 'petrobras/marlim3' && startsWith(github.ref, 'refs/tags/v')
-        env:
-          MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
-        run: |
-          set -euo pipefail
-          if [[ "${MACOS_SIGNING_READY:-false}" != "true" ]]; then
-            echo "macOS signing certificate not configured; skipping app signing."
-            exit 0
-          fi
-          if [[ -z "${MACOS_CODESIGN_IDENTITY:-}" ]]; then
-            echo "MACOS_CODESIGN_IDENTITY is missing; producing an unsigned DMG."
-            echo "MACOS_SIGNING_READY=false" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          codesign --force --deep --options runtime --timestamp --sign "$MACOS_CODESIGN_IDENTITY" dist/Marlim3.app
-          codesign --verify --deep --strict --verbose=2 dist/Marlim3.app
-
-      - name: Package DMG
-        run: |
-          set -euo pipefail
-          uv run --no-dev --group gui --group desktop python -m marlim3_desktop.build \
-            --skip-build --skip-validate
-
-      - name: Sign and notarize DMG
-        if: github.repository == 'petrobras/marlim3' && startsWith(github.ref, 'refs/tags/v')
-        env:
-          MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          if [[ "${MACOS_SIGNING_READY:-false}" != "true" ]]; then
-            echo "macOS signing is not configured; skipping DMG signing and notarization."
-            exit 0
-          fi
-          if [[ -z "${MACOS_CODESIGN_IDENTITY:-}" || -z "${APPLE_ID:-}" || -z "${APPLE_APP_SPECIFIC_PASSWORD:-}" || -z "${APPLE_TEAM_ID:-}" ]]; then
-            echo "Apple notarization secrets are incomplete; skipping DMG notarization."
-            exit 0
-          fi
-          codesign --force --timestamp --sign "$MACOS_CODESIGN_IDENTITY" dist/Marlim3-desktop-macos-arm64.dmg
-          xcrun notarytool submit dist/Marlim3-desktop-macos-arm64.dmg \
-            --apple-id "$APPLE_ID" \
-            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
-            --team-id "$APPLE_TEAM_ID" \
-            --wait
-          xcrun stapler staple dist/Marlim3-desktop-macos-arm64.dmg
-          spctl -a -vv -t open --context context:primary-signature dist/Marlim3-desktop-macos-arm64.dmg
-
-      - name: Compute SHA-256 of DMG
-        run: |
-          set -euo pipefail
-          ( cd dist && shasum -a 256 Marlim3-desktop-macos-arm64.dmg > Marlim3-desktop-macos-arm64.dmg.sha256 )
-          ls -lh dist/Marlim3-desktop-macos-arm64.dmg*
-
-      - name: Upload DMG + checksum
-        uses: actions/upload-artifact@v6
-        with:
-          name: Marlim3-desktop-macos-arm64
-          path: |
-            dist/Marlim3-desktop-macos-arm64.dmg
-            dist/Marlim3-desktop-macos-arm64.dmg.sha256
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-          if-no-files-found: error
+  # The desktop interface (tools/marlim3_ui) with the engine the test-* jobs validated, for Windows and Linux.
+  desktop:
+    name: Desktop App
+    needs: [test-linux, test-windows]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ui-build.yml
+    with:
+      engine: true
+    secrets: inherit
 
   # Publishes the same artifacts the test-* jobs validated. Tag pushes only.
   release:
@@ -907,9 +640,7 @@ jobs:
       - test-linux
       - test-windows
       - test-macos
-      - desktop-linux
-      - desktop-windows
-      - desktop-macos
+      - desktop
     permissions:
       contents: write
 
@@ -938,29 +669,12 @@ jobs:
           run-id: ${{ github.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Download Linux desktop app
+      - name: Download desktop app
         uses: actions/download-artifact@v7
         with:
-          name: Marlim3-desktop-linux-x64
-          path: artifacts/desktop-linux
-          run-id: ${{ github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Download Windows desktop app
-        uses: actions/download-artifact@v7
-        with:
-          name: Marlim3-desktop-windows-x64
-          path: artifacts/desktop-windows
-          run-id: ${{ github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Download macOS desktop app
-        uses: actions/download-artifact@v7
-        with:
-          name: Marlim3-desktop-macos-arm64
-          path: artifacts/desktop-macos-arm64
-          run-id: ${{ github.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: Marlim3-UI-*-portable
+          merge-multiple: true
+          path: artifacts/desktop
 
       - name: Verify SHA-256 of all downloaded artifacts
         run: |
@@ -968,9 +682,6 @@ jobs:
           ( cd artifacts/linux       && sha256sum -c Marlim3.sha256 )
           ( cd artifacts/windows     && sha256sum -c Marlim3.exe.sha256 )
           ( cd artifacts/macos-arm64 && sha256sum -c Marlim3.sha256 )
-          ( cd artifacts/desktop-linux       && sha256sum -c Marlim3-desktop-linux-x64.sha256 )
-          ( cd artifacts/desktop-windows     && sha256sum -c Marlim3-desktop-windows-x64.exe.sha256 )
-          ( cd artifacts/desktop-macos-arm64 && sha256sum -c Marlim3-desktop-macos-arm64.dmg.sha256 )
 
       # The release page sorts assets by name: Marlim3-v* (engine) before Marlim3-xGUI-* (desktop app).
       - name: Prepare release assets
@@ -981,15 +692,14 @@ jobs:
           mkdir release
           # Each .sha256 names the final asset, so `sha256sum -c` works after download.
           publish() {
-            mv "artifacts/$1/$2" "release/$3"
-            ( cd release && sha256sum "$3" > "$3.sha256" )
+            mv "$1" "release/$2"
+            ( cd release && sha256sum "$2" > "$2.sha256" )
           }
-          publish linux               Marlim3                         "Marlim3-${TAG}-linux-x64"
-          publish windows             Marlim3.exe                     "Marlim3-${TAG}-windows-x64.exe"
-          publish macos-arm64         Marlim3                         "Marlim3-${TAG}-macos-arm64"
-          publish desktop-linux       Marlim3-desktop-linux-x64       "Marlim3-xGUI-${TAG}-linux-x64"
-          publish desktop-windows     Marlim3-desktop-windows-x64.exe "Marlim3-xGUI-${TAG}-windows-x64.exe"
-          publish desktop-macos-arm64 Marlim3-desktop-macos-arm64.dmg "Marlim3-xGUI-${TAG}-macos-arm64.dmg"
+          publish artifacts/linux/Marlim3       "Marlim3-${TAG}-linux-x64"
+          publish artifacts/windows/Marlim3.exe "Marlim3-${TAG}-windows-x64.exe"
+          publish artifacts/macos-arm64/Marlim3 "Marlim3-${TAG}-macos-arm64"
+          publish artifacts/desktop/Marlim3-UI-*-linux-x86_64-portable.tar.gz "Marlim3-xGUI-${TAG}-linux-x64.tar.gz"
+          publish artifacts/desktop/Marlim3-UI-*-windows-portable.zip         "Marlim3-xGUI-${TAG}-windows-x64.zip"
           ls -la release
 
       - name: Publish GitHub Release

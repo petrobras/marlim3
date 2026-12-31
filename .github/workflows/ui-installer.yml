@@ -1,0 +1,70 @@
+name: Desktop UI portable
+
+# Portable builds of the desktop interface, Windows and Linux, made by ui-build.yml: archives to unpack and run,
+# without the simulation engine.
+# It runs on demand only (Actions > Desktop UI portable > Run workflow), never by itself: no pull request, push, tag
+# or schedule starts it. On a branch it builds the platforms chosen and keeps the archives with the run.
+# The interface is its own uv project (tools/marlim3_ui/pyproject.toml, which holds its version) and is released
+# under ui-v<version> tags. To release: push the tag, wait for ui.yml to pass on it, then run this workflow on the tag
+# with both platforms. That run also puts both archives in a GitHub release, the one that the interface's update check
+# looks for (core/updates.py). The engine's releases (v* tags) also have both archives, with the engine included:
+# build-test-release.yml builds those.
+# Actions are pinned by commit (a tag can be moved by its owner); the version is in the comment beside it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Platforms to build (both, on a ui-v* tag, also makes the release)"
+        type: choice
+        options: [both, windows, linux]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build
+    uses: ./.github/workflows/ui-build.yml
+    with:
+      platforms: ${{ inputs.platforms }}
+    secrets: inherit
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/ui-v') && inputs.platforms == 'both'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download both archives
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+        with:
+          pattern: Marlim3-UI-*-portable
+          merge-multiple: true
+          path: archives
+
+      # Never "Latest": that one is the engine's, released from the same repository.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        working-directory: archives
+        run: |
+          ls Marlim3-UI-*-windows-portable.zip Marlim3-UI-*-linux-x86_64-portable.tar.gz
+          sha256sum Marlim3-UI-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" --clobber Marlim3-UI-* SHA256SUMS.txt
+          else
+            gh release create "$TAG" --verify-tag --latest=false --title "Marlim 3 UI ${TAG#ui-v}" \
+              --notes "Portable builds of the desktop interface: unpack and run, nothing is installed. The simulation engine is not included." \
+              Marlim3-UI-* SHA256SUMS.txt
+          fi

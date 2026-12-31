@@ -5,6 +5,7 @@ import functools
 import http.server
 import io
 import json
+import re
 import shutil
 import stat
 import subprocess
@@ -100,7 +101,8 @@ def test_repository_lock_is_public_and_version_pin_is_consistent():
     generator = (root / deps.WORKFLOW).read_text()
     readthedocs = (root / ".readthedocs.yaml").read_text()
     assert data["tool"]["uv"]["required-version"] == f"=={deps.UV_VERSION}"
-    assert f'"uv=={deps.UV_VERSION}"' in workflow
+    pins = re.findall(r'setup-uv@\S+(?:\s+#.*)?\n\s+with:\n\s+version: "([^"]+)"', workflow)
+    assert pins and set(pins) == {deps.UV_VERSION}
     assert f'version: "{deps.UV_VERSION}"' in generator
     assert f'"uv=={deps.UV_VERSION}"' in readthedocs
 

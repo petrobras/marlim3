@@ -119,6 +119,7 @@ markdown_extensions:
 
 hooks:
   - mkdocs_markmap_local.py
+  - mkdocs_ui_screenshots.py
 
 plugins:
   - search

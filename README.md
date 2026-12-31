@@ -54,7 +54,7 @@ Broader contributions will be accepted once the refactoring settles. See
 | [Model reference](docs/single-branch-model-reference/index.md) | Every input section, key and unit |
 | [Theory](docs/theoretical-reference/index.md) | Governing equations and discretization |
 | [Tutorials](docs/tutorials) | Step-by-step notebooks |
-| [Desktop application](tools/marlim3_desktop/README.md) | Platform notes and diagnostics |
+| [Desktop application](tools/marlim3_ui/README.md) | Building, running and inspecting models on the desktop |
 | [Regression tool](tools/regression_tool/README.md) | Model registration and native coverage |
 | [Tests](tools/tests/README.md) | Test suite and regression references |
 

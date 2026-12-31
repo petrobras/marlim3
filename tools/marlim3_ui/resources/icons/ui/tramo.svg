@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 120 120"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="tramo.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:document-units="px"
+     inkscape:zoom="15.125"
+     inkscape:cx="59.966942"
+     inkscape:cy="60"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="2293"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs1">
+    <clipPath
+       id="clip0">
+      <rect
+         x="521"
+         y="58"
+         width="94"
+         height="24"
+         id="rect1" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       clip-path="url(#clip0)"
+       transform="translate(-507.751,-10)"
+       id="g1">
+      <path
+         d="m 533,66 69.502,1e-4 v 8 L 533,74 Z m 0,16 c -6.627,0 -12,-5.3726 -12,-12 0,-6.6274 5.373,-12 12,-12 6.627,0 12,5.3726 12,12 0,6.6274 -5.373,12 -12,12 z m 69.502,-23.9999 c 6.628,0 12,5.3726 12,12 0,6.6274 -5.372,12 -12,12 -6.627,0 -12,-5.3726 -12,-12 0,-6.6274 5.373,-12 12,-12 z"
+         fill="#323334"
+         id="path1" />
+    </g>
+  </g>
+</svg>

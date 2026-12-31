@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 120 120"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   sodipodi:docname="sharepoint.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:document-units="px"
+     inkscape:zoom="15.125"
+     inkscape:cx="59.966942"
+     inkscape:cy="60"
+     inkscape:window-width="3840"
+     inkscape:window-height="2054"
+     inkscape:window-x="2293"
+     inkscape:window-y="-11"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g1-1" />
+  <defs
+     id="defs1">
+    <clipPath
+       id="clip0">
+      <rect
+         x="521"
+         y="58"
+         width="94"
+         height="24"
+         id="rect1" />
+    </clipPath>
+    <clipPath
+       id="clip0-6">
+      <rect
+         x="781"
+         y="288"
+         width="94"
+         height="82"
+         id="rect1-8" />
+    </clipPath>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       transform="translate(-757,-150)"
+       id="g2">
+      <g
+         transform="translate(-7.8016529,-246.03306)"
+         id="g1">
+        <g
+           transform="translate(-1.6983471,-0.46694)"
+           id="g1-1">
+          <g
+             transform="translate(385,-129.5)"
+             id="g4">
+            <path
+               d="m 421.5,569 c 0,-11.874 9.626,-21.5 21.5,-21.5 11.874,0 21.5,9.626 21.5,21.5 0,11.874 -9.626,21.5 -21.5,21.5 -11.874,0 -21.5,-9.626 -21.5,-21.5 z"
+               stroke="#ffffff"
+               stroke-width="2.66667"
+               stroke-linecap="round"
+               stroke-linejoin="round"
+               stroke-miterlimit="10"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path1" />
+            <path
+               d="m 443.5,590 c 0,-10.217 8.507,-18.5 19,-18.5 10.493,0 19,8.283 19,18.5 0,10.217 -8.507,18.5 -19,18.5 -10.493,0 -19,-8.283 -19,-18.5 z"
+               stroke="#ffffff"
+               stroke-width="2.66667"
+               stroke-linecap="round"
+               stroke-linejoin="round"
+               stroke-miterlimit="10"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path2" />
+            <path
+               d="m 431.5,610 c 0,-8.008 6.492,-14.5 14.5,-14.5 8.008,0 14.5,6.492 14.5,14.5 0,8.008 -6.492,14.5 -14.5,14.5 -8.008,0 -14.5,-6.492 -14.5,-14.5 z"
+               stroke="#ffffff"
+               stroke-width="2.66667"
+               stroke-linecap="round"
+               stroke-linejoin="round"
+               stroke-miterlimit="10"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path3" />
+            <path
+               d="m 401.5,571.144 c 0,-2.565 2.079,-4.644 4.644,-4.644 h 32.712 c 2.565,0 4.644,2.079 4.644,4.644 v 30.712 c 0,2.565 -2.079,4.644 -4.644,4.644 h -32.712 c -2.565,0 -4.644,-2.079 -4.644,-4.644 z"
+               stroke="#ffffff"
+               stroke-width="2.66667"
+               stroke-miterlimit="8"
+               fill="#323334"
+               fill-rule="evenodd"
+               id="path4" />
+            <text
+               fill="#ffffff"
+               font-family="Calibri, Calibri_MSFontService, sans-serif"
+               font-weight="700"
+               font-size="32px"
+               transform="translate(414.269,595)"
+               id="text4">S</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

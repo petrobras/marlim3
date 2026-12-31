@@ -151,12 +151,12 @@ inputs and artifact equivalence need explicit validation.
 The helper records prepared inputs locally and refuses to run after dependency
 files change. A failed install invalidates its previous readiness record. Commands
 run from the selected environment with automatic uv syncing disabled, including
-nested desktop commands. Avoid ordinary `uv sync`/`uv run` in corporate mode;
+nested commands. Avoid ordinary `uv sync`/`uv run` in corporate mode;
 those can reintroduce corporate origins into the lock.
 
-For a desktop build, prepare `--no-dev --group gui --group desktop`, then run the
-build through the helper. When invoked directly in corporate mode, the desktop
-builder delegates dependency installation to the helper.
+The desktop interface (`tools/marlim3_ui`) is a separate uv project with its own
+`pyproject.toml` and `uv.lock`; this helper and the public lock workflow cover only
+the project at the repository root.
 
 ## CI, documentation and rollout
 

@@ -95,8 +95,7 @@ use a locally configured JFrog mirror through the maintenance helper. Use
 | `src/fortran/` | Fortran thermodynamics and flash routines |
 | `src/include/` | headers, including generated ones |
 | `tools/marlim3/` | Python package — [guide](tools/marlim3/README.md) |
-| `tools/marlim3_desktop/` | desktop application — [guide](tools/marlim3_desktop/README.md) |
-| `tools/gui/` | Streamlit interface |
+| `tools/marlim3_ui/` | desktop interface, its own uv project — [guide](tools/marlim3_ui/README.md) |
 | `tools/regression_tool/` | regression and coverage tooling — [guide](tools/regression_tool/README.md) |
 | `tools/tests/` | test suite — [guide](tools/tests/README.md) |
 | `demos/` | example models, one folder per case with the PT model, the EN model and auxiliary files |
@@ -484,13 +483,14 @@ Project planning is done through issues, organised in a Kanban board in the Proj
 
 ## CI/CD Pipeline (GitHub Actions)
 
-The `.github/workflows/build-test-release.yml` file defines the **Build, Test & Release** pipeline for `Marlim3`. It is triggered in three situations:
+The `.github/workflows/build-test-release.yml` file defines the **Build, Test & Release** pipeline for `Marlim3`. It is triggered in four situations:
 
 | Trigger | What it runs |
 |---|---|
 | Pull Request to `main` | Python checks + build + tests |
 | Push to `main` | Python checks + build + tests |
-| `v*` tag (started by `tag-release.yml`) | All of the above + desktop apps + GitHub Release + PyPI |
+| `v*` tag (started by `tag-release.yml`) | All of the above + desktop app + GitHub Release + PyPI |
+| By hand, on a branch | Python checks + build + tests + desktop app, to check a release before its tag |
 
 ### Pipeline stages
 
@@ -513,10 +513,9 @@ flowchart TD
         T3[pytest – macOS]
     end
 
-    subgraph Desktop[4 · Desktop apps<br/>only on v* tags]
-        D1[Desktop Linux<br/>manylinux_2_34]
-        D2[Desktop Windows<br/>PyInstaller]
-        D3[Desktop macOS<br/>Signed + notarised DMG]
+    subgraph Desktop[4 · Desktop app<br/>v* tags and runs by hand]
+        D1[Portable Linux<br/>PyInstaller]
+        D2[Portable Windows<br/>PyInstaller]
     end
 
     subgraph Release[5 · Release<br/>only on v* tags]
@@ -529,10 +528,8 @@ flowchart TD
     B1 --> T1
     B2 --> T2
     B3 --> T3
-    T1 --> D1
-    T2 --> D2
-    T3 --> D3
-    D1 & D2 & D3 --> R1
+    T1 & T2 --> Desktop
+    D1 & D2 & T3 --> R1
     R1 --> R2
     R2 --> R3
 
@@ -551,24 +548,23 @@ flowchart TD
 
 **3. Tests** — each test job downloads the artifact compiled by the previous stage (from the same pipeline run), validates the SHA-256, installs the executable in the Python package, and runs `pytest tools/tests/ -v`. This ensures tests always use the freshly compiled binary.
 
-**4. Desktop apps** *(only on `v*` tags)* — builds the desktop applications with PyInstaller/PySide6 for each platform. On macOS, the app is signed with an Apple Developer ID certificate and notarised by Apple before being packaged into a `.dmg`.
+**4. Desktop app** *(on `v*` tags, and on runs started by hand)* — builds the desktop interface ([`tools/marlim3_ui`](tools/marlim3_ui/README.md)) with PyInstaller for Windows and Linux, through `.github/workflows/ui-build.yml`, and puts in it the engine that the previous stage tested. Each build is started once before it is packed. There is no macOS build: on macOS the interface runs from source. The interface has its own version (`tools/marlim3_ui/pyproject.toml`), checks (`ui.yml`) and releases (`ui-v*` tags, `ui-installer.yml`), without the engine.
 
-**5. Release** *(only on `v*` tags)* — after all tests and desktop builds pass, automatically creates a **GitHub Release** with the following executables attached, where `vX.Y.Z` is the release tag:
+**5. Release** *(only on `v*` tags)* — after all tests and both desktop builds pass, automatically creates a **GitHub Release** with the following files attached, where `vX.Y.Z` is the release tag:
 
 | File | Platform |
 |---|---|
 | `Marlim3-vX.Y.Z-linux-x64` | Engine — Linux x64 |
 | `Marlim3-vX.Y.Z-windows-x64.exe` | Engine — Windows x64 |
 | `Marlim3-vX.Y.Z-macos-arm64` | Engine — macOS ARM64 |
-| `Marlim3-xGUI-vX.Y.Z-linux-x64` | Desktop app — Linux x64 |
-| `Marlim3-xGUI-vX.Y.Z-windows-x64.exe` | Desktop app — Windows x64 |
-| `Marlim3-xGUI-vX.Y.Z-macos-arm64.dmg` | Desktop app — macOS ARM64 (DMG) |
+| `Marlim3-xGUI-vX.Y.Z-linux-x64.tar.gz` | Desktop app with the engine — Linux x64 |
+| `Marlim3-xGUI-vX.Y.Z-windows-x64.zip` | Desktop app with the engine — Windows x64 |
 
-Each executable comes with a `.sha256` file for integrity verification. `xGUI` (external GUI) marks the desktop application; since the release page sorts assets by name, the engine executables (`Marlim3-vX.Y.Z-*`) are listed before it. The Python package downloads the engine executable of its own version, so the asset names in `tools/marlim3/_download.py` and in the release job must match (checked by `tools/tests/test_download.py`). The Python package is then published to **PyPI** and a smoke test verifies the installation on clean runners.
+Each file comes with a `.sha256` file for integrity verification. `xGUI` (external GUI) marks the desktop application; since the release page sorts assets by name, the engine executables (`Marlim3-vX.Y.Z-*`) are listed before it. The Python package downloads the engine executable of its own version, so the asset names in `tools/marlim3/_download.py` and in the release job must match (checked by `tools/tests/test_download.py`). The Python package is then published to **PyPI** and a smoke test verifies the installation on clean runners.
 
 ### Releasing a new version
 
-`_version.py` is the single source of the version: it sets the PyPI package version, the CMake project version, the desktop app version and the release URL from which the Python package downloads the engine. A release is made by a maintainer adding **one** label to the pull request before merging it:
+`_version.py` is the single source of the version: it sets the PyPI package version, the CMake project version and the release URL from which the Python package downloads the engine. A release is made by a maintainer adding **one** label to the pull request before merging it:
 
 | Label | Example |
 |---|---|

@@ -264,10 +264,22 @@ class ConversionError(ValueError):
 # Leitura de arquivos
 # ---------------------------------------------------------------------------
 
+def _decode_dat(data):
+    """Text of an output file, line by line: on Windows one file can mix encodings, because the engine
+    writes the input path in Windows-1252 and copies the labels from the UTF-8 .mr3."""
+    lines = []
+    for line in data.removeprefix(b'\xef\xbb\xbf').split(b'\n'):
+        try:
+            lines.append(line.decode('utf-8'))
+        except UnicodeDecodeError:
+            lines.append(line.decode('cp1252', errors='replace'))
+    return '\n'.join(lines)
+
+
 def _read_dat_lines(file_path, min_lines):
     try:
-        with open(file_path, 'r', encoding='utf-8') as file:
-            lines = file.read().splitlines()
+        with open(file_path, 'rb') as file:
+            lines = _decode_dat(file.read()).splitlines()
     except OSError as error:
         raise ConversionError(
             f"Could not read file '{file_path}' ({error.strerror}).",
@@ -824,8 +836,8 @@ def _convert_file_set(input_dir_name, output_directory, use_olga_names,
 def _header_input_file(file_path):
     """Input file path recorded in a PERFIS/TEND header, or None for older outputs."""
     try:
-        with open(file_path, 'r', encoding='utf-8', errors='replace') as file:
-            lines = [file.readline().strip() for _ in range(4)]
+        with open(file_path, 'rb') as file:
+            lines = [_decode_dat(file.readline()).strip() for _ in range(4)]
     except OSError:
         return None
     if os.path.basename(file_path).startswith('TEND'):

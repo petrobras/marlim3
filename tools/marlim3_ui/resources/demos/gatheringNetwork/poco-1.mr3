@@ -1,0 +1,242 @@
+{
+  "sistema": "MULTIFASICO",
+  "configuracaoInicial": {
+    "linhaGas": false,
+    "transiente": false,
+    "modoXY": true,
+    "xProdInicio": -60.0,
+    "yProdInicio": -3000,
+    "Formacao": {
+      "Propriedades": [
+        {
+          "id": 0,
+          "rotulo": "Rocha típica",
+          "condutividade": 2.5,
+          "calorEspecifico": 1000,
+          "massaEspecifica": 2500
+        }
+      ],
+      "TempoProducao": 365
+    }
+  },
+  "fluidosProducao": [
+    {
+      "id": 0,
+      "api": 28,
+      "rgo": 100,
+      "densidadeGas": 0.75,
+      "bsw": 0.1
+    }
+  ],
+  "fluidoGas": {
+    "densidadeGas": 0.75
+  },
+  "material": [
+    {
+      "id": 0,
+      "rotulo": "Aço",
+      "tipo": 0,
+      "condutividade": 45,
+      "calorEspecifico": 480,
+      "rho": 7850
+    },
+    {
+      "id": 1,
+      "rotulo": "Fluido de completação",
+      "tipo": 2
+    },
+    {
+      "id": 2,
+      "rotulo": "Cimento",
+      "tipo": 0,
+      "condutividade": 1.0,
+      "calorEspecifico": 1000,
+      "rho": 1900
+    },
+    {
+      "id": 3,
+      "rotulo": "Isolante",
+      "tipo": 0,
+      "condutividade": 0.17,
+      "calorEspecifico": 1500,
+      "rho": 750
+    }
+  ],
+  "secaoTransversal": [
+    {
+      "id": 0,
+      "rotulo": "Poço",
+      "diametroInterno": 0.1243,
+      "rugosidade": 4.5e-05,
+      "camadas": [
+        {
+          "rotulo": "Parede de aço",
+          "idMaterial": 0,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.0077
+        },
+        {
+          "rotulo": "Anular",
+          "idMaterial": 1,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.0405
+        },
+        {
+          "rotulo": "Revestimento",
+          "idMaterial": 0,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.0137
+        },
+        {
+          "rotulo": "Cimentação",
+          "idMaterial": 2,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.05
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "rotulo": "Jumper",
+      "diametroInterno": 0.1524,
+      "rugosidade": 4.5e-05,
+      "camadas": [
+        {
+          "rotulo": "Parede de aço",
+          "idMaterial": 0,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.0127
+        },
+        {
+          "rotulo": "Isolamento",
+          "idMaterial": 3,
+          "tipoMedicaoCamada": "ESPESSURA",
+          "espessura": 0.05
+        }
+      ]
+    }
+  ],
+  "dutosProducao": [
+    {
+      "id": 0,
+      "rotulo": "Coluna de produção",
+      "idCorte": 0,
+      "idFormacao": 0,
+      "angulo": 1.5707963267948966,
+      "xCoor": -60.0,
+      "yCoor": -1000,
+      "discretizacao": [
+        {
+          "nCelulas": 20,
+          "comprimento": 100.0
+        }
+      ],
+      "nCelulas_XY": 20,
+      "condicoesIniciais": {
+        "compInter": [
+          0,
+          1
+        ],
+        "tempExterna": [
+          90,
+          4
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "rotulo": "Jumper",
+      "idCorte": 1,
+      "ambienteExterno": 1,
+      "angulo": 0.0,
+      "xCoor": 0.0,
+      "yCoor": -1000,
+      "discretizacao": [
+        {
+          "nCelulas": 4,
+          "comprimento": 15.0
+        }
+      ],
+      "nCelulas_XY": 4,
+      "condicoesIniciais": {
+        "compInter": [
+          0,
+          1
+        ],
+        "tempExterna": [
+          4,
+          4
+        ],
+        "velExterna": [
+          0.1,
+          0.3
+        ]
+      }
+    }
+  ],
+  "separador": {
+    "tempo": [
+      0
+    ],
+    "pressao": [
+      80
+    ]
+  },
+  "ipr": [
+    {
+      "id": 0,
+      "ativo": true,
+      "tipoIPR": 0,
+      "indiFluidoPro": 0,
+      "comprimentoMedido": 0.1,
+      "tempoPressaoEstatica": [
+        0
+      ],
+      "pressaoEstatica": [
+        290
+      ],
+      "tempoTemperaturas": [
+        0
+      ],
+      "temperaturas": [
+        90
+      ],
+      "tempoip": [
+        0
+      ],
+      "ip": [
+        25
+      ],
+      "tempoii": [
+        0
+      ],
+      "ii": [
+        25
+      ]
+    }
+  ],
+  "master1": {
+    "comprimentoMedido": 2000
+  },
+  "perfilProducao": {
+    "tempo": [
+      0
+    ],
+    "pressao": true,
+    "temperatura": true,
+    "holdup": true,
+    "ugs": true,
+    "uls": true,
+    "arra": true,
+    "rhog": true,
+    "rhol": true,
+    "vazaoMassicaGas": true,
+    "vazaoMassicaLiquido": true,
+    "QLstd": true,
+    "QLWstd": true,
+    "QGstd": true,
+    "hidro": true,
+    "fric": true,
+    "temperaturaAmbiente": true
+  }
+}

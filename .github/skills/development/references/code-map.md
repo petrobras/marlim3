@@ -11,8 +11,7 @@ Where to start for each part of Marlim3. Look the symbols up with `scripts/symbo
 | `src/fortran/` | compositional thermodynamics and flash (Fortran) |
 | `src/thirdparty/` | vendored libraries (RapidJSON); do not edit |
 | `tools/marlim3/` | Python package |
-| `tools/gui/` | Streamlit interface (`tools/gui/app.py`) |
-| `tools/marlim3_desktop/` | standalone desktop build of the interface |
+| `tools/marlim3_ui/` | desktop interface (PySide6), its own uv project |
 | `tools/regression_tool/` | local regression and coverage tool (`uv run tools/regression_tool/run.py`) |
 | `tools/tests/` | pytest suite; C++ unit tests in `tools/tests/cpp/` |
 | `demos/` | demo models, one folder per case, listed in `demos/manifest.json` |
@@ -105,6 +104,6 @@ Guides: `tools/marlim3/README.md`, `docs/dev-guide/translations.md`.
 | `tools/tests/test_schema_consistency.py` | | engine fields vs schemas vs translations (warnings) |
 | `tools/tests/cpp/` | | C++ unit tests (`-DMARLIM_BUILD_TESTS=ON`) |
 | `demos/manifest.json` | | the only list of demo cases |
-| `.github/workflows/build-test-release.yml` | | builds and tests on Linux, Windows and macOS; desktop apps and release on `v*` tags |
+| `.github/workflows/build-test-release.yml` | | builds and tests on Linux, Windows and macOS; desktop app and release on `v*` tags |
 | `.github/workflows/release-version.yml` | | `_version.py` against the `Release-*` label of a pull request |
 | `.github/workflows/tag-release.yml` | | tags a merged version and starts the release |

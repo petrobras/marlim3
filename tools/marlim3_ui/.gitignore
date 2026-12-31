@@ -1,0 +1,11 @@
+# The root .gitignore ignores every *.spec and *resultados*: these are the interface's own.
+!packaging/*.spec
+!resources/icons/ui/resultados.svg
+
+# Run outputs of the interface (manifest with local paths, TPL/PPL conversions)
+.marlim3-manifest.json
+*.ppl
+*.tpl
+
+# uv environment of this project
+.venv/

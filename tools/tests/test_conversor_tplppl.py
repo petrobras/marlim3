@@ -148,6 +148,43 @@ def test_convert_groups_tend_files_by_time_array(tmp_path):
     assert len(detailed) == 1
 
 
+def _rewrite(path, old, new):
+    """Replace text by bytes, for outputs that are not UTF-8."""
+    path.write_bytes(path.read_bytes().replace(old.encode("utf-8"), new))
+
+
+def test_convert_reads_windows_1252_outputs(tmp_path):
+    """'ç' in Windows-1252 is the byte 0xe7, which strict UTF-8 refuses."""
+    _write_tend(tmp_path / "TENDP-0.dat", [0, 60], label="Poço Produtor")
+    _rewrite(tmp_path / "TENDP-0.dat", "Poço", "Poço".encode("cp1252"))
+    _write_perfis_pt(tmp_path / "PERFISP-0.dat", [0, 60])
+    _rewrite(tmp_path / "PERFISP-0.dat", "PERFISP\n", "PERFISP Simulação\n".encode("cp1252"))
+
+    conversor.convert_to_ppl_tpl(str(tmp_path), str(tmp_path))
+
+    assert (tmp_path / f"{tmp_path.name}.ppl").exists()
+    assert "Poço Produtor" in (tmp_path / f"{tmp_path.name}.tpl").read_text(encoding="utf-8")
+
+
+def test_convert_reads_a_path_and_a_label_in_different_encodings(tmp_path):
+    """On Windows the path of the header is in Windows-1252 and the label in the UTF-8 of the .mr3."""
+    path = "C:\\Simulações\\Poço.mr3"
+    _write_tend(tmp_path / "TENDP-0.dat", [0, 60], label="Poço Produção",
+                metadata_line=f"# Versao Marlim - 3.10.3 # arquivo = {path}")
+    _rewrite(tmp_path / "TENDP-0.dat", path, path.encode("cp1252"))
+
+    conversor.convert_to_ppl_tpl(str(tmp_path), str(tmp_path))
+
+    assert "Poço Produção" in (tmp_path / "Poço.tpl").read_text(encoding="utf-8")
+
+
+def test_decode_dat_prefers_utf8():
+    assert conversor._decode_dat("Poço".encode("utf-8")) == "Poço"
+    assert conversor._decode_dat("\ufeffPoço".encode("utf-8")) == "Poço"
+    assert conversor._decode_dat("Poço".encode("cp1252")) == "Poço"
+    assert conversor._decode_dat("Poço\n".encode("cp1252") + "Poço".encode("utf-8")) == "Poço\nPoço"
+
+
 def test_convert_uses_olga_names_by_default(tmp_path):
     _write_tend(tmp_path / "TENDP-0.dat", [0, 60])
 

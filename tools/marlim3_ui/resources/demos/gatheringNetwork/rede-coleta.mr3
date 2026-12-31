@@ -1,0 +1,38 @@
+{
+  "configuracaoInicial": {
+    "ParametroInicial": 0.5,
+    "Relaxacao": 0.5,
+    "limiteConvergencia": 0.001,
+    "Transiente": false,
+    "fluidoRede": 1
+  },
+  "Arquivos": [
+    "poco-1.mr3",
+    "poco-2.mr3",
+    "tieback.mr3"
+  ],
+  "Conexao": [
+    {
+      "ativo": true,
+      "coletores": [
+        2
+      ],
+      "afluentes": []
+    },
+    {
+      "ativo": true,
+      "coletores": [
+        2
+      ],
+      "afluentes": []
+    },
+    {
+      "ativo": true,
+      "coletores": [],
+      "afluentes": [
+        0,
+        1
+      ]
+    }
+  ]
+}
